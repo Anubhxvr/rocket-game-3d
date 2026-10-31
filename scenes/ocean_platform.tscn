@@ -1,0 +1,76 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/ocean_platform.gd" id="1_plat"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_deck"]
+size = Vector3(80, 4, 45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hull"]
+size = Vector3(80, 4, 45)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Hull"]
+albedo_color = Color(0.18, 0.20, 0.24, 1)
+metallic = 0.8
+roughness = 0.55
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ring"]
+top_radius = 18.0
+bottom_radius = 18.0
+height = 0.1
+
+[sub_resource type="StandardMaterial3D" id="Mat_Ring"]
+albedo_color = Color(0.95, 0.75, 0.1, 1)
+metallic = 0.4
+roughness = 0.4
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sensor"]
+size = Vector3(82, 10, 47)
+
+[node name="OceanPlatform" type="StaticBody3D"]
+script = ExtResource("1_plat")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+shape = SubResource("BoxShape3D_deck")
+
+[node name="DeckMesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_hull")
+surface_material_override/0 = SubResource("Mat_Hull")
+
+[node name="LandingRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
+mesh = SubResource("CylinderMesh_ring")
+surface_material_override/0 = SubResource("Mat_Ring")
+
+[node name="LandingArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LandingArea"]
+shape = SubResource("BoxShape3D_sensor")
+
+[node name="Beacons" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+
+[node name="Beacon1" type="OmniLight3D" parent="Beacons"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38, 0.5, -20)
+light_color = Color(0.2, 1, 0.3, 1)
+light_energy = 3.0
+omni_range = 30.0
+
+[node name="Beacon2" type="OmniLight3D" parent="Beacons"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 0.5, -20)
+light_color = Color(0.2, 1, 0.3, 1)
+light_energy = 3.0
+omni_range = 30.0
+
+[node name="Beacon3" type="OmniLight3D" parent="Beacons"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38, 0.5, 20)
+light_color = Color(0.2, 1, 0.3, 1)
+light_energy = 3.0
+omni_range = 30.0
+
+[node name="Beacon4" type="OmniLight3D" parent="Beacons"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 0.5, 20)
+light_color = Color(0.2, 1, 0.3, 1)
+light_energy = 3.0
+omni_range = 30.0

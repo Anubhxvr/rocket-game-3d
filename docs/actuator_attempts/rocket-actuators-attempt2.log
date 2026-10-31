@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: Mission never staged
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/regression.gd:12)
+       [1] run (res://tests/regression.gd:61)
+       [2] tick (res://tests/regression.gd:15)
+SCRIPT ERROR: Invalid access to property or key 'recovery_result' on a base object of type 'Nil'.
+          at: run (res://tests/regression.gd:63)
+          GDScript backtrace (most recent call first):
+              [0] run (res://tests/regression.gd:63)
+              [1] tick (res://tests/regression.gd:15)

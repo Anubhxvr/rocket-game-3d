@@ -1,0 +1,80 @@
+{
+	"failures": [
+		"Trial 0 Booster: OCEAN_IMPACT",
+		"Stable deck contact missing",
+		"Trial 0 Ship: OCEAN_IMPACT",
+		"Stable deck contact missing",
+		"Trial 1 Booster: OCEAN_IMPACT",
+		"Stable deck contact missing",
+		"Trial 1 Ship: OCEAN_IMPACT",
+		"Stable deck contact missing",
+		"Trial 2 Booster: OCEAN_IMPACT",
+		"Stable deck contact missing",
+		"Trial 2 Ship: OCEAN_IMPACT",
+		"Stable deck contact missing",
+		"Independent Booster recovery: CRASH",
+		"Independent Ship recovery: CRASH"
+	],
+	"missions": [
+		{
+			"dist_from_center": 198.865783691406,
+			"fuel_remaining": 199958.09618918,
+			"horiz_speed": 0.0,
+			"mission_seconds": 96.2999999999958,
+			"result": "OCEAN_IMPACT",
+			"trial": 1,
+			"vehicle": "Booster",
+			"vert_speed": 0.0
+		},
+		{
+			"dist_from_center": 2828.41552734375,
+			"fuel_remaining": 295087.858751386,
+			"horiz_speed": 0.0,
+			"mission_seconds": 96.2999999999958,
+			"result": "OCEAN_IMPACT",
+			"trial": 1,
+			"vehicle": "Ship",
+			"vert_speed": 0.0
+		},
+		{
+			"dist_from_center": 198.762496948242,
+			"fuel_remaining": 199961.096189597,
+			"horiz_speed": 0.0,
+			"mission_seconds": 96.2999999999958,
+			"result": "OCEAN_IMPACT",
+			"trial": 2,
+			"vehicle": "Booster",
+			"vert_speed": 0.0
+		},
+		{
+			"dist_from_center": 2828.41552734375,
+			"fuel_remaining": 295087.858751386,
+			"horiz_speed": 0.0,
+			"mission_seconds": 96.2999999999958,
+			"result": "OCEAN_IMPACT",
+			"trial": 2,
+			"vehicle": "Ship",
+			"vert_speed": 0.0
+		},
+		{
+			"dist_from_center": 198.865783691406,
+			"fuel_remaining": 199958.09618918,
+			"horiz_speed": 0.0,
+			"mission_seconds": 96.2999999999958,
+			"result": "OCEAN_IMPACT",
+			"trial": 3,
+			"vehicle": "Booster",
+			"vert_speed": 0.0
+		},
+		{
+			"dist_from_center": 2828.41552734375,
+			"fuel_remaining": 295087.858751386,
+			"horiz_speed": 0.0,
+			"mission_seconds": 96.2999999999958,
+			"result": "OCEAN_IMPACT",
+			"trial": 3,
+			"vehicle": "Ship",
+			"vert_speed": 0.0
+		}
+	]
+}

@@ -1,0 +1,171 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/flight_controller.gd" id="1_fc"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_body"]
+height = 50.0
+radius = 4.5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_barrel"]
+top_radius = 4.5
+bottom_radius = 4.5
+height = 32.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Stainless"]
+albedo_color = Color(0.88, 0.9, 0.92, 1)
+metallic = 0.9
+roughness = 0.22
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nose"]
+top_radius = 0.5
+bottom_radius = 4.5
+height = 18.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_HeatShield"]
+albedo_color = Color(0.1, 0.1, 0.12, 1)
+metallic = 0.3
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_forward_flap"]
+size = Vector3(1.2, 0.2, 3.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_aft_flap"]
+size = Vector3(1.5, 0.3, 5.2)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_raptor"]
+top_radius = 0.5
+bottom_radius = 1.2
+height = 2.2
+
+[sub_resource type="StandardMaterial3D" id="Mat_Raptor"]
+albedo_color = Color(0.14, 0.15, 0.16, 1)
+metallic = 0.95
+roughness = 0.25
+
+[node name="Ship" type="RigidBody3D"]
+mass = 400000.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 20, 0)
+script = ExtResource("1_fc")
+vehicle_name = "Ship"
+dry_mass = 100000.0
+propellant_mass = 300000.0
+max_propellant = 300000.0
+landing_fuel_reserve = 35000.0
+max_thrust = 13000000.0
+drag_cross_section_frontal = 63.6
+drag_cross_section_side = 450.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 25, 0)
+shape = SubResource("CylinderShape3D_body")
+
+[node name="Visuals" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 25, 0)
+
+[node name="MainBarrel" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -8, 0)
+mesh = SubResource("CylinderMesh_barrel")
+surface_material_override/0 = SubResource("Mat_Stainless")
+
+[node name="NoseCone" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 17, 0)
+mesh = SubResource("CylinderMesh_nose")
+surface_material_override/0 = SubResource("Mat_Stainless")
+
+[node name="HeatShieldTiles" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -8, 2.3)
+mesh = SubResource("CylinderMesh_barrel")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="ForwardFlaps" type="Node3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 19, 0)
+
+[node name="FlapLeft" type="MeshInstance3D" parent="Visuals/ForwardFlaps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.8)
+mesh = SubResource("BoxMesh_forward_flap")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="FlapRight" type="MeshInstance3D" parent="Visuals/ForwardFlaps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.8)
+mesh = SubResource("BoxMesh_forward_flap")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="AftFlaps" type="Node3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -18, 0)
+
+[node name="AftLeft" type="MeshInstance3D" parent="Visuals/AftFlaps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5.2)
+mesh = SubResource("BoxMesh_aft_flap")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="AftRight" type="MeshInstance3D" parent="Visuals/AftFlaps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.2)
+mesh = SubResource("BoxMesh_aft_flap")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="EngineCluster" type="Node3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -24, 0)
+
+[node name="CenterSL1" type="MeshInstance3D" parent="Visuals/EngineCluster"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_raptor")
+surface_material_override/0 = SubResource("Mat_Raptor")
+
+[node name="CenterSL2" type="MeshInstance3D" parent="Visuals/EngineCluster"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0, 0)
+mesh = SubResource("CylinderMesh_raptor")
+surface_material_override/0 = SubResource("Mat_Raptor")
+
+[node name="CenterSL3" type="MeshInstance3D" parent="Visuals/EngineCluster"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, 0)
+mesh = SubResource("CylinderMesh_raptor")
+surface_material_override/0 = SubResource("Mat_Raptor")
+
+[node name="LandingLegs" type="Node3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -23, 0)
+
+[node name="Leg1" type="MeshInstance3D" parent="Visuals/LandingLegs"]
+transform = Transform3D(0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 0, 0, 1, 4.8, -1.5, 0)
+mesh = SubResource("BoxMesh_forward_flap")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="Leg2" type="MeshInstance3D" parent="Visuals/LandingLegs"]
+transform = Transform3D(0.965926, -0.258819, 0, 0.258819, 0.965926, 0, 0, 0, 1, -4.8, -1.5, 0)
+mesh = SubResource("BoxMesh_forward_flap")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="Leg3" type="MeshInstance3D" parent="Visuals/LandingLegs"]
+transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, -1.5, 4.8)
+mesh = SubResource("BoxMesh_forward_flap")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="Leg4" type="MeshInstance3D" parent="Visuals/LandingLegs"]
+transform = Transform3D(1, 0, 0, 0, 0.965926, -0.258819, 0, 0.258819, 0.965926, 0, -1.5, -4.8)
+mesh = SubResource("BoxMesh_forward_flap")
+surface_material_override/0 = SubResource("Mat_HeatShield")
+
+[node name="Plume" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+emitting = false
+amount = 40
+lifetime = 0.5
+speed_scale = 1.8
+explosiveness = 0.1
+randomness = 0.2
+lifetime_randomness = 0.2
+direction = Vector3(0, -1, 0)
+spread = 6.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 35.0
+initial_velocity_max = 60.0
+scale_amount_min = 2.0
+scale_amount_max = 4.5
+color = Color(1, 0.65, 0.2, 0.9)
+
+[node name="EngineLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+visible = false
+light_color = Color(1, 0.6, 0.2, 1)
+light_energy = 4.5
+omni_range = 35.0

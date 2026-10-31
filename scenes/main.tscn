@@ -1,0 +1,88 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/launch_site.tscn" id="1_site"]
+[ext_resource type="PackedScene" path="res://scenes/ocean_platform.tscn" id="2_plat"]
+[ext_resource type="Script" path="res://scripts/camera_controller.gd" id="3_cam"]
+[ext_resource type="Script" path="res://scripts/audio_manager.gd" id="4_audio"]
+[ext_resource type="Script" path="res://scripts/staging_manager.gd" id="5_stage"]
+[ext_resource type="Script" path="res://scripts/game_manager.gd" id="6_game"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="7_hud"]
+[ext_resource type="PackedScene" path="res://scenes/menu.tscn" id="8_menu"]
+
+[ext_resource type="Shader" path="res://assets/atmosphere.gdshader" id="9_sky"]
+[ext_resource type="Script" path="res://scripts/world_detail.gd" id="10_detail"]
+
+[sub_resource type="ShaderMaterial" id="ProceduralSkyMaterial_sky"]
+shader = ExtResource("9_sky")
+
+[sub_resource type="Sky" id="Sky_env"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_env")
+ambient_light_source = 3
+ambient_light_color = Color(0.65, 0.72, 0.8, 1)
+ambient_light_sky_contribution = 0.6
+reflected_light_source = 2
+tonemap_mode = 2
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="DirectionalSun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 0, 100, 0)
+light_energy = 1.3
+shadow_enabled = true
+directional_shadow_max_distance = 250.0
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="LaunchSite" parent="World" instance=ExtResource("1_site")]
+
+[node name="PlatformA" parent="World" instance=ExtResource("2_plat")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 900, 0, 60)
+platform_id = "Platform A"
+assigned_vehicle_name = "Booster"
+
+[node name="PlatformB" parent="World" instance=ExtResource("2_plat")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3500, 0, -60)
+platform_id = "Platform B"
+assigned_vehicle_name = "Ship"
+
+[node name="CameraController" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 20, 80)
+current = true
+far = 60000.0
+script = ExtResource("3_cam")
+
+[node name="AudioManager" type="Node" parent="."]
+script = ExtResource("4_audio")
+
+[node name="StagingManager" type="Node" parent="."]
+script = ExtResource("5_stage")
+
+[node name="GameManager" type="Node" parent="." node_paths=PackedStringArray("camera_controller", "hud_controller", "staging_manager", "launch_site", "platform_a", "platform_b", "environment_world", "directional_sun", "world_node", "menu_controller")]
+script = ExtResource("6_game")
+camera_controller = NodePath("../CameraController")
+hud_controller = NodePath("../UI/HUD")
+staging_manager = NodePath("../StagingManager")
+launch_site = NodePath("../World/LaunchSite")
+platform_a = NodePath("../World/PlatformA")
+platform_b = NodePath("../World/PlatformB")
+environment_world = NodePath("../WorldEnvironment")
+directional_sun = NodePath("../DirectionalSun")
+world_node = NodePath("../World")
+menu_controller = NodePath("../UI/Menu")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="HUD" parent="UI" instance=ExtResource("7_hud")]
+
+[node name="Menu" parent="UI" node_paths=PackedStringArray("game_manager") instance=ExtResource("8_menu")]
+game_manager = NodePath("../../GameManager")
+
+[node name="Scenery" type="Node3D" parent="World"]
+script = ExtResource("10_detail")

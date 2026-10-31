@@ -1,0 +1,108 @@
+extends RefCounted
+## Shared inexpensive vehicle material and exhaust setup.
+static func build(body: RigidBody3D) -> void:
+	var visuals: Node3D = body.get_node("Visuals")
+	var metal := ShaderMaterial.new()
+	metal.shader = preload("res://assets/vehicle_surface.gdshader")
+	var ship_metal := metal.duplicate() as ShaderMaterial
+	ship_metal.set_shader_parameter("heat_shield", true)
+	for node in visuals.find_children("*", "MeshInstance3D", true, false):
+		if node.name in ["TankBody", "MainBarrel", "NoseCone"]:
+			node.material_override = ship_metal if body.vehicle_name == "Ship" or node.get_parent().name == "ShipSection" else metal
+		if node.name == "HeatShieldTiles":
+			node.visible = false # Replaced by flush surface shader, not intersecting cylinders.
+	var legs: Node3D = visuals.get_node_or_null("LandingLegs")
+	if legs:
+		for old in legs.get_children(): old.queue_free()
+		legs.position = Vector3(0,-visuals.position.y,0)
+		var leg_mat := StandardMaterial3D.new()
+		leg_mat.albedo_color = Color(0.28,0.32,0.34)
+		leg_mat.metallic = 0.65
+		for i in 4:
+			var pivot := Node3D.new()
+			pivot.rotation.y = i * PI * 0.5
+			legs.add_child(pivot)
+			var strut := MeshInstance3D.new()
+			var beam := BoxMesh.new()
+			beam.size = Vector3(0.6,4.24,0.6)
+			strut.mesh = beam
+			strut.material_override = leg_mat
+			strut.position = Vector3(6,1.5,0)
+			strut.rotation.z = PI * 0.25
+			pivot.add_child(strut)
+			var foot := MeshInstance3D.new()
+			var plate := BoxMesh.new()
+			plate.size = Vector3(2.2,0.3,2.2)
+			foot.mesh = plate
+			foot.material_override = leg_mat
+			foot.position = Vector3(7.5,0.15,0)
+			pivot.add_child(foot)
+	var plume: CPUParticles3D = body.get_node("Plume")
+	plume.mesh = particle_mesh(Color(1.0,0.53,0.12), true)
+	var core := MeshInstance3D.new()
+	core.name = "ExhaustCore"
+	var cone := CylinderMesh.new()
+	cone.top_radius = 2.0
+	cone.bottom_radius = 0.2
+	cone.height = 14.0
+	cone.radial_segments = 12
+	core.mesh = cone
+	var core_mat := StandardMaterial3D.new()
+	core_mat.albedo_color = Color(1.0,0.86,0.55)
+	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core.material_override = core_mat
+	core.position.y = -7.0
+	core.visible = false
+	body.add_child(core)
+	var jets := CPUParticles3D.new()
+	jets.name = "RCSJets"
+	jets.amount = 8
+	jets.lifetime = 0.12
+	jets.emitting = false
+	jets.mesh = particle_mesh(Color(0.6,0.8,1.0), true)
+	jets.position = Vector3(4.5,40,0)
+	jets.direction = Vector3.RIGHT
+	jets.gravity = Vector3.ZERO
+	jets.initial_velocity_min = 8.0
+	jets.initial_velocity_max = 12.0
+	body.add_child(jets)
+	# Engine nozzles remain visible on the assembled stack too.
+	if body.vehicle_name == "Stack":
+		for i in 7:
+			var bell := MeshInstance3D.new()
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = 0.5
+			mesh.bottom_radius = 1.0
+			mesh.height = 1.8
+			mesh.radial_segments = 12
+			bell.mesh = mesh
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.08,0.10,0.12)
+			bell.material_override = mat
+			bell.position = Vector3(cos(i*TAU/6)*2.7,0.5,sin(i*TAU/6)*2.7) if i < 6 else Vector3(0,0.5,0)
+			visuals.add_child(bell)
+
+static func particle_mesh(color: Color, glowing: bool = false) -> PrimitiveMesh:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.no_depth_test = false
+	mat.vertex_color_use_as_albedo = true
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color.WHITE, Color(1,1,1,0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 32
+	texture.height = 32
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5,0.5)
+	texture.fill_to = Vector2(1,0.5)
+	mat.albedo_texture = texture
+	mat.emission_enabled = glowing
+	mat.emission = color
+	mesh.material = mat
+	return mesh

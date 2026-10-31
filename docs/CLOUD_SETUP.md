@@ -1,0 +1,15 @@
+# Cloud handoff
+
+Status: prepared locally; repository upload, account connection and cloud environment publication are not complete.
+
+Create a private GitHub repository for this project. Include source, scenes, assets, tests and docs; exclude .godot caches and credentials. In Codex choose Work in > Cloud > Select environment > Create environment, select that repository, and provide this setup request:
+
+> Install the official Linux Godot 4.7.2 standard editor binary suitable for the environment architecture, retaining Jolt and Compatibility rendering. Verify the downloaded binary against the official release checksum. Do not silently substitute another Godot version. Make `godot` available on PATH. Import with `godot --headless --editor --path . --quit`. Run `godot --headless --path . --fixed-fps 60 --script tests/contracts.gd`, then `godot --headless --path . --fixed-fps 60 --disable-render-loop --script tests/regression.gd`. Bound each command with a 10-minute wall-clock timeout. Preserve logs and exit codes. Report any script errors even if the process exits successfully. Review setup results before publishing.
+
+For continued work, read AGENTS.md and docs/WORK_STATUS.md first. Use compact checkpoints rather than replaying chats. The last actuator change failed twice and was reverted. The user has now removed the two-attempt limit and authorized continued fixes. Complete authorized physics work before refining graphics. Current docs/regression_results.json is a saved failed experiment; rerun restored baseline tests before claiming current results.
+
+Headless cloud tests validate physics and code, not rendered graphics, mouse input, audio or Mac performance. Visual validation needs a working OpenGL display (possibly Xvfb/Mesa); verify availability separately. Software rendering results must not be presented as laptop performance.
+
+Cloud tasks can run with the laptop off; this local chat and local scheduled continuations do not automatically move to cloud. Configure and verify any cloud continuation separately. No cloud schedule has been created.
+
+Reference: https://learn.chatgpt.com/docs/environments/cloud-environments

@@ -1,0 +1,240 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/hud_controller.gd" id="1_hud"]
+
+[node name="HUD" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_hud")
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 44.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="LblVehicle" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
+theme_override_font_sizes/font_size = 18
+text = "TRACKING: STACK"
+
+[node name="LblPhase" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "PRE-LAUNCH"
+
+[node name="LblTime" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "T+00:00"
+
+[node name="LblControlMode" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.9, 0.4, 1)
+theme_override_font_sizes/font_size = 16
+text = "AUTOPILOT: ON"
+
+[node name="LblCamMode" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "CAM: CHASE"
+
+[node name="TelemetryPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 56.0
+offset_right = 260.0
+offset_bottom = -160.0
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="TelemetryPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 0.8, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "--- FLIGHT TELEMETRY ---"
+horizontal_alignment = 1
+
+[node name="LblAlt" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+text = "ALT: 0 m"
+
+[node name="LblClearance" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+text = "RADAR: 0.0 m"
+
+[node name="LblVSpeed" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+text = "VERT V: +0.0 m/s"
+
+[node name="LblHSpeed" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+text = "HORIZ V: 0.0 m/s"
+
+[node name="LblTotalSpeed" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+text = "SPEED: 0.0 m/s (Mach 0.0)"
+
+[node name="LblQ" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+text = "Q: 0.0 kPa"
+
+[node name="Sep1" type="HSeparator" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+
+[node name="LblThrottleTitle" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+text = "THROTTLE"
+
+[node name="ThrottleBar" type="ProgressBar" parent="TelemetryPanel/VBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+step = 1.0
+
+[node name="LblFuel" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+text = "FUEL: 100%"
+
+[node name="FuelBar" type="ProgressBar" parent="TelemetryPanel/VBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+step = 1.0
+value = 100.0
+
+[node name="RecoveryPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -280.0
+offset_top = 56.0
+offset_right = -16.0
+offset_bottom = -240.0
+grow_horizontal = 0
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="RecoveryPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="RecoveryPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.2, 1)
+theme_override_font_sizes/font_size = 14
+text = "--- DUAL RECOVERY ---"
+horizontal_alignment = 1
+
+[node name="BoosterBox" type="VBoxContainer" parent="RecoveryPanel/VBox"]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="RecoveryPanel/VBox/BoosterBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.9, 0.4, 1)
+text = "[BOOSTER -> PLATFORM A]"
+
+[node name="LblBPhase" type="Label" parent="RecoveryPanel/VBox/BoosterBox"]
+layout_mode = 2
+text = "Phase: PRE-LAUNCH"
+
+[node name="LblBDist" type="Label" parent="RecoveryPanel/VBox/BoosterBox"]
+layout_mode = 2
+text = "Target Dist: 2200 m"
+
+[node name="LblBStatus" type="Label" parent="RecoveryPanel/VBox/BoosterBox"]
+layout_mode = 2
+text = "Status: ATTACHED"
+
+[node name="Sep" type="HSeparator" parent="RecoveryPanel/VBox"]
+layout_mode = 2
+
+[node name="ShipBox" type="VBoxContainer" parent="RecoveryPanel/VBox"]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="RecoveryPanel/VBox/ShipBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.3, 1)
+text = "[SHIP -> PLATFORM B]"
+
+[node name="LblSPhase" type="Label" parent="RecoveryPanel/VBox/ShipBox"]
+layout_mode = 2
+text = "Phase: PRE-LAUNCH"
+
+[node name="LblSDist" type="Label" parent="RecoveryPanel/VBox/ShipBox"]
+layout_mode = 2
+text = "Target Dist: 6500 m"
+
+[node name="LblSStatus" type="Label" parent="RecoveryPanel/VBox/ShipBox"]
+layout_mode = 2
+text = "Status: ATTACHED"
+
+[node name="NotificationBanner" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 64.0
+offset_right = 300.0
+offset_bottom = 114.0
+grow_horizontal = 2
+
+[node name="LblNotification" type="Label" parent="NotificationBanner"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.4, 1)
+theme_override_font_sizes/font_size = 17
+text = "T-0 LIFTOFF!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NavballContainer" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -65.0
+offset_top = -140.0
+offset_right = 65.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Navball" type="Control" parent="NavballContainer"]
+layout_mode = 2
+
+[node name="MapContainer" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -280.0
+offset_top = -170.0
+offset_right = -16.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="RadarMap" type="Control" parent="MapContainer"]
+layout_mode = 2
