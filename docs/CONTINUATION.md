@@ -1,5 +1,7 @@
 # Usage recovery and execution preference
 
+Latest cloud handoff attempt: 1 November 2026. Verified snapshot on private GitHub branch `codex/earth-mars-cloud-20261031`, checkpoint `8957440990bb5ce51cf0a614bdbd62acf2cc6410`. Cloud environment ready, but startup request stalled with no thread ID; execution and timers remain unverified. See docs/CLOUD_SETUP.md before attempting another startup.
+
 User preference confirmed 31 October 2026: at about 5% account allowance remaining, stop feature work and prioritize a checkpoint and timed continuation. Work locally while the laptop is on; prefer cloud while it is off.
 
 ## Procedure

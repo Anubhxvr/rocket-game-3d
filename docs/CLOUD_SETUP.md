@@ -1,4 +1,13 @@
-# Cloud handoff
+# Cloud handoff — 1 November 2026
+
+Latest local snapshot uploaded and verified: private repository `Anubhxvr/rocket-game-3d`, branch `codex/earth-mars-cloud-20261031`, commit `8957440990bb5ce51cf0a614bdbd62acf2cc6410`. All 480 transferred source/assets/checkpoint/test files match local Git blob hashes. Screenshots remain local; numerical fixtures and logs transferred. Main was preserved. Local feature editing stopped to avoid concurrent edits.
+
+**Cloud execution NOT verified.** Saved environment `rocket-game-3d` reports ready/runnable, but the create-thread request did not return after several minutes; the waiting client was stopped. No thread ID or running status was returned. Recent-task listing showed no new cloud task, and reading the previously recorded durable host failed (host not connected). Do not duplicate a possibly queued task without checking first. The native-app UI fallback was rejected: computer use of `com.openai.codex` is not allowed for safety reasons. No cloud continuation timer exists. Closing this laptop cannot be claimed safe for continued execution.
+
+To resume in cloud, select this environment and start from the checkpoint branch above, not stale main; read the top of docs/WORK_STATUS.md. Verify git HEAD and actual test execution in cloud before claiming a successful handoff. Physical Mars landing integration remains unvalidated; rover, finite surface propellant production, Mars ascent and Earth return remain unfinished. User chose both surface production and orbital tankers.
+
+---
+
 
 Status (31 October): repository uploaded and saved rocket-game-3d cloud environment confirmed ready/runnable. Cloud chat 01a19271-1ea6-71bd-b472-631147a7906b started and confirmed active. Cloud timed continuation is not yet verified or scheduled. The setup instructions below are retained as reference.
 

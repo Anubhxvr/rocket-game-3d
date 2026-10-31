@@ -1,5 +1,9 @@
 # Working checkpoint — 31 October 2026
 
+## CLOUD HANDOFF RESULT — 1 November
+
+Checkpoint `8957440990bb5ce51cf0a614bdbd62acf2cc6410` is verified on private `Anubhxvr/rocket-game-3d`, branch `codex/earth-mars-cloud-20261031`; all 480 transferred files match local hashes. Main untouched. Local feature edits stopped. Cloud environment ready/runnable, but task-creation request stalled and returned no ID or execution evidence; client wait stopped after several minutes. Recent listing showed no new cloud task; previous durable host is unavailable. Native app UI fallback prohibited by computer-use safety restriction. Cloud work and timed continuation are **not verified**; check for a queued task before trying again. Latest live usage 46% primary / 7% weekly, resets1793501903/1794088703. See docs/CLOUD_SETUP.md.
+
 ## CLOUD HANDOFF — latest local snapshot (31 October, user leaving)
 
 User explicitly requested cloud work now. Stop concurrent local feature edits after publishing this checkpoint. User selected **both surface fuel production and orbital tankers** for Mars return. Full Earth→Mars→rover→Earth remains unfinished.
