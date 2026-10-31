@@ -201,10 +201,12 @@ G: Toggle Autopilot (Auto / Manual control)
 Space: Toggle engine in manual mode
 Up / Down: Throttle up / down in manual mode
 W / S: Tilt / Pitch axis
+J: Separate stages in manual ascent (cut engines first)
 A / D: Yaw axis
 Q / E: Roll axis
 X: Cut engine in manual mode
 T: Toggle SAS manual attitude assist
+O: Solar Atlas (planets, moons and orbital physics); O / Esc returns
 R: Restart entire mission
 Escape: Pause / Menu
 Mouse Drag & Wheel: Orbit and Zoom in Orbit Camera"

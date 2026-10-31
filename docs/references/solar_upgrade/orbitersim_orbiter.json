@@ -1,0 +1,12 @@
+{
+  "repo": "orbitersim/orbiter",
+  "sha": "b0af20ab842334dd747237d3a8ca67e01a4b87d8",
+  "license": {
+    "key": "mit",
+    "name": "MIT License",
+    "spdx_id": "MIT",
+    "url": "https://api.github.com/licenses/mit",
+    "node_id": "MDc6TGljZW5zZTEz"
+  },
+  "branch": "main"
+}

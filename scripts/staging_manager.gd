@@ -28,6 +28,11 @@ var current_state: MissionState = MissionState.PRELAUNCH
 var countdown_timer: float = 4.0
 var last_reported_second: int = 5
 var mission_elapsed_time: float = 0.0
+var external_ascent := false
+var booster_removed := false
+var ship_removed := false
+var booster_removed_success := false
+var ship_removed_success := false
 
 # Vehicle references
 var rocket_stack: FlightControllerScript = null
@@ -51,6 +56,10 @@ var launch_site_node: Node3D = null
 
 func setup_manager(stack: FlightControllerScript, booster_scn: PackedScene, ship_scn: PackedScene, plat_a: Vector3, plat_b: Vector3, launch_site: Node3D = null) -> void:
 	mission_elapsed_time = 0.0
+	booster_removed = false
+	ship_removed = false
+	booster_removed_success = false
+	ship_removed_success = false
 	booster_vehicle = null
 	ship_vehicle = null
 	guidance_booster = null
@@ -91,6 +100,8 @@ func _process_countdown(delta: float) -> void:
 		countdown_tick.emit(sec)
 		if AudioManagerScript.instance:
 			AudioManagerScript.instance.play_countdown_beep(sec == 0)
+			if sec in [1,2,3]: AudioManagerScript.instance.announce(str(sec), true)
+			if sec == 0: AudioManagerScript.instance.announce("Liftoff!", true)
 
 	# T-2.0s: Ignition buildup & deluge
 	if countdown_timer <= 2.0 and countdown_timer > 0.0:
@@ -108,7 +119,7 @@ func _process_countdown(delta: float) -> void:
 				current_state = MissionState.MISSION_COMPLETE
 				mission_concluded.emit(false, {})
 				return
-			if rocket_stack.current_throttle * rocket_stack.max_thrust < rocket_stack.mass * 9.80665 * 1.05:
+			if rocket_stack.current_throttle * rocket_stack.available_thrust() < rocket_stack.mass * 9.80665 * 1.05:
 				return
 			current_state = MissionState.ASCENT
 			# Release pad hold-down clamps after measured thrust exceeds weight.
@@ -119,6 +130,7 @@ func _process_countdown(delta: float) -> void:
 		stage_notification.emit("Liftoff! Hold-down release confirmed.")
 
 func _process_stack_ascent(_delta: float) -> void:
+	if external_ascent: return
 	if not rocket_stack or not is_instance_valid(rocket_stack):
 		return
 
@@ -131,7 +143,7 @@ func _process_stack_ascent(_delta: float) -> void:
 	if rocket_stack.is_autopilot:
 		_steer_stack((Vector3.UP + Vector3.RIGHT * clampf(alt / 80000.0, 0.0, 0.06)).normalized())
 		rocket_stack.set_engine(true, 1.0)
-	if alt >= staging_altitude or rocket_stack.vertical_speed >= staging_speed or rocket_stack.propellant_mass < 500000.0:
+	if rocket_stack.is_autopilot and (alt >= staging_altitude or rocket_stack.vertical_speed >= staging_speed or rocket_stack.propellant_mass <= rocket_stack.isolated_upper_propellant):
 		perform_stage_separation()
 
 func _steer_stack(desired_up_world: Vector3) -> void:
@@ -154,7 +166,13 @@ func perform_stage_separation() -> void:
 	var stack_ang_vel := rocket_stack.angular_velocity
 	var rocket_parent := rocket_stack.get_parent()
 	var remaining_fuel := rocket_stack.propellant_mass
+	var upper_fuel := rocket_stack.isolated_upper_propellant
+	var booster_capacity := rocket_stack.max_propellant-upper_fuel
+	var recovery_thrust := rocket_stack.booster_recovery_thrust
+	var ship_thrust := rocket_stack.upper_stage_thrust
 	var stack_com := rocket_stack.center_of_mass.y
+	var manual_ship := not rocket_stack.is_autopilot
+	var engine_mask := rocket_stack.engine_cluster.enabled.duplicate()
 
 	# Cut stack engines
 	rocket_stack.set_engine(false, 0.0)
@@ -163,10 +181,11 @@ func perform_stage_separation() -> void:
 	booster_vehicle = booster_scene.instantiate() as FlightControllerScript
 	booster_vehicle.name = "Booster"
 	booster_vehicle.vehicle_name = "Booster"
-	booster_vehicle.propellant_mass = maxf(0.0, remaining_fuel - 300000.0)
-	booster_vehicle.max_propellant = 850000.0
-	booster_vehicle.max_thrust = 18000000.0
+	booster_vehicle.propellant_mass = maxf(0.0, remaining_fuel - upper_fuel)
+	booster_vehicle.max_propellant = booster_capacity
+	booster_vehicle.max_thrust = recovery_thrust
 	rocket_parent.add_child(booster_vehicle)
+	for index in engine_mask.size(): booster_vehicle.engine_cluster.set_enabled(index, engine_mask[index])
 	booster_vehicle.global_position = stack_pos
 	booster_vehicle.global_transform.basis = stack_basis
 	booster_vehicle.linear_velocity = stack_lin_vel + stack_ang_vel.cross(stack_basis.y * (30.0 - stack_com))
@@ -182,8 +201,12 @@ func perform_stage_separation() -> void:
 	ship_vehicle = ship_scene.instantiate() as FlightControllerScript
 	ship_vehicle.name = "Ship"
 	ship_vehicle.vehicle_name = "Ship"
-	ship_vehicle.propellant_mass = minf(300000.0, remaining_fuel)
+	ship_vehicle.propellant_mass = minf(upper_fuel, remaining_fuel)
+	ship_vehicle.max_propellant = upper_fuel
+	ship_vehicle.max_thrust = ship_thrust
+	ship_vehicle.specific_impulse = 375.0
 	rocket_parent.add_child(ship_vehicle)
+	ship_vehicle.is_autopilot = not manual_ship
 	ship_vehicle.global_position = stack_pos + stack_basis.y * 70.0
 	ship_vehicle.global_transform.basis = stack_basis
 	# Separation impulse (+6 m/s along vehicle axis)
@@ -192,12 +215,8 @@ func perform_stage_separation() -> void:
 	booster_vehicle.linear_velocity -= sep_impulse * ship_vehicle.mass / booster_vehicle.mass
 	booster_vehicle.add_collision_exception_with(ship_vehicle)
 	ship_vehicle.add_collision_exception_with(booster_vehicle)
-	var separating_booster := booster_vehicle
-	var separating_ship := ship_vehicle
-	get_tree().create_timer(3.0, false).timeout.connect(func():
-		if is_instance_valid(separating_booster) and is_instance_valid(separating_ship):
-			separating_booster.remove_collision_exception_with(separating_ship)
-			separating_ship.remove_collision_exception_with(separating_booster))
+	get_tree().create_timer(3.0, false).timeout.connect(
+		_clear_separation_exceptions.bind(weakref(booster_vehicle), weakref(ship_vehicle)))
 	ship_vehicle.angular_velocity = stack_ang_vel
 
 	# Attach Ship Guidance
@@ -216,22 +235,31 @@ func perform_stage_separation() -> void:
 	staging_occurred.emit(booster_vehicle, ship_vehicle)
 	stage_notification.emit("Staging complete! Booster returning to Platform A; Ship climbing to near space.")
 
+func _clear_separation_exceptions(booster_ref: WeakRef, ship_ref: WeakRef) -> void:
+	# A reset can free either stage before the timer fires; never capture their raw nodes.
+	var booster := booster_ref.get_ref() as PhysicsBody3D
+	var ship := ship_ref.get_ref() as PhysicsBody3D
+	if is_instance_valid(booster) and is_instance_valid(ship):
+		booster.remove_collision_exception_with(ship)
+		ship.remove_collision_exception_with(booster)
+
 func _check_mission_conclusion() -> void:
+	if external_ascent: return
 	if current_state != MissionState.SEPARATED_FLIGHT:
 		return
 
-	var booster_done := false
-	var ship_done := false
+	var booster_done := booster_removed
+	var ship_done := ship_removed
 
-	if guidance_booster:
+	if is_instance_valid(guidance_booster):
 		booster_done = (guidance_booster.current_phase == GuidanceBoosterScript.Phase.LANDED_SUCCESS or guidance_booster.current_phase == GuidanceBoosterScript.Phase.LANDING_FAILED)
-	if guidance_ship:
+	if is_instance_valid(guidance_ship):
 		ship_done = (guidance_ship.current_phase == GuidanceShipScript.Phase.LANDED_SUCCESS or guidance_ship.current_phase == GuidanceShipScript.Phase.LANDING_FAILED)
 
 	if booster_done and ship_done:
 		current_state = MissionState.MISSION_COMPLETE
-		var b_success := (guidance_booster.current_phase == GuidanceBoosterScript.Phase.LANDED_SUCCESS)
-		var s_success := (guidance_ship.current_phase == GuidanceShipScript.Phase.LANDED_SUCCESS)
+		var b_success := booster_removed_success or (is_instance_valid(guidance_booster) and guidance_booster.current_phase == GuidanceBoosterScript.Phase.LANDED_SUCCESS)
+		var s_success := ship_removed_success or (is_instance_valid(guidance_ship) and guidance_ship.current_phase == GuidanceShipScript.Phase.LANDED_SUCCESS)
 		var full_success := b_success and s_success
 
 		var results := {

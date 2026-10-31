@@ -25,6 +25,8 @@ func setup(body: FlightControllerScript, target: Vector3) -> void:
 func change_phase(next: Phase) -> void:
 	current_phase = next
 	phase_timer = 0.0
+	if AudioManager.instance and is_instance_valid(vehicle):
+		AudioManager.instance.announce(vehicle.vehicle_name + ". " + get_phase_name())
 	if is_instance_valid(vehicle) and next in [Phase.LANDING_BURN, Phase.FLIP_MANEUVER]:
 		var manager := vehicle.get_node_or_null("../../StagingManager")
 		if manager: manager.stage_notification.emit("%s: %s • press V to switch view" % [vehicle.vehicle_name, get_phase_name()])
@@ -48,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	phase_timer += delta
 	var h := maxf(0.0, -error.y)
 	var v := vehicle.linear_velocity
-	var g := AtmosphereScript.get_gravity(vehicle.altitude_asl)
+	var g := vehicle.gravity_at(vehicle.altitude_asl)
 	var fall_time := maxf(8.0, (v.y + sqrt(v.y * v.y + 2.0 * g * h)) / g)
 	var horizontal := Vector3(error.x, 0, error.z)
 	var horizontal_v := Vector3(v.x, 0, v.z)
@@ -76,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		Phase.BELLY_FLOP_ENTRY, Phase.AERO_DESCENT:
 			vehicle.set_engine(false)
 			vehicle.steer_towards(Vector3.RIGHT if is_ship else Vector3.UP)
-			var decel := maxf(2.0, vehicle.max_thrust / vehicle.mass * 0.75 - g)
+			var decel := maxf(2.0, vehicle.available_thrust() / vehicle.mass * 0.75 - g)
 			var braking_height := v.y * v.y / (2.0 * decel) + absf(v.y) * 5.0 + 400.0
 			if h < maxf(braking_height, 2200.0):
 				change_phase(Phase.FLIP_MANEUVER if is_ship else Phase.LANDING_BURN)
@@ -89,10 +91,15 @@ func _physics_process(delta: float) -> void:
 			vehicle.deploy_legs(h < 150.0)
 			var desired_horizontal := (horizontal * 0.16).limit_length(40.0)
 			var a_horizontal := ((desired_horizontal - horizontal_v) * 0.65).limit_length(4.0)
-			var descent := minf(65.0, sqrt(maxf(0.0, h) * 3.0) + 0.65)
+			# Follow a braking envelope rather than hovering down tens of kilometres at 65 m/s.
+			var descent := minf(900.0, sqrt(maxf(0.0, h) * 3.0) + 0.65)
 			# Slow descent until horizontal interception is achievable; bounded by fuel and timeout.
 			if target_error_dist > 10.0 and h < 300.0:
 				descent = minf(descent, maxf(0.5, h / maxf(5.0, target_error_dist / 10.0)))
+			if h < 30.0 and (target_error_dist > 2.0 or horizontal_v.length() > 1.0):
+				# Arrest descent above the deck until lateral interception is safe.
+				# A negative descent command climbs back toward the 12 m holding height.
+				descent = clampf((h - 12.0) * 0.4, -2.0, 2.0)
 			if h < 8.0:
 				descent = minf(descent, 0.8)
 			var vertical_accel := g + (-descent - v.y) * 1.2
@@ -106,9 +113,12 @@ func command_acceleration(accel: Vector3) -> void:
 	if accel.length() < 0.01:
 		vehicle.set_engine(false)
 		return
-	vehicle.steer_towards(accel.normalized(), 2.5, 3.2)
+	# Account for the nozzle's lateral reaction when choosing the body attitude.
+	var resultant := vehicle.gimbal_force_local.normalized() if vehicle.gimbal_force_local.length_squared() > 0 else Vector3.UP
+	var nozzle_offset := vehicle.global_basis * Vector3(resultant.x, 0, resultant.z)
+	vehicle.steer_towards((accel.normalized() - nozzle_offset).normalized(), 2.5, 3.2)
 	var alignment := maxf(0.0, vehicle.global_basis.y.dot(accel.normalized()))
-	var throttle := accel.length() * vehicle.mass / vehicle.max_thrust
+	var throttle := accel.length() * vehicle.mass / maxf(1.0, vehicle.available_thrust())
 	vehicle.set_engine(alignment > 0.85, clampf(throttle, 0.0, 1.0))
 
 func get_phase_name() -> String:

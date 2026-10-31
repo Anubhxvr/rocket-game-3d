@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+{"dist_from_center":0.583133280277252,"fuel_remaining":426504.23969436,"horiz_speed":0.0860372111201286,"mission_seconds":236.966666666747,"result":"SAFE_TOUCHDOWN","trial":1,"vehicle":"Booster","vert_speed":-0.910347044467926}
+{"dist_from_center":0.715698540210724,"fuel_remaining":187625.580020037,"horiz_speed":0.0959294810891151,"mission_seconds":236.966666666747,"result":"SAFE_TOUCHDOWN","trial":1,"vehicle":"Ship","vert_speed":-0.906054556369781}
+{"dist_from_center":0.609557688236237,"fuel_remaining":426480.046234941,"horiz_speed":0.0816975235939026,"mission_seconds":236.966666666747,"result":"SAFE_TOUCHDOWN","trial":2,"vehicle":"Booster","vert_speed":-0.914846241474152}
+{"dist_from_center":0.715698540210724,"fuel_remaining":187625.580020037,"horiz_speed":0.0959294810891151,"mission_seconds":236.966666666747,"result":"SAFE_TOUCHDOWN","trial":2,"vehicle":"Ship","vert_speed":-0.906054556369781}
+{"dist_from_center":0.583133280277252,"fuel_remaining":426504.23969436,"horiz_speed":0.0860372111201286,"mission_seconds":236.966666666747,"result":"SAFE_TOUCHDOWN","trial":3,"vehicle":"Booster","vert_speed":-0.910347044467926}
+{"dist_from_center":0.715698540210724,"fuel_remaining":187625.580020037,"horiz_speed":0.0959294810891151,"mission_seconds":236.966666666747,"result":"SAFE_TOUCHDOWN","trial":3,"vehicle":"Ship","vert_speed":-0.906054556369781}
+Independent Booster: SAFE_TOUCHDOWN
+Independent Ship: SAFE_TOUCHDOWN
+REGRESSION PASS failures=[]

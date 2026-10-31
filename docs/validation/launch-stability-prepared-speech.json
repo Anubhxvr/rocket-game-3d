@@ -1,0 +1,68 @@
+{
+	"cycles": [
+		{
+			"altitude_m": 303.569610595703,
+			"cycle": 0,
+			"phases": {
+				"T-0": {
+					"frames": 5,
+					"max_ms": 25.539
+				},
+				"T-1": {
+					"frames": 46,
+					"max_ms": 27.502
+				},
+				"T-2": {
+					"frames": 43,
+					"max_ms": 33.556
+				},
+				"T-3": {
+					"frames": 46,
+					"max_ms": 278.801
+				},
+				"T-4": {
+					"frames": 40,
+					"max_ms": 242.682
+				},
+				"ascent": {
+					"frames": 433,
+					"max_ms": 62.453
+				}
+			}
+		},
+		{
+			"altitude_m": 303.569610595703,
+			"cycle": 1,
+			"phases": {
+				"T-0": {
+					"frames": 4,
+					"max_ms": 25.791
+				},
+				"T-1": {
+					"frames": 46,
+					"max_ms": 32.127
+				},
+				"T-2": {
+					"frames": 45,
+					"max_ms": 28.898
+				},
+				"T-3": {
+					"frames": 46,
+					"max_ms": 28.534
+				},
+				"T-4": {
+					"frames": 45,
+					"max_ms": 34.987
+				},
+				"ascent": {
+					"frames": 466,
+					"max_ms": 37.072
+				}
+			}
+		}
+	],
+	"device": "Intel(R) UHD Graphics 617",
+	"failures": [],
+	"measurement": "real-time forced native draws; first launch and reset; 10 s ascent each",
+	"renderer": "gl_compatibility"
+}

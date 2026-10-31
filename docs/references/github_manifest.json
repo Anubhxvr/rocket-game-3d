@@ -1,0 +1,216 @@
+{
+  "reviewed_on": "2026-10-31",
+  "integration": "Local Godot 4.7.2/Jolt; no external runtime dependency added",
+  "repositories": [
+    {
+      "repo": "RocketPy-Team/RocketPy",
+      "url": "https://github.com/RocketPy-Team/RocketPy",
+      "revision": "9bd6ad3af8f97bafa3201d4e70eba2877e66e040",
+      "license": "MIT",
+      "status": "Integrated: layered atmosphere relationships, density and sound speed; no Python dependency.",
+      "reviewed_files": [
+        {
+          "path": "rocketpy/environment/environment.py",
+          "url": "https://github.com/RocketPy-Team/RocketPy/blob/9bd6ad3af8f97bafa3201d4e70eba2877e66e040/rocketpy/environment/environment.py"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://github.com/RocketPy-Team/RocketPy/blob/9bd6ad3af8f97bafa3201d4e70eba2877e66e040/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "JSBSim-Team/jsbsim",
+      "url": "https://github.com/JSBSim-Team/jsbsim",
+      "revision": "911b2d48ce934da183556983ec60b2069faa46fb",
+      "license": "LGPL-2.1 (source header allows 2 or later)",
+      "status": "Read-only comparison of standard atmosphere and frames; no source copied.",
+      "reviewed_files": [
+        {
+          "path": "src/models/atmosphere/FGStandardAtmosphere.cpp",
+          "url": "https://github.com/JSBSim-Team/jsbsim/blob/911b2d48ce934da183556983ec60b2069faa46fb/src/models/atmosphere/FGStandardAtmosphere.cpp"
+        },
+        {
+          "path": "COPYING",
+          "url": "https://github.com/JSBSim-Team/jsbsim/blob/911b2d48ce934da183556983ec60b2069faa46fb/COPYING"
+        }
+      ]
+    },
+    {
+      "repo": "ThatCoolCoder/protorocket",
+      "url": "https://github.com/ThatCoolCoder/protorocket",
+      "revision": "62b59dd4e7f1501e1ffecd117f4fafd22c60576f",
+      "license": "MIT",
+      "status": "Godot/SI and orbital prototypes; future frame/precision work.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/ThatCoolCoder/protorocket/blob/62b59dd4e7f1501e1ffecd117f4fafd22c60576f/README.md"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://github.com/ThatCoolCoder/protorocket/blob/62b59dd4e7f1501e1ffecd117f4fafd22c60576f/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "JimFFM/ml-hackathon-2021",
+      "url": "https://github.com/JimFFM/ml-hackathon-2021",
+      "revision": "65a107ba857bfc18ca370313678ea9e6fb84d1b6",
+      "license": "MIT code; model separately CC-BY-4.0",
+      "status": "Starship asset/ML landing reference, needs Godot 3-to-4 migration and asset validation.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/JimFFM/ml-hackathon-2021/blob/65a107ba857bfc18ca370313678ea9e6fb84d1b6/README.md"
+        }
+      ]
+    },
+    {
+      "repo": "Zylann/godot_atmosphere_shader",
+      "url": "https://github.com/Zylann/godot_atmosphere_shader",
+      "revision": "d2a10da82f71e4788ad14de2a0dee92ed4b0611e",
+      "license": "MIT-style (prior license inspection)",
+      "status": "Candidate: planet atmosphere; RenderingDevice required, benchmark first.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/Zylann/godot_atmosphere_shader/blob/d2a10da82f71e4788ad14de2a0dee92ed4b0611e/README.md"
+        }
+      ]
+    },
+    {
+      "repo": "athillion/ProceduralPlanetGodot",
+      "url": "https://github.com/athillion/ProceduralPlanetGodot",
+      "revision": "850ea37428deb1d7c00669f892caa847cd3a0f88",
+      "license": "MIT (metadata; prior license inspection)",
+      "status": "Candidate: curved Earth visual mesh, not Earth-scale dynamics.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/athillion/ProceduralPlanetGodot/blob/850ea37428deb1d7c00669f892caa847cd3a0f88/README.md"
+        }
+      ]
+    },
+    {
+      "repo": "2Retr0/GodotOceanWaves",
+      "url": "https://github.com/2Retr0/GodotOceanWaves",
+      "revision": "a171446f8174348895aaafc426576c26261058b9",
+      "license": "MIT",
+      "status": "Candidate: GPU wave spectra, foam and normal filtering; benchmark on Intel.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/2Retr0/GodotOceanWaves/blob/a171446f8174348895aaafc426576c26261058b9/README.md"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://github.com/2Retr0/GodotOceanWaves/blob/a171446f8174348895aaafc426576c26261058b9/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "tessarakkt/godot4-oceanfft",
+      "url": "https://github.com/tessarakkt/godot4-oceanfft",
+      "revision": "01f32d7151a71c898e286b6f6049e6f32ff665bb",
+      "license": "MIT",
+      "status": "Candidate: CDLOD, FFT ocean and buoyancy; avoid changing fixed decks.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/tessarakkt/godot4-oceanfft/blob/01f32d7151a71c898e286b6f6049e6f32ff665bb/README.md"
+        },
+        {
+          "path": "LICENSE.txt",
+          "url": "https://github.com/tessarakkt/godot4-oceanfft/blob/01f32d7151a71c898e286b6f6049e6f32ff665bb/LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "repo": "clayjohn/godot-volumetric-cloud-demo-v2",
+      "url": "https://github.com/clayjohn/godot-volumetric-cloud-demo-v2",
+      "revision": "6b5772821dbb42ee1f278722810e5dee936e9309",
+      "license": "MIT-style notices for cloud and atmosphere authors",
+      "status": "Candidate: amortized cloud/sky compute rendering; Mobile/Forward+ only.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/clayjohn/godot-volumetric-cloud-demo-v2/blob/6b5772821dbb42ee1f278722810e5dee936e9309/README.md"
+        },
+        {
+          "path": "LICENSE.md",
+          "url": "https://github.com/clayjohn/godot-volumetric-cloud-demo-v2/blob/6b5772821dbb42ee1f278722810e5dee936e9309/LICENSE.md"
+        }
+      ]
+    },
+    {
+      "repo": "jonnyhyman/SuccessiveConvexification",
+      "url": "https://github.com/jonnyhyman/SuccessiveConvexification",
+      "revision": "985f87abb9a26eaaad7826b7d7de34f1e6ae3944",
+      "license": "MIT",
+      "status": "Candidate: offline optimized landing trajectory benchmark; no runtime optimizer.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/jonnyhyman/SuccessiveConvexification/blob/985f87abb9a26eaaad7826b7d7de34f1e6ae3944/README.md"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://github.com/jonnyhyman/SuccessiveConvexification/blob/985f87abb9a26eaaad7826b7d7de34f1e6ae3944/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "orbitersim/orbiter",
+      "url": "https://github.com/orbitersim/orbiter",
+      "revision": "5a80475ec492cc6bc501ac2a7b7af7584a485fe2",
+      "license": "MIT core; LGPL D3D9Client",
+      "status": "Candidate: future celestial frames, orbital navigation and Moon transfers.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/orbitersim/orbiter/blob/5a80475ec492cc6bc501ac2a7b7af7584a485fe2/README.md"
+        }
+      ]
+    },
+    {
+      "repo": "godot-jolt/godot-jolt",
+      "url": "https://github.com/godot-jolt/godot-jolt",
+      "revision": "7f225894706bb923e9ab9e9c73152b71880c5a83",
+      "license": "MIT (metadata)",
+      "status": "Reference: built-in engine module preferred; do not install duplicate extension.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/godot-jolt/godot-jolt/blob/7f225894706bb923e9ab9e9c73152b71880c5a83/README.md"
+        }
+      ]
+    },
+    {
+      "repo": "godotengine/godot-demo-projects",
+      "url": "https://github.com/godotengine/godot-demo-projects",
+      "revision": "b761b4cd5718a7118f2c95eb55f181d0a5f004f1",
+      "license": "MIT (README)",
+      "status": "Reference: match demo branch to game engine for physics/shader experiments.",
+      "reviewed_files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/godotengine/godot-demo-projects/blob/b761b4cd5718a7118f2c95eb55f181d0a5f004f1/README.md"
+        }
+      ]
+    },
+    {
+      "repo": "KSP-KOS/KOS",
+      "url": "https://github.com/KSP-KOS/KOS",
+      "revision": "8f281a459b6ea0ba917c91bbbc117e68bb948199",
+      "license": "GPL-3.0 license text",
+      "status": "Candidate: autopilot/instrument UX concepts; no KSP-specific/GPL code copied.",
+      "reviewed_files": [
+        {
+          "path": "LICENSE.md",
+          "url": "https://github.com/KSP-KOS/KOS/blob/8f281a459b6ea0ba917c91bbbc117e68bb948199/LICENSE.md"
+        }
+      ]
+    }
+  ]
+}

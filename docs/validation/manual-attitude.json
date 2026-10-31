@@ -1,0 +1,269 @@
+{
+	"cases": [
+		{
+			"axis": "pitch_up",
+			"powered": false,
+			"rotation_deg": 53.3359500210108,
+			"scene": "rocket_stack"
+		},
+		{
+			"axis": "yaw_left",
+			"powered": false,
+			"rotation_deg": 53.3358885493082,
+			"scene": "rocket_stack"
+		},
+		{
+			"axis": "roll_right",
+			"powered": false,
+			"rotation_deg": 53.3359500210108,
+			"scene": "rocket_stack"
+		},
+		{
+			"axis": "pitch_up",
+			"powered": true,
+			"rotation_deg": 53.3367423229545,
+			"scene": "rocket_stack"
+		},
+		{
+			"axis": "yaw_left",
+			"powered": true,
+			"rotation_deg": 53.3366808512519,
+			"scene": "rocket_stack"
+		},
+		{
+			"axis": "roll_right",
+			"powered": true,
+			"rotation_deg": 53.3366125493602,
+			"scene": "rocket_stack"
+		},
+		{
+			"axis": "pitch_up",
+			"powered": false,
+			"rotation_deg": 53.3359500210108,
+			"scene": "booster"
+		},
+		{
+			"axis": "yaw_left",
+			"powered": false,
+			"rotation_deg": 53.3358885493082,
+			"scene": "booster"
+		},
+		{
+			"axis": "roll_right",
+			"powered": false,
+			"rotation_deg": 53.3359500210108,
+			"scene": "booster"
+		},
+		{
+			"axis": "pitch_up",
+			"powered": true,
+			"rotation_deg": 53.3366808512519,
+			"scene": "booster"
+		},
+		{
+			"axis": "yaw_left",
+			"powered": true,
+			"rotation_deg": 53.3366057191711,
+			"scene": "booster"
+		},
+		{
+			"axis": "roll_right",
+			"powered": true,
+			"rotation_deg": 53.3366910965357,
+			"scene": "booster"
+		},
+		{
+			"axis": "pitch_up",
+			"powered": false,
+			"rotation_deg": 53.3359500210108,
+			"scene": "ship"
+		},
+		{
+			"axis": "yaw_left",
+			"powered": false,
+			"rotation_deg": 53.3358885493082,
+			"scene": "ship"
+		},
+		{
+			"axis": "roll_right",
+			"powered": false,
+			"rotation_deg": 53.3359500210108,
+			"scene": "ship"
+		},
+		{
+			"axis": "pitch_up",
+			"powered": true,
+			"rotation_deg": 53.3373194739393,
+			"scene": "ship"
+		},
+		{
+			"axis": "yaw_left",
+			"powered": true,
+			"rotation_deg": 53.3372511720476,
+			"scene": "ship"
+		},
+		{
+			"axis": "roll_right",
+			"powered": true,
+			"rotation_deg": 53.337346794696,
+			"scene": "ship"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.617806255817413,
+				"fuel_remaining": 105299.990424857,
+				"horiz_speed": 0.0620430894196033,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.884341716766357
+			},
+			"handback_deg": 90.0,
+			"hz": 30,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "booster"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.643778204917908,
+				"fuel_remaining": 105366.138964981,
+				"horiz_speed": 0.0373640358448029,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.899457275867462
+			},
+			"handback_deg": 180.0,
+			"hz": 30,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "booster"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.213335826992989,
+				"fuel_remaining": 220763.098444051,
+				"horiz_speed": 0.0667805746197701,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.866381466388702
+			},
+			"handback_deg": 90.0,
+			"hz": 30,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "ship"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.212659731507301,
+				"fuel_remaining": 220680.850709667,
+				"horiz_speed": 0.0666998252272606,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.872188091278076
+			},
+			"handback_deg": 180.0,
+			"hz": 30,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "ship"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.284958958625793,
+				"fuel_remaining": 105526.765302552,
+				"horiz_speed": 0.0669232606887817,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.928310513496399
+			},
+			"handback_deg": 90.0,
+			"hz": 60,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "booster"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.258600413799286,
+				"fuel_remaining": 105385.71638182,
+				"horiz_speed": 0.0582638345658779,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.923305571079254
+			},
+			"handback_deg": 180.0,
+			"hz": 60,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "booster"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.15058596432209,
+				"fuel_remaining": 221012.788356859,
+				"horiz_speed": 0.0464113540947437,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.900546073913574
+			},
+			"handback_deg": 90.0,
+			"hz": 60,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "ship"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.147392898797989,
+				"fuel_remaining": 220849.353564526,
+				"horiz_speed": 0.0466227382421494,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.90048348903656
+			},
+			"handback_deg": 180.0,
+			"hz": 60,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "ship"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.214215576648712,
+				"fuel_remaining": 105592.132614443,
+				"horiz_speed": 0.0528593696653843,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.940731704235077
+			},
+			"handback_deg": 90.0,
+			"hz": 120,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "booster"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.19295734167099,
+				"fuel_remaining": 105438.31210661,
+				"horiz_speed": 0.0445996932685375,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.935380935668945
+			},
+			"handback_deg": 180.0,
+			"hz": 120,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "booster"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.0901791080832481,
+				"fuel_remaining": 221093.466178663,
+				"horiz_speed": 0.0317081548273563,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.916258096694946
+			},
+			"handback_deg": 90.0,
+			"hz": 120,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "ship"
+		},
+		{
+			"details": {
+				"dist_from_center": 0.107653714716434,
+				"fuel_remaining": 220949.431529822,
+				"horiz_speed": 0.0317424908280373,
+				"result": "SAFE_TOUCHDOWN",
+				"vert_speed": -0.919679641723633
+			},
+			"handback_deg": 180.0,
+			"hz": 120,
+			"result": "SAFE_TOUCHDOWN",
+			"scene": "ship"
+		}
+	],
+	"failures": []
+}

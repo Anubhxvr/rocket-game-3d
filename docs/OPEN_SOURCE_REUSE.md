@@ -1,0 +1,25 @@
+# Open-source reuse shortlist — 31 October 2026
+
+Follow-up research and implementation: [14-reference review](GITHUB_REFERENCES.md) and [revision manifest](references/github_manifest.json). RocketPy-informed atmosphere relationships and flight instruments have now been integrated; other entries below remain candidates. The original shortlist follows for context.
+
+Searched GitHub for Godot rocket/Starship landing games, 6DOF rocket simulation, orbital simulators and planet rendering. Inspected repository metadata, READMEs and the license files noted below. Candidates have not been integrated or flight-validated in this project. The existing game is Godot/GDScript/Jolt, so engine compatibility matters more than the earlier Python preference.
+
+| Project | Useful contribution | Verified license / integration constraints |
+| --- | --- | --- |
+| [JimFFM/ml-hackathon-2021](https://github.com/JimFFM/ml-hackathon-2021) — GymRogueOne | Godot Starship landing environment, reinforcement-learning inference example and an existing Starship model. Closest Godot Starship candidate found. | MIT code; README credits MartianDays' model separately under CC BY 4.0. Godot 3.4 Mono/C#/ONNX setup needs migration to our Godot 4/GDScript game. A large material file is an external Google Drive download; availability not verified. Last repository push reported 2022-08-31. |
+| [RocketPy](https://github.com/RocketPy-Team/RocketPy) | 6DOF trajectories, variable mass, atmosphere/wind, motor and aerodynamic models. Best candidate for an independent offline physics comparison. | [MIT](https://github.com/RocketPy-Team/RocketPy/blob/master/LICENSE). Python/LSODA scientific simulator, not a Godot renderer or ready-made Starship landing controller. Last repository push reported 2026-10-05. |
+| [Orbiter](https://github.com/orbitersim/orbiter) | Existing solar-system spaceflight simulator; useful source for future orbital frames, navigation and planetary-flight work. | README states MIT core and LGPL D3D9Client. Windows/Visual Studio build, not a drop-in macOS/Godot dependency. Planet textures are separate and require their own provenance review. |
+| [ProceduralPlanetGodot](https://github.com/athillion/ProceduralPlanetGodot) | Godot 4 procedural planet generation, relevant to a future curved Earth. | [MIT](https://github.com/athillion/ProceduralPlanetGodot/blob/main/LICENSE); project targets Godot 4.1. No evidence yet of Earth-scale precision, Compatibility support or suitable performance on this Mac. Last repository push reported 2023-08-19. |
+| [Zylann/godot_atmosphere_shader](https://github.com/Zylann/godot_atmosphere_shader) | Reusable Godot 4.3+ atmosphere addon, scattering, inside/outside views and optional clouds. | [MIT-style permission text](https://github.com/Zylann/godot_atmosphere_shader/blob/master/LICENSE.md). README explicitly says Compatibility does not render the atmosphere. Clouds are expensive. Local upstream checkout obtained for evaluation at `/tmp/rocket-atmosphere-upstream`; not vendored into the game. Last repository push reported 2026-04-27. |
+| [elricdog/SpaceX-StarShip](https://github.com/elricdog/SpaceX-StarShip) | Starship visual/VR interaction reference, animated wings and engines, ocean/sky presentation. | [GPL-3.0](https://github.com/elricdog/SpaceX-StarShip/blob/main/LICENSE), JavaScript/Three.js/WebXR. README directs readers to per-source license.txt files. Not demonstrated as an engineering flight/landing simulation. Last repository push reported 2021-02-25. |
+
+Also screened: [mandrelbrotset/rocket-landing-simulator](https://github.com/mandrelbrotset/rocket-landing-simulator) is an old 2D Godot demo with no license detected in repository metadata; exclude from code adoption until a usable license is established. [Space-Explorer](https://github.com/matheusfillipe/Space-Explorer) is a 2D gravity proof of concept. [open-spaceflighters](https://github.com/CaveJohnson376/open-spaceflighters) is a GPL-3.0 Godot 3.2.1 2D game with major features still listed as TODO.
+
+## Recommended reuse order
+
+1. Evaluate the existing Starship model identified by GymRogueOne, preserving its separate creator attribution and asset license, before making another procedural model. Check the actual asset package and material availability first.
+2. Compare a controlled ballistic ascent/coast case with RocketPy offline before changing our flight dynamics. Align atmosphere, mass, drag, gravity and reference frames; do not equate a different simulator's result with automatic validation.
+3. Evaluate Zylann's cloud-free atmosphere under a RenderingDevice renderer, then consider the planet generator for a separately scoped curved-Earth milestone. Keep local flight coordinates/physics unchanged during a visual experiment.
+4. Inspect relevant Orbiter orbital/frame source when orbital insertion and Moon transfer become the active milestone.
+
+This shortlist recommends targeted reuse; none of the inspected projects establishes a complete, compatible replacement for the current two-stage dual-recovery game.

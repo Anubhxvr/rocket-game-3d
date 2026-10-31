@@ -1,0 +1,98 @@
+[
+  {
+    "name": "mission-frontend",
+    "pass": true,
+    "errors": [],
+    "last_line": "MISSION FRONTEND PASS []"
+  },
+  {
+    "name": "fleet-world",
+    "pass": true,
+    "errors": [],
+    "last_line": "FLEET WORLD PASS []"
+  },
+  {
+    "name": "fleet-resume-flight",
+    "pass": true,
+    "errors": [],
+    "last_line": "FLEET RESUME FLIGHT PASS []"
+  },
+  {
+    "name": "campaign-final-regression",
+    "pass": true,
+    "errors": [],
+    "last_line": "REGRESSION PASS failures=[]"
+  },
+  {
+    "name": "campaign-manual",
+    "pass": true,
+    "errors": [],
+    "last_line": "MANUAL ATTITUDE PASS []"
+  },
+  {
+    "name": "campaign-contracts",
+    "pass": true,
+    "errors": [],
+    "last_line": "CONTRACTS PASS[]"
+  },
+  {
+    "name": "campaign-space-systems",
+    "pass": true,
+    "errors": [],
+    "last_line": "SPACE SYSTEMS PASS[]"
+  },
+  {
+    "name": "campaign-solar",
+    "pass": true,
+    "errors": [],
+    "last_line": "SOLAR UPGRADE PASS []"
+  },
+  {
+    "name": "campaign-staging",
+    "pass": true,
+    "errors": [],
+    "last_line": "STAGING LIFECYCLE PASS"
+  },
+  {
+    "name": "campaign-thermal",
+    "pass": true,
+    "errors": [],
+    "last_line": "THERMAL FLIGHT PASS"
+  },
+  {
+    "name": "orbital-mechanics",
+    "pass": true,
+    "errors": [],
+    "last_line": "ORBITAL MECHANICS PASS []"
+  },
+  {
+    "name": "orbital-operations",
+    "pass": true,
+    "errors": [],
+    "last_line": "ORBITAL OPERATIONS PASS []"
+  },
+  {
+    "name": "orbital-ascent",
+    "pass": true,
+    "errors": [],
+    "last_line": "ORBITAL ASCENT PASS phase=ORBIT t=482.116666666557 h=200558.528008387 fuel=168605.556761081 peri=198504.510876823 apo=201728.801484274"
+  },
+  {
+    "name": "orbital-view",
+    "pass": true,
+    "errors": [],
+    "last_line": "ORBITAL VIEW PASS []"
+  },
+  {
+    "name": "mission-native",
+    "pass": true,
+    "errors": [],
+    "last_line": "MISSION NATIVE PASS []"
+  },
+  {
+    "name": "orbital-view-native",
+    "pass": true,
+    "errors": [],
+    "last_line": "ORBITAL VIEW PASS []"
+  }
+]

@@ -1,6 +1,6 @@
 # Cloud handoff
 
-Status: prepared locally; repository upload, account connection and cloud environment publication are not complete.
+Status (31 October): repository uploaded and saved rocket-game-3d cloud environment confirmed ready/runnable. Cloud chat 01a19271-1ea6-71bd-b472-631147a7906b started and confirmed active. Cloud timed continuation is not yet verified or scheduled. The setup instructions below are retained as reference.
 
 Create a private GitHub repository for this project. Include source, scenes, assets, tests and docs; exclude .godot caches and credentials. In Codex choose Work in > Cloud > Select environment > Create environment, select that repository, and provide this setup request:
 

@@ -16,6 +16,7 @@ enum CameraMode {
 @export var chase_distance: float = 75.0
 @export var chase_elevation: float = 20.0
 
+var last_vehicle_position := Vector3.ZERO
 var tracked_vehicle: Node3D = null
 var current_vehicle_name: String = "Stack"
 
@@ -39,6 +40,7 @@ func _ready() -> void:
 
 func set_target_vehicle(vehicle: Node3D, v_name: String) -> void:
 	tracked_vehicle = vehicle
+	last_vehicle_position = vehicle.global_position if is_instance_valid(vehicle) else Vector3.ZERO
 	current_vehicle_name = v_name
 	if is_instance_valid(vehicle):
 		var h := 120.0 if v_name == "Stack" else (70.0 if v_name == "Booster" else 50.0)
@@ -46,8 +48,13 @@ func set_target_vehicle(vehicle: Node3D, v_name: String) -> void:
 		look_at(vehicle.global_position + Vector3.UP * h * 0.5)
 
 func cycle_camera_mode() -> void:
+	is_mouse_dragging = false
 	var next_idx := (int(current_mode) + 1) % 6
 	current_mode = next_idx as CameraMode
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		is_mouse_dragging = false
 
 func add_camera_shake(amount: float) -> void:
 	if shake_enabled:
@@ -75,6 +82,11 @@ func _process(delta: float) -> void:
 	if not tracked_vehicle or not is_instance_valid(tracked_vehicle):
 		return
 
+	# Carry the camera with target translation before smoothing its relative offset.
+	# Otherwise kilometre-per-second entry leaves the camera far behind the vehicle.
+	global_position += tracked_vehicle.global_position - last_vehicle_position
+	last_vehicle_position = tracked_vehicle.global_position
+	near = clampf(tracked_vehicle.global_position.y * 0.0005, 0.1, 20.0)
 	var height := 120.0 if current_vehicle_name == "Stack" else (70.0 if current_vehicle_name == "Booster" else 50.0)
 	var target_pos := tracked_vehicle.global_position + tracked_vehicle.global_basis.y * height * 0.5
 	var target_basis := tracked_vehicle.global_transform.basis

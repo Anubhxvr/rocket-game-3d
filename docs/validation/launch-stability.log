@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.1 INTEL-22.5.15 - Compatibility - Using Device: Intel Inc. - Intel(R) UHD Graphics 617
+
+LAUNCH_STABILITY {"cycles":[{"altitude_m":303.569610595703,"cycle":0,"phases":{"T-0":{"frames":3,"max_ms":30.763},"T-1":{"frames":46,"max_ms":40.63},"T-2":{"frames":44,"max_ms":26.331},"T-3":{"frames":50,"max_ms":300.948},"T-4":{"frames":50,"max_ms":46.834},"ascent":{"frames":488,"max_ms":33.926}}},{"altitude_m":305.615142822266,"cycle":1,"phases":{"T-0":{"frames":4,"max_ms":29.618},"T-1":{"frames":47,"max_ms":29.673},"T-2":{"frames":47,"max_ms":27.738},"T-3":{"frames":31,"max_ms":69.919},"T-4":{"frames":47,"max_ms":38.102},"ascent":{"frames":216,"max_ms":88.667}}}],"device":"Intel(R) UHD Graphics 617","failures":[],"measurement":"real-time forced native draws; first launch and reset; 10 s ascent each","renderer":"gl_compatibility","speech_enabled":true}

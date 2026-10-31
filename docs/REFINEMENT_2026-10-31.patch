@@ -1,0 +1,749 @@
+--- a/scripts/flight_controller.gd
++++ b/scripts/flight_controller.gd
+@@ -207,34 +207,32 @@
+ 		apply_central_force(drag_force)
+ 
+ 	# 4. Manual Flight Control (Active when Autopilot is OFF)
+-	if not is_autopilot and propellant_mass > 0.0:
+-		rcs_demand = minf(1.0, Vector3(cmd_pitch,cmd_yaw,cmd_roll).length())
+-		var manual_torque_local := Vector3(
+-			cmd_pitch * rcs_torque,
+-			cmd_roll * rcs_torque * 0.5,
+-			cmd_yaw * rcs_torque
+-		)
+-		apply_torque(global_transform.basis * manual_torque_local)
+-
+-		if is_manual_attitude_assist and absf(cmd_pitch) < 0.05 and absf(cmd_yaw) < 0.05 and absf(cmd_roll) < 0.05:
+-			# Damps angular rates
+-			var assist := (-angular_velocity * (mass * 50.0)).limit_length(rcs_torque)
+-			rcs_demand = maxf(rcs_demand, assist.length() / maxf(rcs_torque, 1.0))
+-			apply_torque(assist)
++	if not is_autopilot and propellant_mass > 0.0 and recovery_result == "":
++		var torque := manual_control_torque()
++		rcs_demand = torque.length() / maxf(rcs_torque, 1.0)
++		apply_torque(torque)
++
++func manual_control_torque() -> Vector3:
++	var stick := Vector3(cmd_pitch, cmd_roll * 0.5, cmd_yaw).limit_length(1.0)
++	var torque := global_basis * stick * maxf(0.0, rcs_torque)
++	if is_manual_attitude_assist and Vector3(cmd_pitch, cmd_yaw, cmd_roll).length() < 0.05:
++		torque -= angular_velocity * mass * 50.0
++	# Saturate the combined world-space request so damping cannot add free authority.
++	return torque.limit_length(maxf(0.0, rcs_torque))
+ 
+ func steer_towards(desired_up_world: Vector3, kp: float = 4.0, kd: float = 2.8) -> void:
+ 	if propellant_mass <= 0.0 or recovery_result != "": return
+ 	var current_up := global_transform.basis.y.normalized()
+ 	var cross := attitude_error(current_up, desired_up_world, global_basis.x)
+-	# Moment of inertia scale ~ mass * (height^2 / 12)
+-	# For full stack (height 120m), I ~ mass * 1200
+-	var height := 120.0 if vehicle_name == "Stack" else (70.0 if vehicle_name == "Booster" else 50.0)
+-	var inertia_factor := mass * height * height / 12.0
+ 	var desired_accel := cross * kp - angular_velocity * kd
+ 	# Bounded fictional RCS plus density-dependent aerodynamic authority.
+ 	var limit := 0.45 + 0.55 * AtmosphereScript.get_density(altitude_asl) / 1.225
+ 	rcs_demand = minf(1.0, desired_accel.length() / limit) * (1.0 - 0.55 * AtmosphereScript.get_density(altitude_asl) / 1.225)
+-	apply_torque(desired_accel.limit_length(limit) * inertia_factor)
++	var inverse_inertia := get_inverse_inertia_tensor()
++	if inverse_inertia.determinant() > 0.0:
++		# Jolt's world-space tensor accounts for orientation, mass and unequal axial inertia.
++		# A transverse rod scalar over-damps roll and becomes unstable at larger timesteps.
++		apply_torque(inverse_inertia.inverse() * desired_accel.limit_length(limit))
+ 
+ static func attitude_error(current_up: Vector3, desired_up: Vector3, fallback_axis: Vector3) -> Vector3:
+ 	if desired_up.length_squared() < 0.000001:
+@@ -333,7 +331,7 @@
+ 	if global_basis.y.dot(Vector3.UP) < cos(deg_to_rad(18.0)):
+ 		finish_recovery("CRASH")
+ 		return
+-	if not check_touchdown_conditions().is_safe or not legs_deployed:
++	if not check_touchdown_conditions().is_safe or not legs_deployed or leg_extension < 0.95:
+ 		contact_time = 0.0
+ 		return
+ 	set_engine(false)
+@@ -346,6 +344,8 @@
+ 	if recovery_result != "":
+ 		return
+ 	recovery_result = result
++	rcs_demand = 0.0
++	rcs_activity = 0.0
+ 	is_touchdown = result == "SAFE_TOUCHDOWN"
+ 	touchdown_velocity = impact_velocity
+ 	set_engine(false)
+--- a/scripts/audio_manager.gd
++++ b/scripts/audio_manager.gd
+@@ -32,6 +32,15 @@
+ 	_generate_audio_streams()
+ 	_setup_players()
+ 
++func _exit_tree() -> void:
++	# Release looping playback before the audio server shuts down, including RCS one-shots.
++	for child in get_children():
++		if child is AudioStreamPlayer:
++			child.stop()
++			child.stream = null
++	if instance == self:
++		instance = null
++
+ func _setup_players() -> void:
+ 	player_sfx = AudioStreamPlayer.new()
+ 	player_sfx.name = "SFXPlayer"
+@@ -45,13 +54,15 @@
+ 	player_engine.name = "EnginePlayer"
+ 	player_engine.stream = stream_engine_rumble
+ 	add_child(player_engine)
+-	player_engine.play()
+ 	player_engine.volume_db = -80.0 # Start silent
+ 
+ func set_engine_state(throttle: float, altitude_m: float, active: bool) -> void:
+ 	if is_muted or not active or throttle <= 0.01:
++		player_engine.stop()
+ 		player_engine.volume_db = -80.0
+ 		return
++	if not player_engine.playing:
++		player_engine.play()
+ 
+ 	# Throttle affects loudness and pitch
+ 	# Higher altitude slightly thins sound transmission
+@@ -103,6 +114,7 @@
+ func set_mute(muted: bool) -> void:
+ 	is_muted = muted
+ 	if is_muted:
++		player_engine.stop()
+ 		player_engine.volume_db = -80.0
+ 
+ # ----------------- Procedural Sound Synthesis -----------------
+@@ -210,9 +222,3 @@
+ 	wav.data = bytes
+ 	return wav
+ 
+-func _exit_tree() -> void:
+-	for player in [player_engine, player_sfx, player_alarm]:
+-		if is_instance_valid(player):
+-			player.stop()
+-			player.stream = null
+-	if instance == self: instance = null
+--- a/scripts/camera_controller.gd
++++ b/scripts/camera_controller.gd
+@@ -46,8 +46,13 @@
+ 		look_at(vehicle.global_position + Vector3.UP * h * 0.5)
+ 
+ func cycle_camera_mode() -> void:
++	is_mouse_dragging = false
+ 	var next_idx := (int(current_mode) + 1) % 6
+ 	current_mode = next_idx as CameraMode
++
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
++		is_mouse_dragging = false
+ 
+ func add_camera_shake(amount: float) -> void:
+ 	if shake_enabled:
+--- a/scripts/recovery_guidance.gd
++++ b/scripts/recovery_guidance.gd
+@@ -93,6 +93,10 @@
+ 			# Slow descent until horizontal interception is achievable; bounded by fuel and timeout.
+ 			if target_error_dist > 10.0 and h < 300.0:
+ 				descent = minf(descent, maxf(0.5, h / maxf(5.0, target_error_dist / 10.0)))
++			if h < 30.0 and (target_error_dist > 2.0 or horizontal_v.length() > 1.0):
++				# Arrest descent above the deck until lateral interception is safe.
++				# A negative descent command climbs back toward the 12 m holding height.
++				descent = clampf((h - 12.0) * 0.4, -2.0, 2.0)
+ 			if h < 8.0:
+ 				descent = minf(descent, 0.8)
+ 			var vertical_accel := g + (-descent - v.y) * 1.2
+--- a/scripts/staging_manager.gd
++++ b/scripts/staging_manager.gd
+@@ -192,12 +192,8 @@
+ 	booster_vehicle.linear_velocity -= sep_impulse * ship_vehicle.mass / booster_vehicle.mass
+ 	booster_vehicle.add_collision_exception_with(ship_vehicle)
+ 	ship_vehicle.add_collision_exception_with(booster_vehicle)
+-	var separating_booster := booster_vehicle
+-	var separating_ship := ship_vehicle
+-	get_tree().create_timer(3.0, false).timeout.connect(func():
+-		if is_instance_valid(separating_booster) and is_instance_valid(separating_ship):
+-			separating_booster.remove_collision_exception_with(separating_ship)
+-			separating_ship.remove_collision_exception_with(separating_booster))
++	get_tree().create_timer(3.0, false).timeout.connect(
++		_clear_separation_exceptions.bind(weakref(booster_vehicle), weakref(ship_vehicle)))
+ 	ship_vehicle.angular_velocity = stack_ang_vel
+ 
+ 	# Attach Ship Guidance
+@@ -215,6 +211,14 @@
+ 
+ 	staging_occurred.emit(booster_vehicle, ship_vehicle)
+ 	stage_notification.emit("Staging complete! Booster returning to Platform A; Ship climbing to near space.")
++
++func _clear_separation_exceptions(booster_ref: WeakRef, ship_ref: WeakRef) -> void:
++	# A reset can free either stage before the timer fires; never capture their raw nodes.
++	var booster := booster_ref.get_ref() as PhysicsBody3D
++	var ship := ship_ref.get_ref() as PhysicsBody3D
++	if is_instance_valid(booster) and is_instance_valid(ship):
++		booster.remove_collision_exception_with(ship)
++		ship.remove_collision_exception_with(booster)
+ 
+ func _check_mission_conclusion() -> void:
+ 	if current_state != MissionState.SEPARATED_FLIGHT:
+--- a/scripts/vehicle_visuals.gd
++++ b/scripts/vehicle_visuals.gd
+@@ -6,11 +6,15 @@
+ 	metal.shader = preload("res://assets/vehicle_surface.gdshader")
+ 	var ship_metal := metal.duplicate() as ShaderMaterial
+ 	ship_metal.set_shader_parameter("heat_shield", true)
++	var fin_material := ShaderMaterial.new()
++	fin_material.shader = preload("res://assets/grid_fin.gdshader")
+ 	for node in visuals.find_children("*", "MeshInstance3D", true, false):
+ 		if node.name in ["TankBody", "MainBarrel", "NoseCone"]:
+ 			node.material_override = ship_metal if body.vehicle_name == "Ship" or node.get_parent().name == "ShipSection" else metal
+ 		if node.name == "HeatShieldTiles":
+ 			node.visible = false # Replaced by flush surface shader, not intersecting cylinders.
++		if node.get_parent().name == "GridFins":
++			node.material_override = fin_material
+ 	var legs: Node3D = visuals.get_node_or_null("LandingLegs")
+ 	if legs:
+ 		for old in legs.get_children(): old.queue_free()
+@@ -47,12 +51,12 @@
+ 	cone.height = 14.0
+ 	cone.radial_segments = 12
+ 	core.mesh = cone
+-	var core_mat := StandardMaterial3D.new()
+-	core_mat.albedo_color = Color(1.0,0.86,0.55)
+-	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
++	var core_mat := ShaderMaterial.new()
++	core_mat.shader = preload("res://assets/exhaust.gdshader")
+ 	core.material_override = core_mat
+ 	core.position.y = -7.0
+ 	core.visible = false
++	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ 	body.add_child(core)
+ 	var jets := CPUParticles3D.new()
+ 	jets.name = "RCSJets"
+--- a/scripts/world_detail.gd
++++ b/scripts/world_detail.gd
+@@ -21,7 +21,6 @@
+ 	var concrete := material(Color("626663"))
+ 	var road := material(Color("303c40"))
+ 	var marking := material(Color("d6c28d"))
+-	var grass := material(Color("56694a"))
+ 	var site: Node3D = get_parent().get_node("LaunchSite")
+ 	_build_coast(site)
+ 	box(site, Vector3(-105,0.12,70), Vector3(280,0.12,15),road)
+@@ -33,28 +32,17 @@
+ 			box(site,Vector3(-250+i*12,2,z),Vector3(0.2,4,0.2),steel)
+ 		box(site,Vector3(-106,1.2,z),Vector3(290,0.12,0.12),steel)
+ 		box(site,Vector3(-106,3,z),Vector3(290,0.12,0.12),steel)
+-	for y in range(10,140,10):
+-		box(site,Vector3(-22,y,0),Vector3(13,0.6,13),marking)
+-		for z in [-6.1,6.1]:
+-			var brace := box(site,Vector3(-22,y-5,z),Vector3(0.5,15,0.5),steel)
+-			brace.rotation.z = 0.8
++	_build_tower(site, steel)
+ 	for z in [-38,-34,-30]:
+ 		box(site,Vector3(-45,1.2,z),Vector3(80,0.6,0.6),steel)
+ 	box(site,Vector3(17,1,0),Vector3(12,2,18),steel)
+-	for i in 12:
+-		var pos := Vector3(-300-i*100, -20, sin(i*1.7)*650)
+-		var hill := MeshInstance3D.new()
+-		var mesh := SphereMesh.new()
+-		mesh.radial_segments = 12
+-		mesh.rings = 6
+-		mesh.radius = 70.0 + i*4
+-		mesh.height = mesh.radius * 1.5
+-		hill.mesh = mesh
+-		hill.material_override = grass
+-		hill.position = pos
+-		site.add_child(hill)
++	_build_dunes(site)
+ 	for name in ["PlatformA", "PlatformB"]:
+ 		var platform: Node3D = get_parent().get_node(name)
++		platform.get_node("LandingRing").hide()
++		var deck_material := ShaderMaterial.new()
++		deck_material.shader = preload("res://assets/landing_deck.gdshader")
++		platform.get_node("DeckMesh").material_override = deck_material
+ 		var color := material(Color("52cddd") if name == "PlatformA" else Color("f2ae61"))
+ 		for x in [-39,39]: box(platform,Vector3(x,2.1,0),Vector3(0.6,0.1,44),color)
+ 		for z in [-21,21]: box(platform,Vector3(0,2.1,z),Vector3(78,0.1,0.6),color)
+@@ -93,8 +81,8 @@
+ 			var z1 := z0 + 100.0
+ 			var coast0 := 70.0 + 30.0 * sin(z0 * 0.006) + 16.0 * sin(z0 * 0.017)
+ 			var coast1 := 70.0 + 30.0 * sin(z1 * 0.006) + 16.0 * sin(z1 * 0.017)
+-			var inner0 := coast0 - 55.0 if beach else -6000.0
+-			var inner1 := coast1 - 55.0 if beach else -6000.0
++			var inner0 := coast0 - 55.0 if beach else -240.0
++			var inner1 := coast1 - 55.0 if beach else -240.0
+ 			var outer0 := coast0 if beach else coast0 - 55.0
+ 			var outer1 := coast1 if beach else coast1 - 55.0
+ 			for v in [Vector3(inner0,0.08,z0),Vector3(outer0,0.08,z0),Vector3(outer1,0.08,z1),Vector3(inner0,0.08,z0),Vector3(outer1,0.08,z1),Vector3(inner1,0.08,z1)]:
+@@ -102,7 +90,75 @@
+ 				surface.add_vertex(v)
+ 		var terrain := MeshInstance3D.new()
+ 		terrain.mesh = surface.commit()
+-		var mat := material(Color("b4ac88") if beach else Color("4e674b"))
+-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
++		var mat := ShaderMaterial.new()
++		mat.shader = preload("res://assets/terrain.gdshader")
++		mat.set_shader_parameter("sand", beach)
+ 		terrain.material_override = mat
+ 		site.add_child(terrain)
++
++func _dune_point(x: float, z: float) -> Vector3:
++	var ridge := sin(x * 0.003 + sin(z * 0.0017)) * cos(z * 0.0023)
++	var inland := smoothstep(-240.0, -850.0, x)
++	var edge := smoothstep(4000.0, 3500.0, absf(z))
++	# Meet the coastal strip at its edge; never overlap a second coplanar land surface.
++	return Vector3(x, maxf(0.0, ridge * 95.0 + 25.0) * inland * edge + 0.08, z)
++
++func _build_dunes(site: Node3D) -> void:
++	# One connected terrain mesh replaces isolated sphere hills; no extra collision cost.
++	var surface := SurfaceTool.new()
++	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
++	for x in 48:
++		for z in 64:
++			var x0 := -6000.0 + x * 120.0
++			var z0 := -4000.0 + z * 125.0
++			var a := _dune_point(x0, z0)
++			var b := _dune_point(x0 + 120.0, z0)
++			var c := _dune_point(x0 + 120.0, z0 + 125.0)
++			var d := _dune_point(x0, z0 + 125.0)
++			for point in [a, b, c, a, c, d]:
++				surface.add_vertex(point)
++	surface.index()
++	surface.generate_normals()
++	var dunes := MeshInstance3D.new()
++	dunes.mesh = surface.commit()
++	var mat := ShaderMaterial.new()
++	mat.shader = preload("res://assets/terrain.gdshader")
++	dunes.material_override = mat
++	site.add_child(dunes)
++
++func _build_tower(site: Node3D, steel: Material) -> void:
++	site.get_node("Tower/TowerMesh").hide()
++	var beams: Array[Transform3D] = []
++	for x in [-28.0, -16.0]:
++		for z in [-6.0, 6.0]:
++			beams.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.9,140,0.9)), Vector3(x,70,z)))
++	for level in 14:
++		var y := level * 10.0
++		for z in [-6.0, 6.0]:
++			beams.append(Transform3D(Basis.IDENTITY.scaled(Vector3(12,0.5,0.5)),Vector3(-22,y,z)))
++		for x in [-28.0, -16.0]:
++			beams.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.5,0.5,12)),Vector3(x,y,0)))
++		for side in 4:
++			var a := Vector3(-28,y,-6)
++			var b := Vector3(-16,y+10,-6)
++			if side == 1:
++				a.z = 6; b.z = 6
++			elif side >= 2:
++				a = Vector3(-28 if side == 2 else -16,y,-6)
++				b = a + Vector3(0,10,12)
++			# Rotate each shared unit beam from local +Y into its brace direction.
++			var basis := Basis(Quaternion(Vector3.UP, (b-a).normalized())).scaled(Vector3(0.35,(b-a).length(),0.35))
++			beams.append(Transform3D(basis,(a+b)*0.5))
++	var lattice := MultiMeshInstance3D.new()
++	lattice.name = "TowerLattice"
++	lattice.multimesh = MultiMesh.new()
++	lattice.multimesh.transform_format = MultiMesh.TRANSFORM_3D
++	var mesh := BoxMesh.new()
++	mesh.size = Vector3.ONE
++	lattice.multimesh.mesh = mesh
++	lattice.multimesh.instance_count = beams.size()
++	for i in beams.size():
++		lattice.multimesh.set_instance_transform(i, beams[i])
++	lattice.material_override = steel
++	lattice.visibility_range_end = 4000.0
++	site.add_child(lattice)
+--- a/scenes/main.tscn
++++ b/scenes/main.tscn
+@@ -24,8 +24,14 @@
+ ambient_light_source = 3
+ ambient_light_color = Color(0.65, 0.72, 0.8, 1)
+ ambient_light_sky_contribution = 0.6
++ambient_light_energy = 0.65
+ reflected_light_source = 2
+ tonemap_mode = 2
++fog_enabled = true
++fog_light_color = Color(0.61, 0.72, 0.77, 1)
++fog_light_energy = 0.65
++fog_density = 0.000035
++fog_sky_affect = 0.0
+ 
+ [node name="Main" type="Node3D"]
+ 
+@@ -35,6 +41,7 @@
+ [node name="DirectionalSun" type="DirectionalLight3D" parent="."]
+ transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 0, 100, 0)
+ light_energy = 1.3
++light_color = Color(1.0, 0.91, 0.78, 1)
+ shadow_enabled = true
+ directional_shadow_max_distance = 250.0
+ 
+--- a/assets/ocean.gdshader
++++ b/assets/ocean.gdshader
+@@ -3,8 +3,24 @@
+ varying vec3 world;
+ void vertex() { world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz; }
+ void fragment() {
+-	float ripple = sin(world.x * 0.09 + TIME * 0.7) * sin(world.z * 0.13 + TIME * 0.5);
+-	ALBEDO = mix(vec3(0.025,0.12,0.17),vec3(0.07,0.26,0.31),ripple * 0.15 + 0.5);
+-	ROUGHNESS = 0.65;
+-	METALLIC = 0.15;
++	// Analytic wave slopes perturb lighting without displacing the collision surface.
++	float a = dot(world.xz, vec2(0.075, 0.035)) + TIME * 0.65 + sin(world.z * 0.009) * 1.8;
++	float b = dot(world.xz, vec2(-0.19, 0.24)) + TIME * 1.1;
++	float c = dot(world.xz, vec2(0.68, 0.4)) - TIME * 1.7;
++	// Fade subpixel ripples to suppress shimmering at the horizon.
++	vec2 slope = vec2(0.075, 0.035) * cos(a) * 0.22 / (1.0 + fwidth(a) * 2.0)
++		+ vec2(-0.19, 0.24) * cos(b) * 0.13 / (1.0 + fwidth(b) * 2.0)
++		+ vec2(0.68, 0.4) * cos(c) * 0.025 / (1.0 + fwidth(c) * 2.0);
++	vec3 wave_normal = normalize(vec3(-slope.x, 1.0, -slope.y));
++	NORMAL = normalize((VIEW_MATRIX * vec4(wave_normal, 0.0)).xyz);
++	float coast = 70.0 + 30.0 * sin(world.z * 0.006) + 16.0 * sin(world.z * 0.017);
++	float offshore = max(0.0, world.x - coast);
++	float deep = smoothstep(0.0, 320.0, offshore);
++	vec3 water = mix(vec3(0.055, 0.24, 0.25), vec3(0.018, 0.095, 0.145), deep);
++	float breaker = sin(offshore * 0.6 - TIME * 1.4 + sin(world.z * 0.08));
++	float foam = smoothstep(0.78, 1.0, breaker) * (1.0 - smoothstep(2.0, 20.0, offshore));
++	ALBEDO = mix(water, vec3(0.58, 0.72, 0.7), foam * 0.65);
++	ROUGHNESS = mix(0.38, 0.62, foam);
++	METALLIC = 0.05;
++	SPECULAR = 0.7;
+ }
+--- a/assets/vehicle_surface.gdshader
++++ b/assets/vehicle_surface.gdshader
+@@ -3,10 +3,15 @@
+ varying vec3 local;
+ void vertex() { local = VERTEX; }
+ void fragment() {
+-	float seam = smoothstep(0.025,0.055,abs(fract(local.y * 0.5)-0.5));
++	float ring = abs(fract(local.y * 0.5 + 0.5) - 0.5);
++	float seam = 1.0 - smoothstep(0.012, 0.012 + max(fwidth(local.y) * 0.5, 0.008), ring);
+ 	bool shield = heat_shield && local.z > 0.7;
+-	vec3 steel = mix(vec3(0.24,0.29,0.32),vec3(0.58,0.63,0.66),seam);
+-	ALBEDO = shield ? mix(vec3(0.025,0.03,0.035),vec3(0.055),seam) : steel;
+-	METALLIC = shield ? 0.15 : 0.75;
+-	ROUGHNESS = shield ? 0.8 : 0.38;
++	float panel = sin(floor(local.y * 0.5) * 9.73) * 0.025;
++	vec3 steel = vec3(0.62, 0.67, 0.69) + panel - seam * 0.18;
++	vec2 tiles = vec2(UV.x * 64.0 + mod(floor(local.y * 2.0), 2.0) * 0.5, local.y * 2.0);
++	vec2 edge = abs(fract(tiles) - 0.5);
++	float grout = smoothstep(0.45, 0.49, max(edge.x, edge.y));
++	ALBEDO = shield ? mix(vec3(0.035,0.043,0.05), vec3(0.012), grout) : steel;
++	METALLIC = shield ? 0.08 : 0.62;
++	ROUGHNESS = shield ? 0.88 : 0.32 + seam * 0.16;
+ }
+--- a/assets/terrain.gdshader
++++ b/assets/terrain.gdshader
+@@ -0,0 +1,20 @@
++shader_type spatial;
++uniform bool sand = false;
++varying vec3 world;
++float noise(vec2 p) {
++	vec2 cell = floor(p);
++	vec2 f = fract(p);
++	f = f * f * (3.0 - 2.0 * f);
++	vec4 h = fract(sin(vec4(dot(cell, vec2(127.1,311.7)), dot(cell + vec2(1,0), vec2(127.1,311.7)), dot(cell + vec2(0,1), vec2(127.1,311.7)), dot(cell + vec2(1), vec2(127.1,311.7)))) * 43758.5453);
++	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
++}
++void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
++void fragment() {
++	float patches = noise(world.xz * 0.013) * 0.7 + noise(world.xz * 0.09) * 0.3;
++	vec3 ground = mix(vec3(0.14,0.20,0.13), vec3(0.34,0.36,0.22), patches);
++	float coast = 70.0 + 30.0 * sin(world.z * 0.006) + 16.0 * sin(world.z * 0.017);
++	float dry = smoothstep(0.0, 32.0, coast - world.x);
++	vec3 beach = mix(vec3(0.29,0.29,0.23), vec3(0.59,0.54,0.39), dry) * (0.93 + patches * 0.14);
++	ALBEDO = sand ? beach : ground;
++	ROUGHNESS = 0.95;
++}
+--- a/assets/exhaust.gdshader
++++ b/assets/exhaust.gdshader
+@@ -0,0 +1,10 @@
++shader_type spatial;
++render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
++void fragment() {
++	float tail = 1.0 - UV.y;
++	float edge = pow(max(0.0, sin(UV.x * 3.14159265)), 0.35);
++	float diamonds = pow(max(0.0, sin(UV.y * 46.0 - TIME * 8.0)), 8.0);
++	float pulse = 0.9 + 0.1 * sin(TIME * 53.0 + UV.y * 17.0);
++	ALBEDO = mix(vec3(0.24,0.43,1.0), vec3(1.0,0.62,0.28), UV.y) + vec3(diamonds * 0.5);
++	ALPHA = smoothstep(0.0, 0.2, tail) * edge * pulse * 0.8;
++}
+--- a/assets/landing_deck.gdshader
++++ b/assets/landing_deck.gdshader
+@@ -0,0 +1,21 @@
++shader_type spatial;
++varying vec3 local;
++void vertex() { local = VERTEX; }
++void fragment() {
++	vec3 coat = vec3(0.085,0.115,0.135);
++	if (local.y > 1.9) {
++		float r = length(local.xz);
++		float aa = max(fwidth(r), 0.04);
++		float ring = 1.0 - smoothstep(0.45, 0.45 + aa, abs(r - 16.5));
++		float dash = step(0.45, fract(atan(local.z, local.x) * 12.0 / 3.14159265));
++		float outer = (1.0 - smoothstep(0.18, 0.18 + aa, abs(r - 19.0))) * dash;
++		float crosshair = (1.0 - smoothstep(0.22,0.22 + aa,min(abs(local.x),abs(local.z)))) * (1.0 - smoothstep(3.0,3.5,r));
++		float scorch = exp(-r * r / 35.0) * 0.4;
++		coat *= 1.0 - scorch;
++		coat = mix(coat, vec3(0.84,0.72,0.42), ring);
++		coat = mix(coat, vec3(0.69,0.76,0.77), max(outer, crosshair));
++	}
++	ALBEDO = coat;
++	METALLIC = 0.25;
++	ROUGHNESS = 0.8;
++}
+--- a/assets/grid_fin.gdshader
++++ b/assets/grid_fin.gdshader
+@@ -0,0 +1,10 @@
++shader_type spatial;
++render_mode cull_disabled;
++void fragment() {
++	vec2 cell = abs(fract(UV * vec2(5.0, 9.0)) - 0.5);
++	bool rim = min(min(UV.x, 1.0-UV.x), min(UV.y, 1.0-UV.y)) < 0.055;
++	if (!rim && max(cell.x, cell.y) < 0.39) { discard; }
++	ALBEDO = vec3(0.15,0.19,0.21);
++	METALLIC = 0.65;
++	ROUGHNESS = 0.5;
++}
+--- a/tests/contracts.gd
++++ b/tests/contracts.gd
+@@ -13,6 +13,29 @@
+ 	root.add_child(main)
+ 	var gm: GameManager = main.get_node("GameManager")
+ 	var menu: Control = main.get_node("UI/Menu")
++	var probe: FlightController = load("res://scenes/booster.tscn").instantiate()
++	probe.freeze = true
++	probe.is_autopilot = false
++	main.get_node("World").add_child(probe)
++	probe.rotation = Vector3(0.2, 0.4, -0.3)
++	for command in [Vector3.ONE, Vector3(0.02, 0.02, 0.02), Vector3.ZERO]:
++		probe.cmd_pitch = command.x
++		probe.cmd_yaw = command.y
++		probe.cmd_roll = command.z
++		probe.angular_velocity = Vector3(-2, 3, 1)
++		var torque := probe.manual_control_torque()
++		check(torque.is_finite() and torque.length() <= probe.rcs_torque + 0.1, "Combined manual/SAS authority exceeds RCS budget")
++		probe._apply_physics_forces(1.0 / 60.0)
++		var fuel_before := probe.propellant_mass
++		probe._update_fuel_and_mass(0.1)
++		check(absf(fuel_before - probe.propellant_mass - torque.length() / probe.rcs_torque * probe.rcs_fuel_rate * 0.1) < 0.001, "Manual/SAS fuel does not match applied torque")
++	probe.finish_recovery("CRASH")
++	probe._apply_physics_forces(1.0 / 60.0)
++	check(probe.rcs_demand == 0.0, "Resolved recovery still commands RCS")
++	probe.queue_free()
++	gm.camera_controller.is_mouse_dragging = true
++	gm.camera_controller._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
++	check(not gm.camera_controller.is_mouse_dragging, "Focus loss left orbit drag held")
+ 	for pair in [["launch",KEY_ENTER],["throttle_up",KEY_UP],["throttle_down",KEY_DOWN],["pause_game",KEY_ESCAPE]]:
+ 		check(InputMap.action_get_events(pair[0])[0].physical_keycode == pair[1], "Wrong key " + pair[0])
+ 	for height in [12000.0,50000.0]:
+@@ -23,24 +46,28 @@
+ 	menu._set_quality(1)
+ 	check(gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_2X,"Balanced settings")
+ 	# Actual contact cases, independent of autopilot and with pre-impact speeds retained.
+-	for scenario in ["wrong", "hard", "miss"]:
++	for scenario in ["wrong", "hard", "miss", "stowed", "deploying"]:
+ 		var body: FlightController = load("res://scenes/booster.tscn").instantiate()
+ 		body.position = Vector3(3500,2.2,-60) if scenario == "wrong" else Vector3(900,2.2,60)
+ 		if scenario == "miss": body.position = Vector3(1200,-0.5,60)
+ 		body.is_autopilot = false
+ 		body.has_flown = true
+-		body.legs_deployed = true
++		body.legs_deployed = scenario != "stowed"
++		if scenario == "deploying":
++			body.leg_extension = 0.4
++			body.leg_extension_speed = 0.0
+ 		body.linear_velocity = Vector3(0,-18,0) if scenario == "hard" else Vector3(0,-1,0)
+ 		body.previous_velocity = body.linear_velocity
+ 		main.get_node("World").add_child(body)
+ 		for i in 120:
+ 			await physics_frame
+ 			if body.recovery_result != "": break
+-		var expected := {"wrong":"WRONG_PLATFORM","hard":"CRASH","miss":"OCEAN_IMPACT"}
++		var expected := {"wrong":"WRONG_PLATFORM","hard":"CRASH","miss":"OCEAN_IMPACT", "stowed":"", "deploying":""}
+ 		check(body.recovery_result == expected[scenario],scenario+": "+body.recovery_result)
+ 		body.queue_free()
+ 		await physics_frame
+ 	main.queue_free()
+ 	await process_frame
++	await preload("res://tests/test_support.gd").flush_audio(self)
+ 	print("CONTRACTS ", "PASS" if failures.is_empty() else "FAIL", failures)
+ 	quit(0 if failures.is_empty() else 1)
+--- a/tests/regression.gd
++++ b/tests/regression.gd
+@@ -60,6 +60,9 @@
+ 					gm.camera_controller.cycle_camera_mode()
+ 		check(checked_staging, "Mission never staged")
+ 		for body in [gm.current_booster, gm.current_ship]:
++			if not is_instance_valid(body):
++				check(false, "Trial %d missing recovery vehicle" % trial)
++				continue
+ 			check(body.recovery_result == "SAFE_TOUCHDOWN", "Trial %d %s: %s" % [trial, body.vehicle_name, body.recovery_result])
+ 			check(body.contact_time >= 0.75, "Stable deck contact missing")
+ 			check(body.current_throttle == 0.0 and not body.engine_ignited, "Engine not shut down")
+@@ -71,6 +74,15 @@
+ 			report.append(entry)
+ 			print(JSON.stringify(entry))
+ 		check(gm.platform_a.global_position == fixed_a and gm.platform_b.global_position == fixed_b, "Platforms moved")
++		if not checked_staging:
++			break # Preserve a useful failure report instead of accessing absent stages below.
++	if not failures.is_empty():
++		write_report()
++		main.queue_free()
++		await tick(2)
++		await preload("res://tests/test_support.gd").flush_audio(self)
++		quit(1)
++		return
+ 	# Independent controllers initialized in a recoverable descent, then adversarial cases.
+ 	for name in ["Booster", "Ship"]:
+ 		var body: FlightController = load("res://scenes/%s.tscn" % name.to_lower()).instantiate()
+@@ -100,7 +112,10 @@
+ 		await tick()
+ 		staging_frames += 1
+ 	if sm.current_state != StagingManager.MissionState.SEPARATED_FLIGHT:
+-		push_error("Adversarial setup timed out before staging")
++		check(false, "Adversarial setup timed out before staging")
++		write_report()
++		main.queue_free()
++		await preload("res://tests/test_support.gd").flush_audio(self)
+ 		quit(1)
+ 		return
+ 	gm.current_booster.propellant_mass = 0.0
+@@ -109,10 +124,14 @@
+ 	check(sm.guidance_booster.current_phase == sm.guidance_booster.Phase.LANDING_FAILED, "Fuel starvation not failed")
+ 	check(sm.guidance_ship.current_phase == sm.guidance_ship.Phase.LANDING_FAILED, "Unreachable target not failed")
+ 	check(not gm.current_booster.is_touchdown and not gm.current_ship.is_touchdown, "False success in adversarial scenario")
++	write_report()
++	main.queue_free()
++	await tick(2)
++	await preload("res://tests/test_support.gd").flush_audio(self)
++	quit(0 if failures.is_empty() else 1)
++
++func write_report() -> void:
+ 	var file := FileAccess.open("res://docs/regression_results.json", FileAccess.WRITE)
+ 	file.store_string(JSON.stringify({"missions": report, "failures": failures}, "\t"))
+ 	file.close()
+ 	print("REGRESSION ", "PASS" if failures.is_empty() else "FAIL", " failures=", failures)
+-	main.queue_free()
+-	await tick(2)
+-	quit(0 if failures.is_empty() else 1)
+--- a/tests/recovery_envelope.gd
++++ b/tests/recovery_envelope.gd
+@@ -0,0 +1,49 @@
++extends SceneTree
++## Off-nominal landings exercise real physics at multiple fixed timesteps.
++var failures: Array[String] = []
++var results: Array = []
++
++func _initialize() -> void:
++	call_deferred("run")
++
++func run() -> void:
++	var main: Node3D = load("res://scenes/main.tscn").instantiate()
++	root.add_child(main)
++	var gm: GameManager = main.get_node("GameManager")
++	for hz in [30, 60, 120]:
++		if OS.get_cmdline_user_args().has("--30hz-only") and hz != 30:
++			continue
++		Engine.physics_ticks_per_second = hz
++		for vehicle_name in ["Booster", "Ship"]:
++			var body: FlightController = load("res://scenes/%s.tscn" % vehicle_name.to_lower()).instantiate()
++			var target: Vector3 = gm.platform_a.get_deck_target_position() if vehicle_name == "Booster" else gm.platform_b.get_deck_target_position()
++			body.position = target + Vector3(12, 600, -8)
++			body.rotation.z = deg_to_rad(5.0 if hz != 120 else -5.0)
++			body.linear_velocity = Vector3(3, -35, -2)
++			body.angular_velocity = Vector3(0.02, 0.01, -0.03)
++			body.propellant_mass *= 0.9 if hz == 30 else 1.1
++			body.max_thrust *= 0.9 if hz == 120 else 1.05
++			main.get_node("World").add_child(body)
++			var guide = load("res://scripts/guidance_%s.gd" % vehicle_name.to_lower()).new()
++			body.add_child(guide)
++			guide.setup(body, target)
++			guide.current_phase = guide.Phase.LANDING_BURN
++			for step in hz * 150:
++				await physics_frame
++				if not body.global_position.is_finite() or body.recovery_result != "":
++					break
++			var entry: Dictionary = body.recovery_details.duplicate()
++			entry.merge({"vehicle": vehicle_name, "physics_hz": hz, "final_position": str(body.global_position), "final_velocity": str(body.linear_velocity), "final_rates": str(body.angular_velocity), "elapsed": guide.elapsed})
++			results.append(entry)
++			if not body.is_touchdown:
++				failures.append("%s at %d Hz: %s" % [vehicle_name, hz, body.recovery_result])
++			body.queue_free()
++			await physics_frame
++	var file := FileAccess.open("res://docs/recovery_envelope_results.json", FileAccess.WRITE)
++	file.store_string(JSON.stringify({"cases": results, "failures": failures}, "\t"))
++	file.close()
++	main.queue_free()
++	await process_frame
++	await preload("res://tests/test_support.gd").flush_audio(self)
++	print("ENVELOPE ", "PASS" if failures.is_empty() else "FAIL", " ", failures)
++	quit(0 if failures.is_empty() else 1)
+--- a/tests/staging_lifecycle.gd
++++ b/tests/staging_lifecycle.gd
+@@ -0,0 +1,39 @@
++extends SceneTree
++## Reset/destroy while separation cleanup is pending; no dangling timer captures.
++func _initialize() -> void:
++	call_deferred("run")
++
++func run() -> void:
++	var main: Node3D = load("res://scenes/main.tscn").instantiate()
++	root.add_child(main)
++	var gm: GameManager = main.get_node("GameManager")
++	var sm: StagingManager = main.get_node("StagingManager")
++	gm.start_mission()
++	for frame in 12000:
++		await physics_frame
++		if sm.current_state == StagingManager.MissionState.SEPARATED_FLIGHT:
++			break
++	if sm.current_state != StagingManager.MissionState.SEPARATED_FLIGHT:
++		push_error("Lifecycle setup never staged")
++		quit(1)
++		return
++	gm.restart_mission()
++	await create_timer(3.2, false).timeout
++	if not is_instance_valid(gm.current_stack) or is_instance_valid(gm.current_booster):
++		push_error("Restart did not preserve a fresh stack")
++		quit(1)
++		return
++	# Also exercise destruction of the timer's callback owner.
++	for frame in 12000:
++		await physics_frame
++		if sm.current_state == StagingManager.MissionState.SEPARATED_FLIGHT:
++			break
++	if sm.current_state != StagingManager.MissionState.SEPARATED_FLIGHT:
++		push_error("Lifecycle second setup never staged")
++		quit(1)
++		return
++	main.queue_free()
++	await create_timer(3.2, false).timeout
++	await preload("res://tests/test_support.gd").flush_audio(self)
++	print("STAGING LIFECYCLE PASS")
++	quit()
+--- a/tests/test_support.gd
++++ b/tests/test_support.gd
+@@ -0,0 +1,8 @@
++extends RefCounted
++
++static func flush_audio(tree: SceneTree) -> void:
++	# Accelerated frames can reach quit before the real-time audio thread retires playback.
++	# Yield render frames for 100 ms after freeing players; do not block the main thread.
++	var deadline := Time.get_ticks_msec() + 100
++	while Time.get_ticks_msec() < deadline:
++		await tree.process_frame
+--- a/tests/native_mission.gd
++++ b/tests/native_mission.gd
+@@ -47,4 +47,5 @@
+ 	print("NATIVE_RESULT ", JSON.stringify(result))
+ 	scene.queue_free()
+ 	await process_frame
++	await preload("res://tests/test_support.gd").flush_audio(self)
+ 	quit()
+--- a/tests/visual_capture.gd
++++ b/tests/visual_capture.gd
+@@ -27,4 +27,5 @@
+ 	root.get_texture().get_image().save_png("res://docs/controls.png")
+ 	main.queue_free()
+ 	await process_frame
++	await preload("res://tests/test_support.gd").flush_audio(self)
+ 	quit()

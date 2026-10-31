@@ -27,4 +27,5 @@ func capture() -> void:
 	root.get_texture().get_image().save_png("res://docs/controls.png")
 	main.queue_free()
 	await process_frame
+	await preload("res://tests/test_support.gd").flush_audio(self)
 	quit()

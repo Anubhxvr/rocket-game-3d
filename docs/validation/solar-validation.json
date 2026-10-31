@@ -1,0 +1,30 @@
+{
+  "solar-contracts": {
+    "pass_marker": true,
+    "errors": false
+  },
+  "solar-upgrade": {
+    "pass_marker": true,
+    "errors": false
+  },
+  "solar-capture": {
+    "pass_marker": true,
+    "errors": false
+  },
+  "solar-design-capture": {
+    "pass_marker": true,
+    "errors": false
+  },
+  "solar-regression": {
+    "pass_marker": true,
+    "errors": false
+  },
+  "solar-launch-stability": {
+    "pass_marker": true,
+    "errors": false
+  },
+  "aero-flight": {
+    "pass_marker": true,
+    "errors": false
+  }
+}

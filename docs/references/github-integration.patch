@@ -1,0 +1,241 @@
+--- a/scripts/atmosphere.gd
++++ b/scripts/atmosphere.gd
+@@ -4,10 +4,50 @@
+ # Atmospheric constants (Earth approximation)
+ const SEA_LEVEL_DENSITY: float = 1.225 # kg/m^3
+ const SEA_LEVEL_PRESSURE: float = 101325.0 # Pa
+-const SCALE_HEIGHT: float = 7500.0 # meters
+ const ATMOSPHERE_TOP: float = 100000.0 # Karman reference; density still decays continuously
+ const EARTH_RADIUS: float = 6371000.0 # meters
+ const SEA_LEVEL_GRAVITY: float = 9.80665 # m/s^2
++const AIR_GAS_CONSTANT: float = 287.05287 # J/(kg K), dry air
++# ISA lapse layers, geopotential metres. RocketPy reference and notice:
++# docs/GITHUB_REFERENCES.md and docs/references/RocketPy-LICENSE.txt.
++const LAYER_HEIGHTS = [0.0, 11000.0, 20000.0, 32000.0, 47000.0, 51000.0, 71000.0, 84852.0]
++const LAYER_TEMPERATURES = [288.15, 216.65, 216.65, 228.65, 270.65, 270.65, 214.65, 186.946]
++const LAPSE_RATES = [-0.0065, 0.0, 0.001, 0.0028, 0.0, -0.0028, -0.002, 0.0]
++static var layer_pressures: PackedFloat64Array = _build_layer_pressures()
++
++static func _pressure_in_layer(index: int, delta_h: float, base_pressure: float) -> float:
++	var temperature: float = LAYER_TEMPERATURES[index]
++	var lapse: float = LAPSE_RATES[index]
++	if lapse == 0.0:
++		return base_pressure * exp(-SEA_LEVEL_GRAVITY * delta_h / (AIR_GAS_CONSTANT * temperature))
++	return base_pressure * pow(temperature / (temperature + lapse * delta_h), SEA_LEVEL_GRAVITY / (AIR_GAS_CONSTANT * lapse))
++
++static func _build_layer_pressures() -> PackedFloat64Array:
++	var pressures := PackedFloat64Array([SEA_LEVEL_PRESSURE])
++	for i in range(1, LAYER_HEIGHTS.size()):
++		pressures.append(_pressure_in_layer(i - 1, LAYER_HEIGHTS[i] - LAYER_HEIGHTS[i - 1], pressures[i - 1]))
++	return pressures
++
++static func _geopotential_height(altitude_m: float) -> float:
++	var h := maxf(0.0, altitude_m)
++	# Hydrostatic layers use constant g at geopotential height, not geometric ASL.
++	return EARTH_RADIUS * h / (EARTH_RADIUS + h)
++
++static func _layer_index(height: float) -> int:
++	for i in range(LAYER_HEIGHTS.size() - 1, -1, -1):
++		if height >= LAYER_HEIGHTS[i]:
++			return i
++	return 0
++
++static func get_temperature(altitude_m: float) -> float:
++	var height := _geopotential_height(altitude_m)
++	var i := _layer_index(height)
++	# Above ~86 km geometric altitude: continuous isothermal game extension,
++	# not a thermosphere/composition model. Local Mach is only indicative there.
++	return LAYER_TEMPERATURES[i] + LAPSE_RATES[i] * (height - LAYER_HEIGHTS[i])
++
++static func get_speed_of_sound(altitude_m: float) -> float:
++	return sqrt(1.4 * AIR_GAS_CONSTANT * get_temperature(altitude_m))
+ 
+ # Visual sky color milestones
+ const COLOR_SEA_LEVEL_TOP := Color(0.25, 0.55, 0.95)
+@@ -28,14 +68,12 @@
+ 	instance = self
+ 
+ static func get_density(altitude_m: float) -> float:
+-	if altitude_m <= 0.0:
+-		return SEA_LEVEL_DENSITY
+-	return SEA_LEVEL_DENSITY * exp(-altitude_m / SCALE_HEIGHT)
++	return get_pressure(altitude_m) / (AIR_GAS_CONSTANT * get_temperature(altitude_m))
+ 
+ static func get_pressure(altitude_m: float) -> float:
+-	if altitude_m <= 0.0:
+-		return SEA_LEVEL_PRESSURE
+-	return SEA_LEVEL_PRESSURE * exp(-altitude_m / SCALE_HEIGHT)
++	var height := _geopotential_height(altitude_m)
++	var i := _layer_index(height)
++	return _pressure_in_layer(i, height - LAYER_HEIGHTS[i], layer_pressures[i])
+ 
+ static func get_gravity(altitude_m: float) -> float:
+ 	var r := EARTH_RADIUS + maxf(0.0, altitude_m)
+--- a/scripts/flight_controller.gd
++++ b/scripts/flight_controller.gd
+@@ -57,6 +57,8 @@
+ var horizontal_speed: float = 0.0
+ var total_speed: float = 0.0
+ var dynamic_pressure: float = 0.0
++var peak_dynamic_pressure: float = 0.0
++var mach_number: float = 0.0
+ var heating_factor: float = 0.0
+ var is_touchdown: bool = false
+ var touchdown_velocity: Vector3 = Vector3.ZERO
+@@ -168,6 +170,8 @@
+ 		ground_clearance = maxf(0.0, altitude_asl - 2.0)
+ 
+ 	dynamic_pressure = AtmosphereScript.get_dynamic_pressure(altitude_asl, total_speed)
++	peak_dynamic_pressure = maxf(peak_dynamic_pressure, dynamic_pressure)
++	mach_number = total_speed / AtmosphereScript.get_speed_of_sound(altitude_asl)
+ 	heating_factor = AtmosphereScript.get_heating_factor(altitude_asl, total_speed)
+ 
+ func _update_fuel_and_mass(delta: float) -> void:
+--- a/scripts/hud_controller.gd
++++ b/scripts/hud_controller.gd
+@@ -4,6 +4,7 @@
+ const FlightControllerScript = preload("res://scripts/flight_controller.gd")
+ const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
+ const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
++const Instruments = preload("res://scripts/flight_instruments.gd")
+ 
+ # Telemetry Labels
+ @onready var lbl_vehicle_name: Label = $TopBar/HBox/LblVehicle
+@@ -18,6 +19,7 @@
+ @onready var lbl_h_speed: Label = $TelemetryPanel/VBox/LblHSpeed
+ @onready var lbl_total_speed: Label = $TelemetryPanel/VBox/LblTotalSpeed
+ @onready var lbl_q_pressure: Label = $TelemetryPanel/VBox/LblQ
++@onready var lbl_performance: Label = $TelemetryPanel/VBox/LblPerformance
+ @onready var bar_throttle: ProgressBar = $TelemetryPanel/VBox/ThrottleBar
+ @onready var bar_fuel: ProgressBar = $TelemetryPanel/VBox/FuelBar
+ @onready var lbl_fuel: Label = $TelemetryPanel/VBox/LblFuel
+@@ -125,10 +127,17 @@
+ 		lbl_v_speed.modulate = Color(0.35, 1.0, 0.45)
+ 
+ 	lbl_h_speed.text = "HORIZ V: %.1f m/s" % active_vehicle.horizontal_speed
+-	lbl_total_speed.text = "SPEED: %.1f m/s (Mach %.2f)" % [active_vehicle.total_speed, active_vehicle.total_speed / 340.0]
++	lbl_total_speed.text = "SPEED: %.0f m/s | M %.2f" % [active_vehicle.total_speed, active_vehicle.mach_number]
++	lbl_total_speed.tooltip_text = "Mach uses local dry-air temperature; indicative only above 86 km."
+ 	var layer := "SPACE" if alt >= 100000 else ("MESOSPHERE" if alt >= 50000 else ("STRATOSPHERE" if alt >= 12000 else "TROPOSPHERE"))
+-	lbl_q_pressure.text = "%s\nQ %.1f kPa | skin %.0f K" % [layer, active_vehicle.dynamic_pressure / 1000.0, active_vehicle.surface_temperature]
++	lbl_q_pressure.text = "%s\nQ %.1f | peak %.1f kPa\nSkin %.0f K" % [layer, active_vehicle.dynamic_pressure / 1000.0, active_vehicle.peak_dynamic_pressure / 1000.0, active_vehicle.surface_temperature]
+ 	var tanks := active_vehicle.fuel_inventory()
++	var usable_fuel: float = tanks.methane + tanks.oxygen
++	var delta_v := Instruments.ideal_delta_v(active_vehicle.dry_mass + active_vehicle.propellant_mass, usable_fuel, active_vehicle.specific_impulse)
++	var twr := Instruments.thrust_to_weight(active_vehicle.max_thrust * active_vehicle.current_throttle if active_vehicle.engine_ignited else 0.0, active_vehicle.mass, alt)
++	var apogee := Instruments.coast_apogee(alt, vy)
++	lbl_performance.text = "TWR %.2f | ideal Δv %.0f m/s\nCoast top: %s" % [twr, delta_v, ("%.1f km" % (apogee / 1000.0) if is_finite(apogee) else "unbound") if vy > 0.0 else "—"]
++	lbl_performance.tooltip_text = "TWR uses current throttle and local gravity. Ideal delta-v excludes isolated upper fuel, but includes landing reserve; no drag/gravity losses. Coast top assumes vertical vacuum flight, engines off."
+ 	lbl_fuel.text = "THIS STAGE / Methalox (O/F 3.6)\nCH4: %.1f t | LOX: %.1f t" % [tanks.methane / 1000.0, tanks.oxygen / 1000.0]
+ 	if active_vehicle.vehicle_name == "Stack":
+ 		lbl_fuel.text += "\nUPPER / CH4 %.1f t | LOX %.1f t" % [tanks.upper_methane / 1000.0, tanks.upper_oxygen / 1000.0]
+--- a/scenes/hud.tscn
++++ b/scenes/hud.tscn
+@@ -99,6 +99,11 @@
+ 
+ [node name="Sep1" type="HSeparator" parent="TelemetryPanel/VBox"]
+ layout_mode = 2
++
++[node name="LblPerformance" type="Label" parent="TelemetryPanel/VBox"]
++layout_mode = 2
++theme_override_font_sizes/font_size = 13
++text = "TWR 0.00 | ideal Δv 0 m/s\nCoast top: —"
+ 
+ [node name="LblThrottleTitle" type="Label" parent="TelemetryPanel/VBox"]
+ layout_mode = 2
+--- /dev/null
++++ b/scripts/flight_instruments.gd
+@@ -0,0 +1,24 @@
++extends RefCounted
++## Read-only SI flight estimates; these never command the vehicle or guidance.
++const Air = preload("res://scripts/atmosphere.gd")
++
++static func ideal_delta_v(total_mass: float, usable_fuel: float, isp: float) -> float:
++	if total_mass <= 0.0 or isp <= 0.0 or usable_fuel <= 0.0:
++		return 0.0
++	var final_mass := total_mass - usable_fuel
++	if final_mass <= 0.0:
++		return 0.0
++	return isp * Air.SEA_LEVEL_GRAVITY * log(total_mass / final_mass)
++
++static func thrust_to_weight(thrust: float, total_mass: float, altitude: float) -> float:
++	return maxf(0.0, thrust) / (total_mass * Air.get_gravity(altitude)) if total_mass > 0.0 else 0.0
++
++static func coast_apogee(altitude: float, vertical_speed: float) -> float:
++	# Radial energy conservation under inverse-square gravity; excludes drag,
++	# thrust and horizontal/orbital motion. INF means no bound radial apogee.
++	var h := maxf(0.0, altitude)
++	if vertical_speed <= 0.0:
++		return h
++	var mu := Air.SEA_LEVEL_GRAVITY * Air.EARTH_RADIUS * Air.EARTH_RADIUS
++	var inverse_top_radius := 1.0 / (Air.EARTH_RADIUS + h) - vertical_speed * vertical_speed / (2.0 * mu)
++	return 1.0 / inverse_top_radius - Air.EARTH_RADIUS if inverse_top_radius > 0.0 else INF
+--- /dev/null
++++ b/tests/atmosphere_instruments.gd
+@@ -0,0 +1,66 @@
++extends SceneTree
++const Air = preload("res://scripts/atmosphere.gd")
++const Instruments = preload("res://scripts/flight_instruments.gd")
++var failures: Array[String] = []
++
++func check(ok: bool, message: String) -> void:
++	if not ok:
++		failures.append(message)
++		push_error(message)
++
++func _initialize() -> void:
++	call_deferred("run")
++
++func run() -> void:
++	# Independent standard-atmosphere checkpoints: geopotential m, K, Pa, kg/m³.
++	for row in [[0.0, 288.15, 101325.0, 1.225], [11000.0, 216.65, 22632.06, 0.363918], [20000.0, 216.65, 5474.889, 0.0880349], [32000.0, 228.65, 868.019, 0.013225], [47000.0, 270.65, 110.906, 0.00142753], [71000.0, 214.65, 3.95642, 0.0000642105]]:
++		var geometric: float = row[0] * Air.EARTH_RADIUS / (Air.EARTH_RADIUS - row[0])
++		check(absf(Air.get_temperature(geometric) - row[1]) < 0.001, "Layer temperature at %s" % row[0])
++		check(absf(Air.get_pressure(geometric) / row[2] - 1.0) < 0.0001, "Layer pressure at %s" % row[0])
++		check(absf(Air.get_density(geometric) / row[3] - 1.0) < 0.0001, "Layer density at %s" % row[0])
++	check(absf(Air.get_speed_of_sound(0) - 340.294) < 0.01, "Sea-level sound speed")
++	check(absf(Air.get_speed_of_sound(15000) - 295.069) < 0.01, "Stratospheric sound speed")
++	check(Air.get_density(-100) == Air.get_density(0), "Below-sea-level clamp")
++	for h in Air.LAYER_HEIGHTS:
++		var geometric: float = h * Air.EARTH_RADIUS / (Air.EARTH_RADIUS - h)
++		check(absf(Air.get_pressure(geometric - 0.001) / Air.get_pressure(geometric + 0.001) - 1.0) < 0.000001, "Pressure boundary continuity")
++		check(absf(Air.get_density(geometric - 0.001) / Air.get_density(geometric + 0.001) - 1.0) < 0.000001, "Density boundary continuity")
++	var previous := Air.get_density(0)
++	for altitude in range(100, 200001, 100):
++		var density := Air.get_density(altitude)
++		check(is_finite(density) and density > 0.0 and density < previous, "Monotone finite atmosphere at %d" % altitude)
++		previous = density
++	check(absf(Instruments.ideal_delta_v(2000, 1000, 300) - 2039.23554) < 0.01, "Rocket equation analytic case")
++	check(Instruments.ideal_delta_v(1000, 0, 300) == 0.0, "Empty tank delta-v")
++	check(Instruments.ideal_delta_v(1000, 1000, 300) == 0.0, "Invalid mass delta-v")
++	check(absf(Instruments.thrust_to_weight(9806.65, 1000, 0) - 1.0) < 0.00001, "TWR hover")
++	check(Instruments.thrust_to_weight(0, 1000, 0) == 0.0, "Engine-off TWR")
++	check(Instruments.coast_apogee(1000, -50) == 1000, "Descending coast estimate")
++	var apogee := Instruments.coast_apogee(1000, 100)
++	check(apogee > 1509.8 and apogee < 1510.2, "Ballistic apogee independent analytic case")
++	check(is_inf(Instruments.coast_apogee(0, 12000)), "Escape-speed bound")
++	var body: FlightController = load("res://scenes/rocket_stack.tscn").instantiate()
++	root.add_child(body)
++	body.freeze = true
++	body.linear_velocity = Vector3(0, 100, 0)
++	body._update_telemetry(0.0)
++	var peak := body.peak_dynamic_pressure
++	check(peak > 6000.0 and body.mach_number > 0.29, "Live air telemetry")
++	body.linear_velocity = Vector3.ZERO
++	body._update_telemetry(0.0)
++	check(body.dynamic_pressure == 0.0 and body.peak_dynamic_pressure == peak, "Peak-Q retention")
++	var hud = load("res://scenes/hud.tscn").instantiate()
++	root.add_child(hud)
++	hud.active_vehicle = body
++	hud._update_telemetry()
++	check(hud.lbl_performance.text.contains("TWR 0.00"), "Live engine-off TWR")
++	check(hud.lbl_performance.tooltip_text.contains("isolated upper fuel"), "Instrument assumptions visible")
++	body.propellant_mass = 500000.0
++	hud._update_telemetry()
++	check(hud.lbl_performance.text.contains("Δv 0 m/s"), "HUD excludes isolated upper-stage fuel")
++	body.queue_free()
++	hud.queue_free()
++	await process_frame
++	await preload("res://tests/test_support.gd").flush_audio(self)
++	print("ATMOSPHERE / INSTRUMENTS ", "PASS" if failures.is_empty() else "FAIL", failures)
++	quit(0 if failures.is_empty() else 1)

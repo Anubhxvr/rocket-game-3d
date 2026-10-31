@@ -4,10 +4,50 @@ extends Node
 # Atmospheric constants (Earth approximation)
 const SEA_LEVEL_DENSITY: float = 1.225 # kg/m^3
 const SEA_LEVEL_PRESSURE: float = 101325.0 # Pa
-const SCALE_HEIGHT: float = 7500.0 # meters
-const ATMOSPHERE_TOP: float = 50000.0 # meters (near space)
+const ATMOSPHERE_TOP: float = 100000.0 # Karman reference; density still decays continuously
 const EARTH_RADIUS: float = 6371000.0 # meters
 const SEA_LEVEL_GRAVITY: float = 9.80665 # m/s^2
+const AIR_GAS_CONSTANT: float = 287.05287 # J/(kg K), dry air
+# ISA lapse layers, geopotential metres. RocketPy reference and notice:
+# docs/GITHUB_REFERENCES.md and docs/references/RocketPy-LICENSE.txt.
+const LAYER_HEIGHTS = [0.0, 11000.0, 20000.0, 32000.0, 47000.0, 51000.0, 71000.0, 84852.0]
+const LAYER_TEMPERATURES = [288.15, 216.65, 216.65, 228.65, 270.65, 270.65, 214.65, 186.946]
+const LAPSE_RATES = [-0.0065, 0.0, 0.001, 0.0028, 0.0, -0.0028, -0.002, 0.0]
+static var layer_pressures: PackedFloat64Array = _build_layer_pressures()
+
+static func _pressure_in_layer(index: int, delta_h: float, base_pressure: float) -> float:
+	var temperature: float = LAYER_TEMPERATURES[index]
+	var lapse: float = LAPSE_RATES[index]
+	if lapse == 0.0:
+		return base_pressure * exp(-SEA_LEVEL_GRAVITY * delta_h / (AIR_GAS_CONSTANT * temperature))
+	return base_pressure * pow(temperature / (temperature + lapse * delta_h), SEA_LEVEL_GRAVITY / (AIR_GAS_CONSTANT * lapse))
+
+static func _build_layer_pressures() -> PackedFloat64Array:
+	var pressures := PackedFloat64Array([SEA_LEVEL_PRESSURE])
+	for i in range(1, LAYER_HEIGHTS.size()):
+		pressures.append(_pressure_in_layer(i - 1, LAYER_HEIGHTS[i] - LAYER_HEIGHTS[i - 1], pressures[i - 1]))
+	return pressures
+
+static func _geopotential_height(altitude_m: float) -> float:
+	var h := maxf(0.0, altitude_m)
+	# Hydrostatic layers use constant g at geopotential height, not geometric ASL.
+	return EARTH_RADIUS * h / (EARTH_RADIUS + h)
+
+static func _layer_index(height: float) -> int:
+	for i in range(LAYER_HEIGHTS.size() - 1, -1, -1):
+		if height >= LAYER_HEIGHTS[i]:
+			return i
+	return 0
+
+static func get_temperature(altitude_m: float) -> float:
+	var height := _geopotential_height(altitude_m)
+	var i := _layer_index(height)
+	# Above ~86 km geometric altitude: continuous isothermal game extension,
+	# not a thermosphere/composition model. Local Mach is only indicative there.
+	return LAYER_TEMPERATURES[i] + LAPSE_RATES[i] * (height - LAYER_HEIGHTS[i])
+
+static func get_speed_of_sound(altitude_m: float) -> float:
+	return sqrt(1.4 * AIR_GAS_CONSTANT * get_temperature(altitude_m))
 
 # Visual sky color milestones
 const COLOR_SEA_LEVEL_TOP := Color(0.25, 0.55, 0.95)
@@ -28,14 +68,12 @@ func _init() -> void:
 	instance = self
 
 static func get_density(altitude_m: float) -> float:
-	if altitude_m <= 0.0:
-		return SEA_LEVEL_DENSITY
-	return SEA_LEVEL_DENSITY * exp(-altitude_m / SCALE_HEIGHT)
+	return get_pressure(altitude_m) / (AIR_GAS_CONSTANT * get_temperature(altitude_m))
 
 static func get_pressure(altitude_m: float) -> float:
-	if altitude_m <= 0.0:
-		return SEA_LEVEL_PRESSURE
-	return SEA_LEVEL_PRESSURE * exp(-altitude_m / SCALE_HEIGHT)
+	var height := _geopotential_height(altitude_m)
+	var i := _layer_index(height)
+	return _pressure_in_layer(i, height - LAYER_HEIGHTS[i], layer_pressures[i])
 
 static func get_gravity(altitude_m: float) -> float:
 	var r := EARTH_RADIUS + maxf(0.0, altitude_m)

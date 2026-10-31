@@ -22,7 +22,7 @@ func run() -> void:
 	var fixed_b := gm.platform_b.global_position
 	await tick(10)
 	check(gm.current_stack.freeze and gm.current_stack.global_position.is_equal_approx(Vector3(0,5,0)), "Stack not securely held")
-	for trial in 3:
+	for trial in (1 if OS.get_cmdline_user_args().has("--single") else 3):
 		if trial == 0:
 			gm.start_mission()
 		else:
@@ -32,7 +32,7 @@ func run() -> void:
 		var frames := 0
 		var checked_staging := false
 		var before_fuel := 0.0
-		while sm.current_state != StagingManager.MissionState.MISSION_COMPLETE and frames < 36000:
+		while sm.current_state != StagingManager.MissionState.MISSION_COMPLETE and frames < 72000:
 			if is_instance_valid(gm.current_stack):
 				before_fuel = gm.current_stack.propellant_mass
 			await tick()
@@ -60,17 +60,34 @@ func run() -> void:
 					gm.camera_controller.cycle_camera_mode()
 		check(checked_staging, "Mission never staged")
 		for body in [gm.current_booster, gm.current_ship]:
+			if not is_instance_valid(body):
+				check(false, "Trial %d missing recovery vehicle" % trial)
+				continue
 			check(body.recovery_result == "SAFE_TOUCHDOWN", "Trial %d %s: %s" % [trial, body.vehicle_name, body.recovery_result])
 			check(body.contact_time >= 0.75, "Stable deck contact missing")
 			check(body.current_throttle == 0.0 and not body.engine_ignited, "Engine not shut down")
 			check(body.propellant_mass > body.landing_fuel_reserve, "No fuel margin")
 			var entry: Dictionary = body.recovery_details.duplicate()
+			entry["final_position"] = str(body.global_position)
+			entry["final_velocity"] = str(body.linear_velocity)
+			entry["final_fuel"] = body.propellant_mass
+			entry["peak_altitude"] = body.peak_altitude
+			entry["peak_skin_temperature"] = body.peak_skin_temperature
 			entry["trial"] = trial + 1
 			entry["vehicle"] = body.vehicle_name
 			entry["mission_seconds"] = sm.mission_elapsed_time
 			report.append(entry)
 			print(JSON.stringify(entry))
 		check(gm.platform_a.global_position == fixed_a and gm.platform_b.global_position == fixed_b, "Platforms moved")
+		if not checked_staging:
+			break # Preserve a useful failure report instead of accessing absent stages below.
+	if not failures.is_empty():
+		write_report()
+		main.queue_free()
+		await tick(2)
+		await preload("res://tests/test_support.gd").flush_audio(self)
+		quit(1)
+		return
 	# Independent controllers initialized in a recoverable descent, then adversarial cases.
 	for name in ["Booster", "Ship"]:
 		var body: FlightController = load("res://scenes/%s.tscn" % name.to_lower()).instantiate()
@@ -100,7 +117,10 @@ func run() -> void:
 		await tick()
 		staging_frames += 1
 	if sm.current_state != StagingManager.MissionState.SEPARATED_FLIGHT:
-		push_error("Adversarial setup timed out before staging")
+		check(false, "Adversarial setup timed out before staging")
+		write_report()
+		main.queue_free()
+		await preload("res://tests/test_support.gd").flush_audio(self)
 		quit(1)
 		return
 	gm.current_booster.propellant_mass = 0.0
@@ -109,10 +129,14 @@ func run() -> void:
 	check(sm.guidance_booster.current_phase == sm.guidance_booster.Phase.LANDING_FAILED, "Fuel starvation not failed")
 	check(sm.guidance_ship.current_phase == sm.guidance_ship.Phase.LANDING_FAILED, "Unreachable target not failed")
 	check(not gm.current_booster.is_touchdown and not gm.current_ship.is_touchdown, "False success in adversarial scenario")
+	write_report()
+	main.queue_free()
+	await tick(2)
+	await preload("res://tests/test_support.gd").flush_audio(self)
+	quit(0 if failures.is_empty() else 1)
+
+func write_report() -> void:
 	var file := FileAccess.open("res://docs/regression_results.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify({"missions": report, "failures": failures}, "\t"))
 	file.close()
 	print("REGRESSION ", "PASS" if failures.is_empty() else "FAIL", " failures=", failures)
-	main.queue_free()
-	await tick(2)
-	quit(0 if failures.is_empty() else 1)

@@ -1,0 +1,172 @@
+from numba import njit as jit
+import numpy as np
+from numpy import cross, pi
+
+from poliastro._math.linalg import norm
+from poliastro._math.special import hyp2f1b, stumpff_c2 as c2, stumpff_c3 as c3
+
+
+@jit
+def vallado(k, r0, r, tof, M, prograde, lowpath, numiter, rtol):
+    r"""Solves the Lambert's problem.
+
+    The algorithm returns the initial velocity vector and the final one, these are
+    computed by the following expresions:
+
+    .. math::
+
+        \vec{v_{o}} &= \frac{1}{g}(\vec{r} - f\vec{r_{0}}) \\
+        \vec{v} &= \frac{1}{g}(\dot{g}\vec{r} - \vec{r_{0}})
+
+    Therefore, the lagrange coefficients need to be computed. For the case of
+    Lamber's problem, they can be expressed by terms of the initial and final vector:
+
+    .. math::
+
+        \begin{align}
+            f = 1 -\frac{y}{r_{o}} \\
+            g = A\sqrt{\frac{y}{\mu}} \\
+            \dot{g} = 1 - \frac{y}{r} \\
+        \end{align}
+
+    Where y(z) is a function that depends on the :py:mod:`poliastro.core.stumpff` coefficients:
+
+    .. math::
+
+        y = r_{o} + r + A\frac{zS(z)-1}{\sqrt{C(z)}} \\
+        A = \sin{(\Delta \nu)}\sqrt{\frac{rr_{o}}{1 - \cos{(\Delta \nu)}}}
+
+    The value of z to evaluate the stump functions is solved by applying a Numerical method to
+    the following equation:
+
+    .. math::
+
+        z_{i+1} = z_{i} - \frac{F(z_{i})}{F{}'(z_{i})}
+
+    Function F(z)  to the expression:
+
+    .. math::
+
+        F(z) = \left [\frac{y(z)}{C(z)}  \right ]^{\frac{3}{2}}S(z) + A\sqrt{y(z)} - \sqrt{\mu}\Delta t
+
+    Parameters
+    ----------
+    k : float
+        Gravitational Parameter
+    r0 : numpy.ndarray
+        Initial position vector
+    r : numpy.ndarray
+        Final position vector
+    tof : float
+        Time of flight
+    M : int
+        Number of revolutions
+    prograde: boolean
+        Controls the desired inclination of the transfer orbit.
+    lowpath: boolean
+        If `True` or `False`, gets the transfer orbit whose vacant focus is
+        below or above the chord line, respectively.
+    numiter : int
+        Number of iterations to
+    rtol : int
+        Number of revolutions
+
+    Returns
+    -------
+    v0: numpy.ndarray
+        Initial velocity vector
+    v: numpy.ndarray
+        Final velocity vector
+
+    Examples
+    --------
+    >>> from poliastro.core.iod import vallado
+    >>> from astropy import units as u
+    >>> import numpy as np
+    >>> from poliastro.bodies import Earth
+    >>> k = Earth.k.to(u.km ** 3 / u.s ** 2)
+    >>> r1 = np.array([5000, 10000, 2100]) * u.km # Initial position vector
+    >>> r2 = np.array([-14600, 2500, 7000]) * u.km # Final position vector
+    >>> tof = 3600 * u.s # Time of flight
+    >>> v1, v2 = vallado(k.value, r1.value, r2.value, tof.value, M=0, prograde=True, lowpath=True, numiter=35, rtol=1e-8)
+    >>> v1 = v1 * u.km / u.s
+    >>> v2 = v2 * u.km / u.s
+    >>> print(v1, v2)
+    [-5.99249503  1.92536671  3.24563805] km / s [-3.31245851 -4.19661901 -0.38528906] km / s
+
+    Notes
+    -----
+    This procedure can be found in section 5.3 of Curtis, with all the
+    theoretical description of the problem. Analytical example can be found
+    in the same book under name Example 5.2.
+
+    """
+    # TODO: expand for the multi-revolution case.
+    # Issue: https://github.com/poliastro/poliastro/issues/858
+    if M > 0:
+        raise NotImplementedError(
+            "Multi-revolution scenario not supported for Vallado. See issue https://github.com/poliastro/poliastro/issues/858"
+        )
+
+    t_m = 1 if prograde else -1
+
+    norm_r0 = norm(r0)
+    norm_r = norm(r)
+    norm_r0_times_norm_r = norm_r0 * norm_r
+    norm_r0_plus_norm_r = norm_r0 + norm_r
+
+    cos_dnu = (r0 @ r) / norm_r0_times_norm_r
+
+    A = t_m * (norm_r * norm_r0 * (1 + cos_dnu)) ** 0.5
+
+    if A == 0.0:
+        raise RuntimeError("Cannot compute orbit, phase angle is 180 degrees")
+
+    psi = 0.0
+    psi_low = -4 * np.pi**2
+    psi_up = 4 * np.pi**2
+
+    count = 0
+
+    while count < numiter:
+        y = norm_r0_plus_norm_r + A * (psi * c3(psi) - 1) / c2(psi) ** 0.5
+        if A > 0.0:
+            # Readjust xi_low until y > 0.0
+            # Translated directly from Vallado
+            while y < 0.0:
+                psi_low = psi
+                psi = (
+                    0.8
+                    * (1.0 / c3(psi))
+                    * (1.0 - norm_r0_times_norm_r * np.sqrt(c2(psi)) / A)
+                )
+                y = (
+                    norm_r0_plus_norm_r
+                    + A * (psi * c3(psi) - 1) / c2(psi) ** 0.5
+                )
+
+        xi = np.sqrt(y / c2(psi))
+        tof_new = (xi**3 * c3(psi) + A * np.sqrt(y)) / np.sqrt(k)
+
+        # Convergence check
+        if np.abs((tof_new - tof) / tof) < rtol:
+            break
+        count += 1
+        # Bisection check
+        condition = tof_new <= tof
+        psi_low = psi_low + (psi - psi_low) * condition
+        psi_up = psi_up + (psi - psi_up) * (not condition)
+
+        psi = (psi_up + psi_low) / 2
+    else:
+        raise RuntimeError("Maximum number of iterations reached")
+
+    f = 1 - y / norm_r0
+    g = A * np.sqrt(y / k)
+
+    gdot = 1 - y / norm_r
+
+    v0 = (r - f * r0) / g
+    v = (gdot * r - r0) / g
+
+    return v0, v

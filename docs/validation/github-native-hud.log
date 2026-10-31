@@ -1,0 +1,55 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.2.334 - Forward Mobile - Using Device #0: Intel - Intel(R) UHD Graphics 617
+
+[mvk-error] VK_TIMEOUT: Lost VkDevice after MTLCommandBuffer "vkQueueSubmit MTLCommandBuffer on Queue 0-0" execution failed (code 2): Caused GPU Timeout Error (00000002:kIOAccelCommandBufferCallbackErrorTimeout)
+ERROR: Couldn't wait for Vulkan fence (VkResult error -4).
+   at: fence_wait (drivers/vulkan/rendering_device_driver_vulkan.cpp:3055)
+ERROR: Printing last known breadcrumbs in reverse order (last executed first).
+Some of them might be inaccurate. Try running with --accurate-breadcrumbs for precise information.
+   at: print_lost_device_info (drivers/vulkan/rendering_device_driver_vulkan.cpp:7012)
+ERROR: 
+ERROR: 
+ERROR: 
+ERROR: 
+ERROR: 
+ERROR: 
+ERROR: 
+ERROR: 
+ERROR: 
+ERROR: 
+ERROR: VK_EXT_device_fault not available.
+   at: on_device_lost (drivers/vulkan/rendering_device_driver_vulkan.cpp:6930)
+ERROR: Vulkan device was lost. This could be due to a driver issue, a hardware issue, or the driver resetting itself because it was unresponsive for too long (TDR).
+   at: command_queue_execute_and_present (drivers/vulkan/rendering_device_driver_vulkan.cpp:3268)
+
+================================================================
+handle_crash: Program crashed with signal 4
+Engine version: Godot Engine v4.7.2.stable.official (ed1daf0bf001b61586d9930840f2f1394092c079)
+Dumping the backtrace. Please include this when reporting the bug on: https://github.com/godotengine/godot/issues
+Load address: 10c4e0000
+
+[1] 7ff810eccfdd (libsystem_platform.dylib+3fdd) - _sigtramp + 29
+[2] 7ff7b3a1cb80 (<unknown module>+7ff6a753cb80) - 0x0 + 140701847374720
+[3] 10e3143fd (main+1e343fd) - WebPGetColorPalette + 973933
+[4] 1109c4b26 (main+44e4b26) - SDL_GetPerformanceFrequency + 39205542
+[5] 1109c2939 (main+44e2939) - SDL_GetPerformanceFrequency + 39196857
+[6] 1109b38a9 (main+44d38a9) - SDL_GetPerformanceFrequency + 39135273
+[7] 110c64b3e (main+4784b3e) - SDL_GetPerformanceFrequency + 41958078
+[8] 110983733 (main+44a3733) - SDL_GetPerformanceFrequency + 38938291
+[9] 110b62b6e (main+4682b6e) - SDL_GetPerformanceFrequency + 40901358
+[10] 10cd2342c (main+84342c) - main + 177212
+[11] 10cc8e7a9 (main+7ae7a9) - mvk::SPIRVToMSLConverter::convert(mvk::SPIRVToMSLConversionConfiguration&, mvk::SPIRVToMSLConversionResult&, bool, bool, bool)
+[12] 7ff810f7b206 (CoreFoundation+7b206) - __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__ + 23
+[13] 7ff810f7b12a (CoreFoundation+7b12a) - __CFRunLoopDoObservers + 493
+[14] 7ff810f7a7e0 (CoreFoundation+7a7e0) - __CFRunLoopRun + 1158
+[15] 7ff810f79d92 (CoreFoundation+79d92) - CFRunLoopRunSpecific + 557
+[16] 7ff81b9a0a09 (HIToolbox+2ea09) - RunCurrentEventLoopInMode + 292
+[17] 7ff81b9a0816 (HIToolbox+2e816) - ReceiveNextEventCommon + 665
+[18] 7ff81b9a0561 (HIToolbox+2e561) - _BlockUntilNextEventMatchingListInModeWithFilter + 66
+[19] 7ff8145ee1c1 (AppKit+3f1c1) - _DPSNextEvent + 880
+[20] 7ff814f02bd0 (AppKit+953bd0) - -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:] + 1273
+[21] 7ff8145df5d5 (AppKit+305d5) - -[NSApplication run] + 603
+[22] 10ccf8409 (main+818409) - main (in Godot) + 1049
+[23] 7ff810b12345 (dyld+6345) - start + 1909
+-- END OF C++ BACKTRACE --
+================================================================

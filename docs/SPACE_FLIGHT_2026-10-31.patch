@@ -1,0 +1,1039 @@
+--- a/scripts/atmosphere.gd
++++ b/scripts/atmosphere.gd
+@@ -5,7 +5,7 @@
+ const SEA_LEVEL_DENSITY: float = 1.225 # kg/m^3
+ const SEA_LEVEL_PRESSURE: float = 101325.0 # Pa
+ const SCALE_HEIGHT: float = 7500.0 # meters
+-const ATMOSPHERE_TOP: float = 50000.0 # meters (near space)
++const ATMOSPHERE_TOP: float = 100000.0 # Karman reference; density still decays continuously
+ const EARTH_RADIUS: float = 6371000.0 # meters
+ const SEA_LEVEL_GRAVITY: float = 9.80665 # m/s^2
+ 
+--- a/scripts/audio_manager.gd
++++ b/scripts/audio_manager.gd
+@@ -24,15 +24,26 @@
+ var player_engine: AudioStreamPlayer
+ var player_alarm: AudioStreamPlayer
+ var last_rcs_ms := 0
++var voice_id := ""
++var announcer_enabled := true
++
++func announce(text: String, interrupt: bool = false) -> void:
++	if announcer_enabled and not is_muted and voice_id != "":
++		DisplayServer.tts_speak(text, voice_id, int(master_volume * sfx_volume * 100), 1.0, 1.1, 0, interrupt)
++
+ 
+ func _init() -> void:
+ 	instance = self
+ 
+ func _ready() -> void:
++	if DisplayServer.get_name() != "headless":
++		var voices := DisplayServer.tts_get_voices_for_language("en")
++		if not voices.is_empty(): voice_id = voices[0]
+ 	_generate_audio_streams()
+ 	_setup_players()
+ 
+ func _exit_tree() -> void:
++	if voice_id != "": DisplayServer.tts_stop()
+ 	# Release looping playback before the audio server shuts down, including RCS one-shots.
+ 	for child in get_children():
+ 		if child is AudioStreamPlayer:
+@@ -83,6 +94,7 @@
+ 	player_sfx.play()
+ 
+ func play_staging() -> void:
++	announce("Stage separation. Booster returning. Second stage ignition.", true)
+ 	if is_muted:
+ 		return
+ 	player_sfx.stream = stream_staging
+@@ -91,6 +103,7 @@
+ 	player_sfx.play()
+ 
+ func play_touchdown() -> void:
++	announce("Touchdown confirmed.")
+ 	if is_muted:
+ 		return
+ 	player_sfx.stream = stream_touchdown
+@@ -113,6 +126,7 @@
+ 
+ func set_mute(muted: bool) -> void:
+ 	is_muted = muted
++	if muted and voice_id != "": DisplayServer.tts_stop()
+ 	if is_muted:
+ 		player_engine.stop()
+ 		player_engine.volume_db = -80.0
+--- a/scripts/camera_controller.gd
++++ b/scripts/camera_controller.gd
+@@ -16,6 +16,7 @@
+ @export var chase_distance: float = 75.0
+ @export var chase_elevation: float = 20.0
+ 
++var last_vehicle_position := Vector3.ZERO
+ var tracked_vehicle: Node3D = null
+ var current_vehicle_name: String = "Stack"
+ 
+@@ -39,6 +40,7 @@
+ 
+ func set_target_vehicle(vehicle: Node3D, v_name: String) -> void:
+ 	tracked_vehicle = vehicle
++	last_vehicle_position = vehicle.global_position if is_instance_valid(vehicle) else Vector3.ZERO
+ 	current_vehicle_name = v_name
+ 	if is_instance_valid(vehicle):
+ 		var h := 120.0 if v_name == "Stack" else (70.0 if v_name == "Booster" else 50.0)
+@@ -80,6 +82,11 @@
+ 	if not tracked_vehicle or not is_instance_valid(tracked_vehicle):
+ 		return
+ 
++	# Carry the camera with target translation before smoothing its relative offset.
++	# Otherwise kilometre-per-second entry leaves the camera far behind the vehicle.
++	global_position += tracked_vehicle.global_position - last_vehicle_position
++	last_vehicle_position = tracked_vehicle.global_position
++	near = clampf(tracked_vehicle.global_position.y * 0.0005, 0.1, 20.0)
+ 	var height := 120.0 if current_vehicle_name == "Stack" else (70.0 if current_vehicle_name == "Booster" else 50.0)
+ 	var target_pos := tracked_vehicle.global_position + tracked_vehicle.global_basis.y * height * 0.5
+ 	var target_basis := tracked_vehicle.global_transform.basis
+--- a/scripts/flight_controller.gd
++++ b/scripts/flight_controller.gd
+@@ -19,6 +19,7 @@
+ @export var min_throttle: float = 0.03 # Minimum throttle when ignited
+ @export var specific_impulse: float = 330.0 # seconds (sea level)
+ @export var gimbal_range_deg: float = 8.0 # Max engine gimbal angle
++@export var gimbal_slew_deg := 45.0 # degrees per second
+ @export var throttle_response_rate: float = 2.5 # 1/s rate of change
+ 
+ # Aerodynamics
+@@ -69,6 +70,36 @@
+ var has_flown: bool = false
+ var rcs_demand := 0.0
+ var rcs_activity := 0.0
++var requested_attitude_torque := Vector3.ZERO
++var gimbal_force_local := Vector3.ZERO
++var nozzle_direction := Vector3.UP
++var surface_temperature := 290.0
++var char_fraction := 0.0
++var plasma_intensity := 0.0
++var heat_flux := 0.0
++var peak_altitude := 0.0
++var peak_skin_temperature := 290.0
++var surface_materials: Array[ShaderMaterial] = []
++var engine_bells: Array[MeshInstance3D] = []
++
++func fuel_inventory() -> Dictionary:
++	# Both stages use methalox; the upper-stage tank is isolated before separation.
++	var upper := minf(500000.0, propellant_mass) if vehicle_name == "Stack" else 0.0
++	var own := propellant_mass - upper
++	return {"methane": own / 4.6, "oxygen": own * 3.6 / 4.6,
++		"upper_methane": upper / 4.6, "upper_oxygen": upper * 3.6 / 4.6}
++
++func _update_thermal(delta: float) -> void:
++	peak_altitude = maxf(peak_altitude, altitude_asl)
++	# Sutton-Graves stagnation-point estimate, SI; radiative cooling + lumped skin capacity.
++	heat_flux = 1.83e-4 * sqrt(AtmosphereScript.get_density(altitude_asl) / 4.5) * pow(total_speed, 3.0)
++	var radiated := 0.8 * 5.670374e-8 * (pow(surface_temperature, 4.0) - pow(290.0, 4.0))
++	surface_temperature = clampf(surface_temperature + (heat_flux - radiated) / 12000.0 * delta, 200.0, 4500.0)
++	peak_skin_temperature = maxf(peak_skin_temperature, surface_temperature)
++	if vertical_speed < 0.0:
++		char_fraction = clampf(char_fraction + maxf(0.0, surface_temperature - 700.0) * delta / 180000.0, 0.0, 1.0)
++	var shock_temperature := minf(20000.0, 220.0 + total_speed * total_speed / 2010.0)
++	plasma_intensity = smoothstep(3000.0, 9000.0, shock_temperature) * smoothstep(0.000001, 0.0001, AtmosphereScript.get_density(altitude_asl)) if vertical_speed < 0 else 0.0
+ 
+ # Ground contact raycast
+ var ground_ray: RayCast3D = null
+@@ -110,6 +141,7 @@
+ func _physics_process(delta: float) -> void:
+ 	_update_contact(delta)
+ 	_update_telemetry(delta)
++	_update_thermal(delta)
+ 	previous_velocity = linear_velocity
+ 	_update_fuel_and_mass(delta)
+ 	_update_landing_gear(delta)
+@@ -150,22 +182,22 @@
+ 			engine_ignited = false
+ 
+ 	# Fuel consumption
+-	if current_throttle > 0.0 and propellant_mass > 0.0:
++	if current_throttle > 0.0 and propellant_mass > (500000.0 if vehicle_name == "Stack" else 0.0):
+ 		var thrust_newtons := max_thrust * current_throttle
+ 		var fuel_flow := thrust_newtons / (specific_impulse * 9.80665) # kg/s
+ 		var burned := fuel_flow * delta
+-		propellant_mass = maxf(0.0, propellant_mass - burned)
+-		if propellant_mass <= 0.0:
++		propellant_mass = maxf(500000.0 if vehicle_name == "Stack" else 0.0, propellant_mass - burned)
++		if propellant_mass <= (500000.0 if vehicle_name == "Stack" else 0.0):
+ 			current_throttle = 0.0
+ 			engine_ignited = false
+ 
+-	propellant_mass = maxf(0.0, propellant_mass - rcs_demand * rcs_fuel_rate * delta)
++	propellant_mass = maxf(500000.0 if vehicle_name == "Stack" else 0.0, propellant_mass - rcs_demand * rcs_fuel_rate * delta)
+ 	rcs_activity = rcs_demand
+ 	rcs_demand = 0.0
+ 	# Stack COM follows the fuel still owned by its booster tank.
+ 	mass = dry_mass + propellant_mass
+ 	if vehicle_name == "Stack":
+-		var upper_mass := 100000.0 + minf(300000.0, propellant_mass)
++		var upper_mass := 100000.0 + minf(500000.0, propellant_mass)
+ 		center_of_mass.y = ((mass - upper_mass) * 30.0 + upper_mass * 90.0) / mass
+ 
+ func _update_landing_gear(delta: float) -> void:
+@@ -185,11 +217,36 @@
+ 	apply_central_force(grav_force)
+ 
+ 	# 2. Rocket Engine Thrust
+-	if current_throttle > 0.0 and propellant_mass > 0.0:
++	if current_throttle > 0.0 and propellant_mass > (500000.0 if vehicle_name == "Stack" else 0.0):
+ 		var thrust_magnitude := max_thrust * current_throttle
+-		var rocket_up := global_transform.basis.y.normalized()
+-		var thrust_force := rocket_up * thrust_magnitude
+-		apply_central_force(thrust_force)
++		var lever := maxf(1.0, center_of_mass.y)
++		var command_torque := requested_attitude_torque if is_autopilot else manual_control_torque()
++		var local_torque := global_basis.transposed() * command_torque
++		# r=(0,-lever,0): tau.x=-lever*F.z, tau.z=lever*F.x.
++		var lateral := Vector3(local_torque.z / lever, 0, -local_torque.x / lever)
++		var allowed_angle := gimbal_range_deg
++		if is_autopilot:
++			allowed_angle = minf(allowed_angle, lerpf(1.0, 8.0, smoothstep(20.0, 300.0, ground_clearance)))
++		lateral = lateral.limit_length(thrust_magnitude * sin(deg_to_rad(allowed_angle)))
++		gimbal_force_local = Vector3(lateral.x, sqrt(maxf(0.0, thrust_magnitude*thrust_magnitude-lateral.length_squared())), lateral.z)
++		var desired_nozzle := gimbal_force_local.normalized()
++		var angle := nozzle_direction.angle_to(desired_nozzle)
++		if angle > 0.000001:
++			nozzle_direction = nozzle_direction.slerp(desired_nozzle, minf(1.0, deg_to_rad(gimbal_slew_deg) * _delta / angle)).normalized()
++		gimbal_force_local = nozzle_direction * thrust_magnitude
++		gimbal_pitch = atan2(gimbal_force_local.z, gimbal_force_local.y)
++		gimbal_yaw = atan2(gimbal_force_local.x, gimbal_force_local.y)
++		apply_central_force(global_basis * gimbal_force_local)
++	else:
++		gimbal_force_local = Vector3.ZERO
++		gimbal_pitch = 0.0
++		gimbal_yaw = 0.0
++	# Preserve the existing bounded assist for roll and unpowered aerodynamic/RCS control.
++	# Powered pitch/yaw torque already delivered by the engine is subtracted, never doubled.
++	var engine_torque := global_basis * (Vector3(0, -center_of_mass.y, 0).cross(gimbal_force_local))
++	apply_torque(engine_torque)
++	if is_autopilot:
++		apply_torque(requested_attitude_torque - engine_torque)
+ 
+ 	# 3. Aerodynamics (Drag and Crossflow)
+ 	var rho := AtmosphereScript.get_density(altitude_asl)
+@@ -209,8 +266,9 @@
+ 	# 4. Manual Flight Control (Active when Autopilot is OFF)
+ 	if not is_autopilot and propellant_mass > 0.0 and recovery_result == "":
+ 		var torque := manual_control_torque()
+-		rcs_demand = torque.length() / maxf(rcs_torque, 1.0)
+-		apply_torque(torque)
++		var residual := (torque - engine_torque).limit_length(rcs_torque)
++		rcs_demand = residual.length() / maxf(rcs_torque, 1.0)
++		apply_torque(residual)
+ 
+ func manual_control_torque() -> Vector3:
+ 	var stick := Vector3(cmd_pitch, cmd_roll * 0.5, cmd_yaw).limit_length(1.0)
+@@ -232,7 +290,7 @@
+ 	if inverse_inertia.determinant() > 0.0:
+ 		# Jolt's world-space tensor accounts for orientation, mass and unequal axial inertia.
+ 		# A transverse rod scalar over-damps roll and becomes unstable at larger timesteps.
+-		apply_torque(inverse_inertia.inverse() * desired_accel.limit_length(limit))
++		requested_attitude_torque = inverse_inertia.inverse() * desired_accel.limit_length(limit)
+ 
+ static func attitude_error(current_up: Vector3, desired_up: Vector3, fallback_axis: Vector3) -> Vector3:
+ 	if desired_up.length_squared() < 0.000001:
+@@ -249,16 +307,29 @@
+ 	return error.get_axis() * error.get_angle() if error.get_angle() > 0.000001 else Vector3.ZERO
+ 
+ func _update_visual_effects(_delta: float) -> void:
++	for mat in surface_materials:
++		mat.set_shader_parameter("char_fraction", char_fraction)
++		mat.set_shader_parameter("skin_temperature", surface_temperature)
++	for bell in engine_bells:
++		bell.rotation = Vector3(gimbal_pitch, 0, -gimbal_yaw)
++	var sheath: MeshInstance3D = get_node_or_null("PlasmaSheath")
++	if sheath:
++		sheath.visible = plasma_intensity > 0.01
++		sheath.material_override.set_shader_parameter("intensity", plasma_intensity)
+ 	var jets: CPUParticles3D = get_node_or_null("RCSJets")
+ 	if jets: jets.emitting = rcs_activity > 0.15 and recovery_result == ""
+ 	var core: MeshInstance3D = get_node_or_null("ExhaustCore")
+ 	if core:
+ 		core.visible = current_throttle > 0.01 and propellant_mass > 0.0
+-		core.scale.y = maxf(0.05, current_throttle)
+-		core.position.y = -7.0 * core.scale.y
++		var expansion := clampf(sqrt(101325.0 / maxf(AtmosphereScript.get_pressure(altitude_asl), 1500.0)), 1.0, 5.0)
++		core.scale = Vector3(1, maxf(0.05, current_throttle) * (1.0 + expansion * 0.25), 1)
++		(core.mesh as CylinderMesh).bottom_radius = 0.2 + (expansion - 1.0)
++		core.rotation = Vector3(gimbal_pitch, 0, -gimbal_yaw)
++		core.position = -nozzle_direction * 7.0 * core.scale.y
+ 	if plume_particles:
+ 		plume_particles.emitting = (current_throttle > 0.01 and propellant_mass > 0.0)
+ 		if plume_particles.emitting:
++			plume_particles.direction = -gimbal_force_local.normalized() if gimbal_force_local.length() > 1 else Vector3.DOWN
+ 			var expansion := clampf(1.0 + (altitude_asl / 15000.0) * 1.5, 1.0, 2.5)
+ 			plume_particles.scale = Vector3(expansion, current_throttle * 1.2, expansion)
+ 
+@@ -344,6 +415,7 @@
+ 	if recovery_result != "":
+ 		return
+ 	recovery_result = result
++	requested_attitude_torque = Vector3.ZERO
+ 	rcs_demand = 0.0
+ 	rcs_activity = 0.0
+ 	is_touchdown = result == "SAFE_TOUCHDOWN"
+--- a/scripts/game_manager.gd
++++ b/scripts/game_manager.gd
+@@ -35,6 +35,7 @@
+ 
+ var is_paused: bool = false
+ var is_game_active: bool = false
++var thermal_test_active := false
+ var manual_throttle_target: float = 0.0
+ 
+ func _ready() -> void:
+@@ -143,6 +144,8 @@
+ 		camera_controller.platform_a_cam_pos = platform_a.global_position + Vector3(-100,50,70)
+ 		camera_controller.platform_b_cam_pos = platform_b.global_position + Vector3(-100,50,70)
+ 	if hud_controller:
++		hud_controller.get_node("RecoveryPanel").show()
++		if hud_controller.has_node("Objectives"): hud_controller.get_node("Objectives").text = "OBJECTIVE / Recover both stages\nV switch vehicle · C camera · Esc pause"
+ 		hud_controller.active_vehicle = current_stack
+ 		hud_controller.booster_vehicle = null
+ 		hud_controller.ship_vehicle = null
+@@ -168,6 +171,10 @@
+ 		staging_manager.start_mission_countdown()
+ 
+ func restart_mission() -> void:
++	thermal_test_active = false
++	Engine.time_scale = 1.0
++	staging_manager.set_physics_process(true)
++	if AudioManager.instance and AudioManager.instance.voice_id != "": DisplayServer.tts_stop()
+ 	if camera_controller:
+ 		camera_controller.current_mode = camera_controller.CameraMode.CHASE
+ 		camera_controller.is_mouse_dragging = false
+@@ -258,6 +265,11 @@
+ 	if not is_game_active or is_paused:
+ 		return
+ 
++	if thermal_test_active:
++		staging_manager.mission_elapsed_time += delta
++		if is_instance_valid(current_ship) and current_ship.recovery_result != "" and not current_ship.freeze:
++			current_ship.freeze = true
++			hud_controller.show_notification("THERMAL TEST COMPLETE / Inspect the cooling, heat-darkened surface. R returns to launch.", 15.0)
+ 	# Update atmosphere visuals (sky color, stars, horizon)
+ 	_update_environment_atmosphere()
+ 	if AudioManagerScript.instance and is_instance_valid(selected_vehicle):
+@@ -273,6 +285,7 @@
+ 		var phase: String = staging_manager.MissionState.keys()[staging_manager.current_state]
+ 		if selected_vehicle == current_booster and is_instance_valid(staging_manager.guidance_booster): phase = staging_manager.guidance_booster.get_phase_name()
+ 		if selected_vehicle == current_ship and is_instance_valid(staging_manager.guidance_ship): phase = staging_manager.guidance_ship.get_phase_name()
++		if thermal_test_active: phase = "THERMAL TEST / HALF SPEED"
+ 		hud_controller.lbl_flight_phase.text = phase.replace("_", " ")
+ 
+ func _update_environment_atmosphere() -> void:
+@@ -280,6 +293,7 @@
+ 		return
+ 
+ 	var current_alt: float = selected_vehicle.altitude_asl if (selected_vehicle and is_instance_valid(selected_vehicle)) else 0.0
++	environment_world.environment.fog_density = 0.000035 * exp(-maxf(0.0, current_alt) / 7500.0)
+ 	var sky_params := AtmosphereScript.get_sky_parameters(current_alt)
+ 	var sky: Sky = environment_world.environment.sky
+ 	if sky and sky.sky_material is ProceduralSkyMaterial:
+@@ -391,3 +405,28 @@
+ 		Input.action_release("roll_right")
+ 		Input.action_release("throttle_up")
+ 		Input.action_release("throttle_down")
++
++func start_thermal_test() -> void:
++	restart_mission()
++	thermal_test_active = true
++	Engine.time_scale = 0.5
++	staging_manager.current_state = staging_manager.MissionState.PRELAUNCH
++	staging_manager.set_physics_process(false)
++	current_stack.queue_free()
++	current_stack = null
++	current_ship = ship_scene.instantiate()
++	current_ship.position = platform_b.get_deck_target_position() + Vector3(0, 90000, 0)
++	current_ship.rotation.z = PI * 0.5
++	current_ship.linear_velocity = Vector3(0, -7500, 0)
++	current_ship.is_autopilot = false
++	current_ship.has_flown = true
++	current_ship.recovery_target = platform_b.get_deck_target_position()
++	world_node.add_child(current_ship)
++	selected_vehicle = current_ship
++	camera_controller.set_target_vehicle(current_ship, "Ship")
++	hud_controller.active_vehicle = current_ship
++	hud_controller.ship_vehicle = current_ship
++	hud_controller.get_node("RecoveryPanel").hide()
++	hud_controller.get_node("Objectives").text = "THERMAL TEST / Observe heating and damage\nR return to launch · C camera · Esc pause"
++	hud_controller.show_notification("HIGH ENERGY THERMAL TEST / 7.5 km/s vertical entry, half speed. Not an orbital trajectory or landing mission. R returns to launch.", 15.0)
++	if AudioManager.instance: AudioManager.instance.announce("High energy reentry test. Manual control. Thermal protection under extreme load.", true)
+--- a/scripts/hud_controller.gd
++++ b/scripts/hud_controller.gd
+@@ -126,14 +126,19 @@
+ 
+ 	lbl_h_speed.text = "HORIZ V: %.1f m/s" % active_vehicle.horizontal_speed
+ 	lbl_total_speed.text = "SPEED: %.1f m/s (Mach %.2f)" % [active_vehicle.total_speed, active_vehicle.total_speed / 340.0]
+-	lbl_q_pressure.text = "Q: %.1f kPa" % (active_vehicle.dynamic_pressure / 1000.0)
++	var layer := "SPACE" if alt >= 100000 else ("MESOSPHERE" if alt >= 50000 else ("STRATOSPHERE" if alt >= 12000 else "TROPOSPHERE"))
++	lbl_q_pressure.text = "%s\nQ %.1f kPa | skin %.0f K" % [layer, active_vehicle.dynamic_pressure / 1000.0, active_vehicle.surface_temperature]
++	var tanks := active_vehicle.fuel_inventory()
++	lbl_fuel.text = "THIS STAGE / Methalox (O/F 3.6)\nCH4: %.1f t | LOX: %.1f t" % [tanks.methane / 1000.0, tanks.oxygen / 1000.0]
++	if active_vehicle.vehicle_name == "Stack":
++		lbl_fuel.text += "\nUPPER / CH4 %.1f t | LOX %.1f t" % [tanks.upper_methane / 1000.0, tanks.upper_oxygen / 1000.0]
+ 
+ 	bar_throttle.value = active_vehicle.current_throttle * 100.0
+ 	bar_throttle.tooltip_text = "Throttle: %.0f%%" % (active_vehicle.current_throttle * 100.0)
+ 
+ 	var fuel_pct := active_vehicle.get_fuel_ratio() * 100.0
+ 	bar_fuel.value = fuel_pct
+-	lbl_fuel.text = "FUEL: %.0f kg (%.1f%%)" % [active_vehicle.propellant_mass, fuel_pct]
++	lbl_fuel.tooltip_text = "FUEL: %.0f kg (%.1f%%)" % [active_vehicle.propellant_mass, fuel_pct]
+ 	if fuel_pct < 15.0:
+ 		bar_fuel.modulate = Color(1.0, 0.2, 0.2)
+ 	elif fuel_pct < 30.0:
+--- a/scripts/launch_site.gd
++++ b/scripts/launch_site.gd
+@@ -6,14 +6,21 @@
+ @onready var deluge_particles: CPUParticles3D = $Mount/DelugeSteam
+ 
+ var deluge_timer := 0.0
++var smoke_time := 0.0
++var smoke_material: ShaderMaterial
+ 
+ var is_arm_retracted: bool = false
+ var arm_rotation_angle: float = 0.0
+ 
+ func _process(delta: float) -> void:
++	if has_node("IgnitionSmoke") and get_node("IgnitionSmoke").visible:
++		smoke_time += delta
++		smoke_material.set_shader_parameter("smoke_time", smoke_time)
++		if smoke_time >= 22.0: get_node("IgnitionSmoke").hide()
+ 	if deluge_timer > 0.0:
+ 		deluge_timer -= delta
+-		if deluge_timer <= 0.0: deluge_particles.emitting = false
++		if deluge_timer <= 0.0:
++			deluge_particles.emitting = false
+ 	if is_arm_retracted and umbilical_arm:
+ 		arm_rotation_angle = move_toward(arm_rotation_angle, -deg_to_rad(75.0), delta * 1.2)
+ 		umbilical_arm.rotation.y = arm_rotation_angle
+@@ -22,15 +29,20 @@
+ 	is_arm_retracted = true
+ 	if deluge_particles:
+ 		deluge_particles.emitting = true
++		if not get_node("IgnitionSmoke").visible:
++			smoke_time = 0.0
++			get_node("IgnitionSmoke").show()
+ 
+ func trigger_liftoff() -> void:
+ 	is_arm_retracted = true
+-	deluge_timer = 6.0
++	deluge_timer = 12.0
+ 	if hold_clamps:
+ 		# Lower or open clamps visually
+ 		hold_clamps.position.y = -1.5
+ 
+ func reset_launch_site() -> void:
++	deluge_timer = 0.0
++	if has_node("IgnitionSmoke"): get_node("IgnitionSmoke").hide()
+ 	is_arm_retracted = false
+ 	arm_rotation_angle = 0.0
+ 	if umbilical_arm:
+@@ -41,4 +53,19 @@
+ 		deluge_particles.emitting = false
+ 
+ func _ready() -> void:
++	var smoke := MultiMeshInstance3D.new()
++	smoke.name = "IgnitionSmoke"
++	smoke.position = Vector3(0,5,0)
++	smoke.multimesh = MultiMesh.new()
++	smoke.multimesh.transform_format = MultiMesh.TRANSFORM_3D
++	smoke.multimesh.mesh = QuadMesh.new()
++	smoke.multimesh.instance_count = 96
++	for i in 96: smoke.multimesh.set_instance_transform(i, Transform3D.IDENTITY)
++	smoke.custom_aabb = AABB(Vector3(-200,-10,-200),Vector3(600,250,400))
++	smoke_material = ShaderMaterial.new()
++	smoke_material.shader = preload("res://assets/launch_smoke.gdshader")
++	smoke.material_override = smoke_material
++	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	smoke.visible = false
++	add_child(smoke)
+ 	deluge_particles.mesh = preload("res://scripts/vehicle_visuals.gd").particle_mesh(Color(0.72,0.78,0.8))
+--- a/scripts/menu_controller.gd
++++ b/scripts/menu_controller.gd
+@@ -116,9 +116,9 @@
+ 	$ControlsPanel/Panel.add_theme_stylebox_override("panel", opaque)
+ 	var title_box: VBoxContainer = $TitleScreen/Panel/VBox
+ 	var setup := Label.new()
+-	setup.text = "MISSION SETUP / Earth suborbital • automatic recovery\nA: 900 m offshore / Booster     B: 3.5 km offshore / Ship\nTarget apogee: 18 km • fixed decks • about 4 minutes"
++	setup.text = "MISSION SETUP / Earth suborbital • automatic recovery\nA: 900 m offshore / Booster     B: 3.5 km offshore / Ship\nTarget apogee: 18 km • fixed decks • suborbital spaceflight"
+ 	var config = preload("res://assets/default_mission.tres")
+-	setup.text = "MISSION SETUP / Earth suborbital • automatic recovery\nA: %.0f m offshore / Booster     B: %.1f km offshore / Ship\nTarget apogee: %.0f km • fixed decks • about 4 minutes" % [config.platform_a.x,config.platform_b.x / 1000.0,config.ship_apogee / 1000.0]
++	setup.text = "MISSION SETUP / Earth suborbital • automatic recovery\nA: %.0f m offshore / Booster     B: %.1f km offshore / Ship\nTarget apogee: %.0f km • fixed decks • suborbital spaceflight" % [config.platform_a.x,config.platform_b.x / 1000.0,config.ship_apogee / 1000.0]
+ 	setup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ 	title_box.add_child(setup)
+ 	title_box.move_child(setup, 3)
+@@ -127,6 +127,11 @@
+ 	cinema.toggled.connect(func(value: bool):
+ 		game_manager.camera_controller.current_mode = 5 if value else 0)
+ 	title_box.add_child(cinema)
++	var thermal := Button.new()
++	thermal.text = "REENTRY LAB / high energy thermal test"
++	thermal.tooltip_text = "7.5 km/s vertical entry at half speed. A destructive thermal test, not an orbital or landing mission. R returns to launch."
++	thermal.pressed.connect(game_manager.start_thermal_test)
++	title_box.add_child(thermal)
+ 	var options: VBoxContainer = $PauseMenu/Panel/VBox
+ 	var quality := OptionButton.new()
+ 	quality.add_item("Graphics: Economy (no shadows / no MSAA)")
+@@ -139,6 +144,13 @@
+ 	mute.text = "Mute audio"
+ 	mute.toggled.connect(func(value: bool): AudioManager.instance.set_mute(value))
+ 	options.add_child(mute)
++	var announcer := CheckBox.new()
++	announcer.text = "Flight announcer"
++	announcer.button_pressed = true
++	announcer.toggled.connect(func(value: bool):
++		AudioManager.instance.announcer_enabled = value
++		if not value and AudioManager.instance.voice_id != "": DisplayServer.tts_stop())
++	options.add_child(announcer)
+ 
+ func _set_quality(index: int) -> void:
+ 	game_manager.directional_sun.shadow_enabled = index == 1
+@@ -146,4 +158,4 @@
+ 	var scenery: Node3D = game_manager.world_node.get_node_or_null("Scenery")
+ 	if scenery:
+ 		for cloud in scenery.get_children():
+-			cloud.visible = index == 1
++			cloud.visible = true
+--- a/scripts/mission_config.gd
++++ b/scripts/mission_config.gd
+@@ -3,7 +3,7 @@
+ ## SI units. Fixed local frame: +Y altitude, +X offshore, sea level Y=0.
+ @export var platform_a := Vector3(900,0,60)
+ @export var platform_b := Vector3(3500,0,-60)
+-@export var ship_apogee := 18000.0
++@export var ship_apogee := 135000.0
+ @export var separation_speed := 220.0
+-@export var ship_ascent_reserve := 100000.0
+-@export var recovery_timeout := 650.0
++@export var ship_ascent_reserve := 90000.0
++@export var recovery_timeout := 1100.0
+--- a/scripts/recovery_guidance.gd
++++ b/scripts/recovery_guidance.gd
+@@ -25,6 +25,8 @@
+ func change_phase(next: Phase) -> void:
+ 	current_phase = next
+ 	phase_timer = 0.0
++	if AudioManager.instance and is_instance_valid(vehicle):
++		AudioManager.instance.announce(vehicle.vehicle_name + ". " + get_phase_name())
+ 	if is_instance_valid(vehicle) and next in [Phase.LANDING_BURN, Phase.FLIP_MANEUVER]:
+ 		var manager := vehicle.get_node_or_null("../../StagingManager")
+ 		if manager: manager.stage_notification.emit("%s: %s • press V to switch view" % [vehicle.vehicle_name, get_phase_name()])
+@@ -89,7 +91,8 @@
+ 			vehicle.deploy_legs(h < 150.0)
+ 			var desired_horizontal := (horizontal * 0.16).limit_length(40.0)
+ 			var a_horizontal := ((desired_horizontal - horizontal_v) * 0.65).limit_length(4.0)
+-			var descent := minf(65.0, sqrt(maxf(0.0, h) * 3.0) + 0.65)
++			# Follow a braking envelope rather than hovering down tens of kilometres at 65 m/s.
++			var descent := minf(900.0, sqrt(maxf(0.0, h) * 3.0) + 0.65)
+ 			# Slow descent until horizontal interception is achievable; bounded by fuel and timeout.
+ 			if target_error_dist > 10.0 and h < 300.0:
+ 				descent = minf(descent, maxf(0.5, h / maxf(5.0, target_error_dist / 10.0)))
+@@ -110,7 +113,9 @@
+ 	if accel.length() < 0.01:
+ 		vehicle.set_engine(false)
+ 		return
+-	vehicle.steer_towards(accel.normalized(), 2.5, 3.2)
++	# Account for the nozzle's lateral reaction when choosing the body attitude.
++	var nozzle_offset := vehicle.global_basis * Vector3(vehicle.nozzle_direction.x, 0, vehicle.nozzle_direction.z)
++	vehicle.steer_towards((accel.normalized() - nozzle_offset).normalized(), 2.5, 3.2)
+ 	var alignment := maxf(0.0, vehicle.global_basis.y.dot(accel.normalized()))
+ 	var throttle := accel.length() * vehicle.mass / vehicle.max_thrust
+ 	vehicle.set_engine(alignment > 0.85, clampf(throttle, 0.0, 1.0))
+--- a/scripts/staging_manager.gd
++++ b/scripts/staging_manager.gd
+@@ -91,6 +91,8 @@
+ 		countdown_tick.emit(sec)
+ 		if AudioManagerScript.instance:
+ 			AudioManagerScript.instance.play_countdown_beep(sec == 0)
++			if sec in [1,2,3]: AudioManagerScript.instance.announce(str(sec), true)
++			if sec == 0: AudioManagerScript.instance.announce("Liftoff!", true)
+ 
+ 	# T-2.0s: Ignition buildup & deluge
+ 	if countdown_timer <= 2.0 and countdown_timer > 0.0:
+@@ -163,8 +165,8 @@
+ 	booster_vehicle = booster_scene.instantiate() as FlightControllerScript
+ 	booster_vehicle.name = "Booster"
+ 	booster_vehicle.vehicle_name = "Booster"
+-	booster_vehicle.propellant_mass = maxf(0.0, remaining_fuel - 300000.0)
+-	booster_vehicle.max_propellant = 850000.0
++	booster_vehicle.propellant_mass = maxf(0.0, remaining_fuel - 500000.0)
++	booster_vehicle.max_propellant = 650000.0
+ 	booster_vehicle.max_thrust = 18000000.0
+ 	rocket_parent.add_child(booster_vehicle)
+ 	booster_vehicle.global_position = stack_pos
+@@ -182,7 +184,9 @@
+ 	ship_vehicle = ship_scene.instantiate() as FlightControllerScript
+ 	ship_vehicle.name = "Ship"
+ 	ship_vehicle.vehicle_name = "Ship"
+-	ship_vehicle.propellant_mass = minf(300000.0, remaining_fuel)
++	ship_vehicle.propellant_mass = minf(500000.0, remaining_fuel)
++	ship_vehicle.max_propellant = 500000.0
++	ship_vehicle.specific_impulse = 375.0
+ 	rocket_parent.add_child(ship_vehicle)
+ 	ship_vehicle.global_position = stack_pos + stack_basis.y * 70.0
+ 	ship_vehicle.global_transform.basis = stack_basis
+--- a/scripts/vehicle_visuals.gd
++++ b/scripts/vehicle_visuals.gd
+@@ -6,6 +6,7 @@
+ 	metal.shader = preload("res://assets/vehicle_surface.gdshader")
+ 	var ship_metal := metal.duplicate() as ShaderMaterial
+ 	ship_metal.set_shader_parameter("heat_shield", true)
++	body.surface_materials.assign([metal, ship_metal])
+ 	var fin_material := ShaderMaterial.new()
+ 	fin_material.shader = preload("res://assets/grid_fin.gdshader")
+ 	for node in visuals.find_children("*", "MeshInstance3D", true, false):
+@@ -41,8 +42,23 @@
+ 			foot.material_override = leg_mat
+ 			foot.position = Vector3(7.5,0.15,0)
+ 			pivot.add_child(foot)
++	var sheath := MeshInstance3D.new()
++	sheath.name = "PlasmaSheath"
++	var shell := CapsuleMesh.new()
++	shell.radius = 6.5
++	var height := 120.0 if body.vehicle_name == "Stack" else (70.0 if body.vehicle_name == "Booster" else 50.0)
++	shell.height = height + 3.0
++	sheath.mesh = shell
++	sheath.position.y = height * 0.5
++	var plasma := ShaderMaterial.new()
++	plasma.shader = preload("res://assets/plasma.gdshader")
++	sheath.material_override = plasma
++	sheath.visible = false
++	sheath.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	body.add_child(sheath)
+ 	var plume: CPUParticles3D = body.get_node("Plume")
+-	plume.mesh = particle_mesh(Color(1.0,0.53,0.12), true)
++	plume.mesh = particle_mesh(Color(0.55,0.72,1.0), true)
++	plume.color = Color(0.65,0.8,1.0,0.7)
+ 	var core := MeshInstance3D.new()
+ 	core.name = "ExhaustCore"
+ 	var cone := CylinderMesh.new()
+@@ -74,6 +90,7 @@
+ 	if body.vehicle_name == "Stack":
+ 		for i in 7:
+ 			var bell := MeshInstance3D.new()
++			bell.name = "EngineBell%d" % i
+ 			var mesh := CylinderMesh.new()
+ 			mesh.top_radius = 0.5
+ 			mesh.bottom_radius = 1.0
+@@ -85,6 +102,10 @@
+ 			bell.material_override = mat
+ 			bell.position = Vector3(cos(i*TAU/6)*2.7,0.5,sin(i*TAU/6)*2.7) if i < 6 else Vector3(0,0.5,0)
+ 			visuals.add_child(bell)
++
++	for mesh in visuals.find_children("*", "MeshInstance3D", true, false):
++		if mesh.name in ["Engine1", "Engine2", "Engine3"] or str(mesh.name).begins_with("EngineBell"):
++			body.engine_bells.append(mesh)
+ 
+ static func particle_mesh(color: Color, glowing: bool = false) -> PrimitiveMesh:
+ 	var mesh := QuadMesh.new()
+--- a/scripts/world_detail.gd
++++ b/scripts/world_detail.gd
+@@ -37,6 +37,7 @@
+ 		box(site,Vector3(-45,1.2,z),Vector3(80,0.6,0.6),steel)
+ 	box(site,Vector3(17,1,0),Vector3(12,2,18),steel)
+ 	_build_dunes(site)
++	_build_far_terrain(site)
+ 	for name in ["PlatformA", "PlatformB"]:
+ 		var platform: Node3D = get_parent().get_node(name)
+ 		platform.get_node("LandingRing").hide()
+@@ -56,16 +57,16 @@
+ 		platform.add_child(label)
+ 	# Sparse low clouds drawn with shared low-poly geometry, no volumetric rendering.
+ 	var cloudmat := material(Color(0.83,0.88,0.9))
+-	for i in 18:
++	for i in 32:
+ 		var cloud := MeshInstance3D.new()
+ 		var mesh := SphereMesh.new()
+ 		mesh.radial_segments = 12
+ 		mesh.rings = 4
+-		mesh.radius = 180
+-		mesh.height = 80
++		mesh.radius = 400
++		mesh.height = 250
+ 		cloud.mesh = mesh
+ 		cloud.material_override = cloudmat
+-		cloud.position = Vector3(sin(i*2.7)*7000,1600+i%4*280,cos(i*2.7)*7000)
++		cloud.position = Vector3(sin(i*2.7)*(12000+i*1500),2500+i%7*900,cos(i*2.7)*(12000+i*1500))
+ 		cloud.scale = Vector3(3,1,1)
+ 		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ 		add_child(cloud)
+@@ -162,3 +163,36 @@
+ 	lattice.material_override = steel
+ 	lattice.visibility_range_end = 4000.0
+ 	site.add_child(lattice)
++
++func _build_far_terrain(site: Node3D) -> void:
++	# A coarse distant landmass provides scale above the cloud deck; no extra collisions.
++	var surface := SurfaceTool.new()
++	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
++	var xs: Array[float] = []
++	var zs: Array[float] = []
++	for i in 65:
++		xs.append(-250000.0 + i / 64.0 * 244000.0)
++		zs.append(-160000.0 + i * 5000.0)
++	xs.append(-240.0); xs.append(0.0)
++	zs.append(-4000.0); zs.append(4000.0); zs.sort()
++	for x in xs.size()-1:
++		for z in zs.size()-1:
++			if xs[x] >= -6000.0 and zs[z] >= -4000.0 and zs[z+1] <= 4000.0: continue
++			var points: Array[Vector3] = []
++			for corner in [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),Vector2i(0,1)]:
++				var px: float = xs[x+corner.x]
++				var pz: float = zs[z+corner.y]
++				if px == 0.0:
++					px = 70.0 + 30.0*sin(pz*0.006) + 16.0*sin(pz*0.017) + sin(pz*0.00003)*2000.0*smoothstep(4000.0,16000.0,absf(pz))
++				var ridge := maxf(0.0, sin(px * 0.00006 + sin(pz * 0.00004)) * cos(pz * 0.00003))
++				points.append(Vector3(px, 0.08 + ridge * 1800.0 * smoothstep(-6000.0,-20000.0,px), pz))
++			for index in [0,1,2,0,2,3]: surface.add_vertex(points[index])
++	surface.index()
++	surface.generate_normals()
++	var land := MeshInstance3D.new()
++	land.name = "DistantLandmass"
++	land.mesh = surface.commit()
++	var mat := ShaderMaterial.new()
++	mat.shader = preload("res://assets/terrain.gdshader")
++	land.material_override = mat
++	site.add_child(land)
+--- a/assets/atmosphere.gdshader
++++ b/assets/atmosphere.gdshader
+@@ -2,7 +2,7 @@
+ uniform float altitude = 0.0;
+ float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
+ void sky() {
+-	float thin = smoothstep(0.0, 50000.0, altitude);
++	float thin = smoothstep(12000.0, 80000.0, altitude);
+ 	float elevation = max(EYEDIR.y, 0.0);
+ 	vec3 horizon = mix(vec3(0.57,0.72,0.80), vec3(0.055,0.12,0.25),thin);
+ 	vec3 zenith = mix(vec3(0.12,0.36,0.63), vec3(0.003,0.007,0.025),thin);
+@@ -10,7 +10,7 @@
+ 	if (EYEDIR.y < 0.0) color = mix(horizon, vec3(0.025,0.07,0.10), smoothstep(0.0,0.3,-EYEDIR.y));
+ 	vec3 cell = floor(EYEDIR * 850.0);
+ 	float star = step(0.9988, hash(cell)) * pow(max(0.0,1.0-length(fract(EYEDIR*850.0)-0.5)*1.6),3.0);
+-	color += vec3(star) * smoothstep(10000.0,42000.0,altitude) * smoothstep(0.0,0.3,elevation);
++	color += vec3(star) * smoothstep(45000.0,100000.0,altitude) * smoothstep(0.0,0.3,elevation);
+ 	if (LIGHT0_ENABLED) color += LIGHT0_COLOR * pow(max(dot(EYEDIR,LIGHT0_DIRECTION),0.0),1600.0) * 2.0;
+ 	COLOR = color;
+ }
+--- a/assets/launch_smoke.gdshader
++++ b/assets/launch_smoke.gdshader
+@@ -0,0 +1,23 @@
++shader_type spatial;
++render_mode unshaded, cull_disabled, depth_draw_never;
++uniform float smoke_time = 0.0;
++varying float opacity;
++float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
++void vertex() {
++	float id = float(INSTANCE_ID);
++	float age = mod(max(0.0, smoke_time - id * 0.06), 8.0);
++	float angle = hash(id + 1.0) * 6.2831853;
++	vec3 drift = vec3(cos(angle),0.0,sin(angle)) * age * (4.0 + hash(id+2.0)*5.0);
++	drift += vec3(age*4.0, age*age*0.5, 0.0);
++	vec3 center = (VIEW_MATRIX * MODEL_MATRIX * vec4(drift, 1.0)).xyz;
++	float size = 6.0 + age * 4.0;
++	POSITION = PROJECTION_MATRIX * vec4(center + vec3(VERTEX.xy*size,0.0),1.0);
++	opacity = smoothstep(0.0,0.5,age) * (1.0-smoothstep(5.0,8.0,age));
++	opacity *= step(id*0.06, smoke_time) * (1.0-smoothstep(14.0,22.0,smoke_time));
++}
++void fragment() {
++	float r = length(UV*2.0-1.0);
++	float billow = 0.9 + 0.1*sin(UV.x*21.0+sin(UV.y*19.0));
++	ALBEDO = mix(vec3(0.42,0.45,0.46),vec3(0.83,0.84,0.82),UV.y);
++	ALPHA = (1.0-smoothstep(0.1,1.0,r))*opacity*billow*0.45;
++}
+--- a/assets/ocean.gdshader
++++ b/assets/ocean.gdshader
+@@ -14,6 +14,8 @@
+ 	vec3 wave_normal = normalize(vec3(-slope.x, 1.0, -slope.y));
+ 	NORMAL = normalize((VIEW_MATRIX * vec4(wave_normal, 0.0)).xyz);
+ 	float coast = 70.0 + 30.0 * sin(world.z * 0.006) + 16.0 * sin(world.z * 0.017);
++	float land_edge = coast + sin(world.z*0.00003)*2000.0*smoothstep(4000.0,16000.0,abs(world.z));
++	if (world.x < land_edge - 50.0 && world.x > -250000.0 && abs(world.z) < 160000.0) { discard; }
+ 	float offshore = max(0.0, world.x - coast);
+ 	float deep = smoothstep(0.0, 320.0, offshore);
+ 	vec3 water = mix(vec3(0.055, 0.24, 0.25), vec3(0.018, 0.095, 0.145), deep);
+--- a/assets/plasma.gdshader
++++ b/assets/plasma.gdshader
+@@ -0,0 +1,9 @@
++shader_type spatial;
++render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
++uniform float intensity = 0.0;
++void fragment() {
++	float rim = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.0);
++	float flow = 0.65 + 0.35 * sin(UV.y * 75.0 - TIME * 28.0 + sin(UV.x * 30.0));
++	ALBEDO = mix(vec3(1.0,0.15,0.025),vec3(0.3,0.45,1.0),UV.y);
++	ALPHA = intensity * (0.15 + 0.7 * rim) * flow;
++}
+--- a/assets/terrain.gdshader
++++ b/assets/terrain.gdshader
+@@ -11,6 +11,7 @@
+ void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+ void fragment() {
+ 	float patches = noise(world.xz * 0.013) * 0.7 + noise(world.xz * 0.09) * 0.3;
++	patches = mix(patches, 0.5, smoothstep(3000.0,15000.0,length(VERTEX)));
+ 	vec3 ground = mix(vec3(0.14,0.20,0.13), vec3(0.34,0.36,0.22), patches);
+ 	float coast = 70.0 + 30.0 * sin(world.z * 0.006) + 16.0 * sin(world.z * 0.017);
+ 	float dry = smoothstep(0.0, 32.0, coast - world.x);
+--- a/assets/vehicle_surface.gdshader
++++ b/assets/vehicle_surface.gdshader
+@@ -1,4 +1,6 @@
+ shader_type spatial;
++uniform float char_fraction = 0.0;
++uniform float skin_temperature = 290.0;
+ uniform bool heat_shield = false;
+ varying vec3 local;
+ void vertex() { local = VERTEX; }
+@@ -12,6 +14,10 @@
+ 	vec2 edge = abs(fract(tiles) - 0.5);
+ 	float grout = smoothstep(0.45, 0.49, max(edge.x, edge.y));
+ 	ALBEDO = shield ? mix(vec3(0.035,0.043,0.05), vec3(0.012), grout) : steel;
++	float patch = 0.6 + 0.4 * sin(local.y * 1.7 + UV.x * 47.0);
++	float scorch = smoothstep(0.02, 0.12, char_fraction * patch);
++	ALBEDO = mix(ALBEDO, vec3(0.04,0.028,0.022), scorch * 0.9);
++	EMISSION = vec3(1.0,0.15,0.015) * smoothstep(900.0,1800.0,skin_temperature);
+ 	METALLIC = shield ? 0.08 : 0.62;
+-	ROUGHNESS = shield ? 0.88 : 0.32 + seam * 0.16;
++	ROUGHNESS = shield ? 0.88 : mix(0.32 + seam * 0.16, 0.85, scorch);
+ }
+--- a/scenes/launch_site.tscn
++++ b/scenes/launch_site.tscn
+@@ -22,7 +22,7 @@
+ roughness = 0.9
+ 
+ [sub_resource type="PlaneMesh" id="PlaneMesh_ocean"]
+-size = Vector2(100000, 100000)
++size = Vector2(2000000, 2000000)
+ 
+ [sub_resource type="ShaderMaterial" id="Mat_Ocean"]
+ shader = ExtResource("2_water")
+--- a/scenes/main.tscn
++++ b/scenes/main.tscn
+@@ -62,7 +62,7 @@
+ [node name="CameraController" type="Camera3D" parent="."]
+ transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 20, 80)
+ current = true
+-far = 60000.0
++far = 350000.0
+ script = ExtResource("3_cam")
+ 
+ [node name="AudioManager" type="Node" parent="."]
+--- a/tests/native_mission.gd
++++ b/tests/native_mission.gd
+@@ -34,7 +34,7 @@
+ 				captured["booster"] = true
+ 				await capture("booster_landed")
+ 				gm._toggle_viewed_vehicle()
+-		if sm.mission_elapsed_time > 600: break
++		if sm.mission_elapsed_time > 1200: break
+ 	await capture("mission_results")
+ 	var duration := (Time.get_ticks_msec() - started) / 1000.0
+ 	samples.sort()
+--- a/tests/regression.gd
++++ b/tests/regression.gd
+@@ -22,7 +22,7 @@
+ 	var fixed_b := gm.platform_b.global_position
+ 	await tick(10)
+ 	check(gm.current_stack.freeze and gm.current_stack.global_position.is_equal_approx(Vector3(0,5,0)), "Stack not securely held")
+-	for trial in 3:
++	for trial in (1 if OS.get_cmdline_user_args().has("--single") else 3):
+ 		if trial == 0:
+ 			gm.start_mission()
+ 		else:
+@@ -32,7 +32,7 @@
+ 		var frames := 0
+ 		var checked_staging := false
+ 		var before_fuel := 0.0
+-		while sm.current_state != StagingManager.MissionState.MISSION_COMPLETE and frames < 36000:
++		while sm.current_state != StagingManager.MissionState.MISSION_COMPLETE and frames < 72000:
+ 			if is_instance_valid(gm.current_stack):
+ 				before_fuel = gm.current_stack.propellant_mass
+ 			await tick()
+@@ -68,6 +68,11 @@
+ 			check(body.current_throttle == 0.0 and not body.engine_ignited, "Engine not shut down")
+ 			check(body.propellant_mass > body.landing_fuel_reserve, "No fuel margin")
+ 			var entry: Dictionary = body.recovery_details.duplicate()
++			entry["final_position"] = str(body.global_position)
++			entry["final_velocity"] = str(body.linear_velocity)
++			entry["final_fuel"] = body.propellant_mass
++			entry["peak_altitude"] = body.peak_altitude
++			entry["peak_skin_temperature"] = body.peak_skin_temperature
+ 			entry["trial"] = trial + 1
+ 			entry["vehicle"] = body.vehicle_name
+ 			entry["mission_seconds"] = sm.mission_elapsed_time
+--- a/tests/space_capture.gd
++++ b/tests/space_capture.gd
+@@ -0,0 +1,34 @@
++extends SceneTree
++func _initialize() -> void: call_deferred("run")
++func capture(name: String) -> void:
++	await process_frame
++	await process_frame
++	RenderingServer.force_draw()
++	root.get_texture().get_image().save_png("res://docs/"+name+".png")
++func run() -> void:
++	var main: Node3D = load("res://scenes/main.tscn").instantiate()
++	root.add_child(main)
++	var gm: GameManager = main.get_node("GameManager")
++	print("ANNOUNCER_VOICE_AVAILABLE ", AudioManager.instance.voice_id != "")
++	gm.start_mission()
++	while gm.staging_manager.mission_elapsed_time < 2.0:
++		await process_frame
++		RenderingServer.force_draw()
++	await capture("launch_smoke")
++	gm.staging_manager.set_physics_process(false)
++	gm.current_stack.freeze = true
++	gm.current_stack.position.y = 110000
++	gm.camera_controller.set_target_vehicle(gm.current_stack, "Stack")
++	await create_timer(0.5).timeout
++	await capture("space_sky")
++	gm.current_stack.position.y = 45000
++	gm.current_stack.surface_temperature = 2000
++	gm.current_stack.char_fraction = 0.8
++	gm.current_stack.plasma_intensity = 0.8
++	gm.current_stack.set_physics_process(false)
++	gm.camera_controller.set_target_vehicle(gm.current_stack, "Stack")
++	await create_timer(0.5).timeout
++	await capture("thermal_preview")
++	main.queue_free()
++	await preload("res://tests/test_support.gd").flush_audio(self)
++	quit()
+--- a/tests/space_systems.gd
++++ b/tests/space_systems.gd
+@@ -0,0 +1,36 @@
++extends SceneTree
++var failures: Array[String] = []
++func check(ok: bool, message: String) -> void:
++	if not ok: failures.append(message)
++func _initialize() -> void: call_deferred("run")
++func run() -> void:
++	check(ProjectSettings.get_setting("physics/jolt_physics_3d/limits/max_linear_velocity") >= 8000, "Engine clips reentry speeds")
++	var body: FlightController = load("res://scenes/rocket_stack.tscn").instantiate()
++	root.add_child(body)
++	body.freeze = true
++	var inventory := body.fuel_inventory()
++	check(absf(inventory.upper_methane + inventory.upper_oxygen - 500000) < 0.01, "Upper-stage isolation")
++	body.propellant_mass = 500001
++	body.current_throttle = 1
++	body.set_engine(true)
++	body._update_fuel_and_mass(1)
++	check(body.propellant_mass == 500000 and not body.engine_ignited, "Booster drained upper-stage tanks")
++	body.propellant_mass = 600000
++	body.current_throttle = 1
++	body.requested_attitude_torque = Vector3(1e12,0,1e12)
++	body._apply_physics_forces(1.0/60)
++	check(body.gimbal_force_local.angle_to(Vector3.UP) <= deg_to_rad(body.gimbal_range_deg) + 0.0001, "Gimbal cone bound")
++	check(absf(body.gimbal_force_local.length() - body.max_thrust) < 10, "Gimbal changed total thrust")
++	body.altitude_asl = 45000
++	body.total_speed = 7500
++	body.vertical_speed = -7500
++	for i in 600: body._update_thermal(1.0/60)
++	check(body.plasma_intensity > 0 and body.char_fraction > 0, "Fast reentry lacks heating/char/plasma")
++	var charred := body.char_fraction
++	body.total_speed = 0
++	for i in 600: body._update_thermal(1.0/60)
++	check(body.char_fraction >= charred, "Char damage disappeared on cooling")
++	body.queue_free()
++	await preload("res://tests/test_support.gd").flush_audio(self)
++	print("SPACE SYSTEMS ", "PASS" if failures.is_empty() else "FAIL", failures)
++	quit(0 if failures.is_empty() else 1)
+--- a/tests/thermal_flight.gd
++++ b/tests/thermal_flight.gd
+@@ -0,0 +1,21 @@
++extends SceneTree
++func _initialize() -> void: call_deferred("run")
++func run() -> void:
++	var main: Node3D = load("res://scenes/main.tscn").instantiate()
++	root.add_child(main)
++	var gm: GameManager = main.get_node("GameManager")
++	gm.start_thermal_test()
++	var body: FlightController = gm.current_ship
++	var peak_plasma := 0.0
++	for frame in 18000:
++		await physics_frame
++		peak_plasma = maxf(peak_plasma, body.plasma_intensity)
++		if body.recovery_result != "": break
++	print("THERMAL FLIGHT temp=",body.peak_skin_temperature," char=",body.char_fraction," plasma=",peak_plasma," result=",body.recovery_result)
++	var passed := body.peak_skin_temperature > 700 and body.char_fraction > 0 and peak_plasma > 0
++	gm.restart_mission()
++	passed = passed and Engine.time_scale == 1.0 and is_instance_valid(gm.current_stack)
++	main.queue_free()
++	await preload("res://tests/test_support.gd").flush_audio(self)
++	print("THERMAL FLIGHT ","PASS" if passed else "FAIL")
++	quit(0 if passed else 1)
+--- a/tests/thermal_native.gd
++++ b/tests/thermal_native.gd
+@@ -0,0 +1,47 @@
++extends SceneTree
++class CaptureDriver:
++	extends Node
++	signal drawn
++	var camera: Camera3D
++	var vehicle: Node3D
++	func _process(_delta: float) -> void:
++		camera.force_update_transform()
++		vehicle.force_update_transform()
++		for mesh in vehicle.find_children("*", "MeshInstance3D", true, false): mesh.force_update_transform()
++		RenderingServer.force_draw()
++		drawn.emit()
++func _initialize() -> void: call_deferred("run")
++func run() -> void:
++	var main: Node3D = load("res://scenes/main.tscn").instantiate()
++	root.add_child(main)
++	var gm: GameManager = main.get_node("GameManager")
++	gm.start_thermal_test()
++	var driver := CaptureDriver.new()
++	driver.camera = gm.camera_controller
++	driver.vehicle = gm.current_ship
++	driver.process_priority = 1000 # Capture after camera and vehicle presentation callbacks.
++	root.add_child(driver)
++	var captured := false
++	var char_captured := false
++	var frames := 0
++	while is_instance_valid(gm.current_ship) and frames < 9000:
++		await driver.drawn
++		frames += 1
++		if frames % 300 == 0: print("THERMAL SAMPLE h=",gm.current_ship.altitude_asl," v=",gm.current_ship.total_speed," T=",gm.current_ship.surface_temperature," plasma=",gm.current_ship.plasma_intensity," char=",gm.current_ship.char_fraction)
++		if not captured and gm.current_ship.plasma_intensity > 0.5 and gm.current_ship.surface_temperature > 600:
++			var camera: Camera3D = gm.camera_controller
++			var center := gm.current_ship.global_position + gm.current_ship.global_basis.y * 25.0
++			print("CAMERA VIEW ",camera.global_transform.affine_inverse()*center," distance ",camera.global_position.distance_to(center))
++			root.get_texture().get_image().save_png("res://docs/reentry_actual.png")
++			captured = true
++		if not char_captured and gm.current_ship.char_fraction > 0.12 and gm.current_ship.surface_temperature < 1450:
++			root.get_texture().get_image().save_png("res://docs/reentry_charred.png")
++			char_captured = true
++		if captured and char_captured: break
++		if gm.current_ship.recovery_result != "": break
++	print("NATIVE THERMAL captured=",captured," peakK=",gm.current_ship.peak_skin_temperature," char=",gm.current_ship.char_fraction)
++	driver.queue_free()
++	main.queue_free()
++	Engine.time_scale = 1.0
++	await preload("res://tests/test_support.gd").flush_audio(self)
++	quit(0 if captured and char_captured else 1)
+--- a/project.godot
++++ b/project.godot
+@@ -16,6 +16,10 @@
+ config/features=PackedStringArray("4.7", "GL Compatibility")
+ config/icon="res://icon.svg"
+ 
++[audio]
++
++general/text_to_speech=true
++
+ [display]
+ 
+ window/size/viewport_width=1280
+@@ -28,6 +32,7 @@
+ 
+ 3d/physics_engine="Jolt Physics"
+ 3d/default_gravity=9.80665
++jolt_physics_3d/limits/max_linear_velocity=12000.0
+ 
+ [rendering]
+ 

@@ -1,0 +1,66 @@
+{
+  "date": "2026-10-31",
+  "engine": "Godot 4.7.2 / Jolt",
+  "checks": {
+    "atmosphere-instruments": {
+      "exit_code": 0,
+      "log": "docs/validation/github-atmosphere-instruments.log"
+    },
+    "space-systems": {
+      "exit_code": 0,
+      "log": "docs/validation/github-space-systems.log"
+    },
+    "contracts": {
+      "exit_code": 0,
+      "log": "docs/validation/github-contracts.log"
+    },
+    "envelope": {
+      "exit_code": 0,
+      "log": "docs/validation/github-envelope.log"
+    },
+    "thermal": {
+      "exit_code": 0,
+      "log": "docs/validation/github-thermal.log"
+    },
+    "native-hud-gl": {
+      "exit_code": 0,
+      "log": "docs/validation/github-native-hud-gl.log"
+    },
+    "regression": {
+      "exit_code": 0,
+      "log": "docs/validation/github-regression.log"
+    }
+  },
+  "missions": {
+    "count": 6,
+    "outcomes": [
+      "SAFE_TOUCHDOWN",
+      "SAFE_TOUCHDOWN",
+      "SAFE_TOUCHDOWN",
+      "SAFE_TOUCHDOWN",
+      "SAFE_TOUCHDOWN",
+      "SAFE_TOUCHDOWN"
+    ],
+    "failures": []
+  },
+  "envelope": {
+    "cases": 6,
+    "failures": []
+  },
+  "native": {
+    "verified_renderer": "gl_compatibility",
+    "capture": "docs/launch.png",
+    "layout_inspected": true,
+    "default_mobile_attempt": {
+      "exit_code": 134,
+      "reason": "Vulkan lost VkDevice after GPU timeout on Intel UHD Graphics 617",
+      "log": "docs/validation/github-native-hud.log"
+    }
+  },
+  "limitations": [
+    "No native full-flight performance benchmark",
+    "No independent RocketPy trajectory comparison",
+    "Isothermal upper atmosphere is a game approximation",
+    "Candidate addons not installed"
+  ]
+}

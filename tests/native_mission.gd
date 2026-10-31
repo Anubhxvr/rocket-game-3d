@@ -34,7 +34,7 @@ func run() -> void:
 				captured["booster"] = true
 				await capture("booster_landed")
 				gm._toggle_viewed_vehicle()
-		if sm.mission_elapsed_time > 600: break
+		if sm.mission_elapsed_time > 1200: break
 	await capture("mission_results")
 	var duration := (Time.get_ticks_msec() - started) / 1000.0
 	samples.sort()
@@ -47,4 +47,5 @@ func run() -> void:
 	print("NATIVE_RESULT ", JSON.stringify(result))
 	scene.queue_free()
 	await process_frame
+	await preload("res://tests/test_support.gd").flush_audio(self)
 	quit()

@@ -22,7 +22,7 @@ albedo_color = Color(0.76, 0.72, 0.55, 1)
 roughness = 0.9
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_ocean"]
-size = Vector2(100000, 100000)
+size = Vector2(2000000, 2000000)
 
 [sub_resource type="ShaderMaterial" id="Mat_Ocean"]
 shader = ExtResource("2_water")

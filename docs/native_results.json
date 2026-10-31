@@ -1,22 +1,23 @@
 {
-	"average_fps": 69.4945040639823,
-	"booster": {
-		"dist_from_center": 0.0453775450587273,
-		"fuel_remaining": 426440.130925685,
-		"horiz_speed": 0.0133065115660429,
-		"result": "SAFE_TOUCHDOWN",
-		"vert_speed": -0.917168498039246
-	},
-	"frame_fps_p10": 43.4782608695652,
-	"frames": 17083,
-	"measurement": "forced native viewport draws, Economy, 1280x720; includes screenshot stalls",
-	"renderer": "Intel(R) UHD Graphics 617",
-	"seconds": 245.818,
-	"ship": {
-		"dist_from_center": 0.0034289862960577,
-		"fuel_remaining": 187687.730685791,
-		"horiz_speed": 0.0011101501295343,
-		"result": "SAFE_TOUCHDOWN",
-		"vert_speed": -0.896219670772552
-	}
+  "average_fps": 61.9840864179146,
+  "booster": {
+    "dist_from_center": 0.583133280277252,
+    "fuel_remaining": 426504.23969436,
+    "horiz_speed": 0.0860372111201286,
+    "result": "SAFE_TOUCHDOWN",
+    "vert_speed": -0.910347044467926
+  },
+  "frame_fps_p10": 47.6190476190476,
+  "frames": 15401,
+  "measurement": "forced native viewport draws, Economy, 1280x720; includes screenshot stalls",
+  "renderer": "Intel(R) UHD Graphics 617",
+  "seconds": 248.467,
+  "ship": {
+    "dist_from_center": 0.715698540210724,
+    "fuel_remaining": 187625.580020037,
+    "horiz_speed": 0.0959294810891151,
+    "result": "SAFE_TOUCHDOWN",
+    "vert_speed": -0.906054556369781
+  },
+  "historical_build_note": "Pre-spaceflight refinement benchmark; not current spaceflight-build performance."
 }

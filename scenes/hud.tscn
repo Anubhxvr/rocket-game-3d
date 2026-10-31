@@ -100,6 +100,11 @@ text = "Q: 0.0 kPa"
 [node name="Sep1" type="HSeparator" parent="TelemetryPanel/VBox"]
 layout_mode = 2
 
+[node name="LblPerformance" type="Label" parent="TelemetryPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "TWR 0.00 | ideal Δv 0 m/s\nCoast top: —"
+
 [node name="LblThrottleTitle" type="Label" parent="TelemetryPanel/VBox"]
 layout_mode = 2
 text = "THROTTLE"

@@ -1,0 +1,83 @@
+{
+	"cases": [
+		{
+			"dist_from_center": 0.0908787995576859,
+			"elapsed": 26.8000000000005,
+			"final_position": "(900.0902, 2.000065, 59.98899)",
+			"final_rates": "(-0.000774, -0.000043, 0.000247)",
+			"final_velocity": "(-0.007102, 0.003588, -0.026901)",
+			"fuel_remaining": 130800.705985224,
+			"horiz_speed": 0.0291300006210804,
+			"physics_hz": 30,
+			"result": "SAFE_TOUCHDOWN",
+			"vehicle": "Booster",
+			"vert_speed": -0.889422237873077
+		},
+		{
+			"dist_from_center": 0.0946452468633652,
+			"elapsed": 26.8333333333338,
+			"final_position": "(3500.091, 2.000252, -60.02579)",
+			"final_rates": "(0.002383, -0.000042, -0.00072)",
+			"final_velocity": "(0.002197, 0.00029, 0.047872)",
+			"fuel_remaining": 238091.341367321,
+			"horiz_speed": 0.0251209437847137,
+			"physics_hz": 30,
+			"result": "SAFE_TOUCHDOWN",
+			"vehicle": "Ship",
+			"vert_speed": -0.886725008487701
+		},
+		{
+			"dist_from_center": 0.144621521234512,
+			"elapsed": 26.5666666666664,
+			"final_position": "(900.129, 1.999975, 60.06532)",
+			"final_rates": "(-0.00003, -0.000076, -0.000207)",
+			"final_velocity": "(0.006862, -0.00007, -0.000695)",
+			"fuel_remaining": 163956.278461981,
+			"horiz_speed": 0.0343535356223583,
+			"physics_hz": 60,
+			"result": "SAFE_TOUCHDOWN",
+			"vehicle": "Booster",
+			"vert_speed": -0.933651745319366
+		},
+		{
+			"dist_from_center": 0.0675375983119011,
+			"elapsed": 26.6999999999998,
+			"final_position": "(3500.066, 1.99996, -59.98769)",
+			"final_rates": "(-0.000283, -0.000002, 0.000221)",
+			"final_velocity": "(-0.004642, 0.001593, -0.00764)",
+			"fuel_remaining": 293056.329183812,
+			"horiz_speed": 0.0206140223890543,
+			"physics_hz": 60,
+			"result": "SAFE_TOUCHDOWN",
+			"vehicle": "Ship",
+			"vert_speed": -0.910879194736481
+		},
+		{
+			"dist_from_center": 0.15987853705883,
+			"elapsed": 26.4416666666658,
+			"final_position": "(900.0959, 2.004303, 60.12789)",
+			"final_rates": "(0.000551, -0.019699, -0.001321)",
+			"final_velocity": "(0.040034, -0.005884, 0.104434)",
+			"fuel_remaining": 164138.07211726,
+			"horiz_speed": 0.0214840080589056,
+			"physics_hz": 120,
+			"result": "SAFE_TOUCHDOWN",
+			"vehicle": "Booster",
+			"vert_speed": -0.964537382125854
+		},
+		{
+			"dist_from_center": 0.107731133699417,
+			"elapsed": 26.5999999999991,
+			"final_position": "(3500.067, 1.999994, -60.08445)",
+			"final_rates": "(-0.000264, -0.000019, -0.00005)",
+			"final_velocity": "(0.001529, 0.001195, -0.006618)",
+			"fuel_remaining": 293237.193721162,
+			"horiz_speed": 0.0300926622003317,
+			"physics_hz": 120,
+			"result": "SAFE_TOUCHDOWN",
+			"vehicle": "Ship",
+			"vert_speed": -0.932324588298798
+		}
+	],
+	"failures": []
+}

@@ -1,0 +1,53 @@
+{
+  "message": "DOCKED / belly ports secured. Fuel transfer available.",
+  "phases": [
+    {
+      "epoch": 1104.36666666599,
+      "fuel": 167860.498705945,
+      "phase": "TRANSFER_FIRST_BURN"
+    },
+    {
+      "epoch": 1145.41666666595,
+      "fuel": 166510.395539874,
+      "phase": "FIRST_TRANSFER_COAST"
+    },
+    {
+      "epoch": 3790.04836187627,
+      "fuel": 166492.562943653,
+      "phase": "CIRCULARIZE_PHASE_BURN"
+    },
+    {
+      "epoch": 3798.84836187639,
+      "fuel": 165232.293962972,
+      "phase": "PHASING_COAST"
+    },
+    {
+      "epoch": 389255.287844034,
+      "fuel": 165214.574747144,
+      "phase": "TRANSFER_TARGET_BURN"
+    },
+    {
+      "epoch": 389263.087844032,
+      "fuel": 163935.921502638,
+      "phase": "TARGET_TRANSFER_COAST"
+    },
+    {
+      "epoch": 391923.86944828,
+      "fuel": 163918.208798028,
+      "phase": "CIRCULARIZE_TARGET_BURN"
+    },
+    {
+      "epoch": 391932.702781611,
+      "fuel": 162648.780828697,
+      "phase": "PROXIMITY"
+    }
+  ],
+  "relative": {
+    "closing": 0.0,
+    "distance": 9.00347423553467,
+    "offset": "(0.069383, 0.259241, 8.999474)",
+    "port_distance": 0.251387923955917,
+    "relative_velocity": "(0.0, 0.0, 0.0)",
+    "velocity": 0.0
+  }
+}

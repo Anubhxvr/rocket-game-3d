@@ -1,0 +1,23 @@
+# Usage recovery and execution preference
+
+User preference confirmed 31 October 2026: at about 5% account allowance remaining, stop feature work and prioritize a checkpoint and timed continuation. Work locally while the laptop is on; prefer cloud while it is off.
+
+## Procedure
+
+1. During sustained work, read account usage at meaningful checkpoints. Use every applicable window in rateLimitsByLimitId; missing information is unknown. This is best effort, not a continuously running threshold monitor.
+2. At about 95% used in any applicable window, stop new feature work. Save the current task, code state, completed checks, failures, next concrete step, and exact limiting windows/reset timestamps in docs/WORK_STATUS.md. Preserve unfinished edits safely.
+3. Schedule a continuation one minute after the latest reported reset among the windows requiring recovery, accounting for other exhausted or near-exhausted applicable limits. Use the supported scheduling tool, update an existing matching continuation when possible, and verify its saved target, next run time, and execution location. Do not invent reset times or create a polling loop.
+4. Use the prompt below, replacing the checkpoint and task details. On wake, read live limits again before resuming. If still limited, save state and schedule using the newly reported reset. Stop scheduling when the authorized work is complete or user-paused.
+5. If scheduling fails or is unavailable, retain the checkpoint and report the limitation and whether any local fallback actually exists. A local wakeup requires the computer and app running. Do not claim it works with the laptop off.
+
+## Continuation prompt
+
+Resume the authorized rocket-game-3d task from AGENTS.md and docs/WORK_STATUS.md. Read current account usage before feature work; if any applicable allowance is exhausted or about 95% used, prioritize checkpointing and verified rescheduling for one minute after the latest required reported reset. Do not guess reset times. Continue the saved next step, preserve existing changes, and run risk-appropriate validation. Prefer local execution while the user's laptop is on and cloud while it is off, only when destination access and code synchronization are verified. Avoid concurrent local/cloud edits. If cloud scheduling, usage visibility, or destination execution is unavailable, save progress and report that limitation rather than promising automatic continuation. Keep output concise; report meaningful progress, completion, failure, or required user action.
+
+## Verified capabilities and gaps
+
+- On 31 October, local get_usage_limits returned 19% five-hour and 52% weekly usage. Reset timestamps: 1793475535 (31 October 20:38:55 CET) and 1793900019 (5 November 18:33:39 CET). These are historical readings; always refresh before scheduling.
+- Saved cloud environment rocket-game-3d is ready/runnable. Existing cloud chat 01a19271-1ea6-71bd-b472-631147a7906b on host durable completed its turn and reported checkpoint commit 03f3fb0, with contracts and full flight regression passing. This is a cloud task report, not local revalidation or evidence that the commit was pushed.
+- That cloud run reported no usage/reset tool and could not verify timed cloud resumption. An earlier local attempt to schedule its cloud chat was rejected because the scheduler could not verify the chat. No continuation is scheduled.
+- The current handoff tool does not support cloud handoff. No laptop power-state trigger or automatic local/cloud switching has been configured. Local changes and cloud checkpoint code must be reconciled before continuing the same code locally.
+- No recovery timer was created at this check because neither account window was near the requested threshold. Conversation context capacity is separate from account allowances and has no timed reset.

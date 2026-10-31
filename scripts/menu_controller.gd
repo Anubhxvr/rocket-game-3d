@@ -2,6 +2,7 @@ class_name MenuController
 extends Control
 
 @export var game_manager: Node
+var frontend: Control
 
 # Buttons in Title Screen
 @onready var btn_launch: Button = $TitleScreen/Panel/VBox/BtnLaunch
@@ -48,6 +49,10 @@ func _ready() -> void:
 	if check_shake:
 		check_shake.button_pressed = true
 		check_shake.toggled.connect(_on_shake_toggled)
+	frontend = preload("res://scripts/mission_frontend.gd").new()
+	frontend.menu = self
+	frontend.manager = game_manager
+	add_child(frontend)
 
 func _on_launch_pressed() -> void:
 	if game_manager and game_manager.has_method("start_mission"):
@@ -114,31 +119,6 @@ func _add_options() -> void:
 	var opaque := theme.get_stylebox("panel", "PanelContainer").duplicate() as StyleBoxFlat
 	opaque.bg_color.a = 1.0
 	$ControlsPanel/Panel.add_theme_stylebox_override("panel", opaque)
-	var title_box: VBoxContainer = $TitleScreen/Panel/VBox
-	var setup := Label.new()
-	setup.text = "MISSION SETUP / Earth suborbital • automatic recovery\nA: 900 m offshore / Booster     B: 3.5 km offshore / Ship\nTarget apogee: 18 km • fixed decks • about 4 minutes"
-	var config = preload("res://assets/default_mission.tres")
-	setup.text = "MISSION SETUP / Earth suborbital • automatic recovery\nA: %.0f m offshore / Booster     B: %.1f km offshore / Ship\nTarget apogee: %.0f km • fixed decks • about 4 minutes" % [config.platform_a.x,config.platform_b.x / 1000.0,config.ship_apogee / 1000.0]
-	setup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_box.add_child(setup)
-	title_box.move_child(setup, 3)
-	var cinema := CheckBox.new()
-	cinema.text = "Start with cinematic camera"
-	cinema.toggled.connect(func(value: bool):
-		game_manager.camera_controller.current_mode = 5 if value else 0)
-	title_box.add_child(cinema)
-	var options: VBoxContainer = $PauseMenu/Panel/VBox
-	var quality := OptionButton.new()
-	quality.add_item("Graphics: Economy (no shadows / no MSAA)")
-	quality.add_item("Graphics: Balanced (shadows / 2× MSAA)")
-	quality.select(0)
-	quality.item_selected.connect(_set_quality)
-	options.add_child(quality)
-	_set_quality(0)
-	var mute := CheckBox.new()
-	mute.text = "Mute audio"
-	mute.toggled.connect(func(value: bool): AudioManager.instance.set_mute(value))
-	options.add_child(mute)
 
 func _set_quality(index: int) -> void:
 	game_manager.directional_sun.shadow_enabled = index == 1
@@ -146,4 +126,4 @@ func _set_quality(index: int) -> void:
 	var scenery: Node3D = game_manager.world_node.get_node_or_null("Scenery")
 	if scenery:
 		for cloud in scenery.get_children():
-			cloud.visible = index == 1
+			cloud.visible = true

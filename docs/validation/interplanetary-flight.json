@@ -1,0 +1,65 @@
+{
+  "epoch": 25913131.904341456,
+  "failures": [],
+  "fuel": 116499.6380485123,
+  "navigation": {
+    "arrival": 25920000.0,
+    "corrections": 11,
+    "deadline": 25913037.954354208,
+    "destination": "Mars",
+    "excess": [
+      -1789.0628662109375,
+      2403.017333984375,
+      444.4574279785156
+    ],
+    "last_solution": 25660838.633323878,
+    "phase": "MARS_ORBIT",
+    "phase_start": 25913037.954347055,
+    "reserve": 100000.0,
+    "velocity": [
+      18549.58825877802,
+      -10665.465713986843,
+      -256.3070094677362
+    ]
+  },
+  "phases": [
+    "DEPARTURE_COAST",
+    "DEPARTURE_BURN",
+    "ESCAPE_COAST",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CORRECTION_BURN",
+    "SOLAR_COAST",
+    "CAPTURE_COAST",
+    "CAPTURE_BURN",
+    "MARS_ORBIT"
+  ],
+  "state": [
+    -1098020.6434456357,
+    3376106.0506603247,
+    402609.30877833575,
+    -3301.0059292791043,
+    -1139.841955731159,
+    546.098032968853,
+    25913131.904341456
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "failures": [],
+  "samples": [
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1200000.0,
+      "h": 783.164704934694,
+      "phase": "ASCENT",
+      "t": 20.1500000000001
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1200000.0,
+      "h": 4133.2691277843,
+      "phase": "ASCENT",
+      "t": 40.149999999999
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1200000.0,
+      "h": 10859.9907143665,
+      "phase": "ASCENT",
+      "t": 60.1499999999979
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1200000.0,
+      "h": 21866.4580173958,
+      "phase": "ASCENT",
+      "t": 80.1499999999967
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1200000.0,
+      "h": 36677.6522960821,
+      "phase": "ASCENT",
+      "t": 100.149999999996
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1200000.0,
+      "h": 53239.4364143759,
+      "phase": "ASCENT",
+      "t": 120.149999999994
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1200000.0,
+      "h": 70592.5335610164,
+      "phase": "ASCENT",
+      "t": 140.150000000004
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1137117.50019964,
+      "h": 87085.4817854539,
+      "phase": "SHIP ASCENT",
+      "t": 160.15000000002
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 1055540.20316133,
+      "h": 100202.564996435,
+      "phase": "SHIP ASCENT",
+      "t": 180.150000000036
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 973962.906123156,
+      "h": 111530.56741586,
+      "phase": "SHIP ASCENT",
+      "t": 200.150000000051
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 892385.60908499,
+      "h": 121955.480734737,
+      "phase": "SHIP ASCENT",
+      "t": 220.150000000067
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 810808.312046824,
+      "h": 131930.173679825,
+      "phase": "SHIP ASCENT",
+      "t": 240.150000000083
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 729231.015008659,
+      "h": 141713.515098855,
+      "phase": "SHIP ASCENT",
+      "t": 260.150000000092
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 647653.717970493,
+      "h": 151452.071582446,
+      "phase": "SHIP ASCENT",
+      "t": 280.150000000074
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 566076.420932327,
+      "h": 161219.881252422,
+      "phase": "SHIP ASCENT",
+      "t": 300.150000000056
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 484499.123894127,
+      "h": 171015.302299873,
+      "phase": "SHIP ASCENT",
+      "t": 320.150000000038
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 402921.826855891,
+      "h": 180062.40880195,
+      "phase": "SHIP ASCENT",
+      "t": 340.150000000019
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 321344.52982766,
+      "h": 187356.743714805,
+      "phase": "SHIP ASCENT",
+      "t": 360.150000000001
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 239767.232789424,
+      "h": 192682.659874502,
+      "phase": "SHIP ASCENT",
+      "t": 380.149999999983
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 186078.621452177,
+      "h": 196261.672562899,
+      "phase": "SHIP ASCENT",
+      "t": 400.149999999965
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 174597.064405246,
+      "h": 198475.280931657,
+      "phase": "SHIP ASCENT",
+      "t": 420.149999999947
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 170972.297365031,
+      "h": 199716.775493713,
+      "phase": "SHIP ASCENT",
+      "t": 440.149999999928
+    },
+    {
+      "booster_local": false,
+      "booster_result": "",
+      "fuel": 169099.29457717,
+      "h": 200320.407513905,
+      "phase": "SHIP ASCENT",
+      "t": 460.14999999991
+    },
+    {
+      "booster_local": true,
+      "booster_result": "",
+      "fuel": 168058.519875153,
+      "h": 200539.686328461,
+      "phase": "SHIP ASCENT",
+      "t": 480.149999999892
+    },
+    {
+      "booster_local": true,
+      "booster_result": "",
+      "fuel": 167860.751709005,
+      "h": 200592.646607488,
+      "phase": "ORBIT",
+      "t": 500.149999999874
+    },
+    {
+      "booster_local": true,
+      "booster_result": "",
+      "fuel": 167860.751709005,
+      "h": 200629.64243673,
+      "phase": "ORBIT",
+      "t": 520.149999999856
+    },
+    {
+      "booster_local": true,
+      "booster_result": "",
+      "fuel": 167860.751709005,
+      "h": 200666.358168571,
+      "phase": "ORBIT",
+      "t": 540.149999999838
+    }
+  ]
+}

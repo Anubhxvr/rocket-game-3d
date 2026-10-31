@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.1 INTEL-22.5.15 - Compatibility - Using Device: Intel Inc. - Intel(R) UHD Graphics 617
+
+NATIVE_RESULT {"average_fps":61.9840864179146,"booster":{"dist_from_center":0.583133280277252,"fuel_remaining":426504.23969436,"horiz_speed":0.0860372111201286,"result":"SAFE_TOUCHDOWN","vert_speed":-0.910347044467926},"frame_fps_p10":47.6190476190476,"frames":15401,"measurement":"forced native viewport draws, Economy, 1280x720; includes screenshot stalls","renderer":"Intel(R) UHD Graphics 617","seconds":248.467,"ship":{"dist_from_center":0.715698540210724,"fuel_remaining":187625.580020037,"horiz_speed":0.0959294810891151,"result":"SAFE_TOUCHDOWN","vert_speed":-0.906054556369781}}

@@ -4,6 +4,7 @@ extends Control
 const FlightControllerScript = preload("res://scripts/flight_controller.gd")
 const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
+const Instruments = preload("res://scripts/flight_instruments.gd")
 
 # Telemetry Labels
 @onready var lbl_vehicle_name: Label = $TopBar/HBox/LblVehicle
@@ -18,6 +19,7 @@ const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 @onready var lbl_h_speed: Label = $TelemetryPanel/VBox/LblHSpeed
 @onready var lbl_total_speed: Label = $TelemetryPanel/VBox/LblTotalSpeed
 @onready var lbl_q_pressure: Label = $TelemetryPanel/VBox/LblQ
+@onready var lbl_performance: Label = $TelemetryPanel/VBox/LblPerformance
 @onready var bar_throttle: ProgressBar = $TelemetryPanel/VBox/ThrottleBar
 @onready var bar_fuel: ProgressBar = $TelemetryPanel/VBox/FuelBar
 @onready var lbl_fuel: Label = $TelemetryPanel/VBox/LblFuel
@@ -52,6 +54,12 @@ var platform_a_pos := Vector3(900.0, 2.0, 60.0)
 var platform_b_pos := Vector3(3500.0, 2.0, -60.0)
 var mission_elapsed: float = 0.0
 var camera_mode_text: String = "CHASE"
+var advanced_telemetry := false
+var engine_panel: PanelContainer
+var launch_button: Button
+var separation_button: Button
+var guidance_label: Label
+var orbit_button: Button
 
 func _ready() -> void:
 	_add_controls()
@@ -83,6 +91,7 @@ func _process(delta: float) -> void:
 	_update_header()
 	_update_telemetry()
 	_update_recovery_status()
+	_update_flight_actions()
 
 	if navball_control:
 		navball_control.queue_redraw()
@@ -125,15 +134,32 @@ func _update_telemetry() -> void:
 		lbl_v_speed.modulate = Color(0.35, 1.0, 0.45)
 
 	lbl_h_speed.text = "HORIZ V: %.1f m/s" % active_vehicle.horizontal_speed
-	lbl_total_speed.text = "SPEED: %.1f m/s (Mach %.2f)" % [active_vehicle.total_speed, active_vehicle.total_speed / 340.0]
-	lbl_q_pressure.text = "Q: %.1f kPa" % (active_vehicle.dynamic_pressure / 1000.0)
+	lbl_total_speed.text = "SPEED: %.0f m/s | M %.2f" % [active_vehicle.total_speed, active_vehicle.mach_number] if advanced_telemetry else "SPEED: %.0f m/s" % active_vehicle.total_speed
+	lbl_total_speed.tooltip_text = "Mach uses local dry-air temperature; indicative only above 86 km."
+	var layer := "SPACE" if alt >= 100000 else ("MESOSPHERE" if alt >= 50000 else ("STRATOSPHERE" if alt >= 12000 else "TROPOSPHERE"))
+	lbl_q_pressure.text = "%s\nQ %.1f | peak %.1f kPa\nSkin %.0f K" % [layer, active_vehicle.dynamic_pressure / 1000.0, active_vehicle.peak_dynamic_pressure / 1000.0, active_vehicle.surface_temperature]
+	lbl_q_pressure.modulate = Color(1.0, 0.75, 0.35) if active_vehicle.dynamic_pressure > 30000 else Color.WHITE
+	var tanks := active_vehicle.fuel_inventory()
+	var usable_fuel: float = tanks.methane + tanks.oxygen
+	var delta_v := Instruments.ideal_delta_v(active_vehicle.dry_mass + active_vehicle.propellant_mass, usable_fuel, active_vehicle.specific_impulse)
+	var twr := Instruments.thrust_to_weight(active_vehicle.available_thrust() * active_vehicle.current_throttle if active_vehicle.engine_ignited else 0.0, active_vehicle.mass, alt)
+	var apogee := Instruments.coast_apogee(alt, vy)
+	lbl_performance.text = "TWR %.2f | ideal Δv %.0f m/s\nCoast top: %s" % [twr, delta_v, ("%.1f km" % (apogee / 1000.0) if is_finite(apogee) else "unbound") if vy > 0.0 else "—"]
+	lbl_performance.tooltip_text = "TWR uses current throttle and local gravity. Ideal delta-v excludes isolated upper fuel, but includes landing reserve; no drag/gravity losses. Coast top assumes vertical vacuum flight, engines off."
+	lbl_fuel.text = "THIS STAGE / Methalox (O/F 3.6)\nCH4: %.1f t | LOX: %.1f t" % [tanks.methane / 1000.0, tanks.oxygen / 1000.0]
+	if active_vehicle.vehicle_name == "Stack":
+		lbl_fuel.text += "\nUPPER / CH4 %.1f t | LOX %.1f t" % [tanks.upper_methane / 1000.0, tanks.upper_oxygen / 1000.0]
+
+	if not advanced_telemetry:
+		lbl_fuel.text = "PROPELLANT / %.1f t" % (usable_fuel/1000)
+		if active_vehicle.vehicle_name == "Stack": lbl_fuel.text += "\nUPPER STAGE / %.1f t" % ((tanks.upper_methane+tanks.upper_oxygen)/1000)
 
 	bar_throttle.value = active_vehicle.current_throttle * 100.0
 	bar_throttle.tooltip_text = "Throttle: %.0f%%" % (active_vehicle.current_throttle * 100.0)
 
 	var fuel_pct := active_vehicle.get_fuel_ratio() * 100.0
 	bar_fuel.value = fuel_pct
-	lbl_fuel.text = "FUEL: %.0f kg (%.1f%%)" % [active_vehicle.propellant_mass, fuel_pct]
+	lbl_fuel.tooltip_text = "FUEL: %.0f kg (%.1f%%)" % [active_vehicle.propellant_mass, fuel_pct]
 	if fuel_pct < 15.0:
 		bar_fuel.modulate = Color(1.0, 0.2, 0.2)
 	elif fuel_pct < 30.0:
@@ -253,7 +279,7 @@ func _on_map_draw() -> void:
 		map_control.draw_line(b_screen, b_vel_end, Color(0.3, 1.0, 0.3), 1.5)
 
 	# Draw Ship if active
-	if ship_vehicle and is_instance_valid(ship_vehicle):
+	if ship_vehicle and is_instance_valid(ship_vehicle) and ship_vehicle.central_body == "Earth":
 		var s_screen: Vector2 = to_screen.call(ship_vehicle.global_position.x, ship_vehicle.global_position.z)
 		map_control.draw_circle(s_screen, 4.0, Color(1.0, 0.9, 0.2))
 		var s_vel_end: Vector2 = s_screen + Vector2(ship_vehicle.linear_velocity.x, -ship_vehicle.linear_velocity.z) * 0.05
@@ -263,6 +289,36 @@ func _on_map_draw() -> void:
 	if active_vehicle and is_instance_valid(active_vehicle) and active_vehicle.vehicle_name == "Stack":
 		var st_screen: Vector2 = to_screen.call(active_vehicle.global_position.x, active_vehicle.global_position.z)
 		map_control.draw_circle(st_screen, 4.5, Color.WHITE)
+
+func _update_flight_actions() -> void:
+	var manager = get_node("../../GameManager")
+	orbit_button.visible = manager.campaign != null and not manager.campaign.session.craft.is_empty()
+	launch_button.visible = manager.is_game_active and manager.staging_manager.current_state == manager.staging_manager.MissionState.PRELAUNCH
+	separation_button.visible = is_instance_valid(active_vehicle) and active_vehicle == manager.current_stack and not active_vehicle.is_autopilot and manager.staging_manager.current_state == manager.staging_manager.MissionState.ASCENT
+	if not is_instance_valid(active_vehicle): return
+	if manager.view_only:
+		guidance_label.text = "VIEW ONLY / Fleet → Take control to fly this craft"
+		return
+	var pressure: float = active_vehicle.dynamic_pressure
+	if pressure > 30000:
+		guidance_label.text = "HIGH Q / Consider reducing thrust · %.1f kPa" % (pressure / 1000)
+		guidance_label.modulate = Color(1,0.75,0.35)
+	elif not active_vehicle.is_autopilot:
+		guidance_label.modulate = Color(0.45,0.9,0.9)
+		if active_vehicle == manager.current_stack:
+			guidance_label.text = "MANUAL / Climb upright · cut engines [X], separate [J]"
+		else:
+			var error: Vector3 = active_vehicle.recovery_target - active_vehicle.global_position
+			guidance_label.text = "LANDING GUIDE / deck %.0f m · lateral %.1f m/s · G recovery" % [Vector2(error.x,error.z).length(), active_vehicle.horizontal_speed]
+	else:
+		guidance_label.text = "AUTOMATIC / G for manual ship control"
+		guidance_label.modulate = Color(0.65,0.8,0.85)
+
+func _set_advanced(value: bool) -> void:
+	advanced_telemetry = value
+	$TelemetryPanel.anchor_bottom = 0
+	$TelemetryPanel.offset_bottom = 560 if value else 340
+	for label in [lbl_clearance, lbl_h_speed, lbl_q_pressure, lbl_performance]: label.visible = value
 
 func _add_controls() -> void:
 	preload("res://scripts/interface_style.gd").apply(self)
@@ -274,11 +330,55 @@ func _add_controls() -> void:
 	controls.pressed.connect(func(): get_node("../Menu").show_controls(true))
 	buttons.add_child(controls)
 	var collapse := Button.new()
-	collapse.text = "Telemetry ▾"
-	collapse.pressed.connect(func(): $TelemetryPanel.visible = not $TelemetryPanel.visible)
+	collapse.text = "Advanced telemetry"
+	collapse.toggle_mode = true
+	collapse.toggled.connect(_set_advanced)
 	buttons.add_child(collapse)
 	var objectives := Label.new()
 	objectives.name = "Objectives"
 	objectives.position = Vector2(16, 600)
-	objectives.text = "OBJECTIVE / Recover both stages\nV switch vehicle · C camera · Esc pause"
+	objectives.text = "OBJECTIVE / Recover both stages\nV switch vehicle · C camera · O solar atlas · Esc pause"
 	add_child(objectives)
+
+	_set_advanced(false)
+	var manager = get_node("../../GameManager")
+	engine_panel = preload("res://scripts/engine_panel.gd").new()
+	engine_panel.manager = manager
+	engine_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	engine_panel.position = Vector2(-280, 56)
+	engine_panel.size = Vector2(264, 310)
+	add_child(engine_panel)
+	$RecoveryPanel.hide()
+	var recovery := Button.new()
+	recovery.text = "Recovery / engines"
+	recovery.pressed.connect(func():
+		engine_panel.visible = not engine_panel.visible
+		$RecoveryPanel.visible = not engine_panel.visible)
+	buttons.add_child(recovery)
+	var atlas := Button.new()
+	atlas.text = "Map / Atlas"
+	atlas.pressed.connect(manager.toggle_solar_atlas)
+	buttons.add_child(atlas)
+	launch_button = Button.new()
+	launch_button.text = "START COUNTDOWN [ENTER]"
+	launch_button.pressed.connect(manager.start_mission)
+	buttons.add_child(launch_button)
+	separation_button = Button.new()
+	separation_button.text = "SEPARATE [J]"
+	separation_button.pressed.connect(manager.request_manual_separation)
+	buttons.add_child(separation_button)
+	guidance_label = Label.new()
+	guidance_label.position = Vector2(16,570)
+	guidance_label.add_theme_font_size_override("font_size", 14)
+	add_child(guidance_label)
+
+	var fleet_button := Button.new()
+	fleet_button.text = "Fleet"
+	fleet_button.pressed.connect(func(): get_node("../Menu").frontend.fleet_panel.open())
+	buttons.add_child(fleet_button)
+
+	orbit_button = Button.new()
+	orbit_button.text = "ORBITAL FLIGHT VIEW"
+	orbit_button.position = Vector2(280,510)
+	orbit_button.pressed.connect(manager.open_campaign_orbit)
+	add_child(orbit_button)

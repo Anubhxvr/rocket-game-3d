@@ -1,0 +1,56 @@
+WorkerThreadPool: 4 threads, 1 max low-priority.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+TextServer: Added interface "Dummy"
+TextServer: Added interface "ICU / HarfBuzz / Graphite (Built-in)"
+SDL: Init OK!
+Using "default" pen tablet driver...
+
+TextServer: Primary interface set to: "ICU / HarfBuzz / Graphite (Built-in)".
+CORE API HASH: 2004498165
+EDITOR API HASH: 1696660745
+Loading resource: res://tests/staging_lifecycle.gd remapped: res://tests/staging_lifecycle.gd
+Loading resource: res://assets/default_mission.tres remapped: res://assets/default_mission.tres
+Loading resource: res://scripts/mission_config.gd remapped: res://scripts/mission_config.gd
+Completed load for: 'res://scripts/mission_config.gd' remapped 'res://scripts/mission_config.gd' at thread -1
+Completed load for: 'res://assets/default_mission.tres' remapped 'res://assets/default_mission.tres' at thread -1
+Loading resource: res://assets/vehicle_surface.gdshader remapped: res://assets/vehicle_surface.gdshader
+Completed load for: 'res://assets/vehicle_surface.gdshader' remapped 'res://assets/vehicle_surface.gdshader' at thread -1
+Loading resource: res://assets/grid_fin.gdshader remapped: res://assets/grid_fin.gdshader
+Completed load for: 'res://assets/grid_fin.gdshader' remapped 'res://assets/grid_fin.gdshader' at thread -1
+Loading resource: res://assets/exhaust.gdshader remapped: res://assets/exhaust.gdshader
+Completed load for: 'res://assets/exhaust.gdshader' remapped 'res://assets/exhaust.gdshader' at thread -1
+Completed load for: 'res://tests/staging_lifecycle.gd' remapped 'res://tests/staging_lifecycle.gd' at thread -1
+SceneTreeFTI: traversal method DEFAULT
+Loaded system CA certificates
+Loading resource: res://scenes/main.tscn remapped: res://scenes/main.tscn
+Loading resource: res://scenes/launch_site.tscn remapped: res://scenes/launch_site.tscn
+Loading resource: res://assets/ocean.gdshader remapped: res://assets/ocean.gdshader
+Completed load for: 'res://assets/ocean.gdshader' remapped 'res://assets/ocean.gdshader' at thread -1
+Completed load for: 'res://scenes/launch_site.tscn' remapped 'res://scenes/launch_site.tscn' at thread -1
+Loading resource: res://scenes/ocean_platform.tscn remapped: res://scenes/ocean_platform.tscn
+Completed load for: 'res://scenes/ocean_platform.tscn' remapped 'res://scenes/ocean_platform.tscn' at thread -1
+Loading resource: res://scenes/hud.tscn remapped: res://scenes/hud.tscn
+Completed load for: 'res://scenes/hud.tscn' remapped 'res://scenes/hud.tscn' at thread -1
+Loading resource: res://scenes/menu.tscn remapped: res://scenes/menu.tscn
+Loading resource: res://scripts/menu_controller.gd remapped: res://scripts/menu_controller.gd
+Completed load for: 'res://scripts/menu_controller.gd' remapped 'res://scripts/menu_controller.gd' at thread -1
+Completed load for: 'res://scenes/menu.tscn' remapped 'res://scenes/menu.tscn' at thread -1
+Loading resource: res://assets/atmosphere.gdshader remapped: res://assets/atmosphere.gdshader
+Completed load for: 'res://assets/atmosphere.gdshader' remapped 'res://assets/atmosphere.gdshader' at thread -1
+Loading resource: res://scripts/world_detail.gd remapped: res://scripts/world_detail.gd
+Loading resource: res://assets/landing_deck.gdshader remapped: res://assets/landing_deck.gdshader
+Completed load for: 'res://assets/landing_deck.gdshader' remapped 'res://assets/landing_deck.gdshader' at thread -1
+Loading resource: res://assets/terrain.gdshader remapped: res://assets/terrain.gdshader
+Completed load for: 'res://assets/terrain.gdshader' remapped 'res://assets/terrain.gdshader' at thread -1
+Completed load for: 'res://scripts/world_detail.gd' remapped 'res://scripts/world_detail.gd' at thread -1
+Completed load for: 'res://scenes/main.tscn' remapped 'res://scenes/main.tscn' at thread -1
+Loading resource: res://scenes/rocket_stack.tscn remapped: res://scenes/rocket_stack.tscn
+Completed load for: 'res://scenes/rocket_stack.tscn' remapped 'res://scenes/rocket_stack.tscn' at thread -1
+Loading resource: res://scenes/booster.tscn remapped: res://scenes/booster.tscn
+Completed load for: 'res://scenes/booster.tscn' remapped 'res://scenes/booster.tscn' at thread -1
+Loading resource: res://scenes/ship.tscn remapped: res://scenes/ship.tscn
+Completed load for: 'res://scenes/ship.tscn' remapped 'res://scenes/ship.tscn' at thread -1
+STAGING LIFECYCLE PASS
+XR: Clearing primary interface
+XR: Removed interface "Native mobile"
+XR: Removed interface "OpenXR"

@@ -1,0 +1,120 @@
+{
+  "epoch": 34091.3387163675,
+  "fuel": 161929.547149265,
+  "message": "DOCKED / belly ports secured. Fuel transfer available.",
+  "phases": [
+    {
+      "epoch": 0.0166666666666667,
+      "fuel": 167999.750000006,
+      "phase": "TRANSFER_FIRST_BURN",
+      "relative": {
+        "closing": 0.0,
+        "distance": 3251382.75,
+        "offset": "(-804467.2, 3150289, 0.0)",
+        "port_distance": 3251382.75,
+        "relative_velocity": "(-3733.981, -953.5205, 0.0)",
+        "velocity": 3853.80541992188
+      }
+    },
+    {
+      "epoch": 79.9166666666634,
+      "fuel": 166685.188387222,
+      "phase": "FIRST_TRANSFER_COAST",
+      "relative": {
+        "closing": -17.1961669921875,
+        "distance": 3251476.0,
+        "offset": "(-1098771.0, 3060196, 0.0)",
+        "port_distance": 3251476.0,
+        "relative_velocity": "(-3628.814, -1284.664, 0.0)",
+        "velocity": 3849.50048828125
+      }
+    },
+    {
+      "epoch": 2710.98246388841,
+      "fuel": 166667.355777782,
+      "phase": "CIRCULARIZE_PHASE_BURN",
+      "relative": {
+        "closing": 120.97412109375,
+        "distance": 3101757.0,
+        "offset": "(957096.9, -2950400, 0.0)",
+        "port_distance": 3101757.0,
+        "relative_velocity": "(3485.54, 1257.874, 0.0)",
+        "velocity": 3705.56860351562
+      }
+    },
+    {
+      "epoch": 2719.83246388852,
+      "fuel": 165384.95935123,
+      "phase": "PHASING_COAST",
+      "relative": {
+        "closing": 103.69921875,
+        "distance": 3100802.25,
+        "offset": "(987891.0, -2939225, 0.0)",
+        "port_distance": 3100802.25,
+        "relative_velocity": "(3472.738, 1276.607, 0.0)",
+        "velocity": 3699.9501953125
+      }
+    },
+    {
+      "epoch": 30778.4165957298,
+      "fuel": 165366.996342869,
+      "phase": "TRANSFER_TARGET_BURN",
+      "relative": {
+        "closing": 98.0727310180664,
+        "distance": 151371.296875,
+        "offset": "(137089.3, 64185.69, 0.0)",
+        "port_distance": 151371.296875,
+        "relative_velocity": "(-147.6785, 84.12679, 0.0)",
+        "velocity": 169.959548950195
+      }
+    },
+    {
+      "epoch": 30785.8999290631,
+      "fuel": 164098.162158675,
+      "phase": "TARGET_TRANSFER_COAST",
+      "relative": {
+        "closing": 114.283111572266,
+        "distance": 150550.34375,
+        "offset": "(135920.8, 64737.45, 0.0)",
+        "port_distance": 150550.34375,
+        "relative_velocity": "(-159.4738, 69.05493, 0.0)",
+        "velocity": 173.782806396484
+      }
+    },
+    {
+      "epoch": 33412.7220495625,
+      "fuel": 164080.329585092,
+      "phase": "CIRCULARIZE_TARGET_BURN",
+      "relative": {
+        "closing": 16.2964992523193,
+        "distance": 1513.71606445312,
+        "offset": "(688.8409, 1347.9, 0.0)",
+        "port_distance": 1513.74279785156,
+        "relative_velocity": "(-12.94503, -11.68574, 0.0)",
+        "velocity": 17.4393310546875
+      }
+    },
+    {
+      "epoch": 33421.5220495643,
+      "fuel": 162822.627907347,
+      "phase": "PROXIMITY",
+      "relative": {
+        "closing": -0.616903424263,
+        "distance": 1483.43835449219,
+        "offset": "(654.3323, 1331.33, 0.0)",
+        "port_distance": 1483.46557617188,
+        "relative_velocity": "(-1.078174, 1.217296, 0.000007)",
+        "velocity": 1.62612104415894
+      }
+    }
+  ],
+  "relative": {
+    "closing": 0.0,
+    "distance": 9.00201320648193,
+    "offset": "(0.102078, 0.229942, 8.998497)",
+    "port_distance": 0.251585870981216,
+    "relative_velocity": "(0.0, 0.0, 0.0)",
+    "velocity": 0.0
+  },
+  "success": true
+}
