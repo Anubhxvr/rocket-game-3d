@@ -1,3 +1,25 @@
+# Active checkpoint — resumed by user, 1 November 2026
+
+User explicitly resumed with “continue”; the previous pause below is historical. No acceptance or runner was active at resume. Usage41% primary/30% weekly, reported resets1793557862 /1794088703. No continuation automation was recreated; the old `continue-earth-mars-journey` was verified not found when stopping.
+
+Implemented the saved blocker: `InterplanetaryGuidance.plan_transfer` ranks bounded window candidates by combined escape/parking-plane geometry, surveys a bounded shortlist, then refines the selected burn using the executor's shared geometry routine. Preview and expedition driver share this planner and display a guided fuel budget. All fuel, reserve, engine and metered-burn checks remain. `EarthCampaign.prepare_saved_frame` restores navigator.start JD synchronously. Actual earned fleet regression PASS: immediate window, ideal941,048kg/guided1,088,573kg; planning leaves canonical state/fuel/controls unchanged and executor accepts. `earned-departure-plan.log` PASS, planner runtime914ms. Existing `navigation-geometry-contracts.log` PASS. Native earned-fleet preview/load-date check PASS and screenshot inspected. Actual Mars driver active GodotPID22300 / session37243; do not duplicate or modify physics beneath it. No new launch/fuel seeding.
+
+Real tanker campaign remains clean PASS with all14 transfers/all14 physical recoveries and explorer3 fuel1,199,994.085kg in `refueled-earth-fleet.json`. Full continuous Mars/rover/ISRU/ascent and actual Mars tanker delivery/Earth return still pending. New planner/date/UI/driver/test changes are local, not synced to private branch yet. Prior scanner fix and fixture proof remain saved below. Do not treat fixture results as continuous acceptance.
+
+---
+
+# Historical user pause — 1 November 2026
+
+User explicitly said: “terminate; save and work in it later when i say to”. Stop all work and automatic continuation until explicit user resume. Process check confirms no Godot or earned-expedition runner remains active; both ended before this pause. Do not restart them on a timer.
+
+Latest actual result: `tanker-logistics.log` clean PASS. All14 actual tanker transfers and all14 physical returns complete; explorer3 retains1,199,994.085kg. `refueled-earth-fleet.json` is now VALID earned full-fuel proof, unlike the historical older partial file. Scanner fallback fix is implemented/tested/synced; main preserved. The automatically started Mars leg then REFUSED departure without burning (`continuous-mars-expedition.log`, runner FAIL), and no continuous Mars checkpoint was created.
+
+NEXT FIX WHEN RESUMED: departure window selection minimizes ideal transfer delta-v without considering the actual parking-orbit plane. Real-world epoch/start JD selected a740-day window: ideal896,825kg / 12% budget1,004,444kg, but exact finite departure geometry needs2,686,800kg, above capacity. Diagnostic `tests/earned_departure_plan.gd` / `earned-departure-plan.log` proves a DIFFERENT immediate window is physically feasible: ideal941,048kg and existing InterplanetaryGuidance.start accepts it. No canonical fuel/state changed. Candidate ranking by parking-plane-aware combined injection/capture lower bound found that window first. Implement a bounded geometry-aware planner shared by preview and executor; retain all real fuel/reserve/engine checks. Also initialize session.navigator.epoch_jd synchronously from saved start_jd during restore, rather than waiting for the next physics frame. Neither planner nor restore fix has been implemented yet. The diagnostic's final exit1 refers to rechecking the OLD rejected plan; its earlier CANDIDATE line shows the successful alternate start. Only new edit to campaign_mars_expedition.gd since previous sync adds the refusal reason to the error.
+
+Then resume earned Mars acceptance directly from `refueled-earth-fleet.json` (no need to repeat tanker logistics), preserving explorer identity/resources. Full Mars/rover/ISRU/ascent and actual Mars tanker delivery/Earth return acceptance remain outstanding. Prior surface fixture proof remains separate. Last usage29% primary/28% weekly; do not schedule recovery or resume while user-paused. No cloud run or power handoff verified.
+
+---
+
 # Latest continuation — 1 November 2026
 
 Read active WORK_STATUS.md. Local runner PID 19087 / session 1730 owns Godot PID 19104; return-only replay from exact earned full-tank checkpoint. Explorer 3 has 1,199,994kg from 14 transfers; 13 tankers landed. Final tanker 45 previously aborted because 64 m scan missed safe ground. Added 16 m fallback retaining all slope/roughness/land/clearance limits; focused scanner and actual Jolt handoff fixture PASS. Earned replay must pass before Mars leg starts. Do not duplicate jobs/change physics underneath acceptance. Scanner/site/Jolt fixtures synced through f72b51e5 with seven matching blob hashes; latest moving acceptance checkpoint remains local until next outcome. Full continuous Mars and Earth-return acceptance still outstanding. Usage 29%/28%; recheck live limits. No cloud continuation verified.

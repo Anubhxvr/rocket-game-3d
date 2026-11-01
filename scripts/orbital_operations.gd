@@ -158,8 +158,8 @@ func _build_screen() -> void:
 func _plan_mars_transfer() -> void:
 	var ship := model.active()
 	var orbit := OrbitalMechanics.elements(ship.state,model.craft_mu(ship))
-	if ship.center not in ["Earth","Mars"] or orbit.periapsis < model.craft_radius(ship)+120000:
-		model.message = "Reach a safe planetary orbit before planning a transfer."
+	if ship.center not in ["Earth","Mars"] or orbit.periapsis < model.craft_radius(ship)+140000 or orbit.eccentricity > 0.02:
+		model.message = "Reach a near-circular planetary orbit above 140 km before planning a transfer."
 		return
 	if mars_panel == null:
 		var column := _panel(Rect2(330,96,600,490))
@@ -176,21 +176,18 @@ func _plan_mars_transfer() -> void:
 		column.add_child(mars_details)
 		departure_button = _button(column,"Begin guided departure",_begin_mars_departure)
 		_button(column,"Close",func(): mars_panel.hide())
-	var navigator := preload("res://scripts/solar_navigator.gd").new()
-	navigator.epoch_jd = manager.campaign.start_jd
 	var destination := "Mars" if ship.center == "Earth" else "Earth"
 	transfer_title.text = "%s → %s / TRANSFER" % [ship.center.to_upper(),destination.to_upper()]
-	var reserve := 50000 if destination == "Earth" else 100000
-	var plan := navigator.find_window(ship.center,destination,model.epoch,ship.state.radius(),ship.dry_mass,reserve,ship.isp)
+	var plan := InterplanetaryGuidance.plan_transfer(model,ship,destination)
 	mars_plan = plan
-	departure_button.disabled = view_only or plan.is_empty() or ship.docked_to != 0 or ship.fuel < plan.get("required_fuel",INF)*1.12
+	departure_button.disabled = view_only or plan.is_empty() or ship.docked_to != 0 or ship.fuel < plan.get("guided_fuel",INF)
 	if plan.is_empty():
 		mars_details.text = "No transfer window was found within the supported planetary dates."
 	else:
 		solar_map.preview = plan
 		solar_map.path_timer = 0
-		var needed: float = maxf(0,plan.required_fuel*1.12-ship.fuel)
-		mars_details.text = "Approximate departure window: in %.0f days\nTransit to destination: %.0f days\n\nPlanetary escape burn: %.0f m/s\nPowered arrival orbit capture: %.0f m/s\n\nIdeal propellant needed: %.1f t\nCurrent propellant: %.1f t\nAdditional refueling: %.1f t\n\nEstimate includes a 100 t landing reserve and powered orbit capture. Allow additional fuel for steering and flight losses. Guided departure needs 12%% additional maneuver margin." % [plan.wait_days,plan.duration/86400,plan.injection_dv,plan.capture_dv,plan.required_fuel/1000,ship.fuel/1000,needed/1000]
+		var needed: float = maxf(0,plan.guided_fuel-ship.fuel)
+		mars_details.text = "Approximate departure window: in %.0f days\nTransit to destination: %.0f days\n\nPlanetary escape burn: %.0f m/s\nPowered arrival orbit capture: %.0f m/s\n\nIdeal propellant needed: %.1f t\nGuided budget with orbit geometry: %.1f t\nCurrent propellant: %.1f t\nAdditional refueling: %.1f t\n\nEstimate includes a 100 t landing reserve and powered orbit capture. Allow additional fuel for steering and flight losses. Guided budget includes parking-orbit alignment and at least 12%% maneuver margin." % [plan.wait_days,plan.duration/86400,plan.injection_dv,plan.capture_dv,plan.required_fuel/1000,plan.guided_fuel/1000,ship.fuel/1000,needed/1000]
 	if destination == "Earth": mars_details.text = mars_details.text.replace("100 t","50 t")
 	mars_panel.show()
 	mars_panel.move_to_front()

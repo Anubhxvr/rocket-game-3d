@@ -343,6 +343,7 @@ func serialize() -> Dictionary:
 func prepare_saved_frame(data: Dictionary) -> void:
 	epoch = data.epoch
 	start_jd = data.get("start_jd",2461345.0)
+	session.navigator.epoch_jd = start_jd
 	frame.longitude = data.frame_longitude
 	booster_site_longitude = data.site_longitude
 	has_booster_site = data.has_site

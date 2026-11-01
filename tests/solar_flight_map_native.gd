@@ -2,6 +2,7 @@ extends SceneTree
 var view: Node
 func _initialize() -> void: run.call_deferred()
 func capture(name: String) -> void:
+	if "--earned" in OS.get_cmdline_user_args(): name = "earned-"+name
 	await process_frame
 	await process_frame
 	view._process(0)
@@ -13,7 +14,9 @@ func run() -> void:
 	var gm = main.get_node("GameManager")
 	if not gm.launch_prepared: await gm.launch_preparation_finished
 	var return_plan := "--return-plan" in OS.get_cmdline_user_args()
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/validation/mars-departure-world.json" if return_plan else "res://docs/validation/earth-orbit-fleet.json"))
+	var source := "res://docs/validation/mars-departure-world.json" if return_plan else "res://docs/validation/earth-orbit-fleet.json"
+	if "--earned" in OS.get_cmdline_user_args(): source = "res://docs/validation/refueled-earth-fleet.json"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(source))
 	data.name = "__Solar_Flight_Map_Validation__"
 	if "--mars" in OS.get_cmdline_user_args():
 		var flight: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/validation/interplanetary-flight.json"))
@@ -32,11 +35,14 @@ func run() -> void:
 
 	DirAccess.make_dir_recursive_absolute("user://worlds")
 	var path: String = gm.fleet.world_path(data.name)
-	FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(data,"",true,true))
+	var saved := FileAccess.open(path,FileAccess.WRITE)
+	saved.store_string(JSON.stringify(data,"",true,true)); saved.close()
 	if not gm.load_world(data.name):
 		push_error("Could not load actual two-launch fixture")
 		quit(1)
 		return
+	if gm.campaign.session.navigator.epoch_jd != data.campaign.start_jd:
+		push_error("Navigator did not restore the saved date before the first physics frame"); quit(1); return
 	gm.persistence_enabled = false
 	view = gm.orbital_operations
 	if not view: gm.open_campaign_orbit(); view = gm.orbital_operations
@@ -55,6 +61,9 @@ func run() -> void:
 	await capture("solar-flight-map")
 	view._plan_mars_transfer()
 	await capture("earth-return-plan-current" if return_plan else "mars-plan-current")
+	if "--earned" in OS.get_cmdline_user_args():
+		if view.departure_button.disabled or view.mars_panel.get_global_rect().end.y > root.size.y:
+			push_error("Earned departure preview rejected feasible flight or overflowed viewport"); quit(1); return
 	view.mars_panel.hide()
 	await capture("solar-transfer-preview")
 	gm.return_to_menu()

@@ -94,8 +94,9 @@ func run() -> void:
 	gm.select_fleet_vehicle(ship_id,true)
 	if stage == "DEPART":
 		var model: OrbitalSession = gm.campaign.session
-		var plan := model.navigator.find_window("Earth","Mars",model.epoch,ship().state.radius(),ship().dry_mass,100000,ship().isp)
-		if check(InterplanetaryGuidance.start(model,ship(),plan) == "","Earned-fuel Mars departure refused"): checkpoint("TRANSFER")
+		var plan := InterplanetaryGuidance.plan_transfer(model,ship(),"Mars")
+		var error := InterplanetaryGuidance.start(model,ship(),plan)
+		if check(error == "","Earned-fuel Mars departure refused: "+error): checkpoint("TRANSFER")
 	if stage == "TRANSFER" and failures.is_empty():
 		if check(await wait_for(func(): return ship().navigation.get("phase") == "MARS_ORBIT",2000000,true),"Continuous Mars transfer failed"):
 			checkpoint("DEORBIT")
@@ -154,7 +155,7 @@ func run() -> void:
 		await verify_reload()
 	if stage == "MARS_TANKERS_REQUIRED" and "--return" in OS.get_cmdline_user_args() and failures.is_empty():
 		var model: OrbitalSession = gm.campaign.session
-		var plan := model.navigator.find_window("Mars","Earth",model.epoch,ship().state.radius(),ship().dry_mass,50000,ship().isp)
+		var plan := InterplanetaryGuidance.plan_transfer(model,ship(),"Earth")
 		var error := InterplanetaryGuidance.start(model,ship(),plan)
 		if check(error == "","Earth return refused: "+error+" Delivered Mars orbital propellant is required; no inventory was changed."):
 			checkpoint("RETURN_TRANSFER")
