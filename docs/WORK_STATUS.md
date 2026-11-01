@@ -1,4 +1,18 @@
-# Active checkpoint — 1 November 2026
+# Active checkpoint — continuous expedition acceptance, 1 November 2026
+
+Authorized full product specification remains active. Preserve Godot 4.7.2/Jolt/Compatibility and unborn local Git; no subagents or physics changes during the real-fleet acceptance. Local runner PID 17388 / session 70391 owns Godot PID 17397. Do not duplicate it. Current actual explorer 3 has 1,193,544kg after 13 completed tanker transfers; final top-up flight 15 now within 724m in proximity guidance. Other tankers return independently. No clean final tanker PASS yet. On success runner automatically loads `tests/campaign_mars_expedition.gd` and starts the earned Earth→Mars leg. Logs: `tanker-logistics.log`, `earned-journey-runner.log`, then `continuous-mars-expedition.log`.
+
+New validation implemented in the same resumable driver: EXPLORE stage commands real rover wheels; finite ice/produced/transferred fuel ledger; conservation checks on surface refueling; save/reload during powered Mars ascent; final Mars-orbit reload verifies original explorer plus independent rover/plant/resource inventory. Navigation interruptions now fail promptly with the actual session reason. Optional `--return` can continue this SAME snapshot through metered Earth transfer, physical touchdown and completed-world reload once sufficient propellant has been delivered; that return path is parse-checked only, not full-flight validated here.
+
+Separate explicit numerical-arrival/Jolt surface fixture PASS (`mars-expedition-surface-contracts.log`): 12.6239m wheel drive; 1,186,672kg finite production; 1,186,534kg transfer; 580,437kg ice consumed; powered ascent and Mars-orbit reload PASS, explorer 6 fuel 320,338kg. Evidence is in `mars-surface-branch-checkpoint.json`; previous snapshot retained as `mars-surface-branch-before-exploration.json`. This does NOT prove real-pad→Mars acceptance. `mars-milestone-reload.log` also PASS. Optional return correctly REFUSED the insufficient fixture fuel (`mars-return-prerequisite.log`, expected exit1/explicit error); no return burn or free refuel. Godot driver parse clean. Existing four runner safety contracts and OS-exit notification self-test PASS.
+
+Code/results synced to private `codex/earth-mars-cloud-20261031` through commit c1e5c6b33bd61355f36cf3cedcbd9187053534db. Verified local/remote blob hashes for driver, runner, Python tests, surface-contract log and milestone-reload log. Main preserved. Documentation and the latest moving fleet checkpoint still need sync after the next meaningful outcome.
+
+Next: finish actual tanker run and inspect earned Mars leg. Resolve real failures without stitching fixture proof into campaign proof. Then implement/validate actual Mars tanker delivery/refueling and complete same-spacecraft Earth return, physical touchdown and final reload. Full expedition acceptance remains incomplete. No cloud execution/scheduling or automatic power handoff verified. Existing historical local heartbeat not reverified this turn; laptop/app required. Latest usage 7% primary/24% weekly, resets1793557862 /1794088703; refresh at next checkpoint.
+
+---
+
+# Previous checkpoint — 1 November 2026
 
 Local execution in Godot 4.7.2/Jolt/Compatibility. Preserve unborn local Git. No cloud job/timer or power handoff verified. Existing private checkpoint branch: `codex/earth-mars-cloud-20261031`; source snapshot `f4d95592e6347f6adab86f27584e50d36d85eca1` verified on the private branch: first135 and follow-up42 changed blobs matched hashes. Main untouched. Snapshot includes resumed surface PASS, local scheduling evidence and active real-fleet checkpoint. No subagents. Full journey remains active, including both surface production and orbital tanker gameplay.
 
