@@ -6,6 +6,16 @@ func _initialize() -> void: run.call_deferred()
 func quiet(node: Node) -> void:
 	node.set_process(false)
 	for child in node.get_children(): quiet(child)
+func capture(surface: PlanetSurface, output: String) -> void:
+	await process_frame
+	await process_frame
+	surface._process(0)
+	RenderingServer.force_draw(); RenderingServer.force_draw()
+	root.get_texture().get_image().save_png("res://docs/validation/"+output+".png")
+func flush_render() -> void:
+	await process_frame
+	await process_frame
+	RenderingServer.force_draw(); RenderingServer.force_draw()
 func run() -> void:
 	var earth := "--earth" in OS.get_cmdline_user_args()
 	var tanker := earth and "--tanker" in OS.get_cmdline_user_args()
@@ -50,12 +60,12 @@ func run() -> void:
 		if surface == null: continue
 		if i % 600 == 0: print("LOCAL ",i," h=",surface.body.ground_clearance," v=",surface.body.linear_velocity," fuel=",surface.body.propellant_mass," phase=",surface.guide.current_phase)
 		if i == 120 and "--native" in OS.get_cmdline_user_args():
-			await process_frame; RenderingServer.force_draw()
-			root.get_texture().get_image().save_png("res://docs/validation/earth-local-landing.png" if earth else "res://docs/validation/mars-local-landing.png")
+			await capture(surface,"earth-local-landing" if earth else "mars-local-landing")
 		if i > 600 and not saved:
 			gm.persistence_enabled = true
 			check(gm.save_world() == OK,"In-flight surface save failed")
 			check(gm.load_world(data.name),"In-flight surface restore failed")
+			if "--native" in OS.get_cmdline_user_args(): await flush_render()
 			gm.persistence_enabled = false
 			Engine.max_fps = 0
 			saved = true
@@ -64,19 +74,21 @@ func run() -> void:
 			print("CONTACT ",surface.body.recovery_details," position=",surface.body.global_position," target=",surface.site)
 			landed = surface.body.is_touchdown
 			if "--native" in OS.get_cmdline_user_args():
-				await process_frame; RenderingServer.force_draw()
-				root.get_texture().get_image().save_png("res://docs/validation/earth-touchdown.png" if earth else "res://docs/validation/mars-touchdown.png")
+				await capture(surface,"earth-touchdown" if earth else "mars-touchdown")
 			break
 	check(landed,"Mars physical landing failed")
 	if landed:
 		gm.persistence_enabled = true
 		check(gm.save_world() == OK and gm.load_world(data.name),"Landed surface save/resume failed")
+		if "--native" in OS.get_cmdline_user_args(): await flush_render()
 		gm.persistence_enabled = false
 		Engine.max_fps = 0
 		await physics_frame
 		var surface = target_surface(gm,desired_body)
 		check(surface.body.is_touchdown and surface.body.freeze,"Landed surface body did not remain secured")
 		check(surface.body.get_world_3d() != gm.world_node.get_world_3d(),"Mars reused Earth's physics world")
+		if not earth and failures.is_empty():
+			FileAccess.open("res://docs/validation/mars-landed-world.json",FileAccess.WRITE).store_string(FileAccess.get_file_as_string(path))
 	if landed and ("--rover" in OS.get_cmdline_user_args() or "--isru" in OS.get_cmdline_user_args()):
 		var surface = target_surface(gm,desired_body)
 		var initial_mass: float = surface.body.dry_mass
@@ -145,12 +157,16 @@ func run() -> void:
 		gm.persistence_enabled = false
 	if "--isru" in OS.get_cmdline_user_args() and failures.is_empty():
 		FileAccess.open("res://docs/validation/surface-isru-world.json",FileAccess.WRITE).store_string(FileAccess.get_file_as_string(path))
-	if earth and failures.is_empty(): FileAccess.open("res://docs/validation/earth-landing-world.json",FileAccess.WRITE).store_string(FileAccess.get_file_as_string(path))
+	if earth and failures.is_empty():
+		var output := "tanker-earth-landing-world" if tanker else "earth-landing-world"
+		FileAccess.open("res://docs/validation/"+output+".json",FileAccess.WRITE).store_string(FileAccess.get_file_as_string(path))
 	gm.return_to_menu()
 	DirAccess.remove_absolute(path)
 	main.queue_free()
 	await process_frame
 	await preload("res://tests/test_support.gd").flush_audio(self)
+	if "--native" in OS.get_cmdline_user_args():
+		await flush_render()
 	print("PLANET LANDING ","PASS" if failures.is_empty() else "FAIL"," ",failures)
 	quit(0 if failures.is_empty() else 1)
 

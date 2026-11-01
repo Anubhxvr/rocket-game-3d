@@ -15,6 +15,7 @@ var cloud_layer: MeshInstance3D
 var ships: Dictionary = {}
 var hatch_pivots: Dictionary = {}
 var readouts: Label
+var heading: Label
 var notice: Label
 var controls: Label
 var clock: Label
@@ -103,7 +104,7 @@ func _build_screen() -> void:
 	clock.add_theme_font_size_override("font_size",18)
 	header.add_child(clock)
 	var column := _panel(Rect2(16,96,292,520))
-	var heading := Label.new()
+	heading = Label.new()
 	heading.text = "EXPEDITION / EARTH ORBIT" if campaign_mode else "ORBITAL OPERATIONS\nSeeded LEO training fixture"
 	heading.add_theme_font_size_override("font_size",18)
 	column.add_child(heading)
@@ -131,7 +132,7 @@ func _build_screen() -> void:
 	_button(column,"UNDOCK",model.undock)
 	var right := _panel(Rect2(950,96,314,330))
 	controls = Label.new()
-	controls.text = "ORBITAL CONTROLS\nW / S  throttle increase / decrease\nArrows  pitch / yaw · Q / E  roll\nI / K  forward / back RCS\nJ / L  left / right RCS\nU / O  up / down RCS\nSpace  engine toggle · X  cutoff\nH  hatches · G  proximity pilot\nDrag  camera · wheel  zoom\n\nCyan: actual orbit\nGold: target orbit (planet view)"
+	controls.text = "ORBITAL CONTROLS\nW / S  throttle increase / decrease\nArrows  pitch / yaw · Q / E  roll\nI / K  forward / back RCS\nJ / L  left / right RCS\nU / O  up / down RCS\nSpace  engine toggle · X  cutoff\nH  hatches · G  rendezvous pilot\nDrag  camera · wheel  zoom\n\nCyan: actual orbit\nGold: target orbit (planet view)"
 	controls.add_theme_font_size_override("font_size",14)
 	right.add_child(controls)
 	_button(right,"Chase / 200 m",func(): planet_view = false; solar_map_mode = false; distance = 200)
@@ -188,7 +189,7 @@ func _plan_mars_transfer() -> void:
 	else:
 		solar_map.preview = plan
 		solar_map.path_timer = 0
-		var needed: float = maxf(0,plan.required_fuel-ship.fuel)
+		var needed: float = maxf(0,plan.required_fuel*1.12-ship.fuel)
 		mars_details.text = "Approximate departure window: in %.0f days\nTransit to destination: %.0f days\n\nPlanetary escape burn: %.0f m/s\nPowered arrival orbit capture: %.0f m/s\n\nIdeal propellant needed: %.1f t\nCurrent propellant: %.1f t\nAdditional refueling: %.1f t\n\nEstimate includes a 100 t landing reserve and powered orbit capture. Allow additional fuel for steering and flight losses. Guided departure needs 12%% additional maneuver margin." % [plan.wait_days,plan.duration/86400,plan.injection_dv,plan.capture_dv,plan.required_fuel/1000,ship.fuel/1000,needed/1000]
 	if destination == "Earth": mars_details.text = mars_details.text.replace("100 t","50 t")
 	mars_panel.show()
@@ -507,6 +508,7 @@ func _process(delta: float) -> void:
 		camera.position = Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance*SCALE
 		camera.look_at(Vector3.ZERO,Vector3.UP)
 	var elements := OrbitalMechanics.elements(origin,model.craft_mu(ship))
+	if campaign_mode: heading.text = "EXPEDITION / "+("SOLAR FLIGHT" if ship.center == "Sun" else ship.center.to_upper()+" ORBIT")
 	var metrics := model.relative_metrics()
 	clock.text = "ORBITAL OPERATIONS / SEEDED 200 km LEO     T+%.1f s     %d×     %s / %s" % [model.epoch,model.warp,ship.name.to_upper(),"VIEW ONLY" if view_only else "CONTROL"]
 	if campaign_mode: clock.text = "%s EXPEDITION     T+%.1f s     %d×     %s / %s" % [ship.center.to_upper(),model.epoch,model.warp,ship.name.to_upper(),"VIEW ONLY" if view_only else "CONTROL"]
@@ -514,6 +516,7 @@ func _process(delta: float) -> void:
 	readouts.text = "Altitude %.2f km\nVelocity %.1f m/s\nPeriapsis %.1f km / apoapsis %s\nPropellant %.1f t · throttle %.0f%%\n\nTARGET / %s\nRange %.1f m · ports %.2f m\nRelative %.2f m/s · closing %+.2f\nHatches %.0f%% · %s" % [(origin.radius()-model.craft_radius(ship))/1000,origin.speed(),(elements.periapsis-model.craft_radius(ship))/1000,"%.1f km" % ((elements.apoapsis-model.craft_radius(ship))/1000) if is_finite(elements.apoapsis) else "escape",ship.fuel/1000,ship.throttle*100,(model.target().name if model.target() else "No target selected"),metrics.distance,metrics.port_distance,metrics.velocity,metrics.closing,ship.hatch*100,"DOCKED" if ship.docked_to else "FREE"]
 	if not model.target():
 		readouts.text = readouts.text.get_slice("\n\nTARGET",0)+"\n\nDocking target: none\nLaunch another spacecraft to refuel."
+		if ship.center == "Mars": readouts.text = readouts.text.replace("Launch another spacecraft to refuel.","Deliver a tanker to Mars orbit\nfor additional return propellant.")
 	notice.text = model.message
 	for i in 6:
 		engine_buttons[i].set_pressed_no_signal(ship.engines[i])

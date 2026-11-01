@@ -22,9 +22,10 @@ void fragment() {
 	float grout = smoothstep(0.45, 0.49, max(edge.x, edge.y));
 	ALBEDO = shield ? mix(vec3(0.035,0.043,0.05), vec3(0.012), grout) : steel;
 	float patch = 0.6 + 0.4 * sin(local.y * 1.7 + UV.x * 47.0);
-	float scorch = smoothstep(0.02, 0.12, char_fraction * patch);
-	ALBEDO = mix(ALBEDO, vec3(0.04,0.028,0.022), scorch * 0.9);
+	// Keep patch variation after severe heating instead of saturating every steel plate.
+	float scorch = smoothstep(0.02, 0.35, char_fraction) * (0.45 + 0.55 * patch);
+	ALBEDO = mix(ALBEDO, vec3(0.075,0.048,0.033), scorch * 0.92);
 	EMISSION = vec3(1.0,0.15,0.015) * smoothstep(900.0,1800.0,skin_temperature);
-	METALLIC = shield ? 0.08 : 0.62;
+	METALLIC = shield ? 0.08 : mix(0.62,0.22,scorch);
 	ROUGHNESS = shield ? 0.88 : mix(0.32 + seam * 0.16, 0.85, scorch);
 }

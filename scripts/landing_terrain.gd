@@ -86,10 +86,9 @@ func build() -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(0.4,0.4,0.4)
-	mat.roughness = 0.95
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/terrain_surface.gdshader")
+	mat.set_shader_parameter("earth",world_body == "Earth")
 	visual.material_override = mat
 	add_child(visual)
 	var faces := PackedVector3Array()

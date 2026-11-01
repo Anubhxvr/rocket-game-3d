@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.1 INTEL-22.5.15 - Compatibility - Using Device: Intel Inc. - Intel(R) UHD Graphics 617
+
+FIXTURE / ready
+SCENE / ready
+LOAD / begin
+LOAD / end
+CLOCK / 0 epoch=149819197.59105 active=true paused=false phase=SURFACE_HANDOFF
+CLOCK / 600 epoch=149819207.607725 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 600 h=451.944488525391 v=(-19.8353, -38.02364, 13.42815) fuel=77626.7388899788 phase=10
+CLOCK / 1200 epoch=149819217.6244 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 1200 h=206.196701049805 v=(-23.45798, -8.925097, 15.92647) fuel=73814.8825388793 phase=10
+CLOCK / 1800 epoch=149819227.624409 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 1800 h=99.1954879760742 v=(-4.797724, -19.68807, 3.241096) fuel=70031.3967470471 phase=10
+CLOCK / 2400 epoch=149819237.624417 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 2400 h=15.663703918457 v=(-0.863403, -1.910632, 0.588566) fuel=65360.7644379615 phase=11
+CLOCK / 3000 epoch=149819247.624425 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 3000 h=3.08134460449219 v=(-0.143076, -1.083547, 0.086349) fuel=61476.8719698476 phase=11
+CONTACT { "result": "SAFE_TOUCHDOWN", "vert_speed": -0.80601912736893, "horiz_speed": 0.09260682761669, "dist_from_center": 0.77283328771591, "fuel_remaining": 60298.7486755534 } position=(-415.6559, 32.92756, 281.5506) target={ "position": (-416.2388, 32.58144, 282.058), "variation": 0.00049575952866, "clearance_radius": 25.0, "samples": 12 }
+PLANET LANDING PASS []

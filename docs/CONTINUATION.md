@@ -1,4 +1,8 @@
+Verified local continuation scheduled 1 Nov 2026 at14:30:17 Europe/Stockholm (13:30:17UTC), one minute after primary reset1793539757. Heartbeat `continue-earth-mars-journey`, ACTIVE, daily COUNT1; creation/view and saved target thread/rule verified. Requires laptop/app. Read live limits on wake; primary was93%, weekly23%. No verified cloud wake.
+
 # Usage recovery and execution preference
+
+Latest local continuation (1 November): source checkpoint `00e03fc2e0f2968e632a22b5e639b92e0d71c24b` verified on private branch; follow-up sync pending. Actual tanker validation PID14558 / session69595 is active; local OS-event runner PID15132 / session82410 waits for clean completion, then runs the real earned-fuel Mars leg. Do not start duplicate physics jobs or claim this is cloud execution. Read the active WORK_STATUS.md section first. Exposed automation destinations are local/thread; no verified cloud continuation. Official schedule documentation: https://learn.chatgpt.com/docs/automations?surface=app (local files require powered machine/app).
 
 Latest cloud handoff attempt: 1 November 2026. Verified snapshot on private GitHub branch `codex/earth-mars-cloud-20261031`, checkpoint `8957440990bb5ce51cf0a614bdbd62acf2cc6410`. Cloud environment ready, but startup request stalled with no thread ID; execution and timers remain unverified. See docs/CLOUD_SETUP.md before attempting another startup.
 

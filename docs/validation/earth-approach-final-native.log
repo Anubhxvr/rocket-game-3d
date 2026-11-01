@@ -1,0 +1,24 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.1 INTEL-22.5.15 - Compatibility - Using Device: Intel Inc. - Intel(R) UHD Graphics 617
+
+FIXTURE / ready
+SCENE / ready
+LOAD / begin
+LOAD / end
+CLOCK / 0 epoch=149819197.59105 active=true paused=false phase=SURFACE_HANDOFF
+CLOCK / 600 epoch=149819207.607725 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 600 h=451.944488525391 v=(-19.8353, -38.02364, 13.42815) fuel=77626.7388899788 phase=10
+CLOCK / 1200 epoch=149819217.607734 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 1200 h=206.239593505859 v=(-23.43468, -8.931352, 15.90652) fuel=73822.1218996552 phase=10
+CLOCK / 1800 epoch=149819227.607742 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 1800 h=99.5281524658203 v=(-4.819375, -19.7205, 3.257217) fuel=70039.4631153207 phase=10
+CLOCK / 2400 epoch=149819237.60775 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 2400 h=15.6948585510254 v=(-0.865635, -1.917058, 0.590282) fuel=65367.5266108749 phase=11
+CLOCK / 3000 epoch=149819247.607759 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 3000 h=3.0993537902832 v=(-0.144034, -1.089466, 0.08704) fuel=61483.433492392 phase=11
+CONTACT { "result": "SAFE_TOUCHDOWN", "vert_speed": -0.80601912736893, "horiz_speed": 0.09260682761669, "dist_from_center": 0.77283328771591, "fuel_remaining": 60298.7486755534 } position=(-415.6559, 32.92756, 281.5506) target={ "position": (-416.2388, 32.58144, 282.058), "variation": 0.00049575952866, "clearance_radius": 25.0, "samples": 12 }
+PLANET LANDING PASS []
+ERROR: Texture with GL ID of 37: leaked 349524 bytes.
+   at: ~Utilities (drivers/gles3/storage/utilities.cpp:82)
+ERROR: Texture with GL ID of 38: leaked 349524 bytes.
+   at: ~Utilities (drivers/gles3/storage/utilities.cpp:82)

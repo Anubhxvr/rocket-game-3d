@@ -257,7 +257,7 @@ func _physics_process(_dt: float) -> void:
 	ship.engines.assign(body.engine_cluster.enabled)
 	if body.recovery_result != "":
 		var result := "LANDED" if body.is_touchdown else "COLLISION"
-		if ship.status != result: campaign.session.message = "Mars surface / "+body.recovery_result
+		if ship.status != result: campaign.session.message = world_body+" surface / "+body.recovery_result
 		ship.status = result
 func _process(_dt: float) -> void:
 	if not ready_for_flight or not is_instance_valid(body) or not screen.visible: return
