@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WARNING: Loaded resource as image file, this will not work on export: 'res://assets/planets/2k_earth_daymap.jpg'. Instead, import the image file as an Image resource and load it normally as a resource.
+     at: load_from_file (core/io/image.cpp:2780)
+     GDScript backtrace (most recent call first):
+         [0] land_at (res://scripts/earth_landing_planner.gd:6)
+         [1] safe_land (res://scripts/earth_landing_planner.gd:17)
+         [2] find_wait (res://scripts/earth_landing_planner.gd:54)
+         [3] start (res://scripts/surface_descent.gd:13)
+         [4] _initialize (res://tests/mars_descent.gd:14)
+PHASE DEORBIT_WAIT_COAST t=149816398.146013 h=240184.70829951 v=7427.91845703125 fuel=89413.1462768144
+PHASE DEORBIT_BURN t=149817775.001303 h=389879.350181123 v=7248.07470703125 fuel=89344.8024952608
+PHASE ENTRY_COAST t=149817783.234643 h=391071.555064802 v=7159.89794921875 fuel=85369.7345294568
+PHASE ATMOSPHERIC_ENTRY t=149820215.687434 h=99966.3042566963 v=7516.9541015625 fuel=85331.7712290664
+PHASE LANDING_APPROACH t=149820973.254733 h=22995.3758651428 v=344.524200439453 fuel=85321.5933580213
+PHASE SURFACE_HANDOFF t=149821095.971502 h=2497.15385455638 v=89.7516098022461 fuel=40543.198184668
+END Time warp stopped before navigation alignment. phase=SURFACE_HANDOFF h=2497.15385455638 v=(-65.5378, 59.67834, -14.09417) fuel=40543.198184668 t=149821095.971502
+EARTH DESCENT PASS

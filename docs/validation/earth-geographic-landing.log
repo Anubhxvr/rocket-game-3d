@@ -1,0 +1,21 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+FIXTURE / ready
+SCENE / ready
+LOAD / begin
+LOAD / end
+CLOCK / 0 epoch=149821095.971502 active=true paused=false phase=SURFACE_HANDOFF
+CLOCK / 600 epoch=149821105.97151 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 600 h=2075.26831054688 v=(-17.20475, -58.53537, 11.90321) fuel=39441.2445471188 phase=10
+CLOCK / 1200 epoch=149821115.971519 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 1200 h=1680.65576171875 v=(-19.51607, -58.27229, 13.56492) fuel=38138.105651583 phase=10
+CLOCK / 1800 epoch=149821125.971527 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 1800 h=1105.44970703125 v=(-8.388883, -58.81375, 5.822581) fuel=36329.4036213427 phase=10
+CLOCK / 2400 epoch=149821135.971535 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 2400 h=591.432556152344 v=(-1.082098, -43.87794, 0.841122) fuel=32871.8536824511 phase=10
+CLOCK / 3000 epoch=149821145.971544 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 3000 h=230.628509521484 v=(-0.050585, -28.21246, 0.105691) fuel=29428.2102644826 phase=10
+CLOCK / 3600 epoch=149821155.971552 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 3600 h=30.1258716583252 v=(-0.0344, -11.60058, 0.012877) fuel=26045.5347234396 phase=10
+CONTACT { "result": "SAFE_TOUCHDOWN", "vert_speed": -0.94864809513092, "horiz_speed": 0.05166881531477, "dist_from_center": 0.14629758894444, "fuel_remaining": 24210.1868432711 } position=(-417.5319, 32.27424, 289.3765) target={ "position": (-417.3903, 31.94843, 289.4131), "variation": 0.00056157571535, "clearance_radius": 25.0, "samples": 12 }
+PLANET LANDING PASS []

@@ -48,7 +48,7 @@ func target() -> OrbitalCraft: return craft.get(target_id)
 func relative_metrics() -> Dictionary:
 	var ship := active()
 	var other := target()
-	if not ship or not other or ship.center != other.center: return {}
+	if not ship or not other or ship.id == other.id or ship.center != other.center: return {}
 	var delta := other.state.relative_position(ship.state)
 	var velocity := Vector3(other.state.vx-ship.state.vx,other.state.vy-ship.state.vy,other.state.vz-ship.state.vz)
 	return {"distance": delta.length(), "velocity": velocity.length(), "closing": -delta.normalized().dot(velocity), "offset": delta, "relative_velocity": velocity,
@@ -57,20 +57,21 @@ func relative_metrics() -> Dictionary:
 func set_warp(value: int) -> bool:
 	if value not in [1,10,100,1000,10000,100000,1000000]: return false
 	if value > 1:
-		if external_time_lock or not external_ids.is_empty():
+		if external_time_lock or external_ids.any(func(id): return craft.has(id) and craft[id].status != "LANDED"):
 			message = "Coast time warp is unavailable while a launch is active."
 			return false
 		for ship in craft.values():
+			if ship.status in ["COLLISION","OUTSIDE ENVELOPE"] or ship.id in external_ids and ship.status == "LANDED": continue
 			if ship.status != "FLYING": return false
 			var elements := Mechanics.elements(ship.state,craft_mu(ship))
-			if ship.throttle > 0.001 or ship.throttle_target > 0 or (ship.autopilot and not RendezvousGuidance.can_warp(ship,epoch) and not InterplanetaryGuidance.can_warp(ship,epoch) and ship.navigation.get("phase") != "MARS_ORBIT") or ship.translation_input.length() > 0 or ship.rotation_input.length() > 0 or ship.angular_velocity.length() > 0.001:
+			if ship.throttle > 0.001 or ship.throttle_target > 0 or (ship.autopilot and not RendezvousGuidance.can_warp(ship,epoch) and not InterplanetaryGuidance.can_warp(ship,epoch) and ship.navigation.get("phase") not in ["MARS_ORBIT","EARTH_ORBIT"]) or ship.translation_input.length() > 0 or ship.rotation_input.length() > 0 or ship.angular_velocity.length() > 0.001:
 				message = "Time warp unavailable during thrust, steering or rendezvous."
 				return false
 			if elements.periapsis < craft_radius(ship)+(80000 if ship.center == "Mars" else 120000) and not (elements.energy > 0 and ship.state.radial_speed() > 0) and not (ship.navigation.get("phase") == "ENTRY_COAST" and InterplanetaryGuidance.can_warp(ship,epoch)):
 				message = "Time warp unavailable on an atmospheric-intercept trajectory."
 				return false
 		var metrics := relative_metrics()
-		if not metrics.is_empty() and metrics.distance < 300 and link.is_empty():
+		if not metrics.is_empty() and active().status == "FLYING" and target().status == "FLYING" and metrics.distance < 300 and link.is_empty():
 			message = "Time warp unavailable within 300 m of another craft."
 			return false
 	warp = value
@@ -86,7 +87,7 @@ func next_step_duration(fixed_dt: float) -> float:
 		var v: Vector3 = metrics.get("relative_velocity", Vector3.ZERO)
 		var offset: Vector3 = metrics.get("offset", Vector3.ZERO)
 		var closest := clampf(-offset.dot(v)/maxf(0.000001,v.length_squared()),0,dt)
-		if not metrics.is_empty() and (offset+v*closest).length() < 300:
+		if not metrics.is_empty() and active().status == "FLYING" and target().status == "FLYING" and (offset+v*closest).length() < 300:
 			warp = 1
 			dt = fixed_dt
 			message = "Time warp stopped before proximity encounter."
@@ -144,13 +145,15 @@ func _guidance_target(id: int) -> OrbitalCraft:
 	snapshot.state = _guidance_states.get(id,target.state)
 	snapshot.orientation = _guidance_orientations.get(id,target.orientation)
 	snapshot.center = target.center
+	snapshot.docked_to = target.docked_to
 	return snapshot
 
 func _step_craft(ship: OrbitalCraft, dt: float) -> void:
 	var mu := craft_mu(ship)
 	var planet_radius := craft_radius(ship)
 	if ship.status != "FLYING":
-		Mechanics.coast(ship.state,dt,mu)
+		if ship.status in ["COLLISION","OUTSIDE ENVELOPE"]: ship.state.epoch += dt
+		else: Mechanics.coast(ship.state,dt,mu)
 		return
 	var attitude_input := Basis(ship.orientation)*ship.rotation_input
 	var translation := Basis(ship.orientation)*ship.translation_input.limit_length(1.0)
@@ -162,8 +165,9 @@ func _step_craft(ship: OrbitalCraft, dt: float) -> void:
 		ship.navigation_throttle = command.get("throttle",0.0)
 		if command.has("error"):
 			message = command.error
-			ship.autopilot = false
-			ship.throttle_target = 0
+			if ship.autopilot:
+				ship.autopilot = false
+				ship.throttle_target = 0
 		elif ship.autopilot:
 			ship.throttle_target = command.throttle
 			var direction: Vector3 = command.direction
@@ -172,7 +176,7 @@ func _step_craft(ship: OrbitalCraft, dt: float) -> void:
 			if direction.length_squared() > 0.1:
 				var error := Quaternion(Basis(ship.orientation).y,direction).normalized()
 				attitude_input = (error.get_axis()*error.get_angle()*2-ship.angular_velocity*3).limit_length(1)
-				if Basis(ship.orientation).y.dot(direction) < (0.97 if SurfaceDescent.active(ship) else 0.9999) or ship.angular_velocity.length() > (0.2 if SurfaceDescent.active(ship) else 0.01): ship.throttle_target = 0
+				if Basis(ship.orientation).y.dot(direction) < (0.97 if SurfaceDescent.active(ship) or PlanetAscent.active(ship) else 0.9999) or ship.angular_velocity.length() > (0.2 if SurfaceDescent.active(ship) or PlanetAscent.active(ship) else 0.01): ship.throttle_target = 0
 	if proximity:
 		var other: OrbitalCraft = _guidance_target(ship.target_id)
 		var offset := other.state.relative_position(ship.state)
@@ -196,9 +200,21 @@ func _step_craft(ship: OrbitalCraft, dt: float) -> void:
 	if proximity:
 		var other: OrbitalCraft = _guidance_target(ship.target_id)
 		# Target opposing belly ports. Relative acceleration includes gravity-gradient feed-forward.
-		var offset := other.state.relative_position(ship.state) + other.port_position() - ship.port_position()
+		var center_delta := other.state.relative_position(ship.state)
+		var port_axis := Basis(other.orientation).z
+		var port_side := (-center_delta).dot(port_axis)
+		var lateral := -center_delta-port_axis*port_side
 		var dv := Vector3(other.state.vx-ship.state.vx,other.state.vy-ship.state.vy,other.state.vz-ship.state.vz)
-		var speed_limit := clampf(offset.length()/250,2,12)
+		var standoff := center_delta+port_axis*109
+		var aligned := Basis(ship.orientation).z.dot(port_axis) < -0.995
+		if not ship.docking_approach and standoff.length() < 2 and dv.length() < 0.3 and aligned: ship.docking_approach = true
+		if ship.docking_approach and (lateral.length() > 3 or port_side < 8): ship.docking_approach = false
+		var offset := center_delta+other.port_position()-ship.port_position() if ship.docking_approach else standoff
+		if not ship.docking_approach and port_side < 20:
+			# Acquire the port side around the hull, including approaches from its far side.
+			var bypass := lateral.normalized() if lateral.length() > 1 else Basis(other.orientation).x
+			offset += bypass*100
+		var speed_limit := clampf(offset.length()/250,1 if ship.docking_approach else 2,12)
 		var desired_speed := minf(speed_limit,sqrt(maxf(0,offset.length()-0.2)*0.015))
 		var desired_velocity := offset.normalized()*desired_speed
 		var r_a := ship.state.radius()
@@ -213,7 +229,7 @@ func _step_craft(ship: OrbitalCraft, dt: float) -> void:
 		ship.hatch_target = offset.length() < 100
 		if offset.length() < 100: craft[other.id].hatch_target = true
 		ship.throttle_target = 0
-	var attitude_limit := 0.3 if SurfaceDescent.active(ship) else 0.12
+	var attitude_limit := 0.3 if SurfaceDescent.active(ship) or PlanetAscent.active(ship) else 0.12
 	var angular_accel := (attitude_input*attitude_limit-ship.angular_velocity*2.0).limit_length(attitude_limit)
 	var rcs_flow := rcs_force.length()/(300*9.80665) + angular_accel.length()/0.12*15
 	var spent := minf(ship.fuel,rcs_flow*dt)
@@ -230,11 +246,15 @@ func _step_craft(ship: OrbitalCraft, dt: float) -> void:
 	if force > 0: force *= burned/maxf(1e-12,force/(ship.isp*9.80665)*dt)
 	var average_mass := ship.mass()-burned*0.5
 	ship.fuel -= burned
-	var aerodynamic := SurfaceDescent.drag(ship) if SurfaceDescent.active(ship) else Vector3.ZERO
+	var aerodynamic := SurfaceDescent.drag(ship) if SurfaceDescent.active(ship) else (PlanetAscent.drag(ship) if PlanetAscent.active(ship) else Vector3.ZERO)
 	var acceleration := (Basis(ship.orientation).y*force+rcs_force+aerodynamic)/average_mass
-	Mechanics.powered_step(ship.state,dt,mu,PackedFloat64Array([acceleration.x,acceleration.y,acceleration.z]))
+	if not PlanetAscent.hold_ground(ship,dt): Mechanics.powered_step(ship.state,dt,mu,PackedFloat64Array([acceleration.x,acceleration.y,acceleration.z]))
 	if ship.fuel <= 0: ship.throttle = 0; ship.throttle_target = 0
-	if ship.state.radius() < planet_radius+80000 and not SurfaceDescent.active(ship):
+	if ship.state.radius() < planet_radius or PlanetAscent.active(ship) and ship.state.radius() < float(ship.navigation.launch_radius)-2:
+		ship.status = "COLLISION"; ship.autopilot = false; ship.throttle = 0; ship.throttle_target = 0
+		message = "%s / ground impact." % ship.name
+		return
+	if ship.state.radius() < planet_radius+80000 and not SurfaceDescent.active(ship) and not PlanetAscent.active(ship):
 		message = "%s has left the orbital operations envelope. Reset the fixture." % ship.name
 		ship.throttle_target = 0
 		ship.autopilot = false
@@ -244,7 +264,7 @@ func _check_collision() -> void:
 	if not link.is_empty() or not active() or not target(): return
 	var a := active()
 	var b := target()
-	if a.center != b.center or a.status != "FLYING" or b.status != "FLYING": return
+	if a.id == b.id or a.center != b.center or a.status != "FLYING" or b.status != "FLYING": return
 	var offset := b.state.relative_position(a.state)
 	var axis_a := Basis(a.orientation).y*18
 	var axis_b := Basis(b.orientation).y*18
@@ -330,6 +350,7 @@ func ship_clear_inputs() -> void:
 		ship.rotation_input = Vector3.ZERO
 		ship.translation_input = Vector3.ZERO
 		ship.throttle_target = 0
+		ship.docking_approach = false
 
 func craft_mu(ship: OrbitalCraft) -> float:
 	return mu if ship.center == "Earth" else CelestialBodies.mu(ship.center)

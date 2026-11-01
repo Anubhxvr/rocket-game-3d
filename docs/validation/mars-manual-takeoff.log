@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ASCENT / t=15.016666666667 h=111.392875314225 fuel=1180319.47708887
+ASCENT / t=215.01666666673 h=80742.5829046769 fuel=399668.449331624
+ASCENT / t=415.016666666618 h=173046.257176764 fuel=344466.550652252
+END / Mars ascent complete / real low orbit. Orbital tanker refueling and Earth transfer are available. orbit={ "energy": -5998157.10364354, "angular_momentum": 12365382449.0486, "eccentricity": 0.00059396374336, "semimajor": 3570127.39579497, "periapsis": 3568006.8695627, "apoapsis": 3572247.92202724, "period": 6476.48950202324 } fuel=320235.109803296 t=516.916666666525
+MARS ASCENT PASS

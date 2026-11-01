@@ -1,0 +1,17 @@
+{
+  "failures": [],
+  "plant": {
+    "battery": 3600000000.0,
+    "co2_used": 717391.3043478271,
+    "deployed": true,
+    "energy_generated": 40130492788414.41,
+    "energy_spent": 35999999999999.945,
+    "oxygen_vented": 104347.82608695675,
+    "produced": 1200000.0,
+    "propellant": 10000.0,
+    "transferred": 1190000.0,
+    "water_remaining": 2413043.478260868,
+    "water_used": 586956.521739131
+  },
+  "transferred": 1190000.0
+}

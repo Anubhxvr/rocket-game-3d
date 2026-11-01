@@ -1,17 +1,21 @@
 class_name SurfaceDescent
 extends RefCounted
 ## Finite deorbit, rotating-atmosphere belly braking and propulsive terminal approach.
-const PHASES := ["DEORBIT_BURN","ENTRY_COAST","ATMOSPHERIC_ENTRY","LANDING_APPROACH","SURFACE_HANDOFF"]
+const PHASES := ["DEORBIT_WAIT_COAST","DEORBIT_BURN","ENTRY_COAST","ATMOSPHERIC_ENTRY","LANDING_APPROACH","SURFACE_HANDOFF"]
 static func active(ship: OrbitalCraft) -> bool:
 	return ship.navigation.get("phase") in PHASES
 static func start(ship: OrbitalCraft, session: OrbitalSession) -> String:
-	if ship.center != "Mars" or ship.status != "FLYING" or ship.docked_to: return "Surface descent requires a free-flying Mars orbit."
+	if ship.center not in ["Earth","Mars"] or ship.status != "FLYING" or ship.docked_to: return "Surface descent requires a free-flying planetary orbit."
 	var orbit := OrbitalMechanics.elements(ship.state,session.craft_mu(ship))
-	if orbit.energy >= 0 or orbit.periapsis < session.craft_radius(ship)+80000: return "Establish a safe Mars orbit before descent."
-	if ship.fuel < 70000: return "At least 70 t propellant is required for the planned Mars descent."
+	if orbit.energy >= 0 or orbit.periapsis < session.craft_radius(ship)+80000: return "Establish a safe planetary orbit before descent."
+	var minimum := 50000 if ship.center == "Earth" else 70000
+	if ship.fuel < minimum: return "At least %.0f t propellant is required for the planned descent." % (minimum/1000)
+	var wait := EarthLandingPlanner.find_wait(ship) if ship.center == "Earth" else 0.0
+	if wait < 0: return "No safe land overflight found in the next four orbits."
 	if ship.navigation.is_empty():
-		ship.navigation = {"deadline":ship.state.epoch,"arrival":ship.state.epoch,"phase_start":ship.state.epoch,"excess":[0,0,0],"reserve":100000.0,"destination":"Mars","corrections":0}
-	ship.navigation.phase = "DEORBIT_BURN"
+		ship.navigation = {"deadline":ship.state.epoch,"arrival":ship.state.epoch,"phase_start":ship.state.epoch,"excess":[0,0,0],"reserve":(50000.0 if ship.center == "Earth" else 100000.0),"destination":ship.center,"corrections":0}
+	ship.navigation.phase = "DEORBIT_WAIT_COAST" if wait > 0 else "DEORBIT_BURN"
+	ship.navigation.deadline = ship.state.epoch+wait
 	ship.navigation.phase_start = ship.state.epoch
 	ship.autopilot = true
 	ship.maneuver.clear()
@@ -59,6 +63,9 @@ static func command(ship: OrbitalCraft, session: OrbitalSession) -> Dictionary:
 	var radial := Vector3(ship.state.x,ship.state.y,ship.state.z).normalized()
 	var belly := radial.cross(velocity).normalized()
 	if ship.fuel < 3000: return {"error":"Descent fuel exhausted before a safe landing."}
+	if phase == "DEORBIT_WAIT_COAST":
+		if ship.state.epoch < float(n.deadline): return {"throttle":0.0,"direction":-velocity.normalized() if float(n.deadline)-ship.state.epoch < 120 else Vector3.ZERO}
+		n.phase = "DEORBIT_BURN"; phase = n.phase
 	if phase == "DEORBIT_BURN":
 		var orbit := OrbitalMechanics.elements(ship.state,mu)
 		if orbit.periapsis < radius+12000:
@@ -73,14 +80,15 @@ static func command(ship: OrbitalCraft, session: OrbitalSession) -> Dictionary:
 		if ship.state.epoch >= float(n.deadline): n.phase = "ATMOSPHERIC_ENTRY"
 		return {"throttle":0.0,"direction":belly if float(n.deadline)-ship.state.epoch < 120 else Vector3.ZERO}
 	if phase == "ATMOSPHERIC_ENTRY":
-		var braking := velocity.length_squared()/(2*maxf(1,ship.thrust()/ship.mass()-mu/pow(ship.state.radius(),2)))+velocity.length()*18+3000
-		if altitude < 23000 or (altitude < braking and velocity.length() < 900): n.phase = "LANDING_APPROACH"
+		var earth := ship.center == "Earth"
+		var braking := velocity.length_squared()/(2*maxf(1,ship.thrust()/ship.mass()-mu/pow(ship.state.radius(),2)))+velocity.length()*(15 if earth else 18)+(1500 if earth else 3000)
+		if altitude < (3000 if earth else 23000) or (altitude < braking and velocity.length() < 900): n.phase = "LANDING_APPROACH"
 		else: return {"throttle":0.0,"direction":belly}
 	if n.phase == "LANDING_APPROACH":
 		var descent := minf(180,sqrt(maxf(0,altitude)*3)+1)
 		var acceleration := radial*(mu/pow(ship.state.radius(),2))-(velocity+radial*descent)*0.35
 		acceleration = acceleration.limit_length(maxf(1,ship.thrust()/ship.mass()*0.9))
-		if altitude < 2500 and velocity.length() < 150:
+		if altitude < 2500 and velocity.length() < 150 and Basis(ship.orientation).y.dot(radial) > 0.97 and ship.angular_velocity.length() < 0.1:
 			n.phase = "SURFACE_HANDOFF"
 			return {"throttle":0.0,"direction":radial}
 		return {"throttle":minf(1,acceleration.length()*ship.mass()/maxf(1,ship.thrust())),"direction":acceleration.normalized()}

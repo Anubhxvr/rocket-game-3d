@@ -3,6 +3,9 @@ extends StaticBody3D
 ## Scanner and collision share the same sampled terrain. No hidden landing platform.
 const CELLS := 257
 const SPACING := 64.0
+var world_body := "Mars"
+var surface_frame: SurfaceFrame
+var scan_epoch := 0.0
 var assigned_vehicle_name := "Ship"
 var deck_size := Vector2(50,50)
 var landing_target := Vector3.ZERO
@@ -33,16 +36,23 @@ func scan(center: Vector3, reach: float = 1500) -> Dictionary:
 		for z in range(-int(reach),int(reach)+1,64):
 			var p := Vector3(center.x+x,0,center.z+z)
 			if absf(p.x) > 7500 or absf(p.z) > 7500 or Vector2(x,z).length() > reach: continue
+			if world_body == "Earth" and surface_frame:
+				var inertial := surface_frame.to_inertial(p,Vector3.ZERO,scan_epoch)
+				if not EarthLandingPlanner.safe_land(Vector3(inertial.x,inertial.y,inertial.z),scan_epoch,1000): continue
 			p.y = surface_height(p.x,p.z)
+			var gx := (surface_height(p.x+25,p.z)-surface_height(p.x-25,p.z))/50
+			var gz := (surface_height(p.x,p.z+25)-surface_height(p.x,p.z-25))/50
+			var slope := atan(sqrt(gx*gx+gz*gz))
+			if slope > deg_to_rad(5): continue
 			var variation := 0.0
 			for i in 12:
 				var angle := TAU*i/12
-				variation = maxf(variation,absf(surface_height(p.x+cos(angle)*25,p.z+sin(angle)*25)-p.y))
+				variation = maxf(variation,absf(surface_height(p.x+cos(angle)*25,p.z+sin(angle)*25)-(p.y+gx*cos(angle)*25+gz*sin(angle)*25)))
 			if variation > 0.55: continue
 			var score := Vector2(x,z).length()+variation*300
 			if score < best:
 				best = score
-				result = {"position":p,"variation":variation,"clearance_radius":25.0,"samples":12}
+				result = {"position":p,"variation":variation,"clearance_radius":25.0,"samples":12,"slope":rad_to_deg(slope),"normal":Vector3(-gx,1,-gz).normalized()}
 	if not result.is_empty(): landing_target = result.position
 	return result
 func get_deck_target_position() -> Vector3: return landing_target
@@ -62,7 +72,9 @@ func build() -> void:
 			heights[z*CELLS+x] = height
 			vertices.append(Vector3(px,height,pz))
 			normals.append(Vector3(height_at(px-1,pz)-height_at(px+1,pz),2,height_at(px,pz-1)-height_at(px,pz+1)).normalized())
-			colors.append(Color(0.42,0.19,0.10).lerp(Color(0.68,0.40,0.23),clampf(height/250+0.5,0,1)))
+			var low := Color(0.12,0.18,0.07) if world_body == "Earth" else Color(0.42,0.19,0.10)
+			var high := Color(0.38,0.37,0.23) if world_body == "Earth" else Color(0.68,0.40,0.23)
+			colors.append(low.lerp(high,clampf(height/250+0.5,0,1)))
 	for z in CELLS-1:
 		for x in CELLS-1:
 			var a := z*CELLS+x
@@ -76,6 +88,7 @@ func build() -> void:
 	visual.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(0.4,0.4,0.4)
 	mat.roughness = 0.95
 	visual.material_override = mat
 	add_child(visual)

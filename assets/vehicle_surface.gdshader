@@ -4,7 +4,12 @@ uniform float skin_temperature = 290.0;
 uniform bool heat_shield = false;
 uniform bool panel_heatshield = false;
 varying vec3 local;
-void vertex() { local = VERTEX; }
+void vertex() {
+	local = VERTEX;
+	// Illustrative steel thermal strain (17 ppm/K), capped before the material-failure regime.
+	float strain = clamp((skin_temperature - 290.0) * 0.000017, 0.0, 0.02);
+	VERTEX *= 1.0 + strain;
+}
 void fragment() {
 	float ring = abs(fract(local.y * 0.5 + 0.5) - 0.5);
 	float seam = 1.0 - smoothstep(0.012, 0.012 + max(fwidth(local.y) * 0.5, 0.008), ring);

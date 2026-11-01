@@ -29,9 +29,10 @@ static func velocity_for_asymptote(state: OrbitalState, excess: Vector3, mu: flo
 	return speed*(radial*sin(gamma)+tangent*cos(gamma))
 
 static func start(session: OrbitalSession, ship: OrbitalCraft, plan: Dictionary) -> String:
-	if ship.center != "Earth" or ship.status != "FLYING" or ship.docked_to or ship.id in session.external_ids: return "Depart from a free-flying Earth orbit."
+	if ship.center not in ["Earth","Mars"] or ship.status != "FLYING" or ship.docked_to or ship.id in session.external_ids: return "Depart from a free-flying planetary orbit."
 	var orbit := OrbitalMechanics.elements(ship.state,session.craft_mu(ship))
-	if orbit.periapsis < session.craft_radius(ship)+140000 or orbit.eccentricity > 0.02: return "Departure requires a near-circular Earth orbit above 140 km."
+	if orbit.periapsis < session.craft_radius(ship)+140000 or orbit.eccentricity > 0.02: return "Departure requires a near-circular planetary orbit above 140 km."
+	var reserve := 50000.0 if plan.get("target","Mars") == "Earth" else RESERVE
 	if plan.is_empty() or ship.fuel < plan.required_fuel*1.12: return "Refuel before departure: allow 12% maneuver margin above the transfer estimate."
 	var best := INF
 	var burn_epoch := 0.0
@@ -42,19 +43,19 @@ static func start(session: OrbitalSession, ship: OrbitalCraft, plan: Dictionary)
 		var event: float = maxf(session.epoch+ALIGN_TIME+60,plan.departure_epoch)+orbit.period*i/360.0
 		var future := ship.state.copy()
 		if not OrbitalMechanics.coast(future,event-session.epoch,session.craft_mu(ship)): continue
-		var candidate: Dictionary = session.navigator.transfer_to_mars(event,arrival-event,future.radius())
+		var candidate: Dictionary = session.navigator.transfer_between(ship.center,plan.get("target","Mars"),event,arrival-event,future.radius())
 		if candidate.is_empty(): continue
-		var earth: OrbitalState = candidate.earth
+		var earth: OrbitalState = candidate.origin
 		var vinf := Vector3(candidate.solution.departure[0]-earth.vx,candidate.solution.departure[1]-earth.vy,candidate.solution.departure[2]-earth.vz)
 		var desired := velocity_for_asymptote(future,vinf,session.craft_mu(ship))
 		var dv := (desired-Vector3(future.vx,future.vy,future.vz)).length()
 		if dv < best:
 			best = dv; burn_epoch = event; excess = vinf
 	if not is_finite(best): return "No safe departure geometry found."
-	var required := (ship.dry_mass+RESERVE)*exp((best+float(plan.capture_dv)+200)/(ship.isp*9.80665))-ship.dry_mass+15000
+	var required := (ship.dry_mass+reserve)*exp((best+float(plan.capture_dv)+200)/(ship.isp*9.80665))-ship.dry_mass+15000
 	if ship.fuel < required: return "Departure geometry needs %.1f t propellant including capture, steering and reserve." % (required/1000)
 	if ship.thrust() < 1: return "Enable engines before arming departure."
-	ship.navigation = {"phase":"DEPARTURE_COAST","deadline":burn_epoch-60,"arrival":arrival,"phase_start":session.epoch,"excess":[excess.x,excess.y,excess.z],"reserve":RESERVE,"destination":"Mars","corrections":0}
+	ship.navigation = {"phase":"DEPARTURE_COAST","deadline":burn_epoch-60,"arrival":arrival,"phase_start":session.epoch,"excess":[excess.x,excess.y,excess.z],"reserve":reserve,"source":ship.center,"destination":plan.get("target","Mars"),"corrections":0}
 	ship.maneuver.clear()
 	ship.autopilot = true
 	ship.throttle_target = 0
@@ -66,13 +67,32 @@ static func can_warp(ship: OrbitalCraft, epoch: float) -> bool:
 	return not ship.navigation.is_empty() and str(ship.navigation.phase).ends_with("COAST") and float(ship.navigation.deadline)-epoch > ALIGN_TIME
 
 static func command(ship: OrbitalCraft, session: OrbitalSession) -> Dictionary:
+	if PlanetAscent.active(ship): return PlanetAscent.command(ship,session)
 	if SurfaceDescent.active(ship): return SurfaceDescent.command(ship,session)
 	var n := ship.navigation
 	var phase: String = n.phase
 	var now := ship.state.epoch
 	var velocity := Vector3(ship.state.vx,ship.state.vy,ship.state.vz)
-	if phase == "MARS_ORBIT": return {"throttle":0.0,"direction":Vector3.ZERO}
-	if ship.fuel < float(n.reserve): return {"error":"Navigation stopped at the 100 t landing reserve."}
+	if phase.ends_with("BURN") and ship.thrust() < 1: return {"error":"Navigation requires an available engine."}
+	if phase == "CAPTURE_COAST" and OrbitalMechanics.elements(ship.state,session.craft_mu(ship)).periapsis < session.craft_radius(ship)+120000:
+		n.phase = "APPROACH_BURN"; n.phase_start = now; phase = n.phase
+	if phase == "APPROACH_BURN":
+		var mu := session.craft_mu(ship)
+		var radius := session.craft_radius(ship)
+		var orbit := OrbitalMechanics.elements(ship.state,mu)
+		var rp := radius+220000
+		if absf(orbit.periapsis-rp) < 500:
+			_plan_capture(ship,session)
+			return {"throttle":0.0,"direction":Vector3.ZERO}
+		if now-float(n.phase_start) > 600: return {"error":"Arrival periapsis correction failed. Check engine availability."}
+		var radial := Vector3(ship.state.x,ship.state.y,ship.state.z).normalized()
+		var tangent := (velocity-radial*ship.state.radial_speed()).normalized()
+		var h := sqrt(maxf(0,2*mu*rp+2*float(orbit.energy)*rp*rp))
+		var vt := h/ship.state.radius()
+		var vr := -sqrt(maxf(0,velocity.length_squared()-vt*vt))
+		return _burn(ship,radial*vr+tangent*vt-velocity)
+	if phase in ["MARS_ORBIT","EARTH_ORBIT"]: return {"throttle":0.0,"direction":Vector3.ZERO}
+	if ship.fuel < float(n.reserve): return {"error":"Navigation stopped at the %.0f t landing reserve." % (float(n.reserve)/1000)}
 	if phase.ends_with("COAST"):
 		var remaining: float = float(n.deadline)-now
 		if remaining > 0.00001:
@@ -125,9 +145,9 @@ static func command(ship: OrbitalCraft, session: OrbitalSession) -> Dictionary:
 	if phase == "CAPTURE_BURN":
 		var mu := session.craft_mu(ship)
 		var elements := OrbitalMechanics.elements(ship.state,mu)
-		if elements.energy < 0 and elements.apoapsis < session.craft_radius(ship)+500000 and elements.periapsis > session.craft_radius(ship)+100000:
-			n.phase = "MARS_ORBIT"
-			session.message = "Mars orbit achieved. Surface descent is the next mission phase."
+		if elements.energy < 0 and elements.eccentricity < 0.0006 and elements.apoapsis < session.craft_radius(ship)+500000 and elements.periapsis > session.craft_radius(ship)+100000:
+			n.phase = "MARS_ORBIT" if ship.center == "Mars" else "EARTH_ORBIT"
+			session.message = "%s orbit achieved. Surface descent is available." % ship.center
 			return {"throttle":0.0,"direction":Vector3.ZERO}
 		var radial := Vector3(ship.state.x,ship.state.y,ship.state.z).normalized()
 		var tangent := (velocity-radial*ship.state.radial_speed()).normalized()
@@ -140,7 +160,7 @@ static func _burn(ship: OrbitalCraft, error: Vector3) -> Dictionary:
 
 static func _solar_velocity(ship: OrbitalCraft, session: OrbitalSession) -> PackedFloat64Array:
 	var n := ship.navigation
-	var mars: OrbitalState = session.navigator.state_at("Mars",n.arrival)
+	var mars: OrbitalState = session.navigator.state_at(n.destination,n.arrival)
 	if not mars: return PackedFloat64Array()
 	var goal := PackedFloat64Array([mars.x,mars.y,mars.z])
 	var duration: float = float(n.arrival)-ship.state.epoch
@@ -150,8 +170,8 @@ static func _solar_velocity(ship: OrbitalCraft, session: OrbitalSession) -> Pack
 	var vinf := Vector3(result.arrival[0]-mars.vx,result.arrival[1]-mars.vy,result.arrival[2]-mars.vz)
 	var direction := vinf.normalized()
 	var lateral := direction.cross(Vector3(0,0,1)).normalized()
-	var rp := CelestialBodies.radius("Mars")+220000
-	var impact := rp*sqrt(1+2*CelestialBodies.mu("Mars")/(rp*vinf.length_squared()))
+	var rp := CelestialBodies.radius(n.destination)+220000
+	var impact := rp*sqrt(1+2*CelestialBodies.mu(n.destination)/(rp*vinf.length_squared()))
 	# B-plane aim point produces a non-impacting hyperbolic periapsis after Mars SOI entry.
 	var aim := PackedFloat64Array([mars.x+lateral.x*impact,mars.y+lateral.y*impact,mars.z+lateral.z*impact])
 	result = OrbitalTargeting.intercept(ship.state,aim,duration,CelestialBodies.SUN_MU,result.departure)
@@ -171,15 +191,20 @@ static func entered_center(ship: OrbitalCraft, session: OrbitalSession) -> void:
 	var n := ship.navigation
 	if ship.center == "Sun":
 		n.phase = "SOLAR_COAST"; n.deadline = ship.state.epoch+ALIGN_TIME+1
-	elif ship.center == "Mars":
-		# Numerically find periapsis time in the Mars conic; begin the finite capture ahead of it.
-		var low := 0.0
-		var high := 10*86400.0
-		for i in 50:
-			var middle := (low+high)*0.5
-			var trial := ship.state.copy()
-			OrbitalMechanics.coast(trial,middle,CelestialBodies.mu("Mars"))
-			if trial.radial_speed() < 0: low = middle
-			else: high = middle
-		n.phase = "CAPTURE_COAST"
-		n.deadline = ship.state.epoch+maxf(0,(low+high)*0.5-100)
+	elif ship.center == n.destination:
+		n.phase = "APPROACH_BURN"
+		n.phase_start = ship.state.epoch
+
+static func _plan_capture(ship: OrbitalCraft, session: OrbitalSession) -> void:
+	var n := ship.navigation
+	# Numerically find periapsis in the destination conic; align and burn ahead of it.
+	var low := 0.0
+	var high := 10*86400.0
+	for i in 50:
+		var middle := (low+high)*0.5
+		var trial := ship.state.copy()
+		OrbitalMechanics.coast(trial,middle,session.craft_mu(ship))
+		if trial.radial_speed() < 0: low = middle
+		else: high = middle
+	n.phase = "CAPTURE_COAST"
+	n.deadline = ship.state.epoch+maxf(0,(low+high)*0.5-100)

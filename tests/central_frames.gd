@@ -21,6 +21,7 @@ func _initialize() -> void:
 		var p := Vector3(30,2500,-10)
 		var v := Vector3(2,-40,3)
 		var state := frame.to_inertial(p,v,30000)
+		check(state.epoch == 30000,"Surface adapter lost its epoch")
 		check(frame.position_at(state,30000).distance_to(p) < 0.001,"Mars surface position round trip")
 		check(frame.velocity_at(state,30000).distance_to(v) < 0.0001,"Mars surface velocity round trip")
 	check(CelestialBodies.gravity("Mars",0) > 3.6 and CelestialBodies.gravity("Mars",0) < 3.8,"Mars gravity wrong")

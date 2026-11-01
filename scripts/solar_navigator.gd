@@ -56,28 +56,36 @@ func state_at(name: String, seconds: float) -> OrbitalState:
 	return result
 
 func transfer_to_mars(departure: float, duration: float, parking_radius: float) -> Dictionary:
-	var earth := state_at("Earth",departure)
-	var mars := state_at("Mars",departure+duration)
-	if not earth or not mars: return {}
-	var solution := OrbitalMechanics.lambert(PackedFloat64Array([earth.x,earth.y,earth.z]),PackedFloat64Array([mars.x,mars.y,mars.z]),duration,SUN_MU)
+	return transfer_between("Earth","Mars",departure,duration,parking_radius)
+
+func transfer_between(source: String, destination: String, departure: float, duration: float, parking_radius: float) -> Dictionary:
+	var origin := state_at(source,departure)
+	var target := state_at(destination,departure+duration)
+	if not origin or not target: return {}
+	var solution := OrbitalMechanics.lambert(PackedFloat64Array([origin.x,origin.y,origin.z]),PackedFloat64Array([target.x,target.y,target.z]),duration,SUN_MU)
 	if solution.is_empty(): return {}
 	var departure_inf := 0.0
 	var arrival_inf := 0.0
-	var ev := [earth.vx,earth.vy,earth.vz]
-	var mv := [mars.vx,mars.vy,mars.vz]
+	var ov := [origin.vx,origin.vy,origin.vz]
+	var tv := [target.vx,target.vy,target.vz]
 	for i in 3:
-		departure_inf += pow(solution.departure[i]-ev[i],2)
-		arrival_inf += pow(solution.arrival[i]-mv[i],2)
-	var inject := sqrt(departure_inf+2*OrbitalMechanics.EARTH_MU/parking_radius)-sqrt(OrbitalMechanics.EARTH_MU/parking_radius)
-	var mars_radius := OrbitalMechanics.MARS_RADIUS+200000
-	var capture := sqrt(arrival_inf+2*OrbitalMechanics.MARS_MU/mars_radius)-sqrt(OrbitalMechanics.MARS_MU/mars_radius)
-	return {"departure_epoch":departure,"duration":duration,"injection_dv":inject,"capture_dv":capture,"total_dv":inject+capture,"solution":solution,"earth":earth,"mars":mars}
+		departure_inf += pow(solution.departure[i]-ov[i],2)
+		arrival_inf += pow(solution.arrival[i]-tv[i],2)
+	var mu := CelestialBodies.mu(source)
+	var inject := sqrt(departure_inf+2*mu/parking_radius)-sqrt(mu/parking_radius)
+	var capture_radius := CelestialBodies.radius(destination)+200000
+	mu = CelestialBodies.mu(destination)
+	var capture := sqrt(arrival_inf+2*mu/capture_radius)-sqrt(mu/capture_radius)
+	return {"source":source,"target":destination,"origin":origin,"destination":target,"departure_epoch":departure,"duration":duration,"injection_dv":inject,"capture_dv":capture,"total_dv":inject+capture,"solution":solution,"earth":origin,"mars":target}
 
 func find_mars_window(now: float, parking_radius: float, dry_mass: float, reserve: float, isp: float) -> Dictionary:
+	return find_window("Earth","Mars",now,parking_radius,dry_mass,reserve,isp)
+
+func find_window(source: String, destination: String, now: float, parking_radius: float, dry_mass: float, reserve: float, isp: float) -> Dictionary:
 	var best := {}
 	for wait_days in range(0,801,20):
 		for flight_days in range(180,301,20):
-			var candidate := transfer_to_mars(now+wait_days*86400,flight_days*86400,parking_radius)
+			var candidate := transfer_between(source,destination,now+wait_days*86400,flight_days*86400,parking_radius)
 			if candidate.is_empty(): continue
 			if best.is_empty() or candidate.total_dv < best.total_dv: best = candidate
 	if not best.is_empty():

@@ -26,7 +26,9 @@ func configure_launch() -> void:
 	ascent.ship_com = 90
 	ascent.track_angular_velocity = true
 	ascent_started = false
-	session.external_ids.assign(surface_regions.keys())
+	session.external_ids.clear()
+	for surface in surface_regions.values():
+		if surface.ground_ship_present: session.external_ids.append(surface.ship_id)
 	ascent_ship_id = 0
 	if session.craft.is_empty():
 		session.selected_id = 0
@@ -62,9 +64,14 @@ func _physics_process(dt: float) -> void:
 	session.external_time_lock = ascent != null and ascent.phase in ["ASCENT","SHIP ASCENT"]
 	for body in manager.fleet.vehicles.values():
 		if is_instance_valid(body) and body.vehicle_name == "Booster" and body.recovery_result == "": session.external_time_lock = true
+	for surface in surface_regions.values():
+		if surface.cargo and surface.cargo.transition_active(): session.external_time_lock = true
+		if surface.screen.visible and surface.driving_rover or surface.cargo and not surface.cargo.rover.parked and surface.cargo.rover.linear_velocity.length() > 0.1: session.external_time_lock = true
 	if session.external_time_lock: session.warp = 1
 	var clock_dt := session.next_step_duration(dt)
 	epoch += clock_dt
+	session.navigator.epoch_jd = start_jd
+	for surface in surface_regions.values(): surface.advance_resources(clock_dt,epoch)
 	if ascent and ascent.phase == "ASCENT" and is_instance_valid(manager.current_stack):
 		_step_stack(dt)
 	elif ascent and ascent.phase == "SHIP ASCENT":
@@ -98,6 +105,8 @@ func _physics_process(dt: float) -> void:
 					continue
 				body.central_body = ship.center
 				_apply_proxy(body,ship.state,ship.orientation,ship.fuel,ship.throttle,clock_dt)
+				for surface in surface_regions.values():
+					if surface.ship_id == id and surface.departing_render: surface.render_ascent(ship)
 				body.is_autopilot = ship.autopilot
 				body.engine_cluster.enabled.assign(ship.engines)
 	if orbital_ready and manager.current_booster and manager.current_booster.is_touchdown and manager.selected_vehicle == manager.current_ship:
@@ -321,7 +330,7 @@ func serialize() -> Dictionary:
 	var save = preload("res://scripts/campaign_save.gd")
 	var records: Array = []
 	for ship: OrbitalCraft in session.craft.values():
-		records.append({"id":ship.id,"name":ship.name,"center":ship.center,"navigation":ship.navigation.duplicate(true),"state":save.state_data(ship.state),"orientation":save.quaternion_data(ship.orientation),"angular_velocity":save.vector_data(ship.angular_velocity),"fuel":ship.fuel,"capacity":ship.max_fuel,"thrust":ship.max_thrust,"dry_mass":ship.dry_mass,"throttle":ship.throttle,"target_throttle":ship.throttle_target,"autopilot":ship.autopilot,"hatch":ship.hatch,"hatch_target":ship.hatch_target,"engines":ship.engines.duplicate(),"status":ship.status,"target_id":ship.target_id,"docked_to":ship.docked_to,"maneuver":ship.maneuver.duplicate(true)})
+		records.append({"id":ship.id,"name":ship.name,"center":ship.center,"navigation":ship.navigation.duplicate(true),"state":save.state_data(ship.state),"orientation":save.quaternion_data(ship.orientation),"angular_velocity":save.vector_data(ship.angular_velocity),"fuel":ship.fuel,"capacity":ship.max_fuel,"thrust":ship.max_thrust,"dry_mass":ship.dry_mass,"throttle":ship.throttle,"target_throttle":ship.throttle_target,"autopilot":ship.autopilot,"hatch":ship.hatch,"hatch_target":ship.hatch_target,"engines":ship.engines.duplicate(),"status":ship.status,"target_id":ship.target_id,"docked_to":ship.docked_to,"docking_approach":ship.docking_approach,"maneuver":ship.maneuver.duplicate(true)})
 	var surfaces: Array = []
 	for surface in surface_regions.values(): surfaces.append(surface.serialize())
 	var link := {}
@@ -329,7 +338,7 @@ func serialize() -> Dictionary:
 	return {"schema":1,"surfaces":surfaces,"start_jd":start_jd,"epoch":epoch,"frame_longitude":frame.longitude,"site_longitude":booster_site_longitude,"ascent_started":ascent_started,"orbital_ready":orbital_ready,"has_site":has_booster_site,"local_sector":is_instance_valid(recovery_sector),"ascent_ship_id":ascent_ship_id,
 		"ascent":{"state":save.state_data(ascent.state),"booster_state":save.state_data(ascent.booster_state),"phase":ascent.phase,"elapsed":ascent.elapsed,"booster_fuel":ascent.booster_fuel,"ship_fuel":ascent.ship_fuel,"throttle":ascent.throttle,"orientation":save.quaternion_data(ascent.orientation),"heading":save.vector_data(ascent.heading),"autopilot":ascent.autopilot,"held_on_pad":ascent.held_on_pad,"epoch_origin":ascent.epoch_origin,"launch_radius":ascent.launch_radius},
 		"booster":{"state":save.state_data(booster.state),"fuel":booster.fuel,"heading":save.vector_data(booster.heading),"orientation":save.quaternion_data(booster.orientation),"target":booster.target_longitude,"local":booster.handed_to_local,"result":booster.result} if booster else null,
-		"session":{"craft":records,"epoch":session.epoch,"selected_id":session.selected_id,"target_id":session.target_id,"external_ids":session.external_ids.duplicate(),"transfer_rate":session.transfer_rate,"link":link}}
+		"session":{"craft":records,"epoch":session.epoch,"selected_id":session.selected_id,"target_id":session.target_id,"external_ids":session.external_ids.duplicate(),"transfer_rate":session.transfer_rate,"capture_cooldown":session.capture_cooldown,"link":link}}
 
 func prepare_saved_frame(data: Dictionary) -> void:
 	epoch = data.epoch
@@ -381,6 +390,7 @@ func restore(data: Dictionary) -> void:
 	session.selected_id = int(s.selected_id)
 	session.target_id = int(s.target_id)
 	session.transfer_rate = s.get("transfer_rate",0.0)
+	session.capture_cooldown = s.get("capture_cooldown",5.0 if s.get("link",{}).is_empty() else 0.0)
 	session.external_ids.assign(s.external_ids.map(func(id): return int(id)))
 	for record in s.craft:
 		var ship := preload("res://scripts/orbital_craft.gd").new()
@@ -404,6 +414,7 @@ func restore(data: Dictionary) -> void:
 		ship.status = record.status
 		ship.target_id = int(record.get("target_id",0))
 		ship.docked_to = int(record.get("docked_to",0))
+		ship.docking_approach = record.get("docking_approach",false)
 		ship.maneuver = record.get("maneuver",{}).duplicate(true)
 		session.craft[ship.id] = ship
 	if not s.link.is_empty(): session.link = {"a":int(s.link.a),"b":int(s.link.b),"center":save.state_from(s.link.center),"offset":save.vector_from(s.link.offset)}
@@ -427,20 +438,53 @@ func restore(data: Dictionary) -> void:
 func begin_surface_descent() -> void:
 	var ship := session.active()
 	if not ship: return
-	if surface_regions.has(ship.id):
-		surface_regions[ship.id].show_surface()
+	if ship.status == "LANDED":
+		open_outpost(ship.id)
 		return
 	var error := SurfaceDescent.start(ship,session)
-	session.message = error if error != "" else "Mars deorbit armed / automatic terrain scan and landing."
+	session.message = error if error != "" else "%s deorbit armed / automatic terrain scan and landing." % ship.center
 
 func _open_surface(ship: OrbitalCraft, body: FlightController, saved: Dictionary = {}) -> void:
 	var surface := preload("res://scripts/planet_surface.gd").new()
 	add_child(surface)
+	surface.site_id = int(saved.get("site_id",saved.get("id",1)))
+	while surface_regions.has(surface.site_id): surface.site_id += 1
 	if not surface.setup(self,ship,body,saved):
 		surface.queue_free()
 		ship.autopilot = false
 		ship.throttle_target = 0
+		ship.status = "OUTSIDE ENVELOPE"
+		ship.navigation.phase = "DESCENT_ABORTED"
 		return
-	surface_regions[ship.id] = surface
-	if manager.orbital_operations and manager.orbital_operations.active: manager.orbital_operations.close()
-	surface.show_surface()
+	surface_regions[surface.site_id] = surface
+	if session.selected_id == ship.id and (surface.ground_ship_present or surface.departing_render):
+		surface.show_surface()
+	else:
+		surface.screen.hide()
+		surface.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func open_outpost(owner_id: int) -> void:
+	for surface in surface_regions.values():
+		if surface.ship_id == owner_id:
+			surface.show_surface()
+			return
+
+func remove_vehicle(id: int) -> void:
+	for site in surface_regions.keys():
+		var surface: PlanetSurface = surface_regions[site]
+		if surface.ship_id != id: continue
+		surface.ready_for_flight = false
+		surface.screen.hide()
+		surface.set_physics_process(false)
+		surface.queue_free()
+		surface_regions.erase(site)
+	session.external_ids.erase(id)
+	if ascent_ship_id == id: ascent_ship_id = 0
+	session.craft.erase(id)
+	if session.selected_id == id: session.selected_id = session.craft.keys()[0] if not session.craft.is_empty() else 0
+	if session.target_id == id: session.target_id = 0
+	for ship: OrbitalCraft in session.craft.values():
+		if ship.target_id == id:
+			ship.target_id = 0
+			if not ship.maneuver.is_empty():
+				ship.maneuver.clear(); ship.autopilot = false; ship.throttle_target = 0

@@ -65,7 +65,11 @@ func _select(index: int) -> void:
 	details.text = "Altitude %.1f km · speed %.1f m/s · propellant %.1f t\nViewing a craft does not grant flight control." % [body.altitude_asl / 1000, body.total_speed, body.propellant_mass / 1000]
 	view_button.disabled = false
 	control_button.disabled = body.recovery_result != "" or body.vehicle_name == "Booster"
-	delete_button.disabled = body.recovery_result == "" or body == manager.current_stack
+	var owns_outpost: bool = manager.campaign != null and manager.campaign.surface_regions.values().any(func(surface): return surface.ship_id == selected_id)
+	delete_button.text = "Delete craft + outposts" if owns_outpost else "Delete landed vehicle"
+	var terminal_orbit: bool = manager.campaign != null and manager.campaign.session.craft.has(selected_id) and manager.campaign.session.craft[selected_id].status in ["COLLISION","OUTSIDE ENVELOPE"]
+	delete_button.disabled = body.recovery_result == "" and not terminal_orbit or body == manager.current_stack
+	if terminal_orbit: delete_button.text = "Delete destroyed vehicle"
 
 func _view(take_control: bool) -> void:
 	if manager.select_fleet_vehicle(selected_id, take_control): close()

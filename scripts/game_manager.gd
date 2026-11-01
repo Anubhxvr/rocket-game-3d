@@ -458,6 +458,9 @@ func _update_environment_atmosphere() -> void:
 		sky.sky_material.set_shader_parameter("altitude", current_alt)
 
 func _process_manual_flight_inputs(_delta: float) -> void:
+	if campaign:
+		for surface in campaign.surface_regions.values():
+			if surface.screen.visible: return
 	var pitch := Input.get_axis("pitch_down", "pitch_up")
 	var yaw := Input.get_axis("yaw_right", "yaw_left")
 	var roll := Input.get_axis("roll_left", "roll_right")
@@ -616,7 +619,8 @@ func select_fleet_vehicle(id: int, take_control: bool = false) -> bool:
 
 func delete_fleet_vehicle(id: int) -> bool:
 	var body = fleet.vehicles.get(id)
-	if not is_instance_valid(body) or body.recovery_result == "" or body == current_stack: return false
+	var terminal_orbit: bool = campaign != null and campaign.session.craft.has(id) and campaign.session.craft[id].status in ["COLLISION","OUTSIDE ENVELOPE"]
+	if not is_instance_valid(body) or body.recovery_result == "" and not terminal_orbit or body == current_stack: return false
 	if body == current_booster:
 		staging_manager.booster_removed = true
 		staging_manager.booster_removed_success = body.is_touchdown
@@ -640,6 +644,7 @@ func delete_fleet_vehicle(id: int) -> bool:
 		else:
 			hud_controller.active_vehicle = null
 			camera_controller.tracked_vehicle = null
+	if campaign: campaign.remove_vehicle(id)
 	fleet.remove(id)
 	save_world()
 	return true

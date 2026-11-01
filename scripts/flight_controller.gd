@@ -17,6 +17,8 @@ const AtmosphereScript = preload("res://scripts/atmosphere.gd")
 @export var isolated_upper_propellant := 500000.0
 @export var booster_recovery_thrust := 18000000.0
 @export var upper_stage_thrust := 13000000.0
+@export var rover_payload_available := true
+@export var plant_payload_available := true
 
 # Propulsion
 @export var max_thrust: float = 13000000.0 # Newtons
@@ -125,7 +127,17 @@ func _update_thermal(delta: float) -> void:
 	# Sutton-Graves stagnation-point estimate, SI; radiative cooling + lumped skin capacity.
 	heat_flux = 1.83e-4 * sqrt(density_at(altitude_asl) / 4.5) * pow(total_speed, 3.0)
 	var radiated := 0.8 * 5.670374e-8 * (pow(surface_temperature, 4.0) - pow(290.0, 4.0))
-	surface_temperature = clampf(surface_temperature + (heat_flux - radiated) / 12000.0 * delta, 200.0, 4500.0)
+	if delta > 0.1:
+		var coefficient := 0.8*5.670374e-8/12000.0*delta
+		var rhs := surface_temperature+heat_flux/12000.0*delta+coefficient*pow(290.0,4)
+		var low := 200.0; var high := 4500.0
+		for i in 45:
+			var middle := (low+high)*0.5
+			if middle+coefficient*pow(middle,4) > rhs: high = middle
+			else: low = middle
+		surface_temperature = (low+high)*0.5
+	else:
+		surface_temperature = clampf(surface_temperature + (heat_flux - radiated) / 12000.0 * delta, 200.0, 4500.0)
 	peak_skin_temperature = maxf(peak_skin_temperature, surface_temperature)
 	if vertical_speed < 0.0:
 		char_fraction = clampf(char_fraction + maxf(0.0, surface_temperature - 700.0) * delta / 180000.0, 0.0, 1.0)
@@ -189,16 +201,19 @@ func _process(delta: float) -> void:
 
 func _update_telemetry(_delta: float) -> void:
 	altitude_asl = global_position.y
-	vertical_speed = linear_velocity.y
-	var horiz_vel := Vector2(linear_velocity.x, linear_velocity.z)
+	var velocity := Vector3.ZERO if freeze and is_touchdown else linear_velocity
+	vertical_speed = velocity.y
+	var horiz_vel := Vector2(velocity.x, velocity.z)
 	horizontal_speed = horiz_vel.length()
-	total_speed = linear_velocity.length()
+	total_speed = velocity.length()
 
 	if ground_ray:
 		ground_ray.global_basis = Basis.IDENTITY
 		ground_ray.global_position = global_position + Vector3.UP * 0.5
 	# Ground / deck clearance
-	if ground_ray and ground_ray.is_colliding():
+	if freeze and is_touchdown:
+		ground_clearance = 0
+	elif ground_ray and ground_ray.is_colliding():
 		ground_clearance = maxf(0.0, global_position.y - ground_ray.get_collision_point().y)
 	else:
 		ground_clearance = maxf(0.0, altitude_asl - 2.0)

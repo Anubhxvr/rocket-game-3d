@@ -46,6 +46,7 @@ static func snapshot(body: FlightController) -> Dictionary:
 	var record := {"id": int(body.get_meta("fleet_id", 0)), "type": body.vehicle_name, "central_body":body.central_body,
 		"position": vector(body.global_position), "velocity": vector(body.linear_velocity),
 		"angular_velocity": vector(body.angular_velocity), "rotation": [body.quaternion.x,body.quaternion.y,body.quaternion.z,body.quaternion.w],
+		"rover_payload":body.rover_payload_available,"plant_payload":body.plant_payload_available,
 		"fuel": body.propellant_mass, "max_fuel": body.max_propellant, "dry_mass": body.dry_mass,
 		"upper_capacity": body.isolated_upper_propellant, "recovery_thrust": body.booster_recovery_thrust, "ship_thrust": body.upper_stage_thrust,
 		"thrust": body.max_thrust, "isp": body.specific_impulse, "target_throttle": body.target_throttle,
@@ -142,6 +143,8 @@ static func valid_record(record: Dictionary) -> bool:
 		if record.has(key) and (not (record[key] is float or record[key] is int) or not is_finite(record[key]) or record[key] < 0 or record[key] > 1e9): return false
 	if record.fuel < 0 or record.fuel > record.max_fuel or record.max_fuel > 10000000 or record.dry_mass <= 0 or record.dry_mass > 1e8 or record.thrust <= 0 or record.thrust > 1e9 or record.isp <= 0 or record.isp > 10000: return false
 	if record.throttle < 0 or record.throttle > 1 or record.target_throttle < 0 or record.target_throttle > 1: return false
+	for key in ["rover_payload","plant_payload"]:
+		if record.has(key) and not record[key] is bool: return false
 	for key in ["ignited", "autopilot", "sas", "frozen", "flown", "touchdown", "gear"]:
 		if not record.get(key) is bool: return false
 	if not record.get("result") is String: return false
@@ -174,6 +177,8 @@ static func restore_body(body: FlightController, record: Dictionary) -> void:
 	body.propellant_mass = record.fuel
 	body.max_propellant = record.max_fuel
 	body.dry_mass = record.dry_mass
+	body.rover_payload_available = record.get("rover_payload",record.dry_mass >= 100000)
+	body.plant_payload_available = record.get("plant_payload",record.dry_mass >= 99000)
 	body.mass = body.dry_mass + body.propellant_mass
 	body.isolated_upper_propellant = record.get("upper_capacity",500000.0)
 	body.booster_recovery_thrust = record.get("recovery_thrust",18000000.0)

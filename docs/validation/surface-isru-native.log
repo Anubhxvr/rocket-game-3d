@@ -1,0 +1,43 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.1 INTEL-22.5.15 - Compatibility - Using Device: Intel Inc. - Intel(R) UHD Graphics 617
+
+FIXTURE / ready
+SCENE / ready
+LOAD / begin
+LOAD / end
+CLOCK / 0 epoch=25916020.9634057 active=true paused=false phase=SURFACE_HANDOFF
+CLOCK / 600 epoch=25916030.9634051 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 600 h=2256.33666992188 v=(-24.95061, -35.21796, 17.48737) fuel=23822.2129447873 phase=10
+CLOCK / 1200 epoch=25916040.9634045 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 1200 h=2082.04711914062 v=(-30.48046, -37.06682, 21.33783) fuel=22541.5548054641 phase=10
+CLOCK / 1800 epoch=25916050.9634039 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 1800 h=1541.67736816406 v=(-11.06057, -73.40989, 7.004869) fuel=21643.0116444888 phase=10
+CLOCK / 2400 epoch=25916060.9634033 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 2400 h=908.047180175781 v=(10.72301, -53.54464, -6.427433) fuel=19399.1346113024 phase=10
+CLOCK / 3000 epoch=25916070.9634027 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 3000 h=442.052429199219 v=(1.528297, -38.3181, -0.921909) fuel=17524.0080825922 phase=10
+CLOCK / 3600 epoch=25916080.9634021 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 3600 h=137.614273071289 v=(0.058984, -22.31846, -0.048674) fuel=15776.8886476372 phase=10
+CLOCK / 4200 epoch=25916090.9634015 active=true paused=false phase=SURFACE_ACTIVE
+LOCAL 4200 h=2.588134765625 v=(0.018856, -2.002601, -0.030464) fuel=13970.233629808 phase=11
+CONTACT { "result": "SAFE_TOUCHDOWN", "vert_speed": -0.94973528385162, "horiz_speed": 0.0225133318454, "dist_from_center": 0.12985408306122, "fuel_remaining": 13741.3923302236 } position=(-413.6984, 32.19766, 291.0396) target={ "position": (-413.8044, 31.84004, 291.1146), "variation": 0.00050729142147, "clearance_radius": 25.0, "samples": 12 }
+ROVER START / (-418.4202, 36.91006, 252.4713) rampEnd=(-418.0285, 35.29012, 255.3014) basis=[X: (-0.990906, -0.077046, 0.110313), Y: (-0.006161, 0.844957, 0.534798), Z: (-0.134414, 0.529255, -0.837748)]
+RAY / @StaticBody3D@1264 offset=(1.499298, -0.57021, 0.831619) normal=(-0.008591, 0.8655, 0.500835)
+RAY / @StaticBody3D@1264 offset=(1.338318, 0.024658, -0.199142) normal=(-0.008591, 0.8655, 0.500835)
+RAY / @StaticBody3D@1264 offset=(1.177277, 0.619526, -1.229904) normal=(-0.008591, 0.8655, 0.500835)
+RAY / @StaticBody3D@1264 offset=(-1.176208, -0.771557, 1.133682) normal=(-0.008591, 0.8655, 0.500835)
+RAY / @StaticBody3D@1264 offset=(-1.337189, -0.176689, 0.102921) normal=(-0.008591, 0.8655, 0.500835)
+RAY / @StaticBody3D@1264 offset=(-1.498199, 0.418179, -0.927841) normal=(-0.008591, 0.8655, 0.500835)
+WHEELS / 0 throttle=0.6 frozen=true sleep=false v=(0.0, 0.0, 0.0) force=1922.95274734497 support=3226.24371051788 attitude=(-0.006161, 0.844957, 0.534798)
+WHEELS / 120 throttle=0.6 frozen=false sleep=false v=(-0.158612, 0.415141, -0.719678) force=2272.74083042145 support=3225.94516873359 attitude=(-0.005297, 0.841978, 0.539486)
+WHEELS / 240 throttle=0.6 frozen=false sleep=false v=(-0.219626, 0.697919, -1.209764) force=1984.50263977051 support=3226.41113996505 attitude=(-0.006178, 0.845232, 0.534364)
+WHEELS / 360 throttle=0.6 frozen=false sleep=false v=(-0.24348, 0.774017, -1.341756) force=1879.00749206543 support=3226.47520303726 attitude=(-0.006399, 0.846597, 0.532197)
+WHEELS / 480 throttle=0.6 frozen=false sleep=false v=(-0.257791, 0.791847, -1.372818) force=1850.83857727051 support=3226.2755870819 attitude=(-0.00639, 0.846953, 0.53163)
+ROVER / distance=12.6462564468384 battery=79956290.4264906 contacts=6
+ISRU START / rover v=(0.0, 0.0, 0.0) lock=false
+ISRU / produced=1190521.63130826 water=2417679.6368601 transferred=1186258.60766978 epoch=66882840.1633922
+PLANET LANDING PASS []
+ERROR: Texture with GL ID of 65: leaked 349524 bytes.
+   at: ~Utilities (drivers/gles3/storage/utilities.cpp:82)
+ERROR: Texture with GL ID of 66: leaked 349524 bytes.
+   at: ~Utilities (drivers/gles3/storage/utilities.cpp:82)

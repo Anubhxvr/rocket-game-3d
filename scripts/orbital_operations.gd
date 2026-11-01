@@ -40,6 +40,7 @@ var mars_panel: PanelContainer
 var mars_details: Label
 var mars_plan: Dictionary = {}
 var departure_button: Button
+var transfer_title: Label
 var descent_button: Button
 
 func _ready() -> void:
@@ -138,8 +139,9 @@ func _build_screen() -> void:
 	_button(right,"Planet / orbital trajectories",func(): planet_view = true; solar_map_mode = false; path_timer = 0)
 	if campaign_mode:
 		_button(right,"Solar transfer map",func(): solar_map_mode = true)
-		_button(right,"PLAN MARS TRANSFER",_plan_mars_transfer)
-		descent_button = _button(right,"Mars landing / surface view",func():
+		_button(right,"Plan interplanetary transfer",_plan_mars_transfer)
+		_button(right,"View Mars outpost / rover",func(): manager.campaign.open_outpost(model.selected_id))
+		descent_button = _button(right,"Land / surface view",func():
 			if not view_only: manager.campaign.begin_surface_descent())
 	var bottom := _panel(Rect2(330,628,934,76))
 	notice = Label.new()
@@ -155,8 +157,8 @@ func _build_screen() -> void:
 func _plan_mars_transfer() -> void:
 	var ship := model.active()
 	var orbit := OrbitalMechanics.elements(ship.state,model.craft_mu(ship))
-	if ship.center != "Earth" or orbit.periapsis < model.planet_radius+120000:
-		model.message = "Reach a safe Earth orbit before planning a Mars transfer."
+	if ship.center not in ["Earth","Mars"] or orbit.periapsis < model.craft_radius(ship)+120000:
+		model.message = "Reach a safe planetary orbit before planning a transfer."
 		return
 	if mars_panel == null:
 		var column := _panel(Rect2(330,96,600,490))
@@ -164,10 +166,9 @@ func _plan_mars_transfer() -> void:
 		var surface := mars_panel.get_theme_stylebox("panel","PanelContainer").duplicate() as StyleBoxFlat
 		surface.bg_color.a = 1
 		mars_panel.add_theme_stylebox_override("panel",surface)
-		var title := Label.new()
-		title.text = "EARTH → MARS / TRANSFER"
-		title.add_theme_font_size_override("font_size",20)
-		column.add_child(title)
+		transfer_title = Label.new()
+		transfer_title.add_theme_font_size_override("font_size",20)
+		column.add_child(transfer_title)
 		mars_details = Label.new()
 		mars_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		mars_details.custom_minimum_size = Vector2(570,340)
@@ -176,7 +177,10 @@ func _plan_mars_transfer() -> void:
 		_button(column,"Close",func(): mars_panel.hide())
 	var navigator := preload("res://scripts/solar_navigator.gd").new()
 	navigator.epoch_jd = manager.campaign.start_jd
-	var plan := navigator.find_mars_window(model.epoch,ship.state.radius(),ship.dry_mass,100000,ship.isp)
+	var destination := "Mars" if ship.center == "Earth" else "Earth"
+	transfer_title.text = "%s → %s / TRANSFER" % [ship.center.to_upper(),destination.to_upper()]
+	var reserve := 50000 if destination == "Earth" else 100000
+	var plan := navigator.find_window(ship.center,destination,model.epoch,ship.state.radius(),ship.dry_mass,reserve,ship.isp)
 	mars_plan = plan
 	departure_button.disabled = view_only or plan.is_empty() or ship.docked_to != 0 or ship.fuel < plan.get("required_fuel",INF)*1.12
 	if plan.is_empty():
@@ -185,14 +189,15 @@ func _plan_mars_transfer() -> void:
 		solar_map.preview = plan
 		solar_map.path_timer = 0
 		var needed: float = maxf(0,plan.required_fuel-ship.fuel)
-		mars_details.text = "Approximate departure window: in %.0f days\nTransit to Mars: %.0f days\n\nEarth escape burn: %.0f m/s\nPowered Mars orbit capture: %.0f m/s\n\nIdeal propellant needed: %.1f t\nCurrent propellant: %.1f t\nAdditional refueling: %.1f t\n\nEstimate includes a 100 t landing reserve and powered Mars orbit capture. Allow additional fuel for steering and flight losses. Guided departure needs 12%% additional maneuver margin." % [plan.wait_days,plan.duration/86400,plan.injection_dv,plan.capture_dv,plan.required_fuel/1000,ship.fuel/1000,needed/1000]
+		mars_details.text = "Approximate departure window: in %.0f days\nTransit to destination: %.0f days\n\nPlanetary escape burn: %.0f m/s\nPowered arrival orbit capture: %.0f m/s\n\nIdeal propellant needed: %.1f t\nCurrent propellant: %.1f t\nAdditional refueling: %.1f t\n\nEstimate includes a 100 t landing reserve and powered orbit capture. Allow additional fuel for steering and flight losses. Guided departure needs 12%% additional maneuver margin." % [plan.wait_days,plan.duration/86400,plan.injection_dv,plan.capture_dv,plan.required_fuel/1000,ship.fuel/1000,needed/1000]
+	if destination == "Earth": mars_details.text = mars_details.text.replace("100 t","50 t")
 	mars_panel.show()
 	mars_panel.move_to_front()
 
 func _begin_mars_departure() -> void:
 	if view_only: return
 	var error := InterplanetaryGuidance.start(model,model.active(),mars_plan)
-	model.message = error if error != "" else "Mars navigation armed / coast to departure alignment, then finite escape burn."
+	model.message = error if error != "" else "Interplanetary navigation armed / coast to alignment, then finite escape burn."
 	if error == "": mars_panel.hide()
 
 func _sphere(radius: float, material: Material) -> MeshInstance3D:
@@ -364,6 +369,9 @@ func _take_control() -> void:
 
 func _toggle_autopilot() -> void:
 	if view_only or model.active().status != "FLYING" or not model.link.is_empty(): return
+	if model.active().navigation.get("phase") in ["MARS_ORBIT","EARTH_ORBIT"] and model.target() and model.target().center == model.active().center:
+		model.active().navigation.clear()
+		model.active().autopilot = false
 	if model.selected_id not in model.external_ids and model.active().navigation.is_empty():
 		if not model.target():
 			model.message = "Select another spacecraft before enabling rendezvous guidance."
@@ -372,6 +380,7 @@ func _toggle_autopilot() -> void:
 	model.warp = 1
 	model.active().autopilot = not model.active().autopilot
 	model.active().maneuver.clear()
+	model.active().docking_approach = false
 
 func _toggle_hatch() -> void:
 	if view_only or model.active().status != "FLYING" or not model.link.is_empty(): return
@@ -421,7 +430,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _key(key: Key) -> float: return 1.0 if Input.is_physical_key_pressed(key) else 0.0
 
 func _physics_process(delta: float) -> void:
-	if not active or manager.is_paused: return
+	if not active or manager.is_paused or not model.active(): return
 	var ship := model.active()
 	if mars_panel and mars_panel.visible:
 		ship.rotation_input = Vector3.ZERO
@@ -436,10 +445,16 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if not active: return
+	if not model.active(): close(); return
+	for id in ships.keys():
+		if not model.craft.has(id):
+			ships[id].queue_free(); ships.erase(id); hatch_pivots.erase(id)
 	var ship := model.active()
 	var origin := ship.state
 	_update_planet(ship)
-	if descent_button: descent_button.visible = ship.center == "Mars"
+	earth.rotation = Vector3(0,0,fposmod(CelestialBodies.rotation(ship.center)*model.epoch,TAU))
+	cloud_layer.rotation = earth.rotation
+	if descent_button: descent_button.visible = ship.center in ["Earth","Mars"]
 	for id in model.craft:
 		if not ships.has(id): _add_ship(id)
 	for id in ships:
@@ -511,7 +526,7 @@ func _process(delta: float) -> void:
 	if not ship.navigation.is_empty():
 		autopilot_button.text = ("AUTO / " if ship.autopilot else "GUIDE / ")+str(ship.navigation.phase).replace("_"," ")
 		if str(ship.navigation.phase).ends_with("COAST"):
-			notice.text = "MARS NAVIGATION / Next maneuver in %.1f hours. Coast warp available." % maxf(0,(float(ship.navigation.deadline)-model.epoch)/3600)
+			notice.text = "%s NAVIGATION / Next maneuver in %.1f hours. Coast warp available." % [str(ship.navigation.destination).to_upper(),maxf(0,(float(ship.navigation.deadline)-model.epoch)/3600)]
 	if ship.center == "Sun": readouts.text = "Sun distance %.3f AU\nHeliocentric velocity %.2f km/s\nPropellant %.1f t\nThrottle %.0f%%" % [origin.radius()/SolarNavigator.AU,origin.speed()/1000,ship.fuel/1000,ship.throttle*100]
 	if not ship.navigation.is_empty() and not ship.autopilot:
 		var direction := ship.navigation_direction
@@ -527,14 +542,11 @@ func _process(delta: float) -> void:
 func _update_planet(ship: OrbitalCraft) -> void:
 	if shown_center == ship.center: return
 	shown_center = ship.center
-	var sphere := earth.mesh as SphereMesh
-	sphere.radius = model.craft_radius(ship)*SCALE
-	sphere.height = sphere.radius*2
+	var radius := model.craft_radius(ship)*SCALE
+	earth.mesh = PlanetGlobe.build(radius)
+	cloud_layer.mesh = PlanetGlobe.build(radius+10)
 	if ship.center != "Sun":
 		(earth.material_override as StandardMaterial3D).albedo_texture = load("res://assets/planets/2k_%s.jpg" % ("mars" if ship.center == "Mars" else "earth_daymap"))
-		var clouds := cloud_layer.mesh as SphereMesh
-		clouds.radius = sphere.radius+10
-		clouds.height = clouds.radius*2
 
 func _draw_paths() -> void:
 	var mesh := ImmediateMesh.new()

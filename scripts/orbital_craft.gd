@@ -23,6 +23,7 @@ var autopilot := false
 var hatch_target := false
 var hatch := 0.0
 var docked_to := 0
+var docking_approach := false
 var target_id := 0
 var rcs_activity := 0.0
 var status := "FLYING"

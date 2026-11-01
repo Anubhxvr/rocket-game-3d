@@ -34,7 +34,10 @@ func to_inertial(position: Vector3, velocity: Vector3, epoch: float) -> OrbitalS
 	var x := (body_radius+position.y)*cos(latitude)*cos(angle)-position.x*sin(angle)+position.z*sin(latitude)*cos(angle)
 	var y := (body_radius+position.y)*cos(latitude)*sin(angle)+position.x*cos(angle)+position.z*sin(latitude)*sin(angle)
 	var z := (body_radius+position.y)*sin(latitude)-position.z*cos(latitude)
-	return preload("res://scripts/orbital_state.gd").new([x,y,z],[-sin(angle)*velocity.x+cos(latitude)*cos(angle)*velocity.y+sin(latitude)*cos(angle)*velocity.z-rotation_rate*y,cos(angle)*velocity.x+cos(latitude)*sin(angle)*velocity.y+sin(latitude)*sin(angle)*velocity.z+rotation_rate*x,sin(latitude)*velocity.y-cos(latitude)*velocity.z])
+	var result := preload("res://scripts/orbital_state.gd").new([x,y,z],[-sin(angle)*velocity.x+cos(latitude)*cos(angle)*velocity.y+sin(latitude)*cos(angle)*velocity.z-rotation_rate*y,cos(angle)*velocity.x+cos(latitude)*sin(angle)*velocity.y+sin(latitude)*sin(angle)*velocity.z+rotation_rate*x,sin(latitude)*velocity.y-cos(latitude)*velocity.z])
+
+	result.epoch = epoch
+	return result
 
 func transform_from(other: SurfaceFrame, epoch: float) -> Transform3D:
 	assert(is_equal_approx(body_radius,other.body_radius),"Use a central-body transition between planetary frames.")
