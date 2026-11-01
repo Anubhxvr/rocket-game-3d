@@ -14,7 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def wait_for_exit(pid: int, timeout: float = 7200) -> None:
+def wait_for_exit(pid: int, timeout: float = 21600) -> None:
     if hasattr(select, "kqueue"):
         queue = select.kqueue()
         try:

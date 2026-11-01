@@ -1,3 +1,9 @@
+ACTIVE 1 November 13:30 UTC: scheduled continuation fired; usage0% primary/23% weekly, resets1793557862/1794088703. Tanker PID14558 still active,12 completed launches/explorer1,020,694kg; thirteenth in rendezvous. Only waiting runner replaced: PID16809/session89816 now has six-hour bounded process-exit wait (self-test PASS), then starts actual earned-fuel Mars leg only on tanker PASS. Do not duplicate either job or edit physics beneath it. Same heartbeat updated/verified ACTIVE every20minutes, same target chat; quiet on unchanged progress. Cloud remains unverified.
+
+Historical recovery records below:
+
+Final allowance check: primary96%, weekly23%; reported resets1793539757/1794088703 unchanged. Feature work stopped; verified local one-shot14:30:17 Stockholm continuation remains after the limiting reset. Source f4d95592 and checkpoint documentation c1229442 pushed successfully. This final allowance note is local metadata.
+
 Verified local continuation scheduled 1 Nov 2026 at14:30:17 Europe/Stockholm (13:30:17UTC), one minute after primary reset1793539757. Heartbeat `continue-earth-mars-journey`, ACTIVE, daily COUNT1; creation/view and saved target thread/rule verified. Requires laptop/app. Read live limits on wake; primary was93%, weekly23%. No verified cloud wake.
 
 # Usage recovery and execution preference
