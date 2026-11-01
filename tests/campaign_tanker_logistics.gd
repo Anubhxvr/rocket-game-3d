@@ -16,12 +16,14 @@ func run() -> void:
 	var gm = main.get_node("GameManager")
 	var explorer_id := 0
 	var start_flight := 0
+	var launch_limit := 22
 	if "--resume" in OS.get_cmdline_user_args() and FileAccess.file_exists("res://docs/validation/tanker-logistics-checkpoint.json"):
 		var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/validation/tanker-logistics-checkpoint.json"))
 		FileAccess.open(gm.fleet.world_path(world.name),FileAccess.WRITE).store_string(JSON.stringify(world,"",true,true))
 		if not check(gm.load_world(world.name),"Logistics checkpoint restore failed"): quit(1); return
 		explorer_id = int(world.campaign.session.selected_id)
-		trace = JSON.parse_string(FileAccess.get_file_as_string("res://docs/validation/tanker-logistics-progress.json"))
+		if world.has("logistics_receipts"): trace = world.logistics_receipts
+		else: trace = JSON.parse_string(FileAccess.get_file_as_string("res://docs/validation/tanker-logistics-progress.json"))
 		start_flight = trace.size()+1
 		if gm.campaign.session.target_id == explorer_id: gm.campaign.session.target_id = 0
 	else:
@@ -35,7 +37,9 @@ func run() -> void:
 				var error := await return_tanker(gm,ship,gm.campaign.session.craft[explorer_id])
 				check(error == "","Resumed tanker return failed: "+error)
 		checkpoint(gm,explorer_id)
-	for flight in range(start_flight,22):
+		var explorer: OrbitalCraft = gm.campaign.session.craft[explorer_id]
+		if explorer.fuel >= explorer.max_fuel-20: launch_limit = start_flight
+	for flight in range(start_flight,launch_limit):
 		if flight == 0: gm.start_mission()
 		else:
 			var old_booster: int = gm.fleet.id_of(gm.current_booster)
@@ -90,9 +94,16 @@ func run() -> void:
 			var model: OrbitalSession = gm.campaign.session
 			model.set_warp(1000000)
 			var returning := false
+			var states: Array = []
 			for ship: OrbitalCraft in model.craft.values():
-				if ship.id != explorer_id and ship.status != "LANDED": returning = true
-			if not returning: break
+				if ship.id == explorer_id or ship.status == "LANDED": continue
+				returning = true
+				states.append({"id":ship.id,"status":ship.status,"phase":ship.navigation.get("phase"),"fuel":ship.fuel})
+				check(ship.status not in ["COLLISION","OUTSIDE ENVELOPE"],"Tanker return failed: "+str(ship.id)+" / "+ship.status+" / "+model.message)
+			if frame % 12000 == 0 or not failures.is_empty():
+				print("TANKER RETURNS / ",states)
+				checkpoint(gm,explorer_id)
+			if not returning or not failures.is_empty(): break
 	if explorer_id:
 		var explorer: OrbitalCraft = gm.campaign.session.craft[explorer_id]
 		check(explorer.fuel >= explorer.max_fuel-20,"Repeated real launches did not refuel the explorer")
@@ -100,9 +111,10 @@ func run() -> void:
 			if ship.id != explorer_id:
 				check(ship.status == "LANDED","Returned tanker did not complete landing: "+str(ship.id)+" / "+ship.status)
 		gm.campaign.session.selected_id = explorer_id
-		gm.persistence_enabled = true
-		check(gm.save_world() == OK,"Refueled fleet save failed")
-		FileAccess.open("res://docs/validation/refueled-earth-fleet.json",FileAccess.WRITE).store_string(FileAccess.get_file_as_string(gm.fleet.world_path(gm.world_name)))
+		if failures.is_empty():
+			gm.persistence_enabled = true
+			if check(gm.save_world() == OK,"Refueled fleet save failed"):
+				write_checkpoint("res://docs/validation/refueled-earth-fleet.json",FileAccess.get_file_as_string(gm.fleet.world_path(gm.world_name)))
 	gm.persistence_enabled = false
 	var path: String = gm.fleet.world_path(gm.world_name)
 	gm.return_to_menu(); DirAccess.remove_absolute(path); main.queue_free()
@@ -110,14 +122,27 @@ func run() -> void:
 	print("TANKER LOGISTICS ","PASS" if failures.is_empty() else "FAIL"," ",failures)
 	quit(0 if failures.is_empty() else 1)
 
+func write_checkpoint(path: String, text: String) -> bool:
+	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if not check(file != null,"Could not open logistics checkpoint: "+path): return false
+	file.store_string(text); file.flush()
+	var error := file.get_error()
+	file.close()
+	if not check(error == OK,"Could not write logistics checkpoint: "+path): return false
+	return check(DirAccess.rename_absolute(path+".tmp",path) == OK,"Could not replace logistics checkpoint: "+path)
+
 func checkpoint(gm: Node, explorer: int) -> void:
 	gm.campaign.session.target_id = gm.campaign.ascent_ship_id if gm.campaign.ascent_ship_id != explorer else 0
 	gm.select_fleet_vehicle(explorer,true)
 	gm.persistence_enabled = true
-	check(gm.save_world() == OK,"Intermediate logistics checkpoint failed")
-	FileAccess.open("res://docs/validation/tanker-logistics-checkpoint.json",FileAccess.WRITE).store_string(FileAccess.get_file_as_string(gm.fleet.world_path(gm.world_name)))
-	FileAccess.open("res://docs/validation/tanker-logistics-progress.json",FileAccess.WRITE).store_string(JSON.stringify(trace,"  ",true,true))
+	var saved: Error = gm.save_world()
 	gm.persistence_enabled = false
+	if not check(saved == OK,"Intermediate logistics checkpoint failed"): return
+	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(gm.fleet.world_path(gm.world_name)))
+	# Pair inventory and receipts in one atomic snapshot; the sidecar remains a readable report.
+	world["logistics_receipts"] = trace
+	if write_checkpoint("res://docs/validation/tanker-logistics-checkpoint.json",JSON.stringify(world,"",true,true)):
+		write_checkpoint("res://docs/validation/tanker-logistics-progress.json",JSON.stringify(trace,"  ",true,true))
 
 func return_tanker(gm: Node, tanker: OrbitalCraft, explorer: OrbitalCraft) -> String:
 	var model: OrbitalSession = gm.campaign.session
