@@ -1,3 +1,9 @@
+# Latest continuation — 1 November 2026
+
+Read active WORK_STATUS.md. Runner PID 17388 / session 70391 and Godot PID 17397 continue the REAL Earth tanker fleet; final flight 15 approaching docking after 13 conserved transfers/explorer 1,193,544kg. Do not duplicate the chain or edit physics beneath it. Runner starts the earned Mars leg only after clean tanker success. Strengthened rover/resource/powered-ascent/reload checks PASS on the explicitly separate surface fixture. Optional same-snapshot Earth return path added; full round trip still needs actual Mars tanker deliveries and validation. Driver/runner/tests/results synced on private branch through c1e5c6b; main untouched. No cloud continuation verified. Recheck usage and live processes before proceeding.
+
+---
+
 ACTIVE 1 November 13:30 UTC: scheduled continuation fired; usage0% primary/23% weekly, resets1793557862/1794088703. Tanker PID14558 still active,12 completed launches/explorer1,020,694kg; thirteenth in rendezvous. Only waiting runner replaced: PID16809/session89816 now has six-hour bounded process-exit wait (self-test PASS), then starts actual earned-fuel Mars leg only on tanker PASS. Do not duplicate either job or edit physics beneath it. Same heartbeat updated/verified ACTIVE every20minutes, same target chat; quiet on unchanged progress. Cloud remains unverified.
 
 Historical recovery records below:
