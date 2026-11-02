@@ -153,7 +153,14 @@ func run() -> void:
 			checkpoint("MARS_TANKERS_REQUIRED")
 	if stage == "MARS_TANKERS_REQUIRED" and failures.is_empty():
 		await verify_reload()
-	if stage == "MARS_TANKERS_REQUIRED" and "--return" in OS.get_cmdline_user_args() and failures.is_empty():
+	var supply_return := "--supply-return" in OS.get_cmdline_user_args()
+	if stage == "MARS_TANKERS_REQUIRED" and supply_return and failures.is_empty():
+		if surface_branch:
+			check(false,"Actual supplier acceptance requires the earned expedition; fixture branch cannot count as campaign proof")
+		else:
+			var supply := preload("res://tests/mars_supply_chain.gd").new()
+			await supply.run(self)
+	if stage == "MARS_TANKERS_REQUIRED" and ("--return" in OS.get_cmdline_user_args() or supply_return) and failures.is_empty():
 		var model: OrbitalSession = gm.campaign.session
 		var plan := InterplanetaryGuidance.plan_transfer(model,ship(),"Earth")
 		var error := InterplanetaryGuidance.start(model,ship(),plan)

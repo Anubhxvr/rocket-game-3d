@@ -43,6 +43,10 @@ var mars_plan: Dictionary = {}
 var departure_button: Button
 var transfer_title: Label
 var descent_button: Button
+var navigation_card: PanelContainer
+var navigation_title: Label
+var navigation_text: Label
+var navigation_caution: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -103,6 +107,18 @@ func _build_screen() -> void:
 	clock = Label.new()
 	clock.add_theme_font_size_override("font_size",18)
 	header.add_child(clock)
+	var brief := _panel(Rect2(330,96,600,150))
+	navigation_card = brief.get_parent()
+	navigation_title = Label.new(); navigation_title.add_theme_font_size_override("font_size",14)
+	navigation_title.modulate = Color(0.45,0.9,1)
+	brief.add_child(navigation_title)
+	navigation_text = Label.new(); navigation_text.add_theme_font_size_override("font_size",14)
+	brief.add_child(navigation_text)
+	navigation_caution = Label.new(); navigation_caution.add_theme_font_size_override("font_size",13)
+	navigation_caution.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	navigation_caution.custom_minimum_size.x = 570
+	brief.add_child(navigation_caution)
+	navigation_card.hide()
 	var column := _panel(Rect2(16,96,292,520))
 	heading = Label.new()
 	heading.text = "EXPEDITION / EARTH ORBIT" if campaign_mode else "ORBITAL OPERATIONS\nSeeded LEO training fixture"
@@ -526,13 +542,21 @@ func _process(delta: float) -> void:
 	if not ship.navigation.is_empty():
 		autopilot_button.text = ("AUTO / " if ship.autopilot else "GUIDE / ")+str(ship.navigation.phase).replace("_"," ")
 		if str(ship.navigation.phase).ends_with("COAST"):
-			notice.text = "%s NAVIGATION / Next maneuver in %.1f hours. Coast warp available." % [str(ship.navigation.destination).to_upper(),maxf(0,(float(ship.navigation.deadline)-model.epoch)/3600)]
+			notice.text = "%s NAVIGATION / Next maneuver in %.1f hours. Coast warp depends on fleet safety locks." % [str(ship.navigation.destination).to_upper(),maxf(0,(float(ship.navigation.deadline)-model.epoch)/3600)]
 	if ship.center == "Sun": readouts.text = "Sun distance %.3f AU\nHeliocentric velocity %.2f km/s\nPropellant %.1f t\nThrottle %.0f%%" % [origin.radius()/SolarNavigator.AU,origin.speed()/1000,ship.fuel/1000,ship.throttle*100]
 	if not ship.navigation.is_empty() and not ship.autopilot:
 		var direction := ship.navigation_direction
 		if direction.length_squared() > 0.1:
 			var local := Basis(ship.orientation).inverse()*direction
 			readouts.text += "\n\nBURN GUIDANCE / manual\nPitch %+.1f° · yaw %+.1f°\nRecommended throttle %.0f%%" % [rad_to_deg(atan2(local.z,local.y)),rad_to_deg(atan2(local.x,local.y)),ship.navigation_throttle*100]
+	var brief := preload("res://scripts/navigation_brief.gd").describe(ship,model.epoch)
+	navigation_card.visible = not brief.is_empty() and not (mars_panel and mars_panel.visible)
+	if navigation_card.visible:
+		navigation_title.text = brief.objective+"  /  "+brief.mode
+		navigation_text.text = brief.phase+"\n"+brief.next+("\n"+brief.margin if brief.margin != "" else "")
+		navigation_caution.text = brief.caution
+		navigation_caution.visible = brief.caution != ""
+		navigation_caution.modulate = Color(1,0.35,0.3) if brief.critical else Color(1,0.74,0.3)
 	path_mesh.visible = planet_view and not solar_map_mode and ship.center != "Sun"
 	path_timer -= delta
 	if path_mesh.visible and path_timer <= 0:
