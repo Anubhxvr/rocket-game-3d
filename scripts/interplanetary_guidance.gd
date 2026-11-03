@@ -55,12 +55,23 @@ static func _geometry_fuel(ship: OrbitalCraft, reserve: float, injection: float,
 
 static func plan_transfer(session: OrbitalSession, ship: OrbitalCraft, destination: String) -> Dictionary:
 	if ship.center not in ["Earth","Mars"] or destination not in ["Earth","Mars"] or destination == ship.center or ship.state == null: return {}
+	# A loaded supplier may need a later synodic opportunity. Keep the common
+	# search short, extending only when every surveyed plan exceeds actual fuel.
+	var best := {}
+	for horizon in [800,1600,3200]:
+		var candidate := _plan_transfer_horizon(session,ship,destination,horizon)
+		if candidate.is_empty(): continue
+		if best.is_empty() or candidate.guided_fuel < best.guided_fuel: best = candidate
+		if best.guided_fuel <= ship.fuel: return best
+	return best
+
+static func _plan_transfer_horizon(session: OrbitalSession, ship: OrbitalCraft, destination: String, horizon: int) -> Dictionary:
 	var reserve := 50000.0 if destination == "Earth" else RESERVE
 	var mu := session.craft_mu(ship)
 	var radius := ship.state.radius()
 	var normal := Vector3(ship.state.x,ship.state.y,ship.state.z).cross(Vector3(ship.state.vx,ship.state.vy,ship.state.vz)).normalized()
 	var candidates: Array[Dictionary] = []
-	for wait_days in range(0,801,20):
+	for wait_days in range(0,horizon+1,20):
 		for flight_days in range(180,301,20):
 			var candidate := session.navigator.transfer_between(ship.center,destination,session.epoch+wait_days*86400,flight_days*86400,radius)
 			if candidate.is_empty(): continue
