@@ -9,7 +9,12 @@ const PHASES := {
 	"DEORBIT_WAIT_COAST":"Waiting for land overflight", "DEORBIT_BURN":"Lowering periapsis",
 	"ENTRY_COAST":"Coast to atmospheric entry", "ATMOSPHERIC_ENTRY":"Atmospheric braking",
 	"LANDING_APPROACH":"Powered landing approach", "SURFACE_HANDOFF":"Surveying landing terrain",
-	"SURFACE_ACTIVE":"Surface operations", "SURFACE_ASCENT":"Climbing to orbit", "DESCENT_ABORTED":"Descent aborted"
+	"SURFACE_ACTIVE":"Surface operations", "SURFACE_ASCENT":"Climbing to orbit", "DESCENT_ABORTED":"Descent aborted",
+	"PLANE_COAST":"Coast to orbital plane node", "PLANE_BURN":"Matching orbital planes",
+	"TRANSFER_FIRST_BURN":"Entering phasing orbit", "FIRST_TRANSFER_COAST":"Coast to phasing orbit",
+	"CIRCULARIZE_PHASE_BURN":"Settling into phasing orbit", "PHASING_COAST":"Waiting for target alignment",
+	"TRANSFER_TARGET_BURN":"Transferring to target orbit", "TARGET_TRANSFER_COAST":"Coast to target orbit",
+	"CIRCULARIZE_TARGET_BURN":"Matching target orbit"
 }
 static func duration(seconds: float) -> String:
 	var value := maxi(0,int(ceil(seconds)))
@@ -18,13 +23,15 @@ static func duration(seconds: float) -> String:
 	if value >= 60: return "%d min %d s" % [value/60,value%60]
 	return "%d s" % value
 static func describe(ship: OrbitalCraft, epoch: float) -> Dictionary:
-	if ship.navigation.is_empty(): return {}
-	var n := ship.navigation
+	if ship.navigation.is_empty() and ship.maneuver.is_empty(): return {}
+	var rendezvous := ship.navigation.is_empty()
+	var n := ship.maneuver if rendezvous else ship.navigation
 	var phase: String = n.get("phase","")
 	var terminal := phase in ["MARS_ORBIT","EARTH_ORBIT"]
 	var surface := phase in ["DEORBIT_WAIT_COAST","DEORBIT_BURN","ENTRY_COAST","ATMOSPHERIC_ENTRY","LANDING_APPROACH","SURFACE_HANDOFF","DESCENT_ABORTED"]
 	var objective := "%s → %s" % [str(n.get("source",ship.center)).to_upper(),str(n.get("destination",ship.center)).to_upper()]
-	if surface: objective = ship.center.to_upper()+" LANDING"
+	if rendezvous: objective = "RENDEZVOUS / TARGET #%03d" % ship.target_id
+	elif surface: objective = ship.center.to_upper()+" LANDING"
 	elif phase == "SURFACE_ASCENT": objective = ship.center.to_upper()+" ASCENT"
 	elif phase == "SURFACE_ACTIVE": objective = ship.center.to_upper()+" SURFACE"
 	elif terminal: objective = ship.center.to_upper()+" ORBIT"
@@ -32,7 +39,7 @@ static func describe(ship: OrbitalCraft, epoch: float) -> Dictionary:
 	if terminal: mode = "MANEUVER COMPLETE"
 	var next := "Follow the guidance marker; take over with the flight controls."
 	if phase.ends_with("COAST"):
-		next = "Next maneuver in "+duration(float(n.get("deadline",epoch))-epoch)
+		next = ("Next alignment in " if rendezvous else "Next maneuver in ")+duration(float(n.get("deadline",epoch))-epoch-(90 if rendezvous else 0))
 	elif phase.ends_with("BURN") or phase in ["SURFACE_ASCENT","LANDING_APPROACH"]:
 		next = "Throttle target %.0f%% · engine response %.0f%%" % [ship.throttle_target*100,ship.throttle*100]
 	elif phase == "ATMOSPHERIC_ENTRY": next = "Atmospheric braking; powered approach follows."

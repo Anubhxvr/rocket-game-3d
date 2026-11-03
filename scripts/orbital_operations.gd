@@ -530,19 +530,15 @@ func _process(delta: float) -> void:
 	if not model.target():
 		readouts.text = readouts.text.get_slice("\n\nTARGET",0)+"\n\nDocking target: none\nLaunch another spacecraft to refuel."
 		if ship.center == "Mars": readouts.text = readouts.text.replace("Launch another spacecraft to refuel.","Deliver a tanker to Mars orbit\nfor additional return propellant.")
-	notice.text = model.message
+	notice.text = ("FLEET / " if campaign_mode else "")+model.message
 	for i in 6:
 		engine_buttons[i].set_pressed_no_signal(ship.engines[i])
 		engine_buttons[i].disabled = view_only or ship.status != "FLYING" or ship.docked_to != 0
 	autopilot_button.text = ("ASCENT GUIDANCE / %s [G]" if ship.id in model.external_ids else "PROXIMITY PILOT / %s [G]") % ("ON" if ship.autopilot else "OFF")
 	if not ship.maneuver.is_empty():
 		autopilot_button.text = "AUTO / "+str(ship.maneuver.phase).replace("_"," ")
-		if str(ship.maneuver.phase).ends_with("COAST"):
-			notice.text = "RENDEZVOUS / Next alignment in %.0f s. Coast time warp is available." % maxf(0,RendezvousGuidance.remaining(ship,model.epoch)-90)
 	if not ship.navigation.is_empty():
 		autopilot_button.text = ("AUTO / " if ship.autopilot else "GUIDE / ")+str(ship.navigation.phase).replace("_"," ")
-		if str(ship.navigation.phase).ends_with("COAST"):
-			notice.text = "%s NAVIGATION / Next maneuver in %.1f hours. Coast warp depends on fleet safety locks." % [str(ship.navigation.destination).to_upper(),maxf(0,(float(ship.navigation.deadline)-model.epoch)/3600)]
 	if ship.center == "Sun": readouts.text = "Sun distance %.3f AU\nHeliocentric velocity %.2f km/s\nPropellant %.1f t\nThrottle %.0f%%" % [origin.radius()/SolarNavigator.AU,origin.speed()/1000,ship.fuel/1000,ship.throttle*100]
 	if not ship.navigation.is_empty() and not ship.autopilot:
 		var direction := ship.navigation_direction

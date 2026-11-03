@@ -26,5 +26,9 @@ func _initialize() -> void:
 	ship.status = "OUTSIDE ENVELOPE"; ship.navigation.phase = "DESCENT_ABORTED"
 	check(Brief.describe(ship,1000).mode == "GUIDANCE STOPPED","Failed descent presented as ongoing guidance")
 	check(Brief.duration(-20) == "0 s" and Brief.duration(90061) == "1 d 1 h","Elapsed events or long cruise ETA misleading")
+	ship.status = "FLYING"; ship.navigation.clear(); ship.target_id = 48
+	ship.maneuver = {"phase":"PHASING_COAST","deadline":1150,"reserve":100000}
+	brief = Brief.describe(ship,1000)
+	check(brief.objective.ends_with("#048") and brief.phase == "Waiting for target alignment" and brief.next == "Next alignment in 1 min 0 s","Rendezvous ETA or target unclear")
 	print("NAVIGATION BRIEF ","PASS" if failures.is_empty() else "FAIL"," ",failures)
 	quit(0 if failures.is_empty() else 1)
