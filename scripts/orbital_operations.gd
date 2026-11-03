@@ -527,7 +527,9 @@ func _process(delta: float) -> void:
 	if campaign_mode: clock.text = "%s EXPEDITION     T+%.1f s     %d×     %s / %s" % [ship.center.to_upper(),model.epoch,model.warp,ship.name.to_upper(),"VIEW ONLY" if view_only else "CONTROL"]
 	if metrics.is_empty(): metrics = {"distance":0,"port_distance":0,"velocity":0,"closing":0}
 	readouts.text = "Altitude %.2f km\nVelocity %.1f m/s\nPeriapsis %.1f km / apoapsis %s\nPropellant %.1f t · throttle %.0f%%\n\nTARGET / %s\nRange %.1f m · ports %.2f m\nRelative %.2f m/s · closing %+.2f\nHatches %.0f%% · %s" % [(origin.radius()-model.craft_radius(ship))/1000,origin.speed(),(elements.periapsis-model.craft_radius(ship))/1000,"%.1f km" % ((elements.apoapsis-model.craft_radius(ship))/1000) if is_finite(elements.apoapsis) else "escape",ship.fuel/1000,ship.throttle*100,(model.target().name if model.target() else "No target selected"),metrics.distance,metrics.port_distance,metrics.velocity,metrics.closing,ship.hatch*100,"DOCKED" if ship.docked_to else "FREE"]
-	if not model.target():
+	if model.target() and model.target().center != ship.center:
+		readouts.text = readouts.text.get_slice("\n\nTARGET",0)+"\n\nTARGET / "+model.target().name+"\nLocation: "+model.target().center+"\nSelect a target in this\norbital region for docking."
+	elif not model.target():
 		readouts.text = readouts.text.get_slice("\n\nTARGET",0)+"\n\nDocking target: none\nLaunch another spacecraft to refuel."
 		if ship.center == "Mars": readouts.text = readouts.text.replace("Launch another spacecraft to refuel.","Deliver a tanker to Mars orbit\nfor additional return propellant.")
 	notice.text = ("FLEET / " if campaign_mode else "")+model.message
@@ -572,7 +574,7 @@ func _draw_paths() -> void:
 	var mesh := ImmediateMesh.new()
 	for id in model.craft:
 		var ship: OrbitalCraft = model.craft[id]
-		if ship.center != model.active().center: continue
+		if ship.center != model.active().center or ship.status != "FLYING": continue
 		var elements := OrbitalMechanics.elements(ship.state,model.craft_mu(ship))
 		if not is_finite(elements.period): continue
 		var mat := StandardMaterial3D.new()

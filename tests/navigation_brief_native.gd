@@ -26,6 +26,16 @@ func run() -> void:
 	RenderingServer.force_draw(); RenderingServer.force_draw()
 	root.get_texture().get_image().save_png("res://docs/validation/navigation-brief-supply-native.png" if supply else "res://docs/validation/navigation-brief-native.png")
 	var ok: bool = view.navigation_card.visible and view.navigation_card.get_global_rect().end.y <= root.size.y and view.notice.text.contains("Time warp unavailable")
+	if not supply:
+		ok = ok and view.readouts.text.contains("Location: Earth") and not view.readouts.text.contains("ports 0.00")
+	else:
+		var expected := 0
+		var landed := 0
+		for ship: OrbitalCraft in view.model.craft.values():
+			if ship.center != view.model.active().center: continue
+			if ship.status == "LANDED": landed += 1
+			elif ship.status == "FLYING" and is_finite(OrbitalMechanics.elements(ship.state,view.model.craft_mu(ship)).period): expected += 1
+		ok = ok and landed > 0 and view.path_mesh.mesh.get_surface_count() == expected
 	print("NAVIGATION BRIEF NATIVE ","PASS" if ok else "FAIL")
 	gm.return_to_menu(); DirAccess.remove_absolute(path); main.queue_free()
 	await process_frame; await preload("res://tests/test_support.gd").flush_audio(self)

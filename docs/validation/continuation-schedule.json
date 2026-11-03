@@ -1,0 +1,14 @@
+{
+  "id": "continue-earned-earth-mars-expedition",
+  "kind": "heartbeat",
+  "status": "ACTIVE",
+  "rrule": "FREQ=MINUTELY;INTERVAL=20",
+  "target_thread_id": "01a19755-78ea-7f91-ab1a-25fc653946de",
+  "next_run_at": 1793718413290,
+  "last_run_at": null,
+  "target_matches_current_chat": true,
+  "execution_location": "current local chat; laptop and app required",
+  "first_wake_verified": false,
+  "next_run_stockholm": "2026-11-03T16:06:53.290000+01:00",
+  "checked_at_stockholm": "2026-11-03T16:06:30.220991+01:00"
+}
