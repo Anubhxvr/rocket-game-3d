@@ -1,3 +1,17 @@
+# Current execution checkpoint — 3 November 2026
+
+Full user specification is preserved in `docs/PRODUCT_SPEC.md`; actual stack is Godot4.7.2/GDScript/Jolt/Compatibility. Read active WORK_STATUS/CONTINUATION first; older status below is historical.
+
+Real Earth→Mars→surface ISRU→Mars ascent milestone PASS, with immutable earned world `earned-mars-ascent-completed.json`. Return supplier run is LOCAL GodotPID24080; exact live continuation in `docs/validation/mars-expedition-checkpoint.json`, launch command `godot --headless --fixed-fps 60 --disable-render-loop --path . --script tests/campaign_mars_expedition.gd -- --resume --supply-return`. Do not duplicate it. Local event watcherPID25571 is read-only/macOS-only; do not run that watcher on Linux.
+
+Saved Codex Cloud environment `rocket-game-3d` is ready/runnable, environmentConfigId `64fab912-d41d-4f73-bf3e-c926af2bf4f3~asenvcfg_a2125f5df9ec8191a8b861e3c70d7a67`. Its default repository ref is main, which is stale for this project. A cloud task must explicitly fetch/check out `codex/earth-mars-cloud-20261031` at the verified handoff commit before running tests. Current source/checkpoint verified throughffe2c215; transfer a newer live checkpoint before moving execution.
+
+The handoff_thread tool cannot move the calling chat or hand off to cloud. create_thread permits a NEW chat only on explicit user request. Optional cloud-chat question is pending; DO NOT create/dispatch a cloud task without the answer. Local work continues meanwhile. If authorized: capture latest snapshot/logs, stop and verify local game/watcher exit, publish/hash-verify exact source+checkpoint, then dispatch one cloud chat. Require actual Godot4.7.2/Jolt version, git HEAD and running acceptance/log evidence before claiming cloud execution. Avoid concurrent local/cloud edits or physics jobs. If startup is ambiguous, inspect tasks; never dispatch a duplicate.
+
+Official current guide fetched: https://learn.chatgpt.com/docs/environments/cloud-environments . Published environments supply a prepared filesystem; ready/runnable alone is not execution proof. No timed cloud continuation, power-state detection or automatic handoff is configured.
+
+---
+
 # Cloud handoff — 1 November 2026
 
 Latest local snapshot uploaded and verified: private repository `Anubhxvr/rocket-game-3d`, branch `codex/earth-mars-cloud-20261031`, commit `8957440990bb5ce51cf0a614bdbd62acf2cc6410`. All 480 transferred source/assets/checkpoint/test files match local Git blob hashes. Screenshots remain local; numerical fixtures and logs transferred. Main was preserved. Local feature editing stopped to avoid concurrent edits.
