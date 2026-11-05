@@ -8,7 +8,9 @@
   "last_run_at": null,
   "target_matches_current_chat": true,
   "execution_location": "current local chat; laptop and app required",
-  "first_wake_verified": false,
+  "first_wake_verified": true,
   "next_run_stockholm": "2026-11-03T16:06:53.290000+01:00",
-  "checked_at_stockholm": "2026-11-03T16:06:30.220991+01:00"
+  "checked_at_stockholm": "2026-11-03T16:06:30.220991+01:00",
+  "first_wake_trigger_utc": "2026-11-03T15:07:53.401Z",
+  "wake_observation": "Heartbeat received; existing Godot24080 healthy, six transfers, donor69 rendezvous. Usage39%/61%; no action needed."
 }
