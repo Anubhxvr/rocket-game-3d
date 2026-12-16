@@ -1,4 +1,71 @@
-# Dream-round verification — 16 December 2026
+# Round 2 verification — 16 December 2026 (launch block + Jupiter margin)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/final3/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root. User profile files were cleared before the run.
+
+## Headless checks
+
+All 17 checks exit 0 and print no `SCRIPT ERROR` line.
+
+| # | Check | Script | Exit | Final line |
+|---|---|---|---|---|
+| 1 | Contracts | `tests/contracts.gd` | 0 | `CONTRACTS PASS[]` |
+| 2 | Regression | `tests/regression.gd` | 0 | `REGRESSION PASS failures=[]` |
+| 3 | Edge contracts | `tests/edge_contracts.gd` | 0 | `EDGE_CONTRACTS PASS failures=[]` |
+| 4 | World checks | `tests/world_checks.gd` | 0 | `WORLD_CHECKS PASS checks=76 failures=[]` |
+| 5 | Worlds and missions | `tests/worlds_checks.gd` | 0 | `WORLDS_CHECKS PASS checks=1007 failures=[]` |
+| 6 | Camera checks | `tests/camera_checks.gd` | 0 | `CAMERA_CHECKS PASS` |
+| 7 | Staging checks | `tests/staging_checks.gd` | 0 | `STAGING_CHECKS PASS failures=[]` |
+| 8 | Visual checks | `tests/visual_checks.gd` | 0 | `VISUAL_CHECKS PASS failures=[]` |
+| 9 | Planet theme | `tests/planet_theme_checks.gd` | 0 | `PLANET_THEME_CHECKS PASS failures=[]` |
+| 10 | Touch controls | `tests/touch_checks.gd` | 0 | `TOUCH_CHECKS PASS failures=[]` |
+| 11 | Rocket builder | `tests/builder_checks.gd` | 0 | `BUILDER_CHECKS PASS failures=[]` |
+| 12 | Rocket design and parts | `tests/rocket_design_checks.gd` | 0 | `ROCKET_DESIGN_CHECKS PASS checks=586 failures=[]` |
+| 13 | Profile | `tests/profile_checks.gd` | 0 | `PROFILE_CHECKS PASS failures=[]` |
+| 14 | Menu and Mission Control | `tests/menu_checks.gd` | 0 | `MENU_CHECKS PASS failures=[]` |
+| 15 | Scenario sweep | `tests/scenario_sweep.gd` | 0 | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=4453` |
+| 16 | Inertia | `test_inertia.gd` | 0 | `TEST_INERTIA PASS failures=[]` |
+| 17 | Planet missions | `tests/planet_missions_checks.gd` | 0 | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+
+Checks 1–16 ran in one loop; check 17 ran separately (about 70 s) after clearing the user profile. New this round: `tests/menu_checks.gd` adds the launch-block checks (Mission Control launch, title Start button, direct `start_mission()`, Enter/launch action, message clearing, valid Titan Ultra launch, Earth baseline); `tests/planet_missions_checks.gd` adds a Jupiter ship fuel check (at least 60,000 kg left after SAFE_TOUCHDOWN).
+
+## Launch block
+
+- Rule: selected rocket TWR at the selected mission's world below 1.0 blocks the launch; 1.0 or more is allowed (below the recommended value still warns only).
+- Guard: `GameManager.get_launch_block_reason()`, `can_launch_selected()`, `start_mission() -> bool`, `restart_mission() -> bool`. Covers title Start button, Enter/launch action, Mission Control LAUNCH SELECTED MISSION and restart.
+- Message (red, wrapped): `Launch blocked: Coastal Standard has TWR 0.63 at Jupiter. It cannot lift off. Choose or build a rocket with TWR 1.00 or more. For example Titan Ultra.` Shown on the title (`LblLaunchBlocked`) and in Mission Control (`LblLaunchBlockedMC`); blocks change no game state; clears on mission/rocket change and valid launch.
+
+## Jupiter Cloud Deck margin (`jupiter_clouds`, Titan Ultra)
+
+| Item | Before | After |
+|---|---|---|
+| Apogee target | 25,000 m | 8,000 m (actual peak about 12.2 km) |
+| Separation speed | 240 m/s | 300 m/s |
+| Platform B x | 3,400 m | 2,200 m |
+| Recovery timeout | 900 s | 750 s |
+| Ship fuel left | 11,184 kg | 63,860 kg (21.3% of the 300 t tank) |
+| Booster fuel left | 339,925 kg | 205,902 kg |
+| Mission time | 223.2 s | 153.5 s |
+| Result | SAFE_TOUCHDOWN / SAFE_TOUCHDOWN | SAFE_TOUCHDOWN / SAFE_TOUCHDOWN |
+
+Titan Ultra parts are unchanged: `jupiter_array`, `heavy_1300`, `titan_ship`, `standard_300`, `needle_nose`, `delta_fins`, `gilded`. TWR at Jupiter is 1.388 (>= 1.3), `validate(24.79)` is empty. All 12 missions pass with recommended rockets; Earth Coastal baseline is unchanged (booster 0.485–0.506 m, ship 0.335 m, vertical about -2.97 m/s, 234.3 s, both SAFE_TOUCHDOWN).
+
+## Web build and public browser verification
+
+- Preview redeployed on 16 December 2026 (fresh query `?v=6`): `index.wasm` 39,514,754 bytes, `index.pck` 298,932 bytes, `build/site/index.wasm.gz` 10,084,297 bytes, mobile head include present.
+- Cloud Chromium at 1280 x 720: Mission Control with Jupiter + Coastal Standard shows the red `Launch blocked: ...` message after pressing LAUNCH SELECTED MISSION; the game does not start and Mission Control stays open. Back on the title, Start Mission stays on the title (Jupiter theme, red `TWR 0.63 at Jupiter`) and shows the same message. No console errors at load; only WebGL ReadPixels performance warnings caused by screenshots.
+- Screenshots: `docs/web-round2-mc.png`, `docs/web-round2-mc-blocked.png`, `docs/web-round2-title.png`, `docs/web-round2-title-blocked.png`.
+
+## Not verified in this VM
+
+- Touch input on a physical phone, phone frame rate/performance, and the portrait rotation hint on a real device.
+- Audio balance and sound output; mouse orbit feel; prolonged manual flight.
+- Native OpenGL rendering/screenshots after the graphics and planet-theme pass; `docs/native_results.json` remains historical data from 30 October 2026.
+- Mac performance; native macOS export (not produced).
+- Production deployment (not done; needs Anubhav's OK). Nothing is pushed to GitHub.
+
+---
+
+# Dream-round verification — 16 December 2026 (superseded for the launch block and Jupiter margin by round 2 above)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/final2/*.log`, summary `/tmp/final2/summary.txt`, planet mission log `/tmp/final2/planet_missions_checks.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root.
 

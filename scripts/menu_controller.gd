@@ -65,6 +65,11 @@ var _builder_return_screen: String = "title"
 
 var _result_context: Dictionary = {}
 
+# Launch-block message (TWR below 1.0 on the selected world).
+var _lbl_launch_blocked: Label = null
+var _lbl_launch_blocked_mc: Label = null
+var _launch_block_message: String = ""
+
 func _ready() -> void:
 	_add_options()
 	_connect_signals()
@@ -89,6 +94,24 @@ func restore_saved_selection_ui() -> void:
 func set_result_context(context: Dictionary) -> void:
 	_result_context = context.duplicate(true)
 
+func show_launch_blocked(reason: String) -> void:
+	_launch_block_message = reason
+	_update_launch_blocked_labels()
+
+func clear_launch_blocked() -> void:
+	_launch_block_message = ""
+	_update_launch_blocked_labels()
+
+func _update_launch_blocked_labels() -> void:
+	if not is_node_ready():
+		return
+	if _lbl_launch_blocked != null:
+		_lbl_launch_blocked.text = _launch_block_message
+		_lbl_launch_blocked.visible = _launch_block_message != ""
+	if _lbl_launch_blocked_mc != null:
+		_lbl_launch_blocked_mc.text = _launch_block_message
+		_lbl_launch_blocked_mc.visible = _launch_block_message != ""
+
 func show_title(visible_state: bool) -> void:
 	# GameManager._ready calls show_title before MenuController._ready runs.
 	if not is_node_ready():
@@ -98,6 +121,7 @@ func show_title(visible_state: bool) -> void:
 			hud_pre.visible = not visible_state
 		return
 	if visible_state:
+		clear_launch_blocked()
 		_mc_open = false
 		if _mission_control != null:
 			_mission_control.visible = false
@@ -236,9 +260,12 @@ func _ensure_builder() -> void:
 # ---------------------------------------------------------------- button handlers
 
 func _on_launch_pressed() -> void:
-	_hide_overlays_for_flight()
-	if is_instance_valid(game_manager) and game_manager.has_method("start_mission"):
-		game_manager.start_mission()
+	if not is_instance_valid(game_manager) or not game_manager.has_method("start_mission"):
+		_hide_overlays_for_flight()
+		return
+	var result = game_manager.start_mission()
+	if result == null or bool(result):
+		_hide_overlays_for_flight()
 
 func _on_resume_pressed() -> void:
 	if is_instance_valid(game_manager) and game_manager.has_method("toggle_pause"):
@@ -480,6 +507,12 @@ func _build_mission_control() -> void:
 	_lbl_rocket_compat.custom_minimum_size = Vector2(0.0, 46.0)
 	compat_vbox.add_child(_lbl_rocket_compat)
 
+	_lbl_launch_blocked_mc = _make_label("", 12, Color(1.0, 0.42, 0.36))
+	_lbl_launch_blocked_mc.name = "LblLaunchBlockedMC"
+	_lbl_launch_blocked_mc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_launch_blocked_mc.visible = false
+	right.add_child(_lbl_launch_blocked_mc)
+
 	var actions := HBoxContainer.new()
 	actions.name = "Actions"
 	actions.add_theme_constant_override("separation", 8)
@@ -528,6 +561,7 @@ func _on_planet_pressed(planet_id: String) -> void:
 	if not PlanetCatalogScript.has_planet(planet_id):
 		return
 	_mc_planet_id = planet_id
+	clear_launch_blocked()
 	_refresh_all()
 
 func _on_mission_pressed(mission_id: String) -> void:
@@ -542,12 +576,14 @@ func _on_mission_pressed(mission_id: String) -> void:
 func _on_game_mission_changed(mission_id: String) -> void:
 	if not MissionCatalogScript.get_ids().has(mission_id):
 		return
+	clear_launch_blocked()
 	_mc_selected_mission_id = mission_id
 	var mission := MissionCatalogScript.get_mission(mission_id)
 	_mc_planet_id = str(mission.get("planet_id", _mc_planet_id))
 	_refresh_all()
 
 func _on_game_rocket_changed(_design) -> void:
+	clear_launch_blocked()
 	_refresh_all()
 
 # ---------------------------------------------------------------- refresh
@@ -884,6 +920,14 @@ func _add_options() -> void:
 	opaque.bg_color.a = 1.0
 	$ControlsPanel/Panel.add_theme_stylebox_override("panel", opaque)
 	var title_box: VBoxContainer = $TitleScreen/Panel/VBox
+	var blocked_title := _make_label("", 12, Color(1.0, 0.42, 0.36))
+	blocked_title.name = "LblLaunchBlocked"
+	blocked_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blocked_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	blocked_title.visible = false
+	title_box.add_child(blocked_title)
+	title_box.move_child(blocked_title, btn_launch.get_index())
+	_lbl_launch_blocked = blocked_title
 	var cinema := CheckBox.new()
 	cinema.name = "CheckCinematic"
 	cinema.focus_mode = Control.FOCUS_NONE

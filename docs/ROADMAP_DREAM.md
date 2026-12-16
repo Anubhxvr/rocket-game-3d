@@ -2,7 +2,15 @@
 
 Goal: KSP-style rocket game. Fly to every planet, build your own rocket, more missions and content, better graphics, playable in a browser.
 
-## Outcome — waves A, B and C complete
+## Round 2 outcome — 16 December 2026 (launch block + Jupiter margin)
+
+- **Shared board:** `docs/AGENT_BOARD.md` created and rules added to `AGENTS.md` for every future round (helpers read the board, add short dated entries, send requests through the main agent; main keeps it current; never two helpers edit the same file at once).
+- **Launch block done:** TWR < 1.00 on the selected world now blocks launches in `GameManager.start_mission()` / `restart_mission()` (title Start, Enter/launch action, Mission Control launch, restart) with a red message on the title screen and Mission Control. TWR >= 1.00 is allowed; below recommended still only warns. Tests in `tests/menu_checks.gd`.
+- **Jupiter margin done:** Jupiter Cloud Deck mission profile retuned (apogee target 8,000 m, separation 300 m/s, Platform B at x = 2,200 m, timeout 750 s). Titan Ultra unchanged (TWR at Jupiter 1.388). Ship fuel left on Jupiter: 11,184 kg -> 63,860 kg (21.3% of 300 t); both stages SAFE_TOUCHDOWN in 153.5 s. `tests/planet_missions_checks.gd` now requires at least 60,000 kg ship fuel left on Jupiter.
+- **Verified:** all 17 headless checks pass (exit 0, no script errors; logs `/tmp/final3/`), all 12 missions pass, Earth baseline unchanged. Preview site redeployed and checked in browser: blocked message shows on Mission Control and the title screen (`docs/web-round2-*.png`).
+- **Remaining next steps:** (1) Anubhav plays the public link on a phone and laptop and gives feedback; (2) test on a real phone (touch feel, audio, performance); (3) deploy production and push to GitHub when Anubhav says OK; (4) later: more parts/missions and, if wanted, real orbital transfer (needs shared double-precision datum and origin shifting for both vehicles and fixed targets). Moon High Hop still takes about 880 s of its 1000 s timeout.
+
+## Outcome — waves A, B and C complete (dream round)
 
 **Public play link (preview site):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
 The production site is not deployed yet. Local commits only; nothing pushed to GitHub.
@@ -15,7 +23,7 @@ The production site is not deployed yet. Local commits only; nothing pushed to G
 
 1. Anubhav plays the public link on a phone and laptop and gives feedback (touch feel, audio, performance, camera).
 2. Block launches with TWR below 1 (or show a clear reason on the results screen). The menu warns already, but the mission still starts and fails quickly.
-3. Widen the thin margins: Titan Ultra on Jupiter leaves about 11 t ship fuel; Moon High Hop takes about 880 s of its 1000 s timeout.
+3. ~~Widen the thin margins~~ Done in round 2 above: Jupiter now leaves about 63.9 t ship fuel with Titan Ultra. Moon High Hop still takes about 880 s of its 1000 s timeout.
 4. Deploy the production site when Anubhav says OK; push the local commits to GitHub when he says so.
 5. Later: more parts and missions, then real orbital transfer (needs shared double-precision datum and origin shifting for both vehicles and fixed targets) if wanted.
 

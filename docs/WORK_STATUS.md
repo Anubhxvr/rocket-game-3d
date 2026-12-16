@@ -1,4 +1,44 @@
-# Working checkpoint — 16 December 2026 (dream round)
+# Working checkpoint — 16 December 2026 (round 2: launch block + Jupiter margin)
+
+## Verified state (Linux headless VM, Godot 4.7.2)
+
+**Public play link (preview site, live, redeployed 16 December 2026):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
+Production site not deployed; local commits only, nothing pushed to GitHub.
+
+### What changed this round
+
+- **Shared helper board:** `docs/AGENT_BOARD.md` created; rules added to `AGENTS.md` (read the board before a task, short dated entries, REQUEST/answer loop through the main agent, main agent keeps the board current, never two helpers edit the same file at once).
+- **Launch block:** `scripts/game_manager.gd` adds `get_launch_block_reason()` and `can_launch_selected()`. `start_mission()` and `restart_mission()` return bool and refuse to start when the selected rocket's TWR at the selected mission's world is below 1.0. The title Start button, Enter/launch action, Mission Control LAUNCH SELECTED MISSION and restart all go through the guard. A red wrapped message appears on the title (`LblLaunchBlocked`) and in Mission Control (`LblLaunchBlockedMC`): "Launch blocked: Coastal Standard has TWR 0.63 at Jupiter. It cannot lift off. Choose or build a rocket with TWR 1.00 or more. For example Titan Ultra." Blocked attempts change no game state; the message clears on mission/rocket change and on a valid launch. TWR >= 1.0 is allowed (below the recommended value still only warns).
+- **Jupiter margin:** only the Jupiter Cloud Deck mission profile was retuned in `scripts/mission_catalog.gd` and `scripts/planet_catalog.gd`: apogee target 8,000 m (actual peak about 12.2 km), separation 300 m/s, Platform B at x = 2,200 m (was 3,400 m), timeout 750 s, ascent reserve 100,000 kg. Titan Ultra parts are unchanged (TWR at Jupiter 1.388, >= 1.3). Ship fuel left after landing: 11,184 kg -> 63,860 kg (21.3% of the 300 t tank); booster 205,902 kg; both SAFE_TOUCHDOWN in 153.5 s. `tests/planet_missions_checks.gd` now also requires at least 60,000 kg of ship fuel left on Jupiter. Earth baseline and the other 11 missions are unchanged.
+- **Tests added:** `tests/menu_checks.gd` covers blocked Mission Control launch, blocked title Start button, blocked direct `start_mission()` and Enter/launch action, message clearing, and a valid Titan Ultra launch on Jupiter; `tests/planet_missions_checks.gd` adds the Jupiter fuel margin check.
+
+### Full headless run (logs `/tmp/final3/`)
+
+All 17 checks exit 0 with 0 `SCRIPT ERROR` lines: contracts `CONTRACTS PASS[]`, regression `REGRESSION PASS failures=[]`, edge_contracts `EDGE_CONTRACTS PASS failures=[]`, world_checks `WORLD_CHECKS PASS checks=76 failures=[]`, worlds_checks `WORLDS_CHECKS PASS checks=1007 failures=[]`, camera_checks `CAMERA_CHECKS PASS`, staging_checks `STAGING_CHECKS PASS failures=[]`, visual_checks `VISUAL_CHECKS PASS failures=[]`, planet_theme_checks `PLANET_THEME_CHECKS PASS failures=[]`, touch_checks `TOUCH_CHECKS PASS failures=[]`, builder_checks `BUILDER_CHECKS PASS failures=[]`, rocket_design_checks `ROCKET_DESIGN_CHECKS PASS checks=586 failures=[]`, profile_checks `PROFILE_CHECKS PASS failures=[]`, menu_checks `MENU_CHECKS PASS failures=[]`, scenario_sweep `SCENARIO_SWEEP PASS failures=[] scenarios=21`, test_inertia `TEST_INERTIA PASS failures=[]`, planet_missions_checks `PLANET_MISSIONS PASS passed=12/12 failures=[]`. Earth regression numbers are unchanged (`docs/regression_results.json`): booster 0.485–0.506 m, ship 0.335 m, vertical about -2.97 m/s, 234.3 s, both SAFE_TOUCHDOWN.
+
+Jupiter row: `jupiter_clouds | Titan Ultra | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 153.5 s | ship fuel 63,860 kg | booster fuel 205,902 kg`. The other 11 mission rows are unchanged from the previous checkpoint.
+
+### Browser verification on the live public URL (cloud Chromium, 16 December 2026, 1280 x 720)
+
+- Preview site redeployed (fresh query `?v=6`): `index.pck` 298,932 bytes, `index.wasm.gz` 10,084,297 bytes, mobile head include present.
+- Mission Control: selected Jupiter Cloud Deck with Coastal Standard. The compatibility line shows `TWR 0.63 — this rocket cannot lift off here. Build a stronger rocket.` Pressing LAUNCH SELECTED MISSION does not start the flight and shows the red blocked message above the buttons; Mission Control stays open. Mission brief shows the new 300 m/s / 12 km text.
+- Back to Title, then Start Mission: stays on the title (Jupiter theme, rocket line red `TWR 0.63 at Jupiter`) and shows the same red blocked message above START MISSION.
+- No console errors at load; only WebGL ReadPixels performance warnings caused by the screenshots.
+- Screenshots: `docs/web-round2-mc.png`, `docs/web-round2-mc-blocked.png`, `docs/web-round2-title.png`, `docs/web-round2-title-blocked.png`.
+- Valid launch with Titan Ultra on Jupiter, blocked Enter/launch action, message clearing and Earth baseline launch are covered headless in `tests/menu_checks.gd`; the 12-mission flight check lands Titan Ultra on Jupiter safely.
+
+### Remaining gaps and unverified items
+
+- Not verified on real hardware: touch input and performance on a phone, portrait rotation hint, audio balance, mouse camera feel, native rendering after the graphics pass, Mac performance.
+- Moon High Hop still takes about 880 s of its 1000 s timeout.
+- Production site not deployed (needs Anubhav's OK). Nothing is pushed to GitHub.
+- Still out of scope: interplanetary transfer flights, orbital mechanics, curved Earth, wind, moving decks, articulated fin/flap or leg physics, multiplayer.
+
+---
+
+# Previous round — 16 December 2026 (dream round)
+
+> Superseded for two items by round 2 above: weak-rocket launches are now blocked, and the Jupiter ship fuel margin is now about 63.9 t.
 
 ## Current verified state (Linux headless VM, Godot 4.7.2)
 

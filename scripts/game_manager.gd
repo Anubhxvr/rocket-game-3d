@@ -87,6 +87,29 @@ func get_selected_planet() -> Dictionary:
 func get_rocket_design() -> RocketDesign:
 	return _current_design()
 
+## Returns "" when the selected rocket can lift off from the selected mission's
+## world. TWR below 1.0 cannot lift off and blocks the launch.
+func get_launch_block_reason() -> String:
+	var planet := get_selected_planet()
+	var design := _current_design()
+	var gravity := maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
+	var twr := design.twr(gravity)
+	if twr >= 1.0:
+		return ""
+	var planet_name := str(planet.get("name", "this world"))
+	var example := ""
+	for preset in RocketDesignScript.presets():
+		if preset != null and str(preset.design_name) != str(design.design_name) and preset.twr(gravity) >= 1.0:
+			example = str(preset.design_name)
+			break
+	var hint := "Choose or build a rocket with TWR 1.00 or more."
+	if example != "":
+		hint += " For example %s." % example
+	return "Launch blocked: %s has TWR %.2f at %s. It cannot lift off. %s" % [str(design.design_name), twr, planet_name, hint]
+
+func can_launch_selected() -> bool:
+	return get_launch_block_reason() == ""
+
 func select_mission(mission_id: String) -> bool:
 	if not MissionCatalogScript.get_ids().has(mission_id):
 		return false
@@ -352,7 +375,14 @@ func _spawn_initial_stack() -> void:
 		staging_manager.configure_mission(mission, design)
 		staging_manager.setup_manager(current_stack, booster_scene, ship_scene, plat_a_pos, plat_b_pos, launch_site)
 
-func start_mission() -> void:
+func start_mission() -> bool:
+	var block_reason := get_launch_block_reason()
+	if block_reason != "":
+		if menu_controller and menu_controller.has_method("show_launch_blocked"):
+			menu_controller.show_launch_blocked(block_reason)
+		return false
+	if menu_controller and menu_controller.has_method("clear_launch_blocked"):
+		menu_controller.clear_launch_blocked()
 	_apply_selected_mission_for_flight()
 	if menu_controller and menu_controller.has_method("show_title"):
 		menu_controller.show_title(false)
@@ -361,8 +391,17 @@ func start_mission() -> void:
 	is_paused = false
 	if staging_manager:
 		staging_manager.start_mission_countdown()
+	return true
 
-func restart_mission() -> void:
+func restart_mission() -> bool:
+	var block_reason := get_launch_block_reason()
+	if block_reason != "":
+		return_to_menu()
+		if menu_controller and menu_controller.has_method("show_launch_blocked"):
+			menu_controller.show_launch_blocked(block_reason)
+		return false
+	if menu_controller and menu_controller.has_method("clear_launch_blocked"):
+		menu_controller.clear_launch_blocked()
 	if camera_controller:
 		camera_controller.current_mode = camera_controller.CameraMode.CHASE
 		camera_controller.is_mouse_dragging = false
@@ -383,6 +422,7 @@ func restart_mission() -> void:
 	is_game_active = true
 	if staging_manager:
 		staging_manager.start_mission_countdown()
+	return true
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause_game"):

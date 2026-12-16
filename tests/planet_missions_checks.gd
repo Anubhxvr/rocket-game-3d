@@ -149,6 +149,9 @@ func run_mission(mission_id: String) -> void:
 	if not success:
 		failures.append("%s (%s, %s): state=%s booster=%s ship=%s frames=%d" % [
 			mission_id, planet_id, rocket_name, row["state"], row["booster_result"], row["ship_result"], frames])
+	# Titan Ultra must keep a comfortable ship fuel reserve on Jupiter (20% of the 300 t tank).
+	if mission_id == "jupiter_clouds" and row["ship_result"] == "SAFE_TOUCHDOWN" and float(row["ship_fuel"]) < 60000.0:
+		failures.append("jupiter_clouds: Titan Ultra ship fuel margin too thin: %.0f kg (< 60000 kg)" % float(row["ship_fuel"]))
 
 	rows.append(row)
 	print("MISSION %s planet=%s rocket=%s ok=%s state=%s booster=%s err=%s fuel=%s ship=%s err=%s fuel=%s t=%s frames=%d" % [

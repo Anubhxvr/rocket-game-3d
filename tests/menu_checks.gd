@@ -247,6 +247,98 @@ func run() -> void:
 	check(not paused, "SceneTree still paused after quitting to title")
 	check(title_screen.visible, "Title screen not visible after pause quit")
 
+	# --- 11b. Launch block for rockets with TWR below 1.0 ---
+	check(gm.can_launch_selected(), "Earth baseline should be launchable before block test")
+	check(gm.get_launch_block_reason() == "", "Earth baseline launch block reason should be empty")
+	check(gm.select_mission("jupiter_clouds"), "Could not select Jupiter Cloud Deck for launch block test")
+	gm.set_rocket_design(RocketDesignScript.default_design())
+	await process_frame
+	check(not gm.can_launch_selected(), "Jupiter + Coastal Standard should be blocked (TWR < 1.0)")
+	var block_reason: String = gm.get_launch_block_reason()
+	check(block_reason.contains("Coastal Standard") and block_reason.contains("TWR") and block_reason.contains("Jupiter") and block_reason.contains("cannot lift off"), "Launch block reason not clear: " + block_reason)
+
+	# Mission Control: LAUNCH SELECTED MISSION must not start, and must show the message.
+	var mc_open_btn: Button = menu.get_node("TitleScreen/Panel/VBox/BtnMissionControl")
+	mc_open_btn.pressed.emit()
+	await process_frame
+	check(mc.visible, "MissionControl did not open for launch block test")
+	var lbl_block_mc := _find_label(mc, "LblLaunchBlockedMC")
+	check(lbl_block_mc != null, "Mission Control launch-blocked label missing")
+	var state_before_block = gm.staging_manager.current_state
+	var timer_before_block: float = gm.staging_manager.countdown_timer
+	if launch_btn != null:
+		launch_btn.pressed.emit()
+	await tick(2)
+	await process_frame
+	check(not gm.is_game_active, "Blocked Mission Control launch started the game")
+	check(mc.visible, "MissionControl hidden after blocked Mission Control launch")
+	check(gm.staging_manager.current_state == state_before_block and is_equal_approx(gm.staging_manager.countdown_timer, timer_before_block), "Blocked Mission Control launch changed staging state or countdown")
+	if lbl_block_mc != null:
+		check(lbl_block_mc.visible, "Mission Control launch-blocked message not visible")
+		check(lbl_block_mc.text.contains("Coastal Standard") and lbl_block_mc.text.contains("TWR") and lbl_block_mc.text.contains("Jupiter") and lbl_block_mc.text.contains("cannot lift off"), "Mission Control launch-blocked message incomplete: " + lbl_block_mc.text)
+		check(lbl_block_mc.text.contains("TWR 1.00") or lbl_block_mc.text.contains("stronger rocket"), "Mission Control launch-blocked message missing next step: " + lbl_block_mc.text)
+
+	# Title screen: Start Mission button must not start, and must show the message.
+	if back_btn != null:
+		back_btn.pressed.emit()
+	await process_frame
+	check(title_screen.visible and not mc.visible, "Title screen not shown after leaving MissionControl")
+	var btn_launch_title: Button = menu.get_node("TitleScreen/Panel/VBox/BtnLaunch")
+	var lbl_block_title := _find_label(menu, "LblLaunchBlocked")
+	check(btn_launch_title != null, "Title Start Mission button missing")
+	check(lbl_block_title != null, "Title launch-blocked label missing")
+	if btn_launch_title != null:
+		btn_launch_title.pressed.emit()
+	await process_frame
+	check(not gm.is_game_active, "Blocked title Start button started the game")
+	check(title_screen.visible, "Title hidden after blocked Start button")
+	if lbl_block_title != null:
+		check(lbl_block_title.visible, "Title launch-blocked message not visible")
+		check(lbl_block_title.text.contains("Coastal Standard") and lbl_block_title.text.contains("TWR") and lbl_block_title.text.contains("Jupiter") and lbl_block_title.text.contains("cannot lift off"), "Title launch-blocked message incomplete: " + lbl_block_title.text)
+
+	# Direct start_mission() and the Enter/launch action must also refuse to start.
+	var direct_start: bool = gm.start_mission()
+	await tick(2)
+	check(not direct_start, "start_mission() returned true for a blocked rocket")
+	check(not gm.is_game_active, "Direct start_mission() started a blocked mission")
+	var enter_event := InputEventAction.new()
+	enter_event.action = "launch"
+	enter_event.pressed = true
+	gm._input(enter_event)
+	await tick(2)
+	check(not gm.is_game_active, "Enter/launch action started a blocked mission")
+	check(title_screen.visible, "Title hidden after blocked Enter/launch action")
+
+	# A valid rocket (Titan Ultra, found dynamically) clears the message and launches.
+	var titan_for_block: RocketDesign = null
+	for preset in RocketDesignScript.presets():
+		if preset is RocketDesign and str(preset.design_name) == "Titan Ultra":
+			titan_for_block = preset
+			break
+	check(titan_for_block != null, "Titan Ultra preset missing for launch block test")
+	if titan_for_block != null:
+		gm.set_rocket_design(titan_for_block)
+		await process_frame
+		check(gm.can_launch_selected(), "Titan Ultra on Jupiter should be launchable: " + gm.get_launch_block_reason())
+		if lbl_block_title != null:
+			check(not lbl_block_title.visible and lbl_block_title.text == "", "Title launch-blocked message not cleared after rocket change: " + lbl_block_title.text)
+		if lbl_block_mc != null:
+			check(not lbl_block_mc.visible and lbl_block_mc.text == "", "Mission Control launch-blocked message not cleared after rocket change: " + lbl_block_mc.text)
+		if btn_launch_title != null:
+			btn_launch_title.pressed.emit()
+		await tick(3)
+		await process_frame
+		check(gm.is_game_active, "Valid Titan Ultra on Jupiter did not start from title")
+		check(not title_screen.visible, "Title still visible after valid launch from title")
+		gm.return_to_menu()
+		await process_frame
+		check(not gm.is_game_active and title_screen.visible, "return_to_menu after launch block test failed")
+	# Restore the Earth baseline selection for the remaining checks.
+	check(gm.select_mission("earth_coastal_01"), "Could not restore Earth mission after launch block test")
+	gm.set_rocket_design(RocketDesignScript.default_design())
+	await process_frame
+	check(gm.can_launch_selected(), "Earth baseline should be launchable again after launch block test")
+
 	# --- 12. Results screen with mission/planet/XP context ---
 	menu.set_result_context({
 		"mission_id": "mars_landing",

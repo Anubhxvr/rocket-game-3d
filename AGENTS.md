@@ -6,6 +6,15 @@
 - Run risk-appropriate validation; do not skip necessary checks or hide uncertainty to save tokens. Avoid redundant polling and screenshots.
 - Keep responses concise and technical, without greetings, filler, or generic advice. For code changes, prefer focused diffs of modified functions/classes; avoid whole-file rewrites unless necessary. Use inline comments for complex math and vector logic.
 
+# Helper agents: shared board (every round)
+
+- Use `docs/AGENT_BOARD.md` in every round from now on.
+- Before a helper starts a task, it reads `docs/AGENT_BOARD.md`. The main agent also passes it the entries that matter for its task.
+- Each helper adds a short entry when it finishes or gets blocked: what it found, what files it changed, what it needs from another helper, and what it can offer. Keep entries short and dated.
+- If helper A needs something from helper B, A writes the request on the board. The main agent passes it to B and brings B's answer back to A.
+- The main agent keeps the board current: merge duplicates, remove settled requests, and give each new helper the open entries that touch its work.
+- Never let two helpers edit the same file at the same time. When helpers run in parallel, the main agent is the only writer of `docs/AGENT_BOARD.md`; each helper returns its entry in its report and the main agent adds it to the board.
+
 # Rocket simulator architecture
 
 - Target Python with Panda3D/Ursina rendering and a C-backed rigid-body engine such as PyBullet/MuJoCo; respect the existing stack before introducing dependencies.

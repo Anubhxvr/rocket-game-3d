@@ -138,9 +138,9 @@ static func _build() -> Dictionary:
 	out["jupiter_clouds"] = _make(
 		"jupiter_clouds", "Jupiter Cloud Deck", "jupiter",
 		"King of Planets. Huge gravity and towering cloud tops make this the hardest flight.",
-		"Bring a rocket built for extreme gravity: Jupiter pulls with 24.79 m/s². Reach 25 km above the cloud decks and recover both stages.",
-		"Legendary", 600, 25000.0, 240.0, 100000.0, 750.0, 300000.0,
-		900.0, 65.0, 3400.0, -75.0)
+		"Bring a rocket built for extreme gravity: Jupiter pulls with 24.79 m/s². Separate at 300 m/s, climb above 12 km and recover both stages on the floating cloud decks.",
+		"Legendary", 600, 8000.0, 300.0, 100000.0, 750.0, 300000.0,
+		900.0, 65.0, 2200.0, -75.0)
 	return out
 
 static func _make(
