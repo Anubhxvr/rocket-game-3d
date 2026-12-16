@@ -1,15 +1,15 @@
-# Working checkpoint — 16 December 2026 (round 2 brief: Aether Space Project, make it look like a place)
+# Working checkpoint — 16 December 2026 (round 2 brief: Aether Space Program, make it look like a place)
 
 ## Verified state (Linux headless VM, Godot 4.7.2)
 
 **Public play link (preview site, live, redeployed 16 December 2026 20:13 UTC):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
-Production site not deployed; local commit only, nothing pushed to GitHub. Repo folder and preview URL keep the old `starship-flight-simulation` name; the game title is **Aether Space Project**.
+Production site not deployed; local commit only, nothing pushed to GitHub. Repo folder and preview URL keep the old `starship-flight-simulation` name; the game title is **Aether Space Program**.
 
 ### What changed this round
 
 Helpers used `docs/AGENT_BOARD.md` (main was the only board writer): Ground, Sky, Themes, SiteFX and PlumeFX ran in parallel; main integrated, built the tiers/photo mode, exported and deployed the web build, ran browser checks and wrote docs.
 
-- **Rename:** window title, title-screen header (`scenes/menu.tscn`), HTML `<title>`, `project.godot` name and README now say **Aether Space Project**. Vehicle stage name "Starship" in results/parts is unchanged; repo paths and URLs are unchanged.
+- **Rename:** window title, title-screen header (`scenes/menu.tscn`), HTML `<title>`, `project.godot` name and README now say **Aether Space Program**. Vehicle stage name "Starship" in results/parts is unchanged; repo paths and URLs are unchanged.
 - **Curved ground (`assets/ground.gdshader`, `scripts/curved_ground.gd`):** one mesh/shader for sea, coast, land, foam and cloud overlay. Vertex bend uses raw local `VERTEX.xz` only (no `world_vertex_coords`), exact sphere drop `d2/(R+sqrt(max(R*R-d2,0)))`; node follows the camera xz snapped to 16 m; ring grid 32×64 (Low/Balanced), 48×96 (Mobile), 64×128 (High). At 80 km Earth: horizon 1,012,798 m, grid radius 1,265,998 m (ratio 1.25), drop at 500 km 19,650.5 m. Sea on +X, coast shaped near the pad with macro bays/headlands farther out; analytic ocean sky reflection (Fresnel F0 0.02, sun glint, thin shore foam, aerial haze); ground/sea cast no shadows.
 - **Sky (`assets/atmosphere.gdshader`):** keyed by altitude and sun angle; density `exp(-h/H)`, stars fade as density drops (always visible on airless worlds), 0.5° sun disc with glow and sunset colour, thin bright limb and pale haze band; analytic sphere-intersected cloud layer (2–4 octaves by tier, fade at horizon, cirrus High only). Compiles on Compatibility and Forward+.
 - **Themes (`scripts/planet_theme.gd`, `assets/themes/*.tres`, `scripts/planet_catalog.gd`):** one `PlanetTheme` resource per world (9) holding radius, gravity, atmosphere top, scale height, sun angle, cloud and colour data; physics reads the same values (constants unchanged). Earth sun 30° up, sea on +X. Airless worlds: black starry sky, no clouds. Gas giants: banded cloud tops, no solid surface.
@@ -27,7 +27,7 @@ Earth regression unchanged: booster error 1.69 m, fuel 61,214 kg; ship error 0.8
 
 ### Browser verification and FPS (cloud Chromium, 1024 × 693, 16 December 2026)
 
-- Final preview deploy `r2-aether-preview-20261216-e`: `index.pck` 385,824 bytes (md5 `f23d4fd1442a2c379fa8edb9ad89306d`), `index.wasm.gz` 10,084,297 bytes, HTML title `Aether Space Project`, "Rotate your phone" head include present.
+- Final preview deploy `r2-aether-preview-20261216-e`: `index.pck` 385,824 bytes (md5 `f23d4fd1442a2c379fa8edb9ad89306d`), `index.wasm.gz` 10,084,297 bytes, HTML title `Aether Space Program`, "Rotate your phone" head include present.
 - **FPS before (round-1 final build, same method):** 8.08 fps Balanced (41 frames / 5,073.2 ms) at the title screen.
 - **FPS after (final build, fresh URL, wait 10.5 s + 2 s, 5 s rAF):** **Balanced 4.22 fps** (22 frames / 5,212 ms), **Low 4.63 fps** (24 frames / 5,181.1 ms). Title draw calls: 85 Balanced, 64 Low. In flight: 146 at ignition, 114 at liftoff, 97–99 in ascent, 114 on results. Renderer `ANGLE (AMD, AMD Radeon RX 9060 XT (0x00007590) Direct3D11 vs_5_0 ps_5_0, D3D11)`. 0 console errors.
 - The drop from round 1 is the cost of the richer curved ground, sky, clouds and shadows on the cloud browser's software-like WebGL fragment path. The 50–60 fps laptop target and 30+ fps phone target are NOT verified on real hardware.

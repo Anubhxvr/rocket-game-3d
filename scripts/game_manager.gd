@@ -62,7 +62,7 @@ func _ready() -> void:
 	ProjectSettings.set_setting("physics/jolt_physics_3d/limits/max_linear_velocity", 3000.0)
 	process_mode = PROCESS_MODE_ALWAYS # Allows running while paused
 	if DisplayServer.get_name() != "headless":
-		get_window().title = str(ProjectSettings.get_setting("application/config/name", "Aether Space Project"))
+		get_window().title = str(ProjectSettings.get_setting("application/config/name", "Aether Space Program"))
 	selected_mission_id = MissionCatalogScript.get_default_id()
 	rocket_design = RocketDesignScript.default_design()
 	_debug_stats = _query_param("stats") != ""

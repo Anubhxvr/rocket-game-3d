@@ -1,4 +1,4 @@
-# Round 2 brief verification — 16 December 2026 (Aether Space Project: curved horizon, sky, themes, launch effects, tiers)
+# Round 2 brief verification — 16 December 2026 (Aether Space Program: curved horizon, sky, themes, launch effects, tiers)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/r2_final/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran twice, once with `--rendering-method gl_compatibility` and once with the default Forward+ renderer. User profile files were cleared before each check. All 20 runs finished in one loop in about 2.5 minutes.
 
@@ -53,7 +53,7 @@ Earth regression unchanged: booster error 1.69 m / 61,214 kg; ship error 0.83 m 
 
 ## Web build and browser flight
 
-- Final preview deploy `r2-aether-preview-20261216-e` (16 December 2026 20:13 UTC): `index.pck` 385,824 bytes (md5 `f23d4fd1442a2c379fa8edb9ad89306d`), `index.wasm.gz` 10,084,297 bytes, HTML title `Aether Space Project`, "Rotate your phone" head include present.
+- Final preview deploy `r2-aether-preview-20261216-e` (16 December 2026 20:13 UTC): `index.pck` 385,824 bytes (md5 `f23d4fd1442a2c379fa8edb9ad89306d`), `index.wasm.gz` 10,084,297 bytes, HTML title `Aether Space Program`, "Rotate your phone" head include present.
 - **Full browser flight to touchdown (default Balanced):** Enter started Earth Coastal Flight / 01; screenshots at T+00:02 (pad/tower/HUD) and T+00:13 (liftoff, 546 m, plume visible); mission ran to the results screen: **FULL MISSION SUCCESS**, Coastal Flight / 01 · Earth, XP +100, Mission Duration 387.9 s, Booster `SAFE_TOUCHDOWN` error 1.69 m / 61,214 kg, Ship `SAFE_TOUCHDOWN` error 0.59 m / 219,081 kg (Vv −1.72 m/s, Vh 0.86 m/s), best landing error Booster 1.69 m · Ship 0.59 m. No console errors.
 - Screenshots: `docs/screenshots/round2/earth_{100m,5km,30km,80km}_balanced_gl_compatibility.png` (photo mode, fixed sun/pitch, Balanced, Compatibility); `docs/web-r4-title.png`, `docs/web-r4-title-low.png`, `docs/web-r4-launch.png`, `docs/web-r4-liftoff.png`, `docs/web-r4-flight-1.png`, `docs/web-r4-flight-2.png`, `docs/web-r4-flight-3.png`, `docs/web-r4-results.png`.
 

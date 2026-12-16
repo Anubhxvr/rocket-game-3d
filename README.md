@@ -1,6 +1,6 @@
-# Aether Space Project (Coastal Flight / 01)
+# Aether Space Program (Coastal Flight / 01)
 
-A KSP-style two-stage rocket game in Godot 4.7.2 / GDScript (1280 × 720). Build a rocket, pick a world and mission, launch, separate, and land the booster and the ship on their platforms. The repo folder and preview URL keep the old `starship-flight-simulation` name; the game title is **Aether Space Project**.
+A KSP-style two-stage rocket game in Godot 4.7.2 / GDScript (1280 × 720). Build a rocket, pick a world and mission, launch, separate, and land the booster and the ship on their platforms. The repo folder and preview URL keep the old `starship-flight-simulation` name; the game title is **Aether Space Program**.
 
 ## Play in a browser
 

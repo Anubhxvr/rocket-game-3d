@@ -60,9 +60,9 @@ func run() -> void:
 	check(MenuController.default_quality_index(true) == 0, "Phone default should be Low")
 	check(MenuController.default_quality_index(false) == 1, "Laptop default should be the higher option")
 	check(not TouchControls.is_phone_device(), "Headless desktop should not be detected as a phone")
-	check(str(ProjectSettings.get_setting("application/config/name")) == "Aether Space Project", "Window/project title must be Aether Space Project")
+	check(str(ProjectSettings.get_setting("application/config/name")) == "Aether Space Program", "Window/project title must be Aether Space Program")
 	var title_lbl := menu.get_node("TitleScreen/Panel/VBox/Title") as Label
-	check(title_lbl != null and title_lbl.text == "AETHER SPACE PROJECT", "Title screen header must be AETHER SPACE PROJECT")
+	check(title_lbl != null and title_lbl.text == "AETHER SPACE PROGRAM", "Title screen header must be AETHER SPACE PROGRAM")
 	var lbl_fps := menu.get_node_or_null("PauseMenu/Panel/VBox/LblFPS") as Label
 	check(lbl_fps != null, "Pause menu FPS label missing")
 	if lbl_fps != null:

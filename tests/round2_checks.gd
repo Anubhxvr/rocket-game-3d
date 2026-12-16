@@ -1,5 +1,5 @@
 extends SceneTree
-## Round 2 checks: Aether Space Project naming, curved-horizon formula and grid
+## Round 2 checks: Aether Space Program naming, curved-horizon formula and grid
 ## radius, sky shader contracts (Compatibility-safe source, altitude uniform, sun
 ## sign, 0.5 deg disc, density-based stars, airless rules), 9 planet themes, tier
 ## contracts (High / Mobile / Low / Balanced), shadow casters, no SSR/fog, and
@@ -46,7 +46,7 @@ func is_allowed_caster(mi: MeshInstance3D) -> bool:
 
 func run() -> void:
 	# --- Naming and renderer configuration ---
-	check(str(ProjectSettings.get_setting("application/config/name")) == "Aether Space Project", "Project/window title must be Aether Space Project")
+	check(str(ProjectSettings.get_setting("application/config/name")) == "Aether Space Program", "Project/window title must be Aether Space Program")
 	check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus", "Native desktop renderer must be Forward+")
 	check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile")) == "mobile", "Native mobile renderer must be Mobile")
 	check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method.web")) == "gl_compatibility", "Web renderer must be GL Compatibility")
@@ -155,7 +155,7 @@ func run() -> void:
 
 	# Title label and window title.
 	var title_lbl := menu.get_node_or_null("TitleScreen/Panel/VBox/Title") as Label
-	check(title_lbl != null and title_lbl.text == "AETHER SPACE PROJECT", "Title screen must show AETHER SPACE PROJECT")
+	check(title_lbl != null and title_lbl.text == "AETHER SPACE PROGRAM", "Title screen must show AETHER SPACE PROGRAM")
 
 	# Sun sign: light +Z, ground sun_dir, and sky source all agree; sun is 30 deg up over the sea.
 	var sun_z := sun.global_transform.basis.z.normalized()

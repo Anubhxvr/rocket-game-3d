@@ -2,9 +2,9 @@
 
 Goal: KSP-style rocket game. Fly to every planet, build your own rocket, more missions and content, better graphics, playable in a browser.
 
-## Round 2 brief outcome — 16 December 2026 (Aether Space Project: make it look like a place)
+## Round 2 brief outcome — 16 December 2026 (Aether Space Program: make it look like a place)
 
-- **Rename:** game title, window title, title-screen header, HTML title and docs now say **Aether Space Project**; repo paths and URLs stay `starship-flight-simulation...`; vehicle stage name "Starship" stays.
+- **Rename:** game title, window title, title-screen header, HTML title and docs now say **Aether Space Program**; repo paths and URLs stay `starship-flight-simulation...`; vehicle stage name "Starship" stays.
 - **Curved horizon and Earth look done:** one curved ground/sea shader with exact sphere drop from each world's radius (raw local vertex bend, camera-following snapped ring grid 32×64 / 48×96 / 64×128), sea on +X, shaped coast, analytic ocean sky reflection (Fresnel F0 0.02, sun glint, thin shore foam, haze), analytic sphere-intersected cloud layer, sky keyed by altitude and sun angle (density `exp(-h/H)`, star fade, 0.5° sun disc with glow/sunset colour, thin limb, haze band). At 80 km Earth: horizon 1,012,798 m, grid radius 1,265,998 m (ratio 1.25), drop at 500 km 19,650.5 m.
 - **Themes done:** 9 `PlanetTheme` resources (`assets/themes/*.tres`) hold radius, gravity, atmosphere top, scale height, sun angle, cloud and NASA-derived colour data; physics reads the same values (constants unchanged). Airless worlds: black starry sky, no clouds; gas giants: cloud tops, no solid surface.
 - **Tiers done:** High (Forward+ Metal, Mac), Mobile (Mobile Metal, iPhone), Balanced (web laptop) and Low (web phone) in `scripts/quality_tier.gd`; shadow modes/atlases, AgX/Filmic, glow, radiance, ring grid, cloud octaves/cirrus, particle backend and plume detail follow the tier. Only rocket, pad and tower cast shadows; no SSR or volumetric fog. Pause menu offers Low/High (desktop), Low/Mobile (phone), Low/Balanced (web).
