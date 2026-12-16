@@ -1,3 +1,38 @@
+# Working checkpoint — 16 December 2026 (round 4b: QA bug-fix round)
+
+## Verified state (Linux headless VM, Godot 4.7.2)
+
+**Public play link (preview site, live):** https://starship-flight-simulation-zgstmn-preview.freebuff.site — still serves the round-3 build. Round 4b did NOT attempt a preview deploy (rule for this round). Production not deployed. Round-4 audio rebuild is intact: no audio script, scene, bus layout, asset, `tests/audio.gd` or round-4 section of `docs/audio_results.json` was changed.
+
+### What changed this round (all 20 QA findings, each with a test)
+
+- **C1 / m10 manual landing:** `scripts/recovery_guidance.gd` deploys legs at h < 150 m outside the autopilot guard (edge-triggered) and does not fail on zero fuel while `contact_time > 0`, legs deployed and touchdown conditions safe. Manual Booster descent reaches `SAFE_TOUCHDOWN`.
+- **M1 input guard:** `scripts/game_manager.gd` ignores flight shortcuts while a LineEdit/TextEdit has focus or any modal overlay is open; R restarts only during an active unpaused mission.
+- **M2 shared TWR:** `StagingManager.LAUNCH_TWR_MIN = 1.05` used by `GameManager.launch_block_reason_for()`, countdown, menu severe threshold and `RocketDesign.validate()`; blocked message states 1.05.
+- **M3 failure reporting:** `StagingManager._stack_failure_results()` + `_conclude()` give every failure path cause, stage/vehicle, elapsed time and remaining fuel; `GameManager._on_mission_concluded()` handles stack-only failures; results show the Stack failure line, cause line and stronger-rocket next step (`FLY AGAIN`).
+- **M4 heights:** `FlightController._apply_geometry_scaling()` scales/positions BoosterSection and ShipSection independently (seam == booster height); `VehicleVisuals.build()` reparents LandingLegs into body space.
+- **M5 design visuals:** `FlightController.configure_visual_design()` + `VehicleVisuals.build()` apply livery primary/secondary colours (new shader uniforms, baseline stainless kept), nose mesh and fin/flap size/colour to Stack, Booster and Ship.
+- **M6 results freeze:** `GameManager.results_active` pauses the tree, releases held input/steering, hides HUD/touch layer and blocks flight shortcuts; restart/return clears it.
+- **M7 Pro HUD:** SimpleCluster hidden in Pro; Pro panel sized from real font metrics and clamped inside the viewport at 1280×720 and 1565×720.
+- **M8 OFF COURSE:** only in FLIP_MANEUVER, LANDING_BURN and TERMINAL_TOUCHDOWN; suppressed in ascent/boostback/coast/entry/aero descent.
+- **m1–m11:** MORE drawer below both top-right buttons + outside-tap close; STAGE not dimmed under autopilot and no message overwrite; Help pauses/resumes; Lights searches from root excluding sun/engine light and resets on title/restart; Music slider verified audible/mute/persist (no code change); Esc closes topmost overlay (Settings → Pause → resume); Esc closes builder back to its opener; engine rig stop verified on pause/conclusion/return_to_menu (no audio code change); replay hints text/meta reset in `_refresh_settings_ui()`; pad emitters stopped on every conclusion via `LaunchSite.stop_emitters()`.
+
+### Verification numbers
+
+- New `tests/qa_round4b_checks.gd`: `QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]` (audit checks 1–12).
+- All 24 existing headless runs exit 0, 0 failures: contracts, regression, edge_contracts, world (84), worlds (1058), camera, staging, visual, planet_theme, touch, hud, builder, rocket_design (601), profile, menu, settings, round3, scenario_sweep (21, wall 5697 ms), test_inertia, perf, planet_missions (12/12), round2_checks Mobile, round2_checks GL Compatibility, audio.gd fast (`AUDIO_CHECKS PASS failures=[]`).
+- Full-mission audio run: see `docs/FINAL_VERIFICATION.md`.
+- Per-finding record: `docs/qa_fixes_results.json`; compact state: `docs/ROUND_STATE.md`.
+
+### Unverified / open
+
+- No iPhone 17 or Intel Mac hardware: real-device audio, FPS, touch feel and persistence not run.
+- Preview deploy not attempted this round; live preview still round 3. Production not deployed.
+- Real-speaker mix balance and synthesized asset taste not judged by ear.
+- Round 5 (orbit ascent, deorbit, reentry, map, warp) not started.
+
+---
+
 # Working checkpoint — 16 December 2026 (round 4: audio rebuild)
 
 ## Verified state (Linux headless VM, Godot 4.7.2)

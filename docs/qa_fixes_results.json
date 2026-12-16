@@ -1,0 +1,230 @@
+{
+  "round": "4b",
+  "date": "2026-12-16",
+  "base_commit": "c808f0760b2ac95672c5c14428d42d14cdfb73d7",
+  "summary": {
+    "findings_total": 20,
+    "findings_fixed": 20,
+    "findings_failed": 0,
+    "new_test": "tests/qa_round4b_checks.gd",
+    "new_test_result": "QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]",
+    "existing_tests_updated": [
+      "tests/hud_checks.gd",
+      "tests/touch_checks.gd",
+      "tests/menu_checks.gd",
+      "tests/visual_checks.gd",
+      "tests/regression.gd"
+    ],
+    "headless_runs": 25,
+    "headless_passed": 25,
+    "headless_failed": 0,
+    "planet_missions": "12/12",
+    "audio_fast": "AUDIO_CHECKS PASS failures=[]",
+    "audio_full_mission": "AUDIO_CHECKS PASS failures=[] (real time 394.6 s, Master peak -6.02 dB, booster/ship SAFE_TOUCHDOWN, 0 new audio nodes); docs/audio_results.json kept identical to round 4",
+    "audio_rebuild_untouched": [
+      "scripts/audio_manager.gd",
+      "scripts/engine_rig.gd",
+      "scenes/engine_rig.tscn",
+      "default_bus_layout.tres",
+      "assets/audio/*",
+      "tests/audio.gd",
+      "docs/audio_results.json (round 4 sections preserved)"
+    ]
+  },
+  "findings": [
+    {
+      "id": "C1",
+      "title": "Manual flight can never land",
+      "status": "pass",
+      "what_changed": "Terminal landing-gear handling moved outside the autopilot guard in RecoveryGuidance._physics_process: h is computed and deploy_legs(h < 150.0) is called every physics frame for Booster/Ship in manual flight too (edge-triggered inside deploy_legs). The duplicate deploy call inside LANDING_BURN was removed.",
+      "file_line": ["scripts/recovery_guidance.gd:176-179"],
+      "test": "tests/qa_round4b_checks.gd section 12_C1_manual_touchdown (manual Booster descent reaches SAFE_TOUCHDOWN, legs_deployed true, guidance LANDED_SUCCESS, legs.deploy fired once)",
+      "audit_check": 12
+    },
+    {
+      "id": "M1",
+      "title": "Typing in Rocket Builder name field launches mission",
+      "status": "pass",
+      "what_changed": "GameManager._input returns early while a LineEdit/TextEdit has focus, and ignores flight shortcuts while any modal overlay is open (builder, Mission Control, results, controls, pause). R only restarts when a mission is active and not paused; R on the title does nothing. MenuController.handle_escape()/is_modal_overlay_open() expose overlay state.",
+      "file_line": ["scripts/game_manager.gd:534-578", "scripts/menu_controller.gd:485-516"],
+      "test": "tests/qa_round4b_checks.gd section 1_M1_builder_probe (R/Enter typed in LineEditDesignName do not launch; R on title and in Mission Control does not restart)",
+      "audit_check": 1
+    },
+    {
+      "id": "M2",
+      "title": "Launch guard allows TWR >= 1.00 but countdown needs 1.05",
+      "status": "pass",
+      "what_changed": "One shared constant StagingManager.LAUNCH_TWR_MIN = 1.05 is used by GameManager.launch_block_reason_for() (called by get_launch_block_reason) and StagingManager._process_countdown(). The blocked message states 'Needs TWR 1.05 or more'. Menu title/compat severe threshold and RocketDesign.validate() use the same 1.05 value.",
+      "file_line": ["scripts/staging_manager.gd:12", "scripts/staging_manager.gd:257", "scripts/game_manager.gd:139-159", "scripts/menu_controller.gd:1155", "scripts/menu_controller.gd:1373", "scripts/rocket_design.gd:165"],
+      "test": "tests/qa_round4b_checks.gd section 2_M2_twr_threshold (TWR 1.000/1.005/1.049 blocked with 1.05 in message, 1.051 allowed; countdown stays COUNTDOWN at 1.049 and lifts off at 1.051)",
+      "audit_check": 2
+    },
+    {
+      "id": "M3",
+      "title": "Launch failure reports wrong cause, 0 kg fuel, wrong next step",
+      "status": "pass",
+      "what_changed": "StagingManager._stack_failure_results() builds complete results for pre-separation failures (cause, stage/vehicle name, elapsed time, remaining fuel, stack_failure=true) and every failure path goes through _conclude(). GameManager._on_mission_concluded() handles stack-only failures from current_stack/results, writes cause/stage/elapsed/fuel into failure_reason and result context, and MenuController shows the Stack failure line, cause line and next step (IGNITION_FAILED/LAUNCH_FAILED -> stronger rocket / BUILD ROCKET). Separated-flight failures include per-stage causes and fuel.",
+      "file_line": ["scripts/staging_manager.gd:180-216", "scripts/staging_manager.gd:249-256", "scripts/staging_manager.gd:273-279", "scripts/staging_manager.gd:305-311", "scripts/staging_manager.gd:448-478", "scripts/game_manager.gd:889-945", "scripts/menu_controller.gd:554-563", "scripts/menu_controller.gd:595-633", "scripts/menu_controller.gd:635-649"],
+      "test": "tests/qa_round4b_checks.gd section 3_M3_stack_failure (IGNITION_FAILED and LAUNCH_FAILED: cause, Stack stage, remaining fuel, elapsed, cause line, next step stronger rocket, BUILD ROCKET button, details line)",
+      "audit_check": 3
+    },
+    {
+      "id": "M4",
+      "title": "Custom heights misplace landing legs and visual stage split",
+      "status": "pass",
+      "what_changed": "FlightController._apply_geometry_scaling() scales/positions BoosterSection and ShipSection independently for Stack (BoosterSection y=bh/2 scale=bh/70, ShipSection y=bh+sh/2 scale=sh/50) and scales Booster/Ship Visuals around their own centre (position.y=height/2, scale.y=height/default). VehicleVisuals.build() reparents LandingLegs into body space at Vector3.ZERO so legs are never scaled or offset. FlightController._find_visual_components() accepts LandingLegs at body root.",
+      "file_line": ["scripts/flight_controller.gd:315-353", "scripts/flight_controller.gd:150-152", "scripts/vehicle_visuals.gd:103-112"],
+      "test": "tests/qa_round4b_checks.gd section 4_M4_heights (4 height combos 70/50, 114.6/42.4, 33.6/44, 88.6/74.6: stack seam Y == booster height, section scales, collision height, booster/ship Visuals Y/scale, legs in body space at origin, foot Y)",
+      "audit_check": 4
+    },
+    {
+      "id": "M5",
+      "title": "Builder livery/nose/fins do not change the 3D rocket",
+      "status": "pass",
+      "what_changed": "GameManager._configure_stack_design() and StagingManager.perform_stage_separation() pass livery_id/nose_id/fins_id into FlightController.configure_visual_design(). VehicleVisuals.build() applies livery primary/secondary colours through new vehicle_surface.gdshader uniforms (baseline stainless values preserved), swaps nose mesh height/top radius/position per nose part, and scales/recolours grid fins and ship flaps per fins part for Stack, Booster and Ship.",
+      "file_line": ["scripts/flight_controller.gd:107-117", "scripts/game_manager.gd:324", "scripts/staging_manager.gd:375-376", "scripts/staging_manager.gd:402-403", "scripts/vehicle_visuals.gd:6-112", "assets/vehicle_surface.gdshader:4-20"],
+      "test": "tests/qa_round4b_checks.gd section 5_M5_design_visuals (two designs compared on Stack, Booster, Ship: hull shader primary colour, nose height/top radius/position, fin/flap length and colour; GameManager pad stack and staging spawn carry the design)",
+      "audit_check": 5
+    },
+    {
+      "id": "M6",
+      "title": "Results screen leaves simulation and keyboard active underneath",
+      "status": "pass",
+      "what_changed": "GameManager._on_mission_concluded() sets results_active=true, is_game_active=false, releases held flight inputs/steering, hides the HUD and touch layer (HUDController.hide_for_results), and pauses the SceneTree. GameManager._input ignores flight shortcuts while results are active. start_mission/restart_mission/return_to_menu clear results_active and unpause; results retry uses results_active.",
+      "file_line": ["scripts/game_manager.gd:851-867", "scripts/game_manager.gd:540-578", "scripts/game_manager.gd:962-963", "scripts/hud_controller.gd:211-218", "scripts/menu_controller.gd:672-679"],
+      "test": "tests/qa_round4b_checks.gd section 11_M6_results_freeze (results pause tree, release steering/held input, hide HUD/touch, G/V/C/Space/R/Enter and hidden touch do nothing, restart clears state)",
+      "audit_check": 11
+    },
+    {
+      "id": "M7",
+      "title": "Pro HUD overlaps Simple panel and grows too wide",
+      "status": "pass",
+      "what_changed": "HUDController._apply_hud_mode() hides SimpleCluster in Pro mode. Pro label column width is computed from real font metrics of sample telemetry strings (no fixed 280). _fit_pro_panel() sizes and positions TelemetryPanel from get_combined_minimum_size() clamped inside the viewport at (16,64), called on mode change, telemetry update and resize.",
+      "file_line": ["scripts/hud_controller.gd:184-209", "scripts/hud_controller.gd:992-1010", "scripts/hud_controller.gd:1043-1049"],
+      "test": "tests/qa_round4b_checks.gd section 6_M7_pro_hud and tests/hud_checks.gd layout loop (1280x720 and 1565x720: SimpleCluster hidden, panel inside viewport, top >= 64, width < 590 and <= viewport-32, content-grown size, no overlap with TopBar or touch controls)",
+      "audit_check": 6
+    },
+    {
+      "id": "M8",
+      "title": "Normal Earth ascent shows red OFF COURSE right after staging",
+      "status": "pass",
+      "what_changed": "HUDController.get_active_warning() emits off_course only when the active guidance is in FLIP_MANEUVER, LANDING_BURN or TERMINAL_TOUCHDOWN; ascent, boostback, coast, entry and aero descent suppress it.",
+      "file_line": ["scripts/hud_controller.gd:325-339"],
+      "test": "tests/qa_round4b_checks.gd section 7_M8_off_course and tests/hud_checks.gd (no off_course in STAGE_2_ASCENT/BOOSTBACK_BURN/COAST_TO_APOGEE/ENTRY_COAST/AERO_DESCENT at 50 km error; amber/red still shown in terminal phases)",
+      "audit_check": 7
+    },
+    {
+      "id": "m1",
+      "title": "Touch MORE drawer covers its own button, tapping MORE again fires RCS/SAS, no outside-tap close",
+      "status": "pass",
+      "what_changed": "More drawer is positioned below both top-right buttons (top + 2*small + 16). _handle_drawer_outside_tap() closes the drawer on a tap outside the drawer and More button without firing the control underneath; tapping More again toggles it closed.",
+      "file_line": ["scripts/touch_controls.gd:452-458", "scripts/touch_controls.gd:639-650", "scripts/touch_controls.gd:669-673", "scripts/touch_controls.gd:694-698"],
+      "test": "tests/qa_round4b_checks.gd section 8_m1_m2_touch and tests/touch_checks.gd (drawer rect does not intersect More/Pause, real touch on More closes without toggling SAS, outside tap closes without pausing, drawer SAS item still works)",
+      "audit_check": 8
+    },
+    {
+      "id": "m2",
+      "title": "Touch STAGE dimmed under autopilot; lock message overwritten",
+      "status": "pass",
+      "what_changed": "BtnStage removed from MANUAL_ACTION_BUTTONS so only throttle buttons dim under autopilot. _on_stage_pressed() calls GameManager.request_stage() and no longer reads the nonexistent last_stage_message or overwrites the HUD message.",
+      "file_line": ["scripts/touch_controls.gd:20", "scripts/touch_controls.gd:945-952"],
+      "test": "tests/qa_round4b_checks.gd section 8_m1_m2_touch and tests/touch_checks.gd (STAGE not dimmed under autopilot; Stage hold under autopilot keeps the 'Stage locked' HUD message)",
+      "audit_check": 8
+    },
+    {
+      "id": "m3",
+      "title": "Help overlay does not pause flight",
+      "status": "pass",
+      "what_changed": "MenuController.show_controls(true) pauses an active unpaused flight via GameManager.toggle_pause() and records _controls_paused_game; show_controls(false) resumes only if it paused the game. Esc uses the same path through handle_escape().",
+      "file_line": ["scripts/menu_controller.gd:466-483", "scripts/menu_controller.gd:485-503"],
+      "test": "tests/qa_round4b_checks.gd section 10_m4_m3_m5_lights_help_music and tests/touch_checks.gd (Help pauses, closing Help resumes, Esc closes Help and resumes)",
+      "audit_check": 10
+    },
+    {
+      "id": "m4",
+      "title": "Touch Lights does nothing",
+      "status": "pass",
+      "what_changed": "GameManager.toggle_lights() calls apply_lights_state(), which searches from the scene root for all Light3D nodes except directional_sun and EngineLight, and pushes the shared lights_enabled flag to current_stack/booster/ship. FlightController._update_visual_effects() sets engine_light.visible = engine_on and lights_enabled. _spawn_initial_stack() resets lights to ON on title/start/restart.",
+      "file_line": ["scripts/game_manager.gd:828-849", "scripts/flight_controller.gd:107", "scripts/flight_controller.gd:530", "scripts/game_manager.gd:414-416", "scripts/game_manager.gd:458-459"],
+      "test": "tests/qa_round4b_checks.gd section 10_m4_m3_m5_lights_help_music (engine light turns off with engine on and stays off, all non-sun lights off, returns on toggle, restart and return_to_menu reset to ON)",
+      "audit_check": 10
+    },
+    {
+      "id": "m5",
+      "title": "Music slider had no music player",
+      "status": "pass",
+      "what_changed": "Verified round 4 music player: title music plays through the Music bus, slider changes music_volume and the Music bus dB, Mute mutes Master, and the setting persists across save/reload. No code change needed.",
+      "file_line": ["scripts/audio_manager.gd:232-254", "scripts/audio_manager.gd:655-686", "scripts/menu_controller.gd:405-425"],
+      "test": "tests/qa_round4b_checks.gd section 10_m4_m3_m5_lights_help_music (title music playing and audible, slider 70->30 lowers bus and persists, mute/unmute Master, reload keeps 30)",
+      "audit_check": 10
+    },
+    {
+      "id": "m6",
+      "title": "Esc in Pause -> Settings resumes mission instead of closing Settings",
+      "status": "pass",
+      "what_changed": "MenuController.handle_escape() closes the topmost overlay in order: builder, ControlsPanel, Settings, Mission Control, results. GameManager._input routes Esc through handle_escape() before toggle_pause(), so Settings closes first, then Pause resumes.",
+      "file_line": ["scripts/menu_controller.gd:485-503", "scripts/game_manager.gd:560-573"],
+      "test": "tests/qa_round4b_checks.gd section 9_m6_m7_escape (Esc closes Settings while Pause stays and mission stays paused; second Esc resumes)",
+      "audit_check": 9
+    },
+    {
+      "id": "m7",
+      "title": "Esc in Rocket Builder inconsistent",
+      "status": "pass",
+      "what_changed": "handle_escape() closes the builder via close_builder(). _on_builder_closed() restores the screen that opened it: Mission Control when opened from Mission Control, otherwise the title screen. MenuController._unhandled_input uses handle_escape() for Esc.",
+      "file_line": ["scripts/menu_controller.gd:485-491", "scripts/menu_controller.gd:811-824", "scripts/menu_controller.gd:1451-1455"],
+      "test": "tests/qa_round4b_checks.gd section 9_m6_m7_escape (Esc closes builder from title back to title; Esc closes builder from Mission Control back to Mission Control; next Esc closes Mission Control to title)",
+      "audit_check": 9
+    },
+    {
+      "id": "m8",
+      "title": "Engine loop can continue on title after return_to_menu()",
+      "status": "pass",
+      "what_changed": "Verified round 4 audio layer stops the engine rig on pause (rig paused, playing_count 0), mission conclusion (cut_engine, playing_count 0) and return_to_menu (reset_mission_audio + cut_engine, playing_count 0, title music requested). No audio code change needed; test added.",
+      "file_line": ["scripts/game_manager.gd:211-222", "scripts/game_manager.gd:868-871", "scripts/audio_manager.gd:51-70"],
+      "test": "tests/qa_round4b_checks.gd section m8_engine_rig_stop (pause, mission conclusion, return_to_menu after conclusion, return_to_menu directly from running engine)",
+      "audit_check": 10
+    },
+    {
+      "id": "m9",
+      "title": "Replay first-flight hints button keeps stale text",
+      "status": "pass",
+      "what_changed": "MenuController._refresh_settings_ui() resets btn_replay_hints.text to 'REPLAY FIRST-FLIGHT HINTS' and meta hints_reset=false every time the settings/pause UI refreshes.",
+      "file_line": ["scripts/menu_controller.gd:385-387"],
+      "test": "tests/qa_round4b_checks.gd section m9_replay_hints (pressed text/meta set, reopening Pause resets text and meta)",
+      "audit_check": 10
+    },
+    {
+      "id": "m10",
+      "title": "Losing last fuel during 0.75 s touchdown settle fails an already-landed vehicle",
+      "status": "pass",
+      "what_changed": "RecoveryGuidance._physics_process() does not fail on zero fuel while vehicle.contact_time > 0, legs_deployed and check_touchdown_conditions().is_safe; the vehicle completes the 0.75 s settle and reaches SAFE_TOUCHDOWN.",
+      "file_line": ["scripts/recovery_guidance.gd:159-167"],
+      "test": "tests/qa_round4b_checks.gd section 12_C1_manual_touchdown (fuel zeroed after first contact; result SAFE_TOUCHDOWN and guidance LANDED_SUCCESS)",
+      "audit_check": 12
+    },
+    {
+      "id": "m11",
+      "title": "Pad deluge particles keep running after ignition failure",
+      "status": "pass",
+      "what_changed": "LaunchSite.stop_emitters() clears deluge_timer and stops all CPU/GPU emitters. StagingManager._conclude() calls stop_emitters() before emitting mission_concluded on every conclusion path (countdown, ignition failure, ascent failure, separated-flight conclusion).",
+      "file_line": ["scripts/launch_site.gd:81-83", "scripts/staging_manager.gd:204-213"],
+      "test": "tests/qa_round4b_checks.gd section 3_M3_stack_failure (deluge emitting at T-2 s, all emitters off and deluge_timer 0 after IGNITION_FAILED and LAUNCH_FAILED)",
+      "audit_check": 3
+    }
+  ],
+  "audit_checks": [
+    {"check": 1, "description": "R/Enter builder probe", "test": "tests/qa_round4b_checks.gd section 1_M1_builder_probe", "status": "pass"},
+    {"check": 2, "description": "TWR 1.000/1.005/1.049/1.051 agree", "test": "tests/qa_round4b_checks.gd section 2_M2_twr_threshold", "status": "pass"},
+    {"check": 3, "description": "Pre-separation ignition failure cause/fuel/next step", "test": "tests/qa_round4b_checks.gd section 3_M3_stack_failure", "status": "pass"},
+    {"check": 4, "description": "Leg Y and seam Y for 3+ height combos", "test": "tests/qa_round4b_checks.gd section 4_M4_heights", "status": "pass"},
+    {"check": 5, "description": "Livery/nose/fins change 3D stack, booster, ship", "test": "tests/qa_round4b_checks.gd section 5_M5_design_visuals", "status": "pass"},
+    {"check": 6, "description": "Pro HUD rects at 1280x720 and 1565x720", "test": "tests/qa_round4b_checks.gd section 6_M7_pro_hud + tests/hud_checks.gd", "status": "pass"},
+    {"check": 7, "description": "No red OFF COURSE during STAGE_2_ASCENT or boostback", "test": "tests/qa_round4b_checks.gd section 7_M8_off_course + tests/hud_checks.gd", "status": "pass"},
+    {"check": 8, "description": "MORE uncovered, closes drawer, outside tap, STAGE not dimmed under autopilot", "test": "tests/qa_round4b_checks.gd section 8_m1_m2_touch + tests/touch_checks.gd", "status": "pass"},
+    {"check": 9, "description": "Esc in Pause->Settings and builder from both entries", "test": "tests/qa_round4b_checks.gd section 9_m6_m7_escape", "status": "pass"},
+    {"check": 10, "description": "Lights sticks with engine on, Help pauses, Music audible", "test": "tests/qa_round4b_checks.gd section 10_m4_m3_m5_lights_help_music + section m8_engine_rig_stop + section m9_replay_hints", "status": "pass"},
+    {"check": 11, "description": "Results freeze mission, no hidden controls respond", "test": "tests/qa_round4b_checks.gd section 11_M6_results_freeze", "status": "pass"},
+    {"check": 12, "description": "Manual flight reaches SAFE_TOUCHDOWN", "test": "tests/qa_round4b_checks.gd section 12_C1_manual_touchdown", "status": "pass"}
+  ]
+}

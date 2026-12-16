@@ -103,6 +103,18 @@ var shock_diamonds: MeshInstance3D = null
 var rcs_jets_particles: CPUParticles3D = null
 var legs_visual: Node3D = null
 var gimbal_bell_pivots: Array[Node3D] = []
+# Shared lights flag (GameManager toggle_lights) and selected design visuals.
+var lights_enabled: bool = true
+var design_livery_id: String = "stainless"
+var design_nose_id: String = "starship_nose"
+var design_fins_id: String = "grid_fins"
+
+## Apply the selected RocketDesign's livery, nose and fins to the 3D visuals.
+## Call before add_child() so _ready() builds the visuals with the design.
+func configure_visual_design(livery_id: String, nose_id: String, fins_id: String) -> void:
+	design_livery_id = livery_id if livery_id != "" else "stainless"
+	design_nose_id = nose_id if nose_id != "" else "starship_nose"
+	design_fins_id = fins_id if fins_id != "" else "grid_fins"
 
 func _ready() -> void:
 	# Disable engine-level default gravity so we can apply precise altitude-dependent gravity
@@ -135,7 +147,9 @@ func _find_visual_components() -> void:
 		plume_inner.visible = false
 	if shock_diamonds != null:
 		shock_diamonds.visible = false
-	legs_visual = get_node_or_null("Visuals/LandingLegs") as Node3D
+	legs_visual = get_node_or_null("LandingLegs") as Node3D
+	if legs_visual == null:
+		legs_visual = get_node_or_null("Visuals/LandingLegs") as Node3D
 	gimbal_bell_pivots.clear()
 	var visuals := get_node_or_null("Visuals") as Node3D
 	if visuals:
@@ -296,33 +310,45 @@ func configure_mass_model(booster_height: float = DEFAULT_BOOSTER_HEIGHT, ship_h
 
 
 # Scale the collision cylinder and visual body for non-baseline stage heights while
-# keeping the rocket base at local y=0. Baseline vehicles are left untouched.
+# keeping the rocket base at local y=0. Booster and Ship sections are scaled and
+# positioned independently so the visual join matches the geometry booster height.
 func _apply_geometry_scaling() -> void:
-	var default_height := DEFAULT_STACK_HEIGHT
-	var height := geometry_booster_height + geometry_ship_height
-	if vehicle_name == "Booster":
-		default_height = DEFAULT_BOOSTER_HEIGHT
-		height = geometry_booster_height
-	elif vehicle_name == "Ship":
-		default_height = DEFAULT_SHIP_HEIGHT
-		height = geometry_ship_height
+	var shape_node := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	var visuals := get_node_or_null("Visuals") as Node3D
+	if vehicle_name == "Stack":
+		var bh := geometry_booster_height
+		var sh := geometry_ship_height
+		var height := bh + sh
+		if absf(height - DEFAULT_STACK_HEIGHT) >= 0.01 and height > 0.0:
+			if shape_node and shape_node.shape is CylinderShape3D:
+				# Duplicate so separate instances never share one mutable shape resource.
+				var cylinder := shape_node.shape.duplicate() as CylinderShape3D
+				cylinder.height = height
+				shape_node.shape = cylinder
+				shape_node.position.y = height * 0.5
+		if visuals:
+			var booster_section := visuals.get_node_or_null("BoosterSection") as Node3D
+			var ship_section := visuals.get_node_or_null("ShipSection") as Node3D
+			if booster_section:
+				booster_section.scale.y = bh / DEFAULT_BOOSTER_HEIGHT
+				booster_section.position.y = bh * 0.5
+			if ship_section:
+				ship_section.scale.y = sh / DEFAULT_SHIP_HEIGHT
+				ship_section.position.y = bh + sh * 0.5
+		return
+	var default_height := DEFAULT_BOOSTER_HEIGHT if vehicle_name == "Booster" else DEFAULT_SHIP_HEIGHT
+	var height := geometry_booster_height if vehicle_name == "Booster" else geometry_ship_height
 	if absf(height - default_height) < 0.01 or height <= 0.0:
 		return
 	var scale_y := height / default_height
-	var shape_node := get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if shape_node and shape_node.shape is CylinderShape3D:
-		# Duplicate so separate instances never share one mutable shape resource.
 		var cylinder := shape_node.shape.duplicate() as CylinderShape3D
 		cylinder.height = height
 		shape_node.shape = cylinder
 		shape_node.position.y = height * 0.5
-	var visuals := get_node_or_null("Visuals") as Node3D
 	if visuals:
 		visuals.scale.y = scale_y
-		if vehicle_name == "Booster":
-			visuals.position.y = 35.0 * scale_y
-		elif vehicle_name == "Ship":
-			visuals.position.y = 25.0 * scale_y
+		visuals.position.y = height * 0.5
 
 # Writes the distribution-based tensor to the rigid body. Godot/Jolt treats a non-zero
 # RigidBody3D.inertia as the local-space principal inertia about center_of_mass instead of
@@ -501,7 +527,7 @@ func _update_visual_effects(_delta: float) -> void:
 		shock_diamonds.transform = Transform3D(core_basis * Basis.from_scale(Vector3(expansion, core_scale_y, expansion)), core_basis * Vector3(0.0, -0.6 * core_scale_y, 0.0))
 
 	if is_instance_valid(engine_light):
-		engine_light.visible = engine_on
+		engine_light.visible = engine_on and lights_enabled
 		if engine_light.visible:
 			engine_light.light_energy = current_throttle * 5.5
 

@@ -7,6 +7,9 @@ const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
+## One shared launch threshold: the launch guard and the countdown both use this
+## value so a rocket that passes the guard can always lift off.
+const LAUNCH_TWR_MIN := 1.05
 
 signal countdown_tick(seconds_left: int)
 signal liftoff_occurred()
@@ -172,6 +175,41 @@ func start_mission_countdown() -> void:
 		last_reported_second = int(countdown_start_seconds) + 1
 		stage_notification.emit("T-minus 4 seconds and counting. Automatic launch sequence initiated.")
 
+## Complete result dictionary for a failure before stage separation (stack still
+## attached): cause, vehicle/stage name, elapsed time and remaining fuel.
+func _stack_failure_results(cause: String, elapsed: float) -> Dictionary:
+	var fuel := 0.0
+	var stack_name := "Stack"
+	if is_instance_valid(rocket_stack):
+		fuel = rocket_stack.propellant_mass
+		stack_name = rocket_stack.vehicle_name
+	return {
+		"full_success": false,
+		"booster_success": false,
+		"ship_success": false,
+		"elapsed_time": elapsed,
+		"booster_fuel": fuel,
+		"ship_fuel": 0.0,
+		"fuel": fuel,
+		"booster_error": -1.0,
+		"ship_error": -1.0,
+		"cause": cause,
+		"stage": stack_name,
+		"vehicle": stack_name,
+		"stack_failure": true,
+	}
+
+## Every mission conclusion goes through here: stop the pad emitters first, then
+## emit the conclusion signal with a complete result dictionary.
+func _conclude(is_full_success: bool, results: Dictionary) -> void:
+	current_state = MissionState.MISSION_COMPLETE
+	if launch_site_node and is_instance_valid(launch_site_node):
+		if launch_site_node.has_method("stop_emitters"):
+			launch_site_node.stop_emitters()
+		elif launch_site_node.has_method("reset_launch_site"):
+			launch_site_node.reset_launch_site()
+	mission_concluded.emit(is_full_success, results)
+
 func _physics_process(delta: float) -> void:
 	match current_state:
 		MissionState.COUNTDOWN:
@@ -185,9 +223,8 @@ func _physics_process(delta: float) -> void:
 
 func _process_countdown(delta: float) -> void:
 	if not is_instance_valid(rocket_stack):
-		current_state = MissionState.MISSION_COMPLETE
 		stage_notification.emit("Launch failed: vehicle lost during countdown.")
-		mission_concluded.emit(false, {"elapsed_time": 0.0})
+		_conclude(false, _stack_failure_results("VEHICLE_LOST", 0.0))
 		return
 	countdown_timer -= delta
 	var sec := int(ceil(countdown_timer))
@@ -211,12 +248,13 @@ func _process_countdown(delta: float) -> void:
 		if rocket_stack:
 			rocket_stack.set_engine(true, 1.0)
 			if countdown_timer < -15.0:
+				var elapsed := maxf(0.0, countdown_start_seconds - countdown_timer)
 				rocket_stack.finish_recovery("IGNITION_FAILED")
-				current_state = MissionState.MISSION_COMPLETE
-				mission_concluded.emit(false, {})
+				stage_notification.emit("Launch failed: ignition failed after %.1f s." % elapsed)
+				_conclude(false, _stack_failure_results("IGNITION_FAILED", elapsed))
 				return
 			var local_g := AtmosphereScript.get_gravity(maxf(0.0, rocket_stack.altitude_asl))
-			if rocket_stack.current_throttle * rocket_stack.max_thrust < rocket_stack.mass * local_g * 1.05:
+			if rocket_stack.current_throttle * rocket_stack.max_thrust < rocket_stack.mass * local_g * LAUNCH_TWR_MIN:
 				return
 			current_state = MissionState.ASCENT
 			# Release pad hold-down clamps after measured thrust exceeds weight.
@@ -228,17 +266,16 @@ func _process_countdown(delta: float) -> void:
 
 func _process_stack_ascent(delta: float) -> void:
 	if not is_instance_valid(rocket_stack):
-		current_state = MissionState.MISSION_COMPLETE
 		stage_notification.emit("Launch failed: vehicle lost during ascent.")
-		mission_concluded.emit(false, {"elapsed_time": mission_elapsed_time})
+		_conclude(false, _stack_failure_results("VEHICLE_LOST", mission_elapsed_time))
 		return
 
 	var alt := rocket_stack.altitude_asl
 	var speed := rocket_stack.linear_velocity.length()
 	if mission_elapsed_time > 300.0 or rocket_stack.propellant_mass <= 0.0 or (mission_elapsed_time > 10.0 and alt < 1.0):
 		rocket_stack.finish_recovery("LAUNCH_FAILED")
-		current_state = MissionState.MISSION_COMPLETE
-		mission_concluded.emit(false, {"elapsed_time": mission_elapsed_time})
+		stage_notification.emit("Launch failed after %.1f s." % mission_elapsed_time)
+		_conclude(false, _stack_failure_results("LAUNCH_FAILED", mission_elapsed_time))
 		return
 	if rocket_stack.is_autopilot:
 		var desired_up := Vector3.UP
@@ -269,8 +306,8 @@ func _process_stack_ascent(delta: float) -> void:
 	elif rocket_stack.propellant_mass <= _ship_tank_capacity() + 1.0:
 		# Booster propellant is gone before both staging targets were reached.
 		rocket_stack.finish_recovery("LAUNCH_FAILED")
-		current_state = MissionState.MISSION_COMPLETE
-		mission_concluded.emit(false, {"elapsed_time": mission_elapsed_time})
+		stage_notification.emit("Launch failed after %.1f s." % mission_elapsed_time)
+		_conclude(false, _stack_failure_results("LAUNCH_FAILED", mission_elapsed_time))
 		return
 
 func _steer_stack(desired_up_world: Vector3) -> void:
@@ -335,6 +372,8 @@ func perform_stage_separation() -> void:
 	booster_vehicle.specific_impulse = _booster_engine_isp()
 	booster_vehicle.drag_cross_section_side = 450.0 * (booster_height / 70.0)
 	booster_vehicle.configure_mass_model(booster_height)
+	if _has_design():
+		booster_vehicle.configure_visual_design(str(rocket_design.livery_id), str(rocket_design.nose_id), str(rocket_design.fins_id))
 	booster_vehicle.rcs_torque = _rcs_budget_for(booster_dry + booster_cap, booster_height)
 	rocket_parent.add_child(booster_vehicle)
 	booster_vehicle.global_position = stack_pos
@@ -360,6 +399,8 @@ func perform_stage_separation() -> void:
 	ship_vehicle.specific_impulse = _ship_engine_isp()
 	ship_vehicle.drag_cross_section_side = 450.0 * (ship_height / 50.0)
 	ship_vehicle.configure_mass_model(70.0, ship_height)
+	if _has_design():
+		ship_vehicle.configure_visual_design(str(rocket_design.livery_id), str(rocket_design.nose_id), str(rocket_design.fins_id))
 	ship_vehicle.rcs_torque = _rcs_budget_for(ship_dry + ship_cap, ship_height)
 	rocket_parent.add_child(ship_vehicle)
 	ship_vehicle.global_position = stack_pos + stack_basis.y * booster_height
@@ -404,20 +445,29 @@ func _check_mission_conclusion() -> void:
 	var s_status := _stage_status(guidance_ship)
 
 	if b_status != 0 and s_status != 0:
-		current_state = MissionState.MISSION_COMPLETE
 		var b_success := b_status == 1
 		var s_success := s_status == 1
 		var full_success := b_success and s_success
+		var b_fuel := booster_vehicle.propellant_mass if is_instance_valid(booster_vehicle) else 0.0
+		var s_fuel := ship_vehicle.propellant_mass if is_instance_valid(ship_vehicle) else 0.0
+		var b_cause := _stage_cause(guidance_booster, booster_vehicle)
+		var s_cause := _stage_cause(guidance_ship, ship_vehicle)
 
 		var results := {
 			"full_success": full_success,
 			"booster_success": b_success,
 			"ship_success": s_success,
 			"elapsed_time": mission_elapsed_time,
-			"booster_fuel": booster_vehicle.propellant_mass if is_instance_valid(booster_vehicle) else 0.0,
-			"ship_fuel": ship_vehicle.propellant_mass if is_instance_valid(ship_vehicle) else 0.0,
+			"booster_fuel": b_fuel,
+			"ship_fuel": s_fuel,
+			"fuel": b_fuel + s_fuel,
 			"booster_error": _recovery_error(booster_vehicle),
 			"ship_error": _recovery_error(ship_vehicle),
+			"booster_cause": b_cause,
+			"ship_cause": s_cause,
+			"cause": "RECOVERY_FAILED" if not full_success else "",
+			"stage": "Booster" if not b_success else ("Ship" if not s_success else "Stack"),
+			"stack_failure": false,
 		}
 
 		if full_success:
@@ -425,7 +475,20 @@ func _check_mission_conclusion() -> void:
 		else:
 			stage_notification.emit("Mission concluded. See results screen for recovery analysis.")
 
-		mission_concluded.emit(full_success, results)
+		_conclude(full_success, results)
+
+func _stage_cause(guide, body) -> String:
+	if is_instance_valid(body) and str(body.recovery_result) != "":
+		return str(body.recovery_result)
+	if not is_instance_valid(guide):
+		return "LOST"
+	match guide.current_phase:
+		GuidanceBoosterScript.Phase.LANDED_SUCCESS:
+			return "SAFE_TOUCHDOWN"
+		GuidanceBoosterScript.Phase.LANDING_FAILED:
+			var txt := str(guide.landing_result_text)
+			return txt if txt != "" else "LANDING_FAILED"
+	return "ACTIVE"
 
 func _stage_status(guide) -> int:
 	# 0 = active, 1 = landed, -1 = failed or controller lost.

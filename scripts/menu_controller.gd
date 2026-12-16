@@ -14,6 +14,7 @@ const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
+const StagingManagerScript = preload("res://scripts/staging_manager.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -94,6 +95,7 @@ var _builder_return_screen: String = "title"
 
 var _result_context: Dictionary = {}
 var _next_action: String = "next_mission"
+var _controls_paused_game: bool = false
 
 # Launch-block message + short blink beat.
 var _lbl_launch_blocked: Label = null
@@ -247,6 +249,9 @@ func show_title(visible_state: bool) -> void:
 		if hud_pre:
 			hud_pre.visible = not visible_state
 		return
+	_controls_paused_game = false
+	if has_node("ControlsPanel"):
+		($ControlsPanel as Control).visible = false
 	if visible_state:
 		_stop_blocked_beat()
 		clear_launch_blocked()
@@ -377,6 +382,9 @@ func _refresh_settings_ui() -> void:
 	slider_music.set_value_no_signal(float(SettingsStore.get_value("music", 70.0)))
 	slider_sfx.set_value_no_signal(float(SettingsStore.get_value("sfx", 80.0)))
 	check_mute.set_pressed_no_signal(_b(SettingsStore.get_value("mute", false)))
+	if btn_replay_hints != null:
+		btn_replay_hints.text = "REPLAY FIRST-FLIGHT HINTS"
+		btn_replay_hints.set_meta("hints_reset", false)
 	_refresh_quality_ui()
 	_refresh_hud_mode_ui()
 	_refresh_result_primary_styles()
@@ -456,11 +464,64 @@ func _update_fps_label(fps: int) -> void:
 		lbl_fps.text = "FPS: %d" % value
 
 func show_controls(visible_state: bool) -> void:
-	$ControlsPanel.visible = visible_state
+	if not has_node("ControlsPanel"):
+		return
+	var panel := $ControlsPanel as Control
+	if visible_state:
+		# Opening Help/Controls during an active unpaused flight pauses the mission.
+		if is_instance_valid(game_manager) and _b(game_manager.get("is_game_active")) and not _b(game_manager.get("is_paused")) and not _b(game_manager.get("results_active")):
+			_controls_paused_game = true
+			if game_manager.has_method("toggle_pause"):
+				game_manager.toggle_pause()
+		panel.visible = true
+	else:
+		panel.visible = false
+		if _controls_paused_game:
+			_controls_paused_game = false
+			if is_instance_valid(game_manager) and _b(game_manager.get("is_paused")) and not _b(game_manager.get("results_active")) and game_manager.has_method("toggle_pause"):
+				game_manager.toggle_pause()
+
+## Esc closes the topmost overlay. Returns true when an overlay consumed Esc.
+func handle_escape() -> bool:
+	if not is_node_ready():
+		return false
+	if _builder != null and is_instance_valid(_builder) and _builder.visible:
+		_builder.close_builder()
+		return true
+	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible:
+		show_controls(false)
+		return true
+	if settings_panel != null and settings_panel.visible:
+		_on_close_settings_pressed()
+		return true
+	if _mission_control != null and _mission_control.visible:
+		_close_mission_control_to_title()
+		return true
+	if $ResultsScreen.visible:
+		return true
+	return false
+
+## True while any menu overlay that must swallow flight shortcuts is open.
+func is_modal_overlay_open() -> bool:
+	if not is_node_ready():
+		return false
+	if _builder != null and is_instance_valid(_builder) and _builder.visible:
+		return true
+	if _mission_control != null and _mission_control.visible:
+		return true
+	if $ResultsScreen.visible:
+		return true
+	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible:
+		return true
+	if $PauseMenu.visible:
+		return true
+	return false
 
 func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_fuel: float, b_success: bool, s_success: bool) -> void:
 	$ResultsScreen.visible = true
 	$PauseMenu.visible = false
+	if has_node("ControlsPanel"):
+		($ControlsPanel as Control).visible = false
 	var title_lbl: Label = $ResultsScreen/Panel/VBox/LblResultTitle
 	var mission_lbl: Label = $ResultsScreen/Panel/VBox/LblResultMission
 	var xp_lbl: Label = $ResultsScreen/Panel/VBox/LblResultXP
@@ -489,11 +550,22 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 	xp_lbl.text = "XP %s%d  ·  Total %d XP  ·  %s%s" % [sign_txt, xp_gained, xp_total, rank, stamp_txt]
 
 	# Legacy detailed lines (kept for checks and players who want the numbers).
-	var booster_stat: String = "RECOVERED ON PLATFORM A" if b_success else "RECOVERY FAILED"
-	var ship_stat: String = "RECOVERED ON PLATFORM B" if s_success else "RECOVERY FAILED"
-	var text := "Mission Duration: %.1f seconds\n\nBooster -> %s\nRemaining Propellant: %.0f kg\n\nStarship -> %s\nRemaining Propellant: %.0f kg" % [
-		elapsed, booster_stat, booster_fuel, ship_stat, ship_fuel
-	]
+	var text := ""
+	if _b(_result_context.get("stack_failure", false)):
+		var st := str(_result_context.get("failure_stage", "Stack"))
+		if st == "":
+			st = "Stack"
+		var cause := str(_result_context.get("failure_cause", "LAUNCH_FAILED"))
+		if cause == "":
+			cause = "LAUNCH_FAILED"
+		var fuel := float(_result_context.get("failure_fuel", booster_fuel))
+		text = "Mission Duration: %.1f seconds\n\n%s -> %s\nRemaining Propellant: %.0f kg" % [elapsed, st, cause, fuel]
+	else:
+		var booster_stat: String = "RECOVERED ON PLATFORM A" if b_success else "RECOVERY FAILED"
+		var ship_stat: String = "RECOVERED ON PLATFORM B" if s_success else "RECOVERY FAILED"
+		text = "Mission Duration: %.1f seconds\n\nBooster -> %s\nRemaining Propellant: %.0f kg\n\nStarship -> %s\nRemaining Propellant: %.0f kg" % [
+			elapsed, booster_stat, booster_fuel, ship_stat, ship_fuel
+		]
 	var bodies: Array = []
 	if is_instance_valid(game_manager):
 		bodies = [game_manager.current_booster, game_manager.current_ship]
@@ -515,7 +587,7 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 	if lbl_result_next != null:
 		lbl_result_next.text = str(step.get("text", "Next step: retry this mission."))
 	if btn_next_step != null:
-		btn_next_step.text = str(step.get("button", "FLY AGAIN [R]"))
+		btn_next_step.text = str(step.get("button", "FLY AGAIN"))
 		btn_next_step.set_meta("next_action", _next_action)
 		btn_next_step.set_meta("primary", true)
 	_refresh_result_primary_styles()
@@ -535,6 +607,14 @@ func _result_cause_line(full_success: bool, elapsed: float, b_success: bool, s_s
 		if b_err >= 0.0 or s_err >= 0.0:
 			extra = " Booster error %.1f m, ship error %.1f m." % [maxf(b_err, 0.0), maxf(s_err, 0.0)]
 		return "What happened: %s.%s" % [reason.trim_suffix("."), extra]
+	var ctx_cause := str(_result_context.get("failure_cause", ""))
+	var ctx_stage := str(_result_context.get("failure_stage", ""))
+	if ctx_cause != "":
+		var ctx_fuel := float(_result_context.get("failure_fuel", 0.0))
+		var ctx_elapsed := float(_result_context.get("elapsed", elapsed))
+		return "What happened: %s %s after %.1f s (fuel %.0f kg remaining)." % [ctx_stage if ctx_stage != "" else "Stack", ctx_cause, ctx_elapsed, ctx_fuel]
+	if _b(_result_context.get("stack_failure", false)):
+		return "What happened: Stack launch failed after %.1f s." % elapsed
 	if not b_success and not s_success:
 		return "Both stages failed recovery after %.1f s." % elapsed
 	if not b_success:
@@ -561,10 +641,11 @@ func _compute_next_step(full_success: bool) -> Dictionary:
 		for body in [game_manager.current_booster, game_manager.current_ship]:
 			if is_instance_valid(body):
 				cause_extra += " " + str(body.recovery_result).to_lower()
+	cause_extra += " " + str(_result_context.get("failure_cause", "")).to_lower() + " " + str(_result_context.get("failure_stage", "")).to_lower()
 	var all_text := reason + " " + cause_extra
-	if all_text.contains("twr") or all_text.contains("lift off") or all_text.contains("lift-off") or all_text.contains("thrust") or all_text.contains("stronger"):
+	if all_text.contains("twr") or all_text.contains("lift off") or all_text.contains("lift-off") or all_text.contains("thrust") or all_text.contains("stronger") or all_text.contains("ignition_failed") or all_text.contains("launch_failed") or all_text.contains("ignition failed") or all_text.contains("launch failed"):
 		return {"id": "stronger_rocket", "text": "Next step: pick a stronger rocket in the Rocket Builder.", "button": "BUILD ROCKET"}
-	return {"id": "retry", "text": "Next step: retry this mission. Check throttle and landing speed.", "button": "FLY AGAIN [R]"}
+	return {"id": "retry", "text": "Next step: retry this mission. Check throttle and landing speed.", "button": "FLY AGAIN"}
 
 func _on_next_step_pressed() -> void:
 	match _next_action:
@@ -581,7 +662,7 @@ func _on_next_step_pressed() -> void:
 				game_manager.return_to_menu()
 			_open_builder("title")
 		_:
-			if is_instance_valid(game_manager) and _b(game_manager.get("is_game_active")):
+			if is_instance_valid(game_manager) and _b(game_manager.get("results_active")):
 				_on_restart_pressed()
 			else:
 				$ResultsScreen.visible = false
@@ -729,6 +810,17 @@ func _open_builder(return_screen: String) -> void:
 
 func _on_builder_closed() -> void:
 	_refresh_all()
+	# Esc/close returns to the screen that opened the builder.
+	if _builder_return_screen == "mission_control" and _mission_control != null:
+		_mc_open = true
+		_mission_control.visible = true
+		$TitleScreen.visible = false
+		var hud := get_node_or_null("../HUD")
+		if hud:
+			hud.visible = false
+		_refresh_mission_control()
+	else:
+		show_title(true)
 
 # ---------------------------------------------------------------- Mission Control
 
@@ -1060,7 +1152,7 @@ func _refresh_title() -> void:
 		var twr := design.twr(gravity)
 		var rec := float(planet.get("recommended_twr", 1.2))
 		lbl_title_rocket.text = "ROCKET: %s  ·  TWR %.2f at %s" % [str(design.design_name), twr, planet_name]
-		if twr < 1.0:
+		if twr < StagingManagerScript.LAUNCH_TWR_MIN:
 			lbl_title_rocket.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 		elif twr < rec:
 			lbl_title_rocket.add_theme_color_override("font_color", Color(1.0, 0.78, 0.4))
@@ -1278,7 +1370,7 @@ func _update_rocket_compat(planet_id: String) -> void:
 	var rec := float(planet.get("recommended_twr", 1.2))
 	var twr := design.twr(gravity)
 	var text := "Rocket: %s\n" % str(design.design_name)
-	var severe := twr < 1.0
+	var severe := twr < StagingManagerScript.LAUNCH_TWR_MIN
 	if severe:
 		text += "TWR %.2f — this rocket cannot lift off here. Build a stronger rocket." % twr
 	elif twr < rec:
@@ -1394,9 +1486,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if code == 0:
 		code = int(key.physical_keycode)
 	if code == KEY_ESCAPE:
-		var controls_open := ($ControlsPanel as Control).visible if has_node("ControlsPanel") else false
-		if _mission_control != null and _mission_control.visible and not controls_open:
-			_close_mission_control_to_title()
+		if handle_escape():
 			get_viewport().set_input_as_handled()
 			return
 	if _mission_control != null and _mission_control.visible:

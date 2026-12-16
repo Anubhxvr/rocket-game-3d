@@ -3,22 +3,113 @@ extends RefCounted
 ## diamonds and RCS jets. High tier shows the inner cone + shock diamonds;
 ## every tier has one outer additive plume cone and one warm nozzle light.
 
+static func _design_id(body: RigidBody3D, prop: String, fallback: String) -> String:
+	var value = body.get(prop)
+	if value == null:
+		return fallback
+	var s := str(value)
+	return s if s != "" else fallback
+
 static func build(body: RigidBody3D) -> void:
 	var visuals: Node3D = body.get_node_or_null("Visuals")
+	# Design-driven look: livery colours, nose shape and fin size/colour.
+	var livery_id := _design_id(body, "design_livery_id", "stainless")
+	var nose_id := _design_id(body, "design_nose_id", "starship_nose")
+	var fins_id := _design_id(body, "design_fins_id", "grid_fins")
+	var livery := PartCatalog.get_part("livery", livery_id)
+	if livery.is_empty():
+		livery = PartCatalog.get_part("livery", "stainless")
+	var primary: Color = livery.get("primary_color", Color(0.86, 0.88, 0.9))
+	var secondary: Color = livery.get("secondary_color", Color(0.1, 0.1, 0.12))
+	var nose_part := PartCatalog.get_part("nose", nose_id)
+	if nose_part.is_empty():
+		nose_part = PartCatalog.get_part("nose", "starship_nose")
+	var nose_length := float(nose_part.get("length_m", 18.0))
+	var nose_top_radius := 0.5
+	match nose_id:
+		"needle_nose":
+			nose_top_radius = 0.12
+		"cargo_blunt":
+			nose_top_radius = 2.6
+		"orbital_cap":
+			nose_top_radius = 1.1
+		_:
+			nose_top_radius = 0.5
+	var fins_part := PartCatalog.get_part("fins", fins_id)
+	if fins_part.is_empty():
+		fins_part = PartCatalog.get_part("fins", "grid_fins")
+	var fins_color: Color = fins_part.get("color", Color(0.18, 0.2, 0.22))
+	var fins_length := float(fins_part.get("length_m", 4.0))
+	var fins_factor := clampf(fins_length / 4.0, 0.25, 2.0)
 	var metal := ShaderMaterial.new()
 	metal.shader = preload("res://assets/vehicle_surface.gdshader")
+	metal.set_shader_parameter("primary_color", primary)
+	metal.set_shader_parameter("secondary_color", secondary)
+	metal.set_meta("primary_color", primary)
+	metal.set_meta("secondary_color", secondary)
 	var ship_metal := metal.duplicate() as ShaderMaterial
 	ship_metal.set_shader_parameter("heat_shield", true)
+	ship_metal.set_meta("primary_color", primary)
+	ship_metal.set_meta("secondary_color", secondary)
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = secondary
+	trim_mat.metallic = 0.7
+	trim_mat.roughness = 0.42
+	var fins_mat := StandardMaterial3D.new()
+	fins_mat.albedo_color = fins_color
+	fins_mat.metallic = 0.7
+	fins_mat.roughness = 0.45
 	if visuals:
 		for node in visuals.find_children("*", "MeshInstance3D", true, false):
+			var mesh_node := node as MeshInstance3D
+			var node_name := str(node.name)
 			if node.name in ["TankBody", "MainBarrel", "NoseCone"]:
-				node.material_override = ship_metal if body.vehicle_name == "Ship" or node.get_parent().name == "ShipSection" else metal
+				mesh_node.material_override = ship_metal if body.vehicle_name == "Ship" or node.get_parent().name == "ShipSection" else metal
 			if node.name == "HeatShieldTiles":
 				node.visible = false # Replaced by flush surface shader, not intersecting cylinders.
+			if node.name == "InterstageRing":
+				mesh_node.material_override = trim_mat
+			if node.name == "NoseCone" and mesh_node.mesh is CylinderMesh:
+				var nose_mesh := mesh_node.mesh.duplicate() as CylinderMesh
+				nose_mesh.height = nose_length
+				nose_mesh.top_radius = nose_top_radius
+				nose_mesh.bottom_radius = 4.5
+				mesh_node.mesh = nose_mesh
+				mesh_node.position.y = 8.0 + nose_length * 0.5
+			if node_name.begins_with("Fin"):
+				mesh_node.material_override = fins_mat
+				if mesh_node.mesh is BoxMesh:
+					var fin_mesh := mesh_node.mesh.duplicate() as BoxMesh
+					fin_mesh.size = Vector3(fin_mesh.size.x, fin_mesh.size.y, 3.5 * fins_factor)
+					mesh_node.mesh = fin_mesh
+					var fp := mesh_node.position
+					if absf(fp.z) >= absf(fp.x):
+						fp.z = signf(fp.z) * 5.8 * fins_factor
+					else:
+						fp.x = signf(fp.x) * 5.8 * fins_factor
+					mesh_node.position = fp
+			if node_name in ["FlapLeft", "FlapRight", "AftLeft", "AftRight"]:
+				mesh_node.material_override = fins_mat
+				if mesh_node.mesh is BoxMesh:
+					var flap_mesh := mesh_node.mesh.duplicate() as BoxMesh
+					var base_len := 3.8 if node_name.begins_with("Flap") else 5.2
+					flap_mesh.size = Vector3(flap_mesh.size.x, flap_mesh.size.y, base_len * fins_factor)
+					mesh_node.mesh = flap_mesh
+					var rp := mesh_node.position
+					var base_r := 4.8 if node_name.begins_with("Flap") else 5.2
+					rp.z = signf(rp.z) * base_r * fins_factor
+					mesh_node.position = rp
 	var legs: Node3D = visuals.get_node_or_null("LandingLegs") if visuals else null
 	if legs:
 		for old in legs.get_children(): old.queue_free()
-		legs.position = Vector3(0,-visuals.position.y,0)
+		# Legs live in body space (not inside the scaled Visuals) so custom stage
+		# heights never scale or offset them away from the base.
+		if legs.get_parent() != body:
+			legs.get_parent().remove_child(legs)
+			body.add_child(legs)
+		legs.position = Vector3.ZERO
+		legs.rotation = Vector3.ZERO
+		legs.scale = Vector3.ONE
 		var leg_mat := StandardMaterial3D.new()
 		leg_mat.albedo_color = Color(0.28,0.32,0.34)
 		leg_mat.metallic = 0.65

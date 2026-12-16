@@ -183,7 +183,7 @@ func get_hud_mode() -> String:
 
 func _apply_hud_mode() -> void:
 	if simple_cluster != null:
-		simple_cluster.visible = true
+		simple_cluster.visible = hud_mode != "pro"
 	if pro_panel != null:
 		pro_panel.visible = hud_mode == "pro"
 	if recovery_panel != null:
@@ -192,6 +192,29 @@ func _apply_hud_mode() -> void:
 		navball_container.visible = hud_mode == "pro"
 	if _btn_telemetry_toggle != null:
 		_btn_telemetry_toggle.text = "HUD: Pro" if hud_mode == "pro" else "HUD: Simple"
+	_fit_pro_panel()
+
+## Size the Pro telemetry panel from its real content and keep it inside the viewport.
+func _fit_pro_panel() -> void:
+	if pro_panel == null or hud_mode != "pro":
+		return
+	var vp := size
+	if vp.x < 100.0 or vp.y < 100.0:
+		vp = Vector2(1280.0, 720.0)
+	var min_size := pro_panel.get_combined_minimum_size()
+	var w := minf(min_size.x, maxf(200.0, vp.x - 32.0))
+	var h := minf(min_size.y, maxf(120.0, vp.y - 64.0 - 8.0))
+	pro_panel.position = Vector2(16.0, 64.0)
+	pro_panel.size = Vector2(w, h)
+
+## Results screen: hide the HUD and release any touch state.
+func hide_for_results() -> void:
+	if touch_controls != null and is_instance_valid(touch_controls):
+		if touch_controls.has_method("close_drawer"):
+			touch_controls.close_drawer()
+		if touch_controls.has_method("_release_all_touches"):
+			touch_controls._release_all_touches()
+	visible = false
 
 func toggle_map() -> bool:
 	_map_user_visible = not _map_user_visible
@@ -297,11 +320,17 @@ func get_active_warning() -> Dictionary:
 	if fuel_ratio <= 0.01 and (alt > 50.0 or vy < -1.0 or _b(v.engine_ignited)):
 		return _make_warning("out_of_fuel", "red", "OUT OF FUEL", 2)
 
-	# 3. Off course (amber, red when far).
+	# 3. Off course (amber, red when far). Only in terminal landing phases: during
+	# ascent/boostback/coast the vehicle is expected to be far downrange.
 	var guide = _active_guidance()
 	if guide != null:
+		var terminal_phase := false
+		var phase_v = guide.get("current_phase")
+		if phase_v != null:
+			var ph := int(phase_v)
+			terminal_phase = ph == GuidanceBoosterScript.Phase.FLIP_MANEUVER or ph == GuidanceBoosterScript.Phase.LANDING_BURN or ph == GuidanceBoosterScript.Phase.TERMINAL_TOUCHDOWN
 		var err_v = guide.get("target_error_dist")
-		if err_v != null:
+		if terminal_phase and err_v != null:
 			var err := float(err_v)
 			if err > 4000.0:
 				var sev := "red" if err > 15000.0 else "amber"
@@ -960,6 +989,16 @@ func _make_pro_header(node_name: String, text: String) -> Label:
 	label.add_theme_color_override("font_color", Color(0.45, 0.88, 1.0))
 	return label
 
+func _pro_column_width() -> float:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return 180.0
+	var samples := ["ALT 999.9 km", "V/S -999 m/s", "H/S 999 m/s", "SPEED 9999 m/s", "Q 99.9 kPa", "CLEAR 99,999 m", "FUEL 1,150,000 kg", "100% · TERMINAL", "AUTO · CAM CHASE", "T+00:00", "APO 999 km", "SEP 999.9 km", "BOOSTER 999.9 km", "SHIP 999.9 km"]
+	var w := 0.0
+	for s in samples:
+		w = maxf(w, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
+	return ceilf(w) + 4.0
+
 func _make_pro_label(node_name: String, text: String) -> Label:
 	var label := Label.new()
 	label.name = node_name
@@ -967,7 +1006,7 @@ func _make_pro_label(node_name: String, text: String) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_color_override("font_color", TEXT_MAIN)
-	label.custom_minimum_size = Vector2(280.0, 0.0)
+	label.custom_minimum_size = Vector2(_pro_column_width(), 0.0)
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return label
@@ -1025,3 +1064,4 @@ func _notification(what: int) -> void:
 		if active_hint != "":
 			_position_hint(active_hint)
 		_position_caption_panel()
+		_fit_pro_panel()

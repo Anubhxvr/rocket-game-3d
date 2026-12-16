@@ -5,6 +5,7 @@ extends SceneTree
 ## at 1565x720 and 1280x720 with the touch overlay forced visible.
 
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
+const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 
 class StubGuide:
 	extends RefCounted
@@ -121,7 +122,7 @@ func run() -> void:
 	check(hud.get_hud_mode() == "pro" and SettingsStore.hud_mode() == "pro", "Pro mode not saved")
 	check(hud.pro_panel.visible, "Pro panel hidden in Pro mode")
 	check(hud.navball_container.visible, "Navball hidden in Pro mode")
-	check(hud.simple_cluster.visible, "Simple cluster should stay visible in Pro mode")
+	check(not hud.simple_cluster.visible, "Simple cluster must be hidden in Pro mode")
 	check(hud.pro_header_flight != null and hud.pro_header_vehicle != null and hud.pro_header_orbit != null, "Pro group headers missing")
 	for lbl in [hud.pro_header_flight, hud.pro_header_vehicle, hud.pro_header_orbit, hud.pro_alt, hud.pro_vs, hud.pro_hs, hud.pro_speed, hud.pro_q, hud.pro_clear, hud.pro_fuel, hud.pro_phase, hud.pro_control, hud.pro_time, hud.pro_orbit, hud.pro_sep, hud.pro_booster, hud.pro_ship]:
 		check(lbl != null and font_size(lbl) >= 24, "Pro label missing or font too small: " + str(lbl))
@@ -193,6 +194,16 @@ func run() -> void:
 	hud.booster_vehicle = stack
 	hud.active_vehicle = stack
 	hud.guidance_booster = guide
+	# Off-course is suppressed during ascent/boostback/coast (far downrange is normal).
+	guide.current_phase = GuidanceBoosterScript.Phase.STAGE_2_ASCENT
+	guide.target_error_dist = 20000.0
+	w = hud.get_active_warning()
+	check(str(w.get("id", "")) != "off_course", "Off-course must be suppressed during STAGE_2_ASCENT: " + str(w))
+	guide.current_phase = GuidanceBoosterScript.Phase.BOOSTBACK_BURN
+	w = hud.get_active_warning()
+	check(str(w.get("id", "")) != "off_course", "Off-course must be suppressed during BOOSTBACK_BURN: " + str(w))
+	guide.current_phase = GuidanceBoosterScript.Phase.LANDING_BURN
+	guide.target_error_dist = 5000.0
 	w = hud.get_active_warning()
 	check(str(w.get("id", "")) == "off_course" and str(w.get("severity", "")) == "amber" and int(w.get("priority", 0)) == 3, "Off-course amber warning wrong: " + str(w))
 	guide.target_error_dist = 20000.0
@@ -334,6 +345,16 @@ func run() -> void:
 		}
 		for key in hud_rects.keys():
 			check(rect_inside(hud_rects[key], vp_rect), "%s outside viewport %s: %s" % [key, str(vp_size), str(hud_rects[key])])
+		# Pro panel: Simple cluster hidden, panel sized from real content inside the viewport.
+		check(not hud.simple_cluster.visible, "Simple cluster visible in Pro mode at %s" % str(vp_size))
+		var pro_rect: Rect2 = hud_rects["TelemetryPanel"]
+		check(pro_rect.position.y >= 64.0 - 0.5, "Pro panel top overlaps TopBar at %s: %s" % [str(vp_size), str(pro_rect)])
+		check(pro_rect.size.x <= float(vp_size.x) - 32.0 + 0.5, "Pro panel wider than viewport at %s: %s" % [str(vp_size), str(pro_rect)])
+		check(pro_rect.size.x <= 590.0, "Pro panel still uses the old 590-wide layout at %s: %s" % [str(vp_size), str(pro_rect)])
+		var pro_min: Vector2 = hud.pro_panel.get_combined_minimum_size()
+		check(pro_rect.size.x >= minf(pro_min.x, float(vp_size.x) - 32.0) - 1.0, "Pro panel narrower than its content at %s: %s vs min %s" % [str(vp_size), str(pro_rect), str(pro_min)])
+		check(pro_rect.size.y >= minf(pro_min.y, float(vp_size.y) - 72.0) - 1.0, "Pro panel shorter than its content at %s: %s vs min %s" % [str(vp_size), str(pro_rect), str(pro_min)])
+		check(not rects_overlap(pro_rect, hud_rects["TopBar"]), "Pro panel overlaps TopBar at %s" % str(vp_size))
 		# HUD cluster/pro panel must not overlap the touch main buttons.
 		var t_rects := touch_main_rects(tc)
 		check(not t_rects.is_empty(), "Touch main button rects missing for layout check")

@@ -109,6 +109,9 @@ func run() -> void:
 			report.append(entry)
 			print(JSON.stringify(entry))
 		check(gm.platform_a.global_position == fixed_a and gm.platform_b.global_position == fixed_b, "Platforms moved")
+	# Round 4b: the results screen freezes the mission tree; unpause for the independent
+	# controller checks below (they run outside the mission flow).
+	paused = false
 	# Independent controllers initialized in a recoverable descent, then adversarial cases.
 	for name in ["Booster", "Ship"]:
 		var body: FlightController = load("res://scenes/%s.tscn" % name.to_lower()).instantiate()

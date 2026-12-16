@@ -48,6 +48,7 @@ var selected_vehicle: FlightControllerScript = null
 
 var is_paused: bool = false
 var is_game_active: bool = false
+var results_active: bool = false
 var manual_throttle_target: float = 0.0
 
 # Selected mission and rocket. Defaults are the Earth baseline; the menu calls
@@ -134,24 +135,28 @@ func get_rocket_design() -> RocketDesign:
 	return _current_design()
 
 ## Returns "" when the selected rocket can lift off from the selected mission's
-## world. TWR below 1.0 cannot lift off and blocks the launch.
+## world. TWR below StagingManager.LAUNCH_TWR_MIN cannot lift off and blocks launch.
 func get_launch_block_reason() -> String:
 	var planet := get_selected_planet()
 	var design := _current_design()
 	var gravity := maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
-	var twr := design.twr(gravity)
-	if twr >= 1.0:
+	return launch_block_reason_for(design.twr(gravity), str(design.design_name), str(planet.get("name", "this world")), gravity)
+
+## Shared launch threshold check: the countdown uses the same LAUNCH_TWR_MIN
+## constant to decide liftoff, so a rocket that passes this guard can lift off.
+func launch_block_reason_for(twr: float, design_name: String, planet_name: String, gravity: float = 9.80665) -> String:
+	var required: float = StagingManagerScript.LAUNCH_TWR_MIN
+	if twr >= required:
 		return ""
-	var planet_name := str(planet.get("name", "this world"))
 	var example := ""
 	for preset in RocketDesignScript.presets():
-		if preset != null and str(preset.design_name) != str(design.design_name) and preset.twr(gravity) >= 1.0:
+		if preset != null and str(preset.design_name) != design_name and preset.twr(gravity) >= required:
 			example = str(preset.design_name)
 			break
-	var hint := "Choose or build a rocket with TWR 1.00 or more."
+	var hint := "Choose or build a rocket with TWR %.2f or more." % required
 	if example != "":
 		hint += " For example %s." % example
-	return "Launch blocked: %s has TWR %.2f at %s. It cannot lift off. %s" % [str(design.design_name), twr, planet_name, hint]
+	return "Launch blocked: %s has TWR %.2f at %s. It cannot lift off. Needs TWR %.2f or more. %s" % [design_name, twr, planet_name, required, hint]
 
 func can_launch_selected() -> bool:
 	return get_launch_block_reason() == ""
@@ -209,6 +214,8 @@ func return_to_menu() -> void:
 	get_tree().paused = false
 	is_paused = false
 	is_game_active = false
+	results_active = false
+	_release_flight_inputs()
 	_warp_index = 0
 	Engine.time_scale = 1.0
 	if AudioManagerScript.instance:
@@ -314,6 +321,7 @@ func _configure_stack_design(stack) -> void:
 	stack.drag_cross_section_side = 450.0 * (design.stack_height_m() / 120.0)
 	stack.configure_mass_model(design.booster_height_m(), design.ship_height_m(),
 		design.ship_dry_mass_kg(), design.ship_propellant_kg(), design.booster_propellant_kg())
+	stack.configure_visual_design(str(design.livery_id), str(design.nose_id), str(design.fins_id))
 
 ## Apply mission world, platforms, staging profile and rocket before flight/restart.
 func _apply_selected_mission_for_flight() -> void:
@@ -387,6 +395,8 @@ func _setup_initial_game() -> void:
 	is_game_active = false
 
 func _spawn_initial_stack() -> void:
+	# Lights reset to ON for every fresh pad stack (title, start, restart).
+	_lights_enabled = true
 	# Clear existing vehicles
 	if current_stack and is_instance_valid(current_stack):
 		current_stack.queue_free()
@@ -450,6 +460,8 @@ func _spawn_initial_stack() -> void:
 		staging_manager.staging_speed = float(mission.get("separation_speed", 1000.0))
 		staging_manager.configure_mission(mission, design)
 		staging_manager.setup_manager(current_stack, booster_scene, ship_scene, plat_a_pos, plat_b_pos, launch_site)
+	current_stack.lights_enabled = true
+	apply_lights_state()
 
 func start_mission() -> bool:
 	var block_reason := get_launch_block_reason()
@@ -471,9 +483,11 @@ func start_mission() -> bool:
 	_spawn_initial_stack()
 	if menu_controller and menu_controller.has_method("show_title"):
 		menu_controller.show_title(false)
+	results_active = false
 	is_game_active = true
 	get_tree().paused = false
 	is_paused = false
+	_release_flight_inputs()
 	set_time_warp_index(0)
 	if staging_manager:
 		staging_manager.start_mission_countdown()
@@ -509,27 +523,69 @@ func restart_mission() -> bool:
 	if menu_controller: menu_controller.show_controls(false)
 	_apply_selected_mission_for_flight()
 	_spawn_initial_stack()
+	results_active = false
 	is_game_active = true
+	_release_flight_inputs()
 	set_time_warp_index(0)
 	if staging_manager:
 		staging_manager.start_mission_countdown()
 	return true
 
+func _text_input_focused() -> bool:
+	if not is_inside_tree():
+		return false
+	var focus := get_viewport().gui_get_focus_owner()
+	return focus is LineEdit or focus is TextEdit
+
+func _overlay_blocks_flight_input() -> bool:
+	if results_active:
+		return true
+	if menu_controller == null or not is_instance_valid(menu_controller):
+		return false
+	if menu_controller.has_method("is_modal_overlay_open"):
+		return bool(menu_controller.is_modal_overlay_open())
+	return false
+
+func _release_flight_inputs() -> void:
+	if is_instance_valid(selected_vehicle):
+		selected_vehicle.cmd_pitch = 0.0
+		selected_vehicle.cmd_yaw = 0.0
+		selected_vehicle.cmd_roll = 0.0
+	if camera_controller:
+		camera_controller.is_mouse_dragging = false
+	for action in ["pitch_up", "pitch_down", "yaw_left", "yaw_right", "roll_left", "roll_right", "throttle_up", "throttle_down"]:
+		if InputMap.has_action(action):
+			Input.action_release(action)
+
 func _input(event: InputEvent) -> void:
+	# Typing in a text field (Rocket Builder name) must never trigger flight shortcuts.
+	if _text_input_focused():
+		return
 	if event.is_action_pressed("pause_game"):
-		if menu_controller and menu_controller.get_node("ControlsPanel").visible:
-			menu_controller.show_controls(false)
+		if menu_controller and is_instance_valid(menu_controller) and menu_controller.has_method("handle_escape"):
+			if menu_controller.handle_escape():
+				get_viewport().set_input_as_handled()
+				return
+		if results_active:
 			return
 		toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+
+	# Builder, Mission Control, results, controls and pause overlays swallow flight shortcuts.
+	if _overlay_blocks_flight_input():
 		return
 
 	if event.is_action_pressed("restart_mission"):
-		restart_mission()
+		if is_game_active and not is_paused:
+			restart_mission()
+			get_viewport().set_input_as_handled()
 		return
 
 	if not is_game_active:
 		if event.is_action_pressed("launch"):
 			start_mission()
+			get_viewport().set_input_as_handled()
 		return
 
 	if is_paused:
@@ -676,6 +732,11 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	current_stack = null
 	current_booster = booster_node as FlightControllerScript
 	current_ship = ship_node as FlightControllerScript
+	if is_instance_valid(current_booster):
+		current_booster.lights_enabled = _lights_enabled
+	if is_instance_valid(current_ship):
+		current_ship.lights_enabled = _lights_enabled
+	apply_lights_state()
 	if hud_controller and hud_controller.has_method("play_beat"):
 		hud_controller.play_beat("staging")
 	if AudioManagerScript.instance:
@@ -762,22 +823,50 @@ func set_time_warp_index(index: int) -> int:
 func get_time_warp_multiplier() -> float:
 	return float(TIME_WARP_MULTIPLIERS[_warp_index])
 
-## Touch More drawer: toggle every scene light except the sun.
+## Touch More drawer: toggle every scene light except the sun. Engine lights are
+## owned by FlightController and follow the shared lights_enabled flag.
 func toggle_lights() -> bool:
 	_lights_enabled = not _lights_enabled
-	for node in find_children("*", "Light3D", true, false):
-		if node == directional_sun:
-			continue
-		if node is Light3D:
-			(node as Light3D).visible = _lights_enabled
+	apply_lights_state()
 	if hud_controller:
 		hud_controller.show_notification("Lights: %s" % ("ON" if _lights_enabled else "OFF"), 1.8)
 	return _lights_enabled
 
+func apply_lights_state() -> void:
+	var root_node: Node = get_tree().root if is_inside_tree() else null
+	if root_node != null:
+		for node in root_node.find_children("*", "Light3D", true, false):
+			if node == directional_sun:
+				continue
+			if node is Light3D:
+				if str(node.name) == "EngineLight":
+					continue
+				(node as Light3D).visible = _lights_enabled
+	for body in [current_stack, current_booster, current_ship]:
+		if is_instance_valid(body):
+			body.lights_enabled = _lights_enabled
+			if body.has_method("_update_visual_effects"):
+				body._update_visual_effects(0.0)
+
 func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 	_warp_index = 0
 	Engine.time_scale = 1.0
+	# Freeze the mission as soon as results appear: release held input and steering,
+	# hide the HUD/touch layer and pause the simulation tree. MenuController is
+	# PROCESS_MODE_ALWAYS so the results buttons still work.
+	results_active = true
+	is_game_active = false
+	is_paused = false
+	_release_flight_inputs()
+	if hud_controller:
+		if hud_controller.has_method("hide_for_results"):
+			hud_controller.hide_for_results()
+		else:
+			hud_controller.visible = false
+	if is_inside_tree():
+		get_tree().paused = true
 	if AudioManagerScript.instance:
+		AudioManagerScript.instance.set_pause_active(false)
 		AudioManagerScript.instance.cut_engine()
 		AudioManagerScript.instance.notify_voice("success" if full_success else "failure")
 	var mission := _current_mission()
@@ -797,16 +886,37 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 	var xp_after := ProfileScript.get_total_xp()
 	var b_ok := _b(results.get("booster_success", false))
 	var s_ok := _b(results.get("ship_success", false))
+	var failure_cause := str(results.get("cause", ""))
+	var failure_stage := str(results.get("stage", ""))
+	var failure_fuel := float(results.get("fuel", 0.0))
+	var stack_failure := _b(results.get("stack_failure", false))
+	var elapsed_result := float(results.get("elapsed_time", 0.0))
 	var failure_reason := ""
 	if not full_success:
 		var parts: Array[String] = []
-		for body in [current_booster, current_ship]:
-			if is_instance_valid(body):
-				var d: Dictionary = body.recovery_details
-				var res := str(body.recovery_result)
-				var ok := res == "SAFE_TOUCHDOWN"
-				if not ok:
-					parts.append("%s %s (error %.1f m, Vv %.1f m/s)" % [body.vehicle_name, res, float(d.get("dist_from_center", 0.0)), float(d.get("vert_speed", 0.0))])
+		if stack_failure:
+			var st := failure_stage if failure_stage != "" else "Stack"
+			var cause := failure_cause if failure_cause != "" else "LAUNCH_FAILED"
+			parts.append("%s %s after %.1f s (fuel %.0f kg remaining)" % [st, cause, elapsed_result, failure_fuel])
+		else:
+			for body in [current_booster, current_ship]:
+				if is_instance_valid(body):
+					var d: Dictionary = body.recovery_details
+					var res := str(body.recovery_result)
+					if res == "":
+						res = "LOST"
+					if res != "SAFE_TOUCHDOWN":
+						parts.append("%s %s (error %.1f m, Vv %.1f m/s, fuel %.0f kg, t=%.1f s)" % [body.vehicle_name, res, float(d.get("dist_from_center", 0.0)), float(d.get("vert_speed", 0.0)), float(body.propellant_mass), elapsed_result])
+			if parts.is_empty():
+				var bc := str(results.get("booster_cause", ""))
+				var sc := str(results.get("ship_cause", ""))
+				if bc != "" and bc != "SAFE_TOUCHDOWN":
+					parts.append("Booster %s after %.1f s (fuel %.0f kg remaining)" % [bc, elapsed_result, float(results.get("booster_fuel", 0.0))])
+				if sc != "" and sc != "SAFE_TOUCHDOWN":
+					parts.append("Ship %s after %.1f s (fuel %.0f kg remaining)" % [sc, elapsed_result, float(results.get("ship_fuel", 0.0))])
+			if parts.is_empty():
+				var cause2 := failure_cause if failure_cause != "" else "RECOVERY_FAILED"
+				parts.append("%s %s after %.1f s (fuel %.0f kg remaining)" % [failure_stage if failure_stage != "" else "Mission", cause2, elapsed_result, failure_fuel])
 		failure_reason = "; ".join(PackedStringArray(parts))
 	var bb: Dictionary = current_booster.recovery_details if is_instance_valid(current_booster) else {}
 	var sb: Dictionary = current_ship.recovery_details if is_instance_valid(current_ship) else {}
@@ -821,9 +931,17 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		"record": record,
 		"rank": ProfileScript.get_rank(),
 		"failure_reason": failure_reason,
+		"failure_cause": failure_cause,
+		"failure_stage": failure_stage,
+		"failure_fuel": failure_fuel,
+		"stack_failure": stack_failure,
+		"booster_fuel": float(results.get("booster_fuel", 0.0)),
+		"ship_fuel": float(results.get("ship_fuel", 0.0)),
+		"booster_cause": str(results.get("booster_cause", "")),
+		"ship_cause": str(results.get("ship_cause", "")),
 		"booster_success": b_ok,
 		"ship_success": s_ok,
-		"elapsed": float(results.get("elapsed_time", 0.0)),
+		"elapsed": elapsed_result,
 		"booster_error": float(bb.get("dist_from_center", -1.0)),
 		"ship_error": float(sb.get("dist_from_center", -1.0)),
 		"booster_vert_speed": float(bb.get("vert_speed", 0.0)),
@@ -842,7 +960,7 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		)
 
 func toggle_pause() -> void:
-	if not is_game_active: return
+	if not is_game_active or results_active: return
 	if not is_paused and menu_controller and menu_controller.has_method("save_settings"):
 		menu_controller.save_settings()
 	is_paused = not is_paused
@@ -1026,16 +1144,4 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	# Clear held inputs when window focus is lost (Requirement 12)
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		if camera_controller: camera_controller.is_mouse_dragging = false
-		if is_instance_valid(selected_vehicle):
-			selected_vehicle.cmd_pitch = 0.0
-			selected_vehicle.cmd_yaw = 0.0
-			selected_vehicle.cmd_roll = 0.0
-		Input.action_release("pitch_up")
-		Input.action_release("pitch_down")
-		Input.action_release("yaw_left")
-		Input.action_release("yaw_right")
-		Input.action_release("roll_left")
-		Input.action_release("roll_right")
-		Input.action_release("throttle_up")
-		Input.action_release("throttle_down")
+		_release_flight_inputs()

@@ -296,7 +296,9 @@ func run() -> void:
 				await process_frame
 			check(not jets.emitting, "%s RCS jets still emit after steering stops" % scene_name)
 		body.recovery_result = ""
-		var legs := body.get_node_or_null("Visuals/LandingLegs") as Node3D
+		var legs := body.get_node_or_null("LandingLegs") as Node3D
+		if legs == null:
+			legs = body.get_node_or_null("Visuals/LandingLegs") as Node3D
 		check(legs != null, "%s LandingLegs missing" % scene_name)
 		if legs:
 			check(legs.get_child_count() == 4, "%s legs expected 4 pivots, found %d" % [scene_name, legs.get_child_count()])

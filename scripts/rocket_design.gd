@@ -162,8 +162,8 @@ func validate(gravity: float) -> Array[String]:
 	if dry <= 0.0 or prop <= 0.0:
 		return warnings
 	var ratio := twr(gravity)
-	if ratio < 1.0:
-		warnings.append("Thrust-to-weight %.2f: cannot lift off" % ratio)
+	if ratio < 1.05:
+		warnings.append("Thrust-to-weight %.2f: cannot lift off (needs 1.05)" % ratio)
 	elif ratio < 1.2:
 		warnings.append("Low thrust-to-weight %.2f (below 1.20)" % ratio)
 	return warnings

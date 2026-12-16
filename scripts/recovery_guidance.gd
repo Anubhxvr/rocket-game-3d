@@ -157,8 +157,13 @@ func _physics_process(delta: float) -> void:
 		return
 	elapsed += delta
 	if vehicle.propellant_mass <= 0.0:
-		_fail("FUEL_EXHAUSTED")
-		return
+		# Do not fail an already-landed vehicle inside the 0.75 s touchdown settle
+		# window: losing the last fuel while resting safely on the deck is not a
+		# recovery failure.
+		var settling: bool = vehicle.contact_time > 0.0 and vehicle.legs_deployed and vehicle.check_touchdown_conditions().is_safe
+		if not settling:
+			_fail("FUEL_EXHAUSTED")
+			return
 	# Long-range ascents, boostback and high-altitude entry can be far from the target;
 	# enforce the 20 km reach limit only for the final landing phases or below 5 km.
 	# A 300 km hard bound still catches targets outside the map.
@@ -167,10 +172,14 @@ func _physics_process(delta: float) -> void:
 	if elapsed > recovery_timeout or (terminal_phase and target_error_dist > 20000.0) or (altitude_above_target < 5000.0 and target_error_dist > 20000.0 and vehicle.linear_velocity.y < 0.0) or target_error_dist > 300000.0:
 		_fail("UNREACHABLE")
 		return
+	# Terminal landing gear: deploy once below 150 m in manual flight too, so a
+	# manual descent can pass the legs_deployed touchdown gate.
+	var h := maxf(0.0, -error.y)
+	if vehicle.vehicle_name != "Stack":
+		vehicle.deploy_legs(h < 150.0)
 	if not vehicle.is_autopilot:
 		return
 	phase_timer += delta
-	var h := maxf(0.0, -error.y)
 	var v := velocity
 	var g := maxf(AtmosphereScript.get_gravity(vehicle.altitude_asl), 0.001)
 	var fall_time := maxf(2.0, (v.y + sqrt(v.y * v.y + 2.0 * g * h)) / g)
@@ -316,7 +325,6 @@ func _physics_process(delta: float) -> void:
 			if vehicle.global_basis.y.dot(Vector3.UP) > 0.97:
 				change_phase(Phase.LANDING_BURN)
 		Phase.LANDING_BURN, Phase.TERMINAL_TOUCHDOWN:
-			vehicle.deploy_legs(h < 150.0)
 			# Keep the commanded thrust vector inside a tilt cone. In low gravity a raw
 			# 4 m/s^2 lateral command would tilt the rocket past the 0.85 engine alignment
 			# gate, cutting thrust and dropping it. The cone widens with altitude for fast

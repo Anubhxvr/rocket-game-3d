@@ -17,7 +17,7 @@ static func _b(v) -> bool:
 
 const DESIGN_SIZE := Vector2(1280.0, 720.0)
 const STEER_ACTIONS := ["pitch_up", "pitch_down", "yaw_left", "yaw_right"]
-const MANUAL_ACTION_BUTTONS := ["BtnThrottleUp", "BtnThrottleDown", "BtnStage"]
+const MANUAL_ACTION_BUTTONS := ["BtnThrottleUp", "BtnThrottleDown"]
 const MAIN_BUTTON_SIZE := 112.0
 const SMALL_BUTTON_SIZE := 96.0
 const PAD_SIZE := 200.0
@@ -450,12 +450,12 @@ func _layout() -> void:
 	_place(_buttons["BtnPause"], pause_rect, "tr")
 	_place(_buttons["BtnMore"], Rect2(right - s, top + s + 8.0, s, s), "tr")
 
-	# More drawer: 3 x 2 items, opened under the top-right buttons.
+	# More drawer: 3 x 2 items, opened below both top-right buttons (Pause and More).
 	if drawer != null:
 		var dw := DRAWER_ITEM_SIZE.x * 3.0 + 8.0 * 2.0
 		var dh := DRAWER_ITEM_SIZE.y * 2.0 + 8.0
 		var dx := clampf(right - dw, safe.position.x + 8.0, maxf(safe.position.x + 8.0, safe.end.x - dw - 8.0))
-		var dy := clampf(top + s + 8.0, safe.position.y + 8.0, maxf(safe.position.y + 8.0, safe.end.y - dh - 8.0))
+		var dy := clampf(top + s + 8.0 + s + 8.0, safe.position.y + 8.0, maxf(safe.position.y + 8.0, safe.end.y - dh - 8.0))
 		dx = safe.end.x - dw - 0.0 if dx + dw > safe.end.x else dx
 		drawer.anchor_left = 1.0
 		drawer.anchor_right = 1.0
@@ -634,6 +634,19 @@ func is_in_manual_mode() -> bool:
 
 # ---------------------------------------------------------------- touch dispatch
 
+## While the More drawer is open, a tap outside the drawer and the More button
+## closes it without firing whatever is underneath.
+func _handle_drawer_outside_tap(global_pos: Vector2) -> bool:
+	if not drawer_open or drawer == null or not drawer.visible:
+		return false
+	if drawer.get_global_rect().has_point(global_pos):
+		return false
+	var more_btn := _buttons.get("BtnMore") as Control
+	if more_btn != null and more_btn.is_visible_in_tree() and more_btn.get_global_rect().has_point(global_pos):
+		return false
+	close_drawer()
+	return true
+
 func _find_control_at(global_pos: Vector2) -> Control:
 	if drawer_open and drawer != null and drawer.visible:
 		for i in range(_drawer_items.size() - 1, -1, -1):
@@ -655,6 +668,9 @@ func _input(event: InputEvent) -> void:
 		var st := event as InputEventScreenTouch
 		_last_touch_msec = Time.get_ticks_msec()
 		if st.pressed:
+			if _handle_drawer_outside_tap(st.position):
+				get_viewport().set_input_as_handled()
+				return
 			var c := _find_control_at(st.position)
 			if c != null:
 				_begin_touch(c, st.index, st.position)
@@ -677,6 +693,9 @@ func _input(event: InputEvent) -> void:
 		if Time.get_ticks_msec() - _last_touch_msec < 600:
 			return
 		if mb.pressed:
+			if _handle_drawer_outside_tap(mb.position):
+				get_viewport().set_input_as_handled()
+				return
 			var c := _find_control_at(mb.position)
 			if c != null:
 				_begin_touch(c, MOUSE_TOUCH_INDEX, mb.position)
@@ -926,11 +945,9 @@ func _on_throttle_down_pressed() -> void:
 func _on_stage_pressed() -> void:
 	if not _can_act():
 		return
+	# request_stage() already shows the lock/already-separated message on the HUD.
 	if game_manager.has_method("request_stage"):
-		var result = game_manager.request_stage()
-		if result is bool and not _b(result):
-			var msg = game_manager.get("last_stage_message")
-			_notify(str(msg) if msg != null and str(msg) != "" else "Stage is automatic until separation")
+		game_manager.request_stage()
 	elif game_manager.has_method("_on_stage_notification"):
 		_notify("Stage separation is automatic at target altitude and speed")
 

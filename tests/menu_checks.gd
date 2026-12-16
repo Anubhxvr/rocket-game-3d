@@ -557,7 +557,7 @@ func run() -> void:
 	await process_frame
 	check(res_cause != null and res_cause.text.contains("Booster failed") and res_cause.text.contains("12.5"), "Crash cause line missing numbers: " + (res_cause.text if res_cause != null else "null"))
 	check(res_next != null and res_next.text.contains("retry"), "Crash next step should retry: " + (res_next.text if res_next != null else "null"))
-	check(btn_next != null and btn_next.text == "FLY AGAIN [R]" and str(btn_next.get_meta("next_action", "")) == "retry", "Crash next button wrong")
+	check(btn_next != null and btn_next.text == "FLY AGAIN" and str(btn_next.get_meta("next_action", "")) == "retry", "Crash next button wrong")
 	if btn_next != null:
 		btn_next.pressed.emit()
 		await process_frame

@@ -77,6 +77,11 @@ func reset_launch_site() -> void:
 		hold_clamps.position.y = 2.5
 	_stop_all_emitters()
 
+## Stop pad deluge and exhaust dust immediately (mission conclusion paths).
+func stop_emitters() -> void:
+	deluge_timer = 0.0
+	_stop_all_emitters()
+
 ## QualityTier calls this: true on High/Mobile (GPU particles), false on Low/Balanced (CPU).
 func set_particle_backend(use_gpu: bool) -> void:
 	using_gpu_particles = use_gpu

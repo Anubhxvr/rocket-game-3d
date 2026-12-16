@@ -32,6 +32,18 @@ func rects_overlap(a: Rect2, b: Rect2, margin: float = 1.0) -> bool:
 	return a.position.x < b.end.x - margin and a.end.x > b.position.x + margin \
 		and a.position.y < b.end.y - margin and a.end.y > b.position.y + margin
 
+func _touch_at(tc, pos: Vector2, index: int) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = index
+	ev.position = pos
+	ev.pressed = true
+	tc._input(ev)
+	var up := InputEventScreenTouch.new()
+	up.index = index
+	up.position = pos
+	up.pressed = false
+	tc._input(up)
+
 func run() -> void:
 	SettingsStore.delete_file()
 	SettingsStore.reload()
@@ -176,7 +188,9 @@ func run() -> void:
 	var vehicle: FlightController = gm.selected_vehicle
 	check(vehicle != null, "No selected vehicle")
 	check(vehicle.is_autopilot, "Autopilot should start on")
-	check(int(tc._manual_dim_state) == 0 and thr != null and thr.dimmed, "Throttle/stage not dimmed while autopilot is on")
+	check(int(tc._manual_dim_state) == 0 and thr != null and thr.dimmed, "Throttle not dimmed while autopilot is on")
+	var stage_btn_auto: Control = tc.get_control("BtnStage")
+	check(stage_btn_auto != null and not (stage_btn_auto as TouchControlsScript.TouchButton).dimmed, "Stage must not be dimmed under autopilot")
 	tc.simulate_tap("BtnAutopilot", 0)
 	await process_frame
 	check(not vehicle.is_autopilot, "Autopilot button did not switch to manual")
@@ -246,6 +260,27 @@ func run() -> void:
 	await process_frame
 	check(tc.drawer_open and tc.drawer.visible, "More did not open the drawer")
 	check(tc.drawer.get_child_count() == 6, "Drawer item count wrong")
+	# Drawer sits below both top-right buttons and never covers More.
+	var more_rect: Rect2 = (tc.get_control("BtnMore") as Control).get_global_rect()
+	var drawer_rect: Rect2 = tc.drawer.get_global_rect()
+	check(not rects_overlap(drawer_rect, more_rect), "More drawer covers its own button: %s vs %s" % [str(drawer_rect), str(more_rect)])
+	var sas_before_more: bool = vehicle.is_manual_attitude_assist
+	_touch_at(tc, more_rect.get_center(), 5)
+	await process_frame
+	check(not tc.drawer_open, "Tapping More again did not close the drawer")
+	check(vehicle.is_manual_attitude_assist == sas_before_more, "Tapping More again fired RCS/SAS")
+	# Outside tap closes the drawer without firing the control underneath.
+	_touch_at(tc, more_rect.get_center(), 5)
+	await process_frame
+	check(tc.drawer_open, "Drawer did not reopen")
+	var pause_before_outside: bool = gm.is_paused
+	_touch_at(tc, (tc.get_control("BtnPause") as Control).get_global_rect().get_center(), 6)
+	await process_frame
+	check(not tc.drawer_open, "Outside tap did not close the drawer")
+	check(gm.is_paused == pause_before_outside, "Outside tap fired the control under the drawer")
+	_touch_at(tc, more_rect.get_center(), 5)
+	await process_frame
+	check(tc.drawer_open, "Drawer did not reopen for item tests")
 	var map_before: bool = hud.map_container.visible
 	tc.simulate_tap("BtnMap", 0)
 	await process_frame
@@ -270,14 +305,17 @@ func run() -> void:
 	check(tc.simulate_tap("BtnLights", 0), "Lights tap failed")
 	await process_frame
 	check(not tc.drawer_open, "Drawer did not close after Lights")
-	# Help opens ControlsPanel (which hides the touch overlay).
+	# Help opens ControlsPanel, pauses the active flight and hides the touch overlay.
 	tc.simulate_tap("BtnMore", 0)
 	await process_frame
 	check(tc.simulate_tap("BtnHelp", 0), "Help tap failed")
 	await process_frame
 	check(menu.get_node("ControlsPanel").visible, "Help did not open ControlsPanel")
+	check(gm.is_paused, "Help did not pause the active flight")
+	check(not tc.visible, "Touch overlay still visible while Help is open")
 	menu.show_controls(false)
 	await process_frame
+	check(not gm.is_paused, "Closing Help did not resume the flight")
 	check(tc.visible, "Touch overlay did not return after closing Help")
 	# Menu item pauses the game.
 	tc.simulate_tap("BtnMore", 0)

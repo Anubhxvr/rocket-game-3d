@@ -1,3 +1,60 @@
+# Round 4b verification — 16 December 2026 (QA bug-fix round)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no Mac/iPhone. Base commit `c808f0760b2ac95672c5c14428d42d14cdfb73d7` (round 4). Logs: `/tmp/r4b_*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran with the default Mobile renderer and with `--rendering-method gl_compatibility`. User files in `~/.local/share/AetherSpaceProgram` were cleared before each check.
+
+## Headless checks
+
+All 25 runs exit 0 and print no `SCRIPT ERROR`, `SHADER ERROR` or `Parse Error` line.
+
+| # | Check | Script | Exit | Final line |
+|---|---|---|---|---|
+| 1 | QA round 4b (new, audit checks 1–12) | `tests/qa_round4b_checks.gd` | 0 | `QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]` |
+| 2 | Contracts | `tests/contracts.gd` | 0 | `CONTRACTS PASS[]` |
+| 3 | Regression | `tests/regression.gd` | 0 | `REGRESSION PASS failures=[]` |
+| 4 | Edge contracts | `tests/edge_contracts.gd` | 0 | `EDGE_CONTRACTS PASS failures=[]` |
+| 5 | World checks | `tests/world_checks.gd` | 0 | `WORLD_CHECKS PASS checks=84 failures=[]` |
+| 6 | Worlds and missions | `tests/worlds_checks.gd` | 0 | `WORLDS_CHECKS PASS checks=1058 failures=[]` |
+| 7 | Camera checks | `tests/camera_checks.gd` | 0 | `CAMERA_CHECKS PASS` |
+| 8 | Staging checks | `tests/staging_checks.gd` | 0 | `STAGING_CHECKS PASS failures=[]` |
+| 9 | Visual checks | `tests/visual_checks.gd` | 0 | `VISUAL_CHECKS PASS failures=[]` |
+| 10 | Planet theme | `tests/planet_theme_checks.gd` | 0 | `PLANET_THEME_CHECKS PASS failures=[]` |
+| 11 | Touch controls | `tests/touch_checks.gd` | 0 | `TOUCH_CHECKS PASS failures=[]` |
+| 12 | HUD | `tests/hud_checks.gd` | 0 | `HUD_CHECKS PASS failures=[]` |
+| 13 | Rocket builder | `tests/builder_checks.gd` | 0 | `BUILDER_CHECKS PASS failures=[]` |
+| 14 | Rocket design and parts | `tests/rocket_design_checks.gd` | 0 | `ROCKET_DESIGN_CHECKS PASS checks=601 failures=[]` |
+| 15 | Profile | `tests/profile_checks.gd` | 0 | `PROFILE_CHECKS PASS failures=[]` |
+| 16 | Menu and Mission Control | `tests/menu_checks.gd` | 0 | `MENU_CHECKS PASS failures=[]` |
+| 17 | Settings | `tests/settings_checks.gd` | 0 | `SETTINGS_CHECKS PASS failures=[]` |
+| 18 | Round 3 checks | `tests/round3_checks.gd` | 0 | `ROUND3_CHECKS PASS failures=[]` |
+| 19 | Scenario sweep | `tests/scenario_sweep.gd` | 0 | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=5697` |
+| 20 | Inertia | `test_inertia.gd` | 0 | `TEST_INERTIA PASS failures=[]` |
+| 21 | Performance | `tests/perf_checks.gd` | 0 | `PERF_CHECKS PASS failures=[]` |
+| 22 | Planet missions | `tests/planet_missions_checks.gd` | 0 | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+| 23 | Round 2 checks (Mobile) | `tests/round2_checks.gd` | 0 | `ROUND2_CHECKS PASS failures=[]` |
+| 24 | Round 2 checks (GL Compatibility) | `tests/round2_checks.gd --rendering-method gl_compatibility` | 0 | `ROUND2_CHECKS PASS failures=[]` |
+| 25 | Audio (fast) | `tests/audio.gd` | 0 | `AUDIO_CHECKS PASS failures=[]` |
+
+Planet missions: 12/12 `MISSION_COMPLETE`, both stages `SAFE_TOUCHDOWN` on every world (Jupiter ship fuel 137,587 kg).
+
+## Audio full-mission run (real time)
+
+`tests/audio.gd -- --full-mission` (real time, `/tmp/r4b_audio_full.log`): exit 0, `AUDIO_CHECKS PASS failures=[]`, `AUDIO_FULL_MISSION done duration=394.6s master_peak=-6.02 booster=SAFE_TOUCHDOWN ship=SAFE_TOUCHDOWN`, voices started `[countdown_3, countdown_2, ignition, countdown_1, liftoff, stage_separation, ship_landed, booster_landed, success]`, 0 new audio nodes, payload 2.895 MB (music 1.004 MB), engine loops seam 0.0000 %.
+
+Round-4 audio code was not edited in round 4b (`scripts/audio_manager.gd`, `scripts/engine_rig.gd`, `scenes/engine_rig.tscn`, `default_bus_layout.tres`, `assets/audio/*`, `tests/audio.gd` all unchanged). `docs/audio_results.json` is unchanged from round 4 (byte-identical to commit `c808f076`), so every round-4 section (`web_checks`, `web_audio_cost`, `fps_by_device`, `recordings`, `hardware_not_run`, `peak_checks`, `event_storm`, `buses`, `assets`, `payload`, `settings`, `voice_queue`, `once_callouts`, `results_gating`, `events`, `limiter`, `mission` with `post_fader_phases`/`bus_trims_default_db`) is preserved. The fast round-4b run and the full-mission round-4b run both passed and wrote their own logs; their JSON output was not merged into the tracked file to keep the round-4 payload intact.
+
+## Findings and audit checks
+
+All 20 findings (C1, M1–M8, m1–m11) are fixed and covered by `tests/qa_round4b_checks.gd` (14 sections) plus updated `hud_checks`, `touch_checks`, `menu_checks`, `visual_checks`. Per-finding record with file:line and test names: `docs/qa_fixes_results.json`. Audit checks 1–12 all pass in `tests/qa_round4b_checks.gd`.
+
+## Not verified
+
+- No iPhone 17 or Intel Mac hardware: real-device audio, FPS, touch feel and persistence not run.
+- Preview deploy not attempted this round (rule); live preview still serves round 3. Production not deployed.
+- Real-speaker mix balance and synthesized asset taste not judged by ear.
+- Round 5 (orbit ascent, deorbit, reentry, map, warp) not started.
+
+---
+
 # Round 4 verification — 16 December 2026 (audio rebuild)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no Mac/iPhone. Full logs: `/tmp/r4_final/*.log` (plus `/tmp/r4_audio_full.log` for the real-time full-mission audio run). Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran with `--rendering-method gl_compatibility` and with the default Mobile renderer. User files in `~/.local/share/AetherSpaceProgram` were cleared before each check.
