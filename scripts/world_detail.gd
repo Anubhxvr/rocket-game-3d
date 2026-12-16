@@ -22,7 +22,10 @@ func _ready() -> void:
 	var road := material(Color("303c40"))
 	var marking := material(Color("d6c28d"))
 	var grass := material(Color("56694a"))
-	var site: Node3D = get_parent().get_node("LaunchSite")
+	var parent := get_parent()
+	var site: Node3D = parent.get_node_or_null("LaunchSite")
+	if site == null:
+		return
 	_build_coast(site)
 	box(site, Vector3(-105,0.12,70), Vector3(280,0.12,15),road)
 	box(site, Vector3(-70,0.14,0),Vector3(140,0.15,90),concrete)
@@ -54,7 +57,9 @@ func _ready() -> void:
 		hill.position = pos
 		site.add_child(hill)
 	for name in ["PlatformA", "PlatformB"]:
-		var platform: Node3D = get_parent().get_node(name)
+		var platform: Node3D = parent.get_node_or_null(name)
+		if platform == null:
+			continue
 		var color := material(Color("52cddd") if name == "PlatformA" else Color("f2ae61"))
 		for x in [-39,39]: box(platform,Vector3(x,2.1,0),Vector3(0.6,0.1,44),color)
 		for z in [-21,21]: box(platform,Vector3(0,2.1,z),Vector3(78,0.1,0.6),color)
@@ -83,8 +88,12 @@ func _ready() -> void:
 		add_child(cloud)
 
 func _build_coast(site: Node3D) -> void:
-	site.get_node("Terrain/CoastLand").hide()
-	site.get_node("Terrain/Beach").hide()
+	var terrain_root := site.get_node_or_null("Terrain")
+	if terrain_root:
+		for original in ["CoastLand", "Beach"]:
+			var node := terrain_root.get_node_or_null(original)
+			if node:
+				node.hide()
 	for beach in [false, true]:
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)

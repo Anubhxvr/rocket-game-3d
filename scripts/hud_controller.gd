@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 
 func _update_header() -> void:
 	# Mission time formatted T+MM:SS
-	var mins := int(mission_elapsed) / 60
+	var mins := int(mission_elapsed / 60.0)
 	var secs := int(mission_elapsed) % 60
 	lbl_mission_time.text = "T+%02d:%02d" % [mins, secs]
 	lbl_camera_mode.text = "CAM: %s" % camera_mode_text
@@ -113,7 +113,7 @@ func _update_telemetry() -> void:
 	else:
 		lbl_alt.text = "ALT: %.0f m" % alt
 
-	lbl_clearance.text = "RADAR: %.1f m" % active_vehicle.ground_clearance
+	lbl_clearance.text = "CLEARANCE: %.1f m" % active_vehicle.ground_clearance
 
 	var vy := active_vehicle.vertical_speed
 	lbl_v_speed.text = "VERT V: %+.1f m/s" % vy
@@ -147,7 +147,8 @@ func _update_recovery_status() -> void:
 	# Booster
 	if guidance_booster and is_instance_valid(guidance_booster):
 		lbl_booster_phase.text = "Phase: %s" % guidance_booster.get_phase_name()
-		lbl_booster_dist.text = "Error: %.0f m | reserve %.0f t" % [guidance_booster.target_error_dist, booster_vehicle.propellant_mass / 1000.0]
+		var booster_reserve_t := booster_vehicle.propellant_mass / 1000.0 if is_instance_valid(booster_vehicle) else 0.0
+		lbl_booster_dist.text = "Error: %.0f m | reserve %.0f t" % [guidance_booster.target_error_dist, booster_reserve_t]
 		lbl_booster_status.text = "Status: %s" % guidance_booster.landing_result_text
 		if guidance_booster.landing_result_text == "LANDED_SUCCESS":
 			lbl_booster_status.modulate = Color(0.2, 1.0, 0.4)
@@ -161,7 +162,8 @@ func _update_recovery_status() -> void:
 	# Ship
 	if guidance_ship and is_instance_valid(guidance_ship):
 		lbl_ship_phase.text = "Phase: %s" % guidance_ship.get_phase_name()
-		lbl_ship_dist.text = "Error: %.0f m | reserve %.0f t" % [guidance_ship.target_error_dist, ship_vehicle.propellant_mass / 1000.0]
+		var ship_reserve_t := ship_vehicle.propellant_mass / 1000.0 if is_instance_valid(ship_vehicle) else 0.0
+		lbl_ship_dist.text = "Error: %.0f m | reserve %.0f t" % [guidance_ship.target_error_dist, ship_reserve_t]
 		lbl_ship_status.text = "Status: %s" % guidance_ship.landing_result_text
 		if guidance_ship.landing_result_text == "LANDED_SUCCESS":
 			lbl_ship_status.modulate = Color(0.2, 1.0, 0.4)

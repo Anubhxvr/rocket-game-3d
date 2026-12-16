@@ -125,7 +125,11 @@ func _add_options() -> void:
 	var cinema := CheckBox.new()
 	cinema.text = "Start with cinematic camera"
 	cinema.toggled.connect(func(value: bool):
-		game_manager.camera_controller.current_mode = 5 if value else 0)
+		if game_manager and game_manager.camera_controller:
+			var cam: CameraController = game_manager.camera_controller
+			cam.current_mode = CameraController.CameraMode.CINEMATIC if value else CameraController.CameraMode.CHASE
+			if game_manager.hud_controller:
+				game_manager.hud_controller.camera_mode_text = cam.get_mode_name())
 	title_box.add_child(cinema)
 	var options: VBoxContainer = $PauseMenu/Panel/VBox
 	var quality := OptionButton.new()
@@ -137,7 +141,9 @@ func _add_options() -> void:
 	_set_quality(0)
 	var mute := CheckBox.new()
 	mute.text = "Mute audio"
-	mute.toggled.connect(func(value: bool): AudioManager.instance.set_mute(value))
+	mute.toggled.connect(func(value: bool):
+		if AudioManager.instance:
+			AudioManager.instance.set_mute(value))
 	options.add_child(mute)
 
 func _set_quality(index: int) -> void:

@@ -45,13 +45,18 @@ func _setup_players() -> void:
 	player_engine.name = "EnginePlayer"
 	player_engine.stream = stream_engine_rumble
 	add_child(player_engine)
-	player_engine.play()
-	player_engine.volume_db = -80.0 # Start silent
+	player_engine.volume_db = -80.0 # Silent until the engine is active
 
 func set_engine_state(throttle: float, altitude_m: float, active: bool) -> void:
 	if is_muted or not active or throttle <= 0.01:
 		player_engine.volume_db = -80.0
+		# Stop decoding the loop while the engine is off instead of playing it silently.
+		if player_engine.playing:
+			player_engine.stop()
 		return
+
+	if not player_engine.playing:
+		player_engine.play()
 
 	# Throttle affects loudness and pitch
 	# Higher altitude slightly thins sound transmission
@@ -104,6 +109,8 @@ func set_mute(muted: bool) -> void:
 	is_muted = muted
 	if is_muted:
 		player_engine.volume_db = -80.0
+		if player_engine.playing:
+			player_engine.stop()
 
 # ----------------- Procedural Sound Synthesis -----------------
 
@@ -211,8 +218,13 @@ func _synth_engine_loop(duration: float) -> AudioStreamWAV:
 	return wav
 
 func _exit_tree() -> void:
-	for player in [player_engine, player_sfx, player_alarm]:
-		if is_instance_valid(player):
-			player.stop()
-			player.stream = null
+	# Stop every player, including temporary RCS players, and release streams.
+	for child in get_children():
+		if child is AudioStreamPlayer:
+			child.stop()
+			child.stream = null
+	# The audio server releases playback objects on its mixer thread. Without one mixer
+	# period to drain them, a quit in the same frame leaves the stream and its playback
+	# in ObjectDB (the exit leak warning).
+	OS.delay_msec(100)
 	if instance == self: instance = null

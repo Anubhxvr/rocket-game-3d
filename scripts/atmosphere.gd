@@ -49,11 +49,14 @@ static func get_dynamic_pressure(altitude_m: float, speed_mps: float) -> float:
 # Aerothermal heating parameter (proportional to rho * v^3)
 # Returns 0.0 to 1.0 intensity
 static func get_heating_factor(altitude_m: float, speed_mps: float) -> float:
-	if speed_mps < 250.0 or altitude_m > ATMOSPHERE_TOP:
+	# Smooth ramp-in above 250 m/s and no altitude cutoff: density decay already
+	# drives heating to zero at high altitude, so both transitions stay continuous.
+	var speed_factor := clampf((speed_mps - 250.0) / 150.0, 0.0, 1.0)
+	if speed_factor <= 0.0:
 		return 0.0
 	var rho := get_density(altitude_m)
 	# Normalization: At 600 m/s at 15 km (rho ~ 0.16), heating is prominent
-	var raw := rho * pow(speed_mps / 500.0, 3.0) * 1.5
+	var raw := rho * pow(speed_mps / 500.0, 3.0) * 1.5 * speed_factor
 	return clampf(raw, 0.0, 1.0)
 
 # Continuous sky parameters based on altitude

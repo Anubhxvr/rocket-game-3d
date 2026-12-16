@@ -84,6 +84,11 @@ func _physics_process(delta: float) -> void:
 			_check_mission_conclusion()
 
 func _process_countdown(delta: float) -> void:
+	if not is_instance_valid(rocket_stack):
+		current_state = MissionState.MISSION_COMPLETE
+		stage_notification.emit("Launch failed: vehicle lost during countdown.")
+		mission_concluded.emit(false, {"elapsed_time": 0.0})
+		return
 	countdown_timer -= delta
 	var sec := int(ceil(countdown_timer))
 	if sec != last_reported_second and sec >= 0:
@@ -119,7 +124,10 @@ func _process_countdown(delta: float) -> void:
 		stage_notification.emit("Liftoff! Hold-down release confirmed.")
 
 func _process_stack_ascent(_delta: float) -> void:
-	if not rocket_stack or not is_instance_valid(rocket_stack):
+	if not is_instance_valid(rocket_stack):
+		current_state = MissionState.MISSION_COMPLETE
+		stage_notification.emit("Launch failed: vehicle lost during ascent.")
+		mission_concluded.emit(false, {"elapsed_time": mission_elapsed_time})
 		return
 
 	var alt := rocket_stack.altitude_asl
@@ -220,18 +228,13 @@ func _check_mission_conclusion() -> void:
 	if current_state != MissionState.SEPARATED_FLIGHT:
 		return
 
-	var booster_done := false
-	var ship_done := false
+	var b_status := _stage_status(guidance_booster)
+	var s_status := _stage_status(guidance_ship)
 
-	if guidance_booster:
-		booster_done = (guidance_booster.current_phase == GuidanceBoosterScript.Phase.LANDED_SUCCESS or guidance_booster.current_phase == GuidanceBoosterScript.Phase.LANDING_FAILED)
-	if guidance_ship:
-		ship_done = (guidance_ship.current_phase == GuidanceShipScript.Phase.LANDED_SUCCESS or guidance_ship.current_phase == GuidanceShipScript.Phase.LANDING_FAILED)
-
-	if booster_done and ship_done:
+	if b_status != 0 and s_status != 0:
 		current_state = MissionState.MISSION_COMPLETE
-		var b_success := (guidance_booster.current_phase == GuidanceBoosterScript.Phase.LANDED_SUCCESS)
-		var s_success := (guidance_ship.current_phase == GuidanceShipScript.Phase.LANDED_SUCCESS)
+		var b_success := b_status == 1
+		var s_success := s_status == 1
 		var full_success := b_success and s_success
 
 		var results := {
@@ -239,8 +242,8 @@ func _check_mission_conclusion() -> void:
 			"booster_success": b_success,
 			"ship_success": s_success,
 			"elapsed_time": mission_elapsed_time,
-			"booster_fuel": booster_vehicle.propellant_mass if booster_vehicle else 0.0,
-			"ship_fuel": ship_vehicle.propellant_mass if ship_vehicle else 0.0
+			"booster_fuel": booster_vehicle.propellant_mass if is_instance_valid(booster_vehicle) else 0.0,
+			"ship_fuel": ship_vehicle.propellant_mass if is_instance_valid(ship_vehicle) else 0.0
 		}
 
 		if full_success:
@@ -251,3 +254,14 @@ func _check_mission_conclusion() -> void:
 			stage_notification.emit("Mission concluded. See results screen for recovery analysis.")
 
 		mission_concluded.emit(full_success, results)
+
+func _stage_status(guide) -> int:
+	# 0 = active, 1 = landed, -1 = failed or controller lost.
+	if not is_instance_valid(guide):
+		return -1
+	match guide.current_phase:
+		GuidanceBoosterScript.Phase.LANDED_SUCCESS:
+			return 1
+		GuidanceBoosterScript.Phase.LANDING_FAILED:
+			return -1
+	return 0

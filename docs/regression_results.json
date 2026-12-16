@@ -1,80 +1,65 @@
 {
-	"failures": [
-		"Trial 0 Booster: OCEAN_IMPACT",
-		"Stable deck contact missing",
-		"Trial 0 Ship: OCEAN_IMPACT",
-		"Stable deck contact missing",
-		"Trial 1 Booster: OCEAN_IMPACT",
-		"Stable deck contact missing",
-		"Trial 1 Ship: OCEAN_IMPACT",
-		"Stable deck contact missing",
-		"Trial 2 Booster: OCEAN_IMPACT",
-		"Stable deck contact missing",
-		"Trial 2 Ship: OCEAN_IMPACT",
-		"Stable deck contact missing",
-		"Independent Booster recovery: CRASH",
-		"Independent Ship recovery: CRASH"
-	],
+	"failures": [],
 	"missions": [
 		{
-			"dist_from_center": 198.865783691406,
-			"fuel_remaining": 199958.09618918,
-			"horiz_speed": 0.0,
-			"mission_seconds": 96.2999999999958,
-			"result": "OCEAN_IMPACT",
+			"dist_from_center": 0.022686343640089,
+			"fuel_remaining": 428045.292075447,
+			"horiz_speed": 0.265810787677765,
+			"mission_seconds": 236.133333333413,
+			"result": "SAFE_TOUCHDOWN",
 			"trial": 1,
 			"vehicle": "Booster",
-			"vert_speed": 0.0
+			"vert_speed": -0.915183782577515
 		},
 		{
-			"dist_from_center": 2828.41552734375,
-			"fuel_remaining": 295087.858751386,
-			"horiz_speed": 0.0,
-			"mission_seconds": 96.2999999999958,
-			"result": "OCEAN_IMPACT",
+			"dist_from_center": 0.423726141452789,
+			"fuel_remaining": 187579.986435416,
+			"horiz_speed": 0.00129491672851145,
+			"mission_seconds": 236.133333333413,
+			"result": "SAFE_TOUCHDOWN",
 			"trial": 1,
 			"vehicle": "Ship",
-			"vert_speed": 0.0
+			"vert_speed": -0.902264654636383
 		},
 		{
-			"dist_from_center": 198.762496948242,
-			"fuel_remaining": 199961.096189597,
-			"horiz_speed": 0.0,
-			"mission_seconds": 96.2999999999958,
-			"result": "OCEAN_IMPACT",
+			"dist_from_center": 0.254364222288132,
+			"fuel_remaining": 427933.688353712,
+			"horiz_speed": 0.260167807340622,
+			"mission_seconds": 236.133333333413,
+			"result": "SAFE_TOUCHDOWN",
 			"trial": 2,
 			"vehicle": "Booster",
-			"vert_speed": 0.0
+			"vert_speed": -0.917099297046661
 		},
 		{
-			"dist_from_center": 2828.41552734375,
-			"fuel_remaining": 295087.858751386,
-			"horiz_speed": 0.0,
-			"mission_seconds": 96.2999999999958,
-			"result": "OCEAN_IMPACT",
+			"dist_from_center": 0.423726141452789,
+			"fuel_remaining": 187579.986435416,
+			"horiz_speed": 0.00129491672851145,
+			"mission_seconds": 236.133333333413,
+			"result": "SAFE_TOUCHDOWN",
 			"trial": 2,
 			"vehicle": "Ship",
-			"vert_speed": 0.0
+			"vert_speed": -0.902264654636383
 		},
 		{
-			"dist_from_center": 198.865783691406,
-			"fuel_remaining": 199958.09618918,
-			"horiz_speed": 0.0,
-			"mission_seconds": 96.2999999999958,
-			"result": "OCEAN_IMPACT",
+			"dist_from_center": 0.022686343640089,
+			"fuel_remaining": 428045.292075447,
+			"horiz_speed": 0.265810787677765,
+			"mission_seconds": 236.133333333413,
+			"result": "SAFE_TOUCHDOWN",
 			"trial": 3,
 			"vehicle": "Booster",
-			"vert_speed": 0.0
+			"vert_speed": -0.915183782577515
 		},
 		{
-			"dist_from_center": 2828.41552734375,
-			"fuel_remaining": 295087.858751386,
-			"horiz_speed": 0.0,
-			"mission_seconds": 96.2999999999958,
-			"result": "OCEAN_IMPACT",
+			"dist_from_center": 0.423726141452789,
+			"fuel_remaining": 187579.986435416,
+			"horiz_speed": 0.00129491672851145,
+			"mission_seconds": 236.133333333413,
+			"result": "SAFE_TOUCHDOWN",
 			"trial": 3,
 			"vehicle": "Ship",
-			"vert_speed": 0.0
+			"vert_speed": -0.902264654636383
 		}
 	]
 }

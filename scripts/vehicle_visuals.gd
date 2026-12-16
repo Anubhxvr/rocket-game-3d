@@ -1,17 +1,18 @@
 extends RefCounted
 ## Shared inexpensive vehicle material and exhaust setup.
 static func build(body: RigidBody3D) -> void:
-	var visuals: Node3D = body.get_node("Visuals")
+	var visuals: Node3D = body.get_node_or_null("Visuals")
 	var metal := ShaderMaterial.new()
 	metal.shader = preload("res://assets/vehicle_surface.gdshader")
 	var ship_metal := metal.duplicate() as ShaderMaterial
 	ship_metal.set_shader_parameter("heat_shield", true)
-	for node in visuals.find_children("*", "MeshInstance3D", true, false):
-		if node.name in ["TankBody", "MainBarrel", "NoseCone"]:
-			node.material_override = ship_metal if body.vehicle_name == "Ship" or node.get_parent().name == "ShipSection" else metal
-		if node.name == "HeatShieldTiles":
-			node.visible = false # Replaced by flush surface shader, not intersecting cylinders.
-	var legs: Node3D = visuals.get_node_or_null("LandingLegs")
+	if visuals:
+		for node in visuals.find_children("*", "MeshInstance3D", true, false):
+			if node.name in ["TankBody", "MainBarrel", "NoseCone"]:
+				node.material_override = ship_metal if body.vehicle_name == "Ship" or node.get_parent().name == "ShipSection" else metal
+			if node.name == "HeatShieldTiles":
+				node.visible = false # Replaced by flush surface shader, not intersecting cylinders.
+	var legs: Node3D = visuals.get_node_or_null("LandingLegs") if visuals else null
 	if legs:
 		for old in legs.get_children(): old.queue_free()
 		legs.position = Vector3(0,-visuals.position.y,0)
@@ -37,8 +38,9 @@ static func build(body: RigidBody3D) -> void:
 			foot.material_override = leg_mat
 			foot.position = Vector3(7.5,0.15,0)
 			pivot.add_child(foot)
-	var plume: CPUParticles3D = body.get_node("Plume")
-	plume.mesh = particle_mesh(Color(1.0,0.53,0.12), true)
+	var plume: CPUParticles3D = body.get_node_or_null("Plume") as CPUParticles3D
+	if plume:
+		plume.mesh = particle_mesh(Color(1.0,0.53,0.12), true)
 	var core := MeshInstance3D.new()
 	core.name = "ExhaustCore"
 	var cone := CylinderMesh.new()
@@ -67,7 +69,9 @@ static func build(body: RigidBody3D) -> void:
 	jets.initial_velocity_max = 12.0
 	body.add_child(jets)
 	# Engine nozzles remain visible on the assembled stack too.
-	if body.vehicle_name == "Stack":
+	if body.vehicle_name == "Stack" and visuals:
+		var bell_mat := StandardMaterial3D.new()
+		bell_mat.albedo_color = Color(0.08,0.10,0.12)
 		for i in 7:
 			var bell := MeshInstance3D.new()
 			var mesh := CylinderMesh.new()
@@ -76,9 +80,7 @@ static func build(body: RigidBody3D) -> void:
 			mesh.height = 1.8
 			mesh.radial_segments = 12
 			bell.mesh = mesh
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.08,0.10,0.12)
-			bell.material_override = mat
+			bell.material_override = bell_mat
 			bell.position = Vector3(cos(i*TAU/6)*2.7,0.5,sin(i*TAU/6)*2.7) if i < 6 else Vector3(0,0.5,0)
 			visuals.add_child(bell)
 

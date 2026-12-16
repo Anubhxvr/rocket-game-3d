@@ -30,6 +30,9 @@ var orbit_yaw: float = deg_to_rad(45.0)
 var is_mouse_dragging: bool = false
 var mouse_sensitivity: float = 0.005
 
+# Last valid up vector, used as a roll fallback at exact vertical look angles.
+var _view_up: Vector3 = Vector3.UP
+
 # Screen shake
 var shake_intensity: float = 0.0
 var shake_enabled: bool = true
@@ -40,13 +43,14 @@ func _ready() -> void:
 func set_target_vehicle(vehicle: Node3D, v_name: String) -> void:
 	tracked_vehicle = vehicle
 	current_vehicle_name = v_name
+	_view_up = Vector3.UP
 	if is_instance_valid(vehicle):
 		var h := 120.0 if v_name == "Stack" else (70.0 if v_name == "Booster" else 50.0)
 		global_position = vehicle.global_position + Vector3(h * 1.3, h * 0.9, h * 1.6)
 		look_at(vehicle.global_position + Vector3.UP * h * 0.5)
 
 func cycle_camera_mode() -> void:
-	var next_idx := (int(current_mode) + 1) % 6
+	var next_idx := (int(current_mode) + 1) % int(CameraMode.size())
 	current_mode = next_idx as CameraMode
 
 func add_camera_shake(amount: float) -> void:
@@ -72,13 +76,15 @@ func _process(delta: float) -> void:
 	if shake_intensity > 0.001:
 		shake_intensity = move_toward(shake_intensity, 0.0, delta * 2.5)
 
-	if not tracked_vehicle or not is_instance_valid(tracked_vehicle):
+	if not is_instance_valid(tracked_vehicle):
 		return
 
 	var height := 120.0 if current_vehicle_name == "Stack" else (70.0 if current_vehicle_name == "Booster" else 50.0)
 	var target_pos := tracked_vehicle.global_position + tracked_vehicle.global_basis.y * height * 0.5
-	var target_basis := tracked_vehicle.global_transform.basis
+	# Exponential smoothing factors: independent of frame rate, never clamped
+	# before use (clamping at large delta would add hidden frame-rate dependence).
 	var dt_factor := 1.0 - exp(-smooth_speed * delta)
+	var look_factor := 1.0 - exp(-smooth_speed * 1.5 * delta)
 
 	match current_mode:
 		CameraMode.CHASE:
@@ -98,41 +104,43 @@ func _process(delta: float) -> void:
 				cos(orbit_yaw) * cos(orbit_pitch)
 			) * maxf(orbit_distance, height * 1.4)
 			var desired_pos := target_pos + offset
+			# Keep the orbit camera clear of the sea/deck when pitched down.
+			desired_pos.y = maxf(desired_pos.y, 1.0)
 			global_position = global_position.lerp(desired_pos, dt_factor)
 			_smooth_look_at(target_pos, dt_factor)
 
 		CameraMode.LAUNCH_TOWER:
 			# Fixed at tower looking tracking the ascending rocket
 			global_position = global_position.lerp(launch_tower_pos, dt_factor)
-			_smooth_look_at(target_pos, dt_factor * 1.5)
+			_smooth_look_at(target_pos, look_factor)
 
 		CameraMode.PLATFORM_A:
 			# Fixed at Platform A drone ship looking up at incoming stage
 			global_position = global_position.lerp(platform_a_cam_pos, dt_factor)
-			_smooth_look_at(target_pos, dt_factor * 1.5)
+			_smooth_look_at(target_pos, look_factor)
 
 		CameraMode.PLATFORM_B:
 			# Fixed at Platform B drone ship looking up at incoming ship
 			global_position = global_position.lerp(platform_b_cam_pos, dt_factor)
-			_smooth_look_at(target_pos, dt_factor * 1.5)
+			_smooth_look_at(target_pos, look_factor)
 
 		CameraMode.CINEMATIC:
 			# Auto-select the most dramatic camera angle based on altitude and clearance
 			if target_pos.y < 150.0 and target_pos.x < 300.0:
 				# Near pad -> Tower camera
 				global_position = global_position.lerp(launch_tower_pos, dt_factor)
-				_smooth_look_at(target_pos, dt_factor)
+				_smooth_look_at(target_pos, look_factor)
 			elif target_pos.y < 400.0:
 				# Approaching landing platform -> Platform view
 				var plat_cam := platform_a_cam_pos if current_vehicle_name == "Booster" else platform_b_cam_pos
 				global_position = global_position.lerp(plat_cam, dt_factor)
-				_smooth_look_at(target_pos, dt_factor)
+				_smooth_look_at(target_pos, look_factor)
 			else:
 				# High altitude flight -> Dramatic chase angle
 				var cinematic_offset := Vector3(-chase_distance * 0.8, chase_elevation * 1.2, chase_distance * 0.6)
 				var desired_pos := target_pos + cinematic_offset
 				global_position = global_position.lerp(desired_pos, dt_factor)
-				_smooth_look_at(target_pos, dt_factor)
+				_smooth_look_at(target_pos, look_factor)
 
 	# Apply subtle screen shake
 	if shake_intensity > 0.001:
@@ -142,16 +150,49 @@ func _process(delta: float) -> void:
 			randf_range(-1.0, 1.0) * shake_intensity * 0.2
 		)
 		global_position += shake_offset
+	# Safety floor: never let the camera fall below sea level.
+	global_position.y = maxf(global_position.y, 1.0)
 
-func _smooth_look_at(look_target: Vector3, _factor: float) -> void:
-	var forward := (look_target - global_position).normalized()
-	if forward.length_squared() > 0.001:
-		# Use Vector3.UP as up vector, handling near-vertical singularities cleanly
-		var up := Vector3.UP
-		if absf(forward.dot(up)) > 0.98:
-			up = Vector3.FORWARD
-		var desired := Transform3D.IDENTITY.looking_at(forward, up).basis
-		global_basis = global_basis.slerp(desired, clampf(_factor, 0.0, 1.0))
+func _smooth_look_at(look_target: Vector3, factor: float) -> void:
+	var offset := look_target - global_position
+	if offset.length_squared() < 0.0001:
+		return
+	var forward := offset.normalized()
+	var up := _stable_view_up(forward)
+	var desired := Transform3D.IDENTITY.looking_at(forward, up).basis
+	if not desired.is_finite():
+		return
+	global_basis = global_basis.orthonormalized().slerp(desired, clampf(factor, 0.0, 1.0))
+
+## Returns an up vector perpendicular to `forward`. Away from vertical the
+## horizon stays level (world up projected onto the view plane). Near vertical
+## that projection vanishes, so the roll reference blends smoothly to the
+## camera's carried up vector instead of jumping to a different axis.
+func _stable_view_up(forward: Vector3) -> Vector3:
+	var vertical := absf(forward.dot(Vector3.UP))
+	# 0 below 0.95 (about 71.8 deg elevation), 1 above 0.999 (about 87.4 deg).
+	var blend := smoothstep(0.95, 0.999, vertical)
+	var world_up := Vector3.UP - forward * forward.y
+	var carried := global_basis.y - forward * global_basis.y.dot(forward)
+	if carried.length_squared() < 0.000001:
+		carried = _view_up - forward * _view_up.dot(forward)
+	var up: Vector3
+	if world_up.length_squared() > 0.000001:
+		up = world_up.normalized()
+		if blend > 0.0 and carried.length_squared() > 0.000001:
+			var carried_dir := carried.normalized()
+			var roll := atan2(forward.dot(up.cross(carried_dir)), clampf(up.dot(carried_dir), -1.0, 1.0))
+			up = up.rotated(forward, roll * blend)
+	elif carried.length_squared() > 0.000001:
+		up = carried.normalized()
+	else:
+		up = Vector3.FORWARD - forward * forward.z
+		if up.length_squared() < 0.000001:
+			up = Vector3.RIGHT - forward * forward.x
+	up = up.normalized()
+	if absf(up.dot(forward)) < 0.01:
+		_view_up = up
+	return up
 
 func get_mode_name() -> String:
 	match current_mode:
