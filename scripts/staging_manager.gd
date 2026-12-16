@@ -33,6 +33,7 @@ const PITCH_KICK_END_ALTITUDE := 4000.0
 const PITCH_KICK_MAX_TIME := 12.0
 
 var current_state: MissionState = MissionState.PRELAUNCH
+var _ignition_called: bool = false
 var countdown_timer: float = 4.0
 var last_reported_second: int = 5
 var mission_elapsed_time: float = 0.0
@@ -159,12 +160,14 @@ func setup_manager(stack: FlightControllerScript, booster_scn: PackedScene, ship
 	platform_b_pos = plat_b
 	launch_site_node = launch_site
 	current_state = MissionState.PRELAUNCH
+	_ignition_called = false
 	countdown_timer = countdown_start_seconds
 	last_reported_second = int(countdown_start_seconds) + 1
 
 func start_mission_countdown() -> void:
 	if current_state == MissionState.PRELAUNCH:
 		current_state = MissionState.COUNTDOWN
+		_ignition_called = false
 		countdown_timer = countdown_start_seconds
 		last_reported_second = int(countdown_start_seconds) + 1
 		stage_notification.emit("T-minus 4 seconds and counting. Automatic launch sequence initiated.")
@@ -191,13 +194,15 @@ func _process_countdown(delta: float) -> void:
 	if sec != last_reported_second and sec >= 0:
 		last_reported_second = sec
 		countdown_tick.emit(sec)
-		if AudioManagerScript.instance:
-			AudioManagerScript.instance.play_countdown_beep(sec == 0)
 
 	# T-2.0s: Ignition buildup & deluge
 	if countdown_timer <= 2.0 and countdown_timer > 0.0:
 		if rocket_stack:
 			rocket_stack.set_engine(true, 0.45)
+		if not _ignition_called:
+			_ignition_called = true
+			if AudioManagerScript.instance:
+				AudioManagerScript.instance.notify_voice("ignition")
 		if launch_site_node and launch_site_node.has_method("trigger_ignition_deluge"):
 			launch_site_node.trigger_ignition_deluge()
 
@@ -289,9 +294,6 @@ func perform_stage_separation() -> void:
 	last_staging_time = mission_elapsed_time
 	current_state = MissionState.SEPARATED_FLIGHT
 	stage_notification.emit("MECO confirmed at %.1f km and %.0f m/s. Staging sequence initiated. Separating Super Heavy Booster and Starship." % [last_staging_altitude / 1000.0, last_staging_speed])
-
-	if AudioManagerScript.instance:
-		AudioManagerScript.instance.play_staging()
 
 	var stack_pos := rocket_stack.global_position
 	var stack_basis := rocket_stack.global_transform.basis
@@ -420,8 +422,6 @@ func _check_mission_conclusion() -> void:
 
 		if full_success:
 			stage_notification.emit("FULL MISSION SUCCESS! Both Super Heavy and Starship landed safely on their assigned ocean platforms!")
-			if AudioManagerScript.instance:
-				AudioManagerScript.instance.play_touchdown()
 		else:
 			stage_notification.emit("Mission concluded. See results screen for recovery analysis.")
 

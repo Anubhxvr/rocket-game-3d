@@ -1,3 +1,43 @@
+# Working checkpoint — 16 December 2026 (round 4: audio rebuild)
+
+## Verified state (Linux headless VM, Godot 4.7.2)
+
+**Public play link (preview site, live):** https://starship-flight-simulation-zgstmn-preview.freebuff.site — still serves the round-3 build (`index.pck` 707,968 bytes, md5 `3d186326345fde12bb26852ec227e893`). The round-4 preview deploy was attempted once and refused with `site_deployed_from_another_chat`: the live preview was last deployed from chat "GitHub Repo Code Visibility Question" (id 42422cf2-20dd-4e61-b28a-49ef83e3821d). It was not replaced without Anubhav's explicit OK. Production not deployed. The round-4 build is ready in `build/site` (`index.pck` 3,850,824 bytes, md5 `d182c0b693dadcc2cc4dc299261ca44c`, `index.wasm.gz` 10,084,297 bytes, `index.html` 6,035 bytes).
+
+### What changed this round
+
+- **Mixer (`default_bus_layout.tres`):** Master + Music, SFX, Engine, UI, Voice (children send to Master); base trims 0 / -9 / -3 / -3 / -8 / -2 dB; Master last effect `AudioEffectHardLimiter` ceiling -0.3 dB, release 0.15 s. `audio/general/ios/session_category=0` kept.
+- **Settings (`scripts/settings_store.gd`):** Master/Music/Effects 0-100 % → dB with `linear_to_db`; Effects trims SFX, Engine, UI and Voice together; Mute; round-3 keys stay valid; bad values fall back to defaults; save via `user://settings.cfg.tmp` + rename (web persistence).
+- **Event layer (`scripts/audio_manager.gd`, autoload `Audio`):** 26-row table (name → streams, bus, base dB, pitch range, max voices, cooldown): `ui.tap`, `ui.toggle`, `ui.back`, `ui.deny` (UI, 30 ms, max 4), `warn.new` (UI, once per new top warning), `engine.ignite`, `engine.shutdown`, `engine.loop` (3 layers), `rcs.puff` (0.14 s, ±3 %, 70 ms, max 4), `clamps.release`, `stage.separate`, `legs.deploy`, `touchdown.booster`, `touchdown.ship`, and 12 voice rows with captions (THREE, TWO, ONE, IGNITION, LIFTOFF, STAGE SEPARATION, BOOSTER LANDED, SHIP LANDED, ORBIT REACHED, DEORBIT BURN, SUCCESS, FAILURE). Fixed pools (UI 4, SFX 8 / 6 on Low, Engine FX 2, Voice 1); no nodes created per event; voice queue max 1 (newest replaces queued); Music and Engine -3 dB while a line plays; Pause offsets Music -6 dB, Engine/SFX/Voice silent, UI unchanged; web unlock on first input, visibility suspend/resume, `window.__aetherAudioState` for checks. `legs.deploy` fires once on the `legs_deployed` false→true edge; `ship_landed` only on landing missions; `success`/`failure` only on mission conclusion.
+- **Engine rig (`scenes/engine_rig.tscn`, `scripts/engine_rig.gd`):** one scene + script shared by booster and ship; only the viewed vehicle is audible; 3 stereo PCM WAV loops (low = throttle always; mid = throttle × pressure; high = throttle × pressure, strongest near ground; vacuum and Moon = low only); pressure from `Atmosphere.get_pressure` and the active planet row; `engine.ignite` + 0.20 s fade-in; 80 ms gain smoothing; 0.25 s fade-out and stop on cutoff/landing/reset/results; Pause pauses the rig; pitch ±6 %; 100 ms crossfade when V switches the viewed vehicle; layer trims -1.5 / -4.5 / -7.5 dB.
+- **Music (`assets/audio/music_title.ogg`, `music_flight.ogg`):** stereo OGG Vorbis loops, loop offset 0; title → flight fade 1.2 s at Launch, return 0.8 s; web starts only after first tap/click; failed load logs and stays silent.
+- **Callouts:** original comms-tone + caption fallback (no TTS at 0 kr); captions always shown with the same words; credits in `docs/AUDIO_CREDITS.md`.
+- **Assets (`tools/generate_audio.py`, `tools/check_audio_assets.py`):** 30 original files, 3,035,291 bytes = 2.895 MB (music 1.004 MB); loops stereo PCM WAV Loop Forward, seam 0.0000 %, DC < 0.00004; one-shots mono; `engine_shutdown.wav` 0.260 s.
+- **Tests (`tests/audio.gd`):** fast run and real-time full-mission run both `AUDIO_CHECKS PASS failures=[]`; results in `docs/audio_results.json`.
+- **Docs/deliverables:** `docs/AUDIO_CREDITS.md`, `docs/audio_results.json`, `docs/screenshots/round4/` (title, Pause → Audio at 1280×720 and 844×390, launch caption), `docs/recordings/round4_{launch,staging,landing}_18s.ogg` (offline preview mixes, not gameplay captures).
+
+### Full headless run (logs `/tmp/r4_final/`)
+
+All 24 runs exit 0 with 0 `SCRIPT ERROR` / `SHADER ERROR` / `Parse Error` lines: round3, contracts, edge_contracts, camera, staging, touch, hud, menu, settings, profile, perf, visual, planet_theme, world (84), worlds (1058), builder, rocket_design (601), inertia, round2_checks (Compatibility), round2_checks (Mobile), regression, scenario_sweep (21, wall 5817 ms), audio.gd (fast), planet_missions (12/12, both stages SAFE_TOUCHDOWN). Full-mission audio run (real time 394.6 s): `AUDIO_CHECKS PASS failures=[]`, Master peak -4.91 dB, 0 new audio nodes. `build/macos/AetherSpaceProgram.zip` rebuilt for round3_checks: 63,091,117 bytes, sha256 `9aca4fe7f229c1e538665d3886ee8d1fe8842477af8bc83d7a5e63d3338bf7d1` (not tracked, same as round 3).
+
+### Key audio numbers
+
+- Sea-level full-throttle Engine peak -6.61 dB (target -10..-3); throttle 0 after 0.5 s -200 dB; vacuum mid/high -80 dB (75.5 / 72.5 dB below sea); Moon mid/high -80 dB; Pause +0.3 s -200 dB (Music -6, SFX -80, UI 0); landing -200 dB; reset -200 dB; limiter stress Master peak -0.52 dB.
+- Event storm: 200 `ui.tap` in 1006 ms → 34 plays, max 2 voices, 0 new nodes; 100 `rcs.puff` in 1000 ms → 15 plays, min gap 70 ms.
+- Full mission per-bus peaks/RMS: `docs/audio_results.json` (`mission.phases` pre-fader, `mission.post_fader_phases` post-fader).
+- Web Low launch 1280×720: 323.52 ms/frame (3.09 fps) audio on vs 334.59 ms/frame (2.99 fps) all muted; difference -11.07 ms/frame, below noise (not measurable).
+- FPS: web Low measured only; iPhone 17 High and Mac Intel Air High/Balanced/Low not measured (no hardware).
+
+### Remaining gaps and unverified items
+
+- Preview deploy refused (`site_deployed_from_another_chat`); public preview still round 3. Needs Anubhav's OK to replace from this chat (or deploy from chat "GitHub Repo Code Visibility Question").
+- iPhone 17 (High): Ring/Silent, call/Siri interruption and resume, background/foreground, speaker/headphones, real FPS and audio cost — not run.
+- Mac Intel Air: relaunch persistence, output-device change, Pause, real FPS and audio cost — not run.
+- Bluetooth latency; real-speaker mix balance and loudness comfort; taste/quality of synthesized assets and comms-tone callouts.
+- Real gameplay recordings (no capture tool); offline preview mixes only.
+
+---
+
 # Working checkpoint — 16 December 2026 (round 3: UI refresh, identity, Mac renderer, export, saves)
 
 ## Verified state (Linux headless VM, Godot 4.7.2)

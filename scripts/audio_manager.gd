@@ -1,231 +1,858 @@
 class_name AudioManager
 extends Node
-
-const AtmosphereScript = preload("res://scripts/atmosphere.gd")
+## Round 4 event-driven audio autoload (project.godot autoload "Audio").
+## One table maps event names to streams, bus, base dB, pitch range, max voices
+## and cooldown. Gameplay code never calls AudioStreamPlayer directly; it calls
+## play_event(), play_voice(), play_voice_once() and update_engine().
+## Buses (res://default_bus_layout.tres): Master (HardLimiter last) with child
+## buses Music, SFX, Engine, UI, Voice; every child sends to Master.
 
 static var instance: AudioManager = null
 
-# Volume settings
+const EngineRigScene = preload("res://scenes/engine_rig.tscn")
+const AtmosphereScript = preload("res://scripts/atmosphere.gd")
+const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+
+# Bus graph, start trims and pause / duck offsets.
+const BUS_NAMES: Array[String] = ["Master", "Music", "SFX", "Engine", "UI", "Voice"]
+const CHILD_BUSES: Array[String] = ["Music", "SFX", "Engine", "UI", "Voice"]
+const BASE_TRIMS := {"Master": 0.0, "Music": -9.0, "Engine": -3.0, "SFX": -3.0, "UI": -8.0, "Voice": -2.0}
+const PAUSE_OFFSETS := {"Music": -6.0, "Engine": -80.0, "SFX": -80.0, "UI": 0.0, "Voice": -80.0}
+const SILENCE_DB := -80.0
+const VOICE_DUCK_DB := -3.0
+const MUSIC_TO_FLIGHT_S := 1.2
+const MUSIC_TO_TITLE_S := 0.8
+const MUSIC_FIRST_START_S := 0.4
+const SFX_POOL_SIZE := 8
+const UI_POOL_SIZE := 4
+const ENGINE_FX_POOL_SIZE := 2
+
+const AUDIO_DIR := "res://assets/audio/"
+
+# Event table: name -> streams, bus, base dB, pitch range, max voices, cooldown.
+# Rows with kind "loop" are driven by the engine rig (3 PCM layers); rows with
+# kind "voice" are serialized through the single Voice player with a caption.
+const EVENTS := {
+	"ui.tap": {"streams": [AUDIO_DIR + "ui_tap.wav"], "bus": "UI", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 4, "cooldown_ms": 30},
+	"ui.toggle": {"streams": [AUDIO_DIR + "ui_toggle.wav"], "bus": "UI", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 4, "cooldown_ms": 30},
+	"ui.back": {"streams": [AUDIO_DIR + "ui_back.wav"], "bus": "UI", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 4, "cooldown_ms": 30},
+	"ui.deny": {"streams": [AUDIO_DIR + "ui_deny.wav"], "bus": "UI", "base_db": 0.0, "pitch": [0.97, 1.03], "max_voices": 4, "cooldown_ms": 30},
+	"warn.new": {"streams": [AUDIO_DIR + "warn_new.wav"], "bus": "UI", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 400},
+	"engine.ignite": {"streams": [AUDIO_DIR + "engine_ignite.wav"], "bus": "Engine", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 1, "cooldown_ms": 150},
+	"engine.shutdown": {"streams": [AUDIO_DIR + "engine_shutdown.wav"], "bus": "Engine", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 1, "cooldown_ms": 150},
+	"engine.loop": {"streams": [AUDIO_DIR + "engine_low.wav", AUDIO_DIR + "engine_mid.wav", AUDIO_DIR + "engine_high.wav"], "bus": "Engine", "base_db": 0.0, "pitch": [0.94, 1.06], "max_voices": 3, "cooldown_ms": 0, "kind": "loop"},
+	"rcs.puff": {"streams": [AUDIO_DIR + "rcs_puff.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.97, 1.03], "max_voices": 4, "cooldown_ms": 70},
+	"clamps.release": {"streams": [AUDIO_DIR + "clamps_release.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 2, "cooldown_ms": 120},
+	"stage.separate": {"streams": [AUDIO_DIR + "stage_separate.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 2, "cooldown_ms": 200},
+	"legs.deploy": {"streams": [AUDIO_DIR + "legs_deploy.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.97, 1.03], "max_voices": 2, "cooldown_ms": 150},
+	"touchdown.booster": {"streams": [AUDIO_DIR + "touchdown_booster.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 250},
+	"touchdown.ship": {"streams": [AUDIO_DIR + "touchdown_ship.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 250},
+	# Voice callouts: one line at a time, queued max 1 (a new line replaces the queued one).
+	"voice.countdown_3": {"streams": [AUDIO_DIR + "voice_countdown_3.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "THREE"},
+	"voice.countdown_2": {"streams": [AUDIO_DIR + "voice_countdown_2.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "TWO"},
+	"voice.countdown_1": {"streams": [AUDIO_DIR + "voice_countdown_1.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "ONE"},
+	"voice.ignition": {"streams": [AUDIO_DIR + "voice_ignition.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "IGNITION"},
+	"voice.liftoff": {"streams": [AUDIO_DIR + "voice_liftoff.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "LIFTOFF"},
+	"voice.stage_separation": {"streams": [AUDIO_DIR + "voice_stage_separation.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "STAGE SEPARATION"},
+	"voice.booster_landed": {"streams": [AUDIO_DIR + "voice_booster_landed.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "BOOSTER LANDED"},
+	"voice.ship_landed": {"streams": [AUDIO_DIR + "voice_ship_landed.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "SHIP LANDED"},
+	"voice.orbit_reached": {"streams": [AUDIO_DIR + "voice_orbit_reached.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "ORBIT REACHED"},
+	"voice.deorbit_burn": {"streams": [AUDIO_DIR + "voice_deorbit_burn.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "DEORBIT BURN"},
+	"voice.success": {"streams": [AUDIO_DIR + "voice_success.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "SUCCESS"},
+	"voice.failure": {"streams": [AUDIO_DIR + "voice_failure.wav"], "bus": "Voice", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "voice", "caption": "FAILURE"},
+}
+const VOICE_ORDER := ["countdown_3", "countdown_2", "countdown_1", "ignition", "liftoff", "stage_separation", "booster_landed", "ship_landed", "orbit_reached", "deorbit_burn", "success", "failure"]
+# Voice lines that play at most once per mission (round 5 orbit triggers reuse these).
+const VOICE_ONCE := ["orbit_reached", "deorbit_burn"]
+const MUSIC_PATHS := {
+	"title": AUDIO_DIR + "music_title.ogg",
+	"flight": AUDIO_DIR + "music_flight.ogg",
+}
+
+# Volume settings (kept as 0..1 fractions; menu_checks and SettingsStore read them).
 var master_volume: float = 0.8
 var music_volume: float = 0.7
 var sfx_volume: float = 0.8
 var is_muted: bool = false
 
-# Audio streams
-var stream_countdown_short: AudioStreamWAV
-var stream_countdown_long: AudioStreamWAV
-var stream_staging: AudioStreamWAV
-var stream_touchdown: AudioStreamWAV
-var stream_rcs: AudioStreamWAV
-var stream_alarm: AudioStreamWAV
-var stream_engine_rumble: AudioStreamWAV
+# Runtime state.
+var _pause_active: bool = false
+var _voice_duck_active: bool = false
+var _suspended: bool = false
+var _sfx_voice_limit: int = 8
+var _stream_cache: Dictionary = {}
+var _resolved: Dictionary = {}
+var _pools: Dictionary = {}
+var _pool_event: Dictionary = {}
+var _last_played_ms: Dictionary = {}
+var _active_slots: Dictionary = {}
+var _player_end_ms: Dictionary = {}
 
-# Audio players
-var player_sfx: AudioStreamPlayer
-var player_engine: AudioStreamPlayer
-var player_alarm: AudioStreamPlayer
-var last_rcs_ms := 0
+# Music.
+var _music_players: Dictionary = {}
+var _music_gains: Dictionary = {"title": 0.0, "flight": 0.0}
+var _music_from: Dictionary = {"title": 0.0, "flight": 0.0}
+var _music_target: Dictionary = {"title": 0.0, "flight": 0.0}
+var _music_fade_t: float = 0.0
+var _music_fade_dur: float = MUSIC_FIRST_START_S
+var _music_current: String = ""
+var music_scene_requested: String = "title"
+var music_load_failed: Array[String] = []
+
+# Web / mobile unlock and visibility.
+var web_lock_enabled: bool = false
+var web_audio_unlocked: bool = true
+var _web_js = null
+var _web_vis_cb = null
+var _web_unlock_cb = null
+var _publish_timer: float = 0.0
+var _suspended_music: Array[String] = []
+var _suspended_voice: bool = false
+
+# Engine rig.
+var _engine_rig: Node = null
+
+# Voice player and queue (max 1 queued; a new line replaces the queued one).
+var _voice_player: AudioStreamPlayer = null
+var _voice_current: String = ""
+var _voice_queue: String = ""
+var _once_played: Dictionary = {}
+
+# Statistics for checks and docs.
+var play_counts: Dictionary = {}
+var peak_active_voices: Dictionary = {}
+var _total_played: int = 0
+var voice_history: Array[String] = []
+var voice_starts: int = 0
+var voice_replacements: int = 0
+var last_caption: String = ""
+var caption_history: Array[String] = []
+var caption_signals: int = 0
+var event_log: Array = []
+
+signal caption_changed(text: String, duration: float)
 
 func _init() -> void:
 	instance = self
 
 func _ready() -> void:
-	_generate_audio_streams()
-	_setup_players()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_web_flags()
+	_load_streams()
+	_build_pools()
+	_setup_music()
+	_setup_engine_rig()
+	_connect_web_hooks()
+	_apply_bus_volumes()
+	if web_audio_unlocked:
+		_start_music_transition("title", true)
 
-func _setup_players() -> void:
-	player_sfx = AudioStreamPlayer.new()
-	player_sfx.name = "SFXPlayer"
-	add_child(player_sfx)
+## Creates the single audio manager when no autoload node exists (headless --script checks).
+static func ensure(host: Node) -> AudioManager:
+	if instance != null and is_instance_valid(instance):
+		return instance
+	var audio := AudioManager.new()
+	audio.name = "Audio"
+	if host != null and host.is_inside_tree():
+		host.get_tree().root.add_child(audio)
+	return instance
 
-	player_alarm = AudioStreamPlayer.new()
-	player_alarm.name = "AlarmPlayer"
-	add_child(player_alarm)
+func get_event_table() -> Dictionary:
+	return EVENTS
 
-	player_engine = AudioStreamPlayer.new()
-	player_engine.name = "EnginePlayer"
-	player_engine.stream = stream_engine_rumble
-	add_child(player_engine)
-	player_engine.volume_db = -80.0 # Silent until the engine is active
+func get_event_row(event_name: String) -> Dictionary:
+	return EVENTS.get(event_name, {})
 
-func set_engine_state(throttle: float, altitude_m: float, active: bool) -> void:
-	if is_muted or not active or throttle <= 0.01:
-		player_engine.volume_db = -80.0
-		# Stop decoding the loop while the engine is off instead of playing it silently.
-		if player_engine.playing:
-			player_engine.stop()
+func get_resolved_streams(event_name: String) -> Array:
+	return _resolved.get(event_name, [])
+
+## Absolute path of the caption for a voice event (empty for non-voice rows).
+func caption_for(event_name: String) -> String:
+	return str(EVENTS.get(event_name, {}).get("caption", ""))
+
+func voice_event_name(short_name: String) -> String:
+	return short_name if short_name.begins_with("voice.") else "voice." + short_name
+
+# ---------------------------------------------------------------- setup
+
+func _setup_web_flags() -> void:
+	web_lock_enabled = OS.has_feature("web")
+	web_audio_unlocked = not web_lock_enabled
+
+func _load_streams() -> void:
+	for event_name in EVENTS.keys():
+		var row: Dictionary = EVENTS[event_name]
+		var streams: Array = []
+		for path in row.get("streams", []):
+			var st := _load_stream(str(path))
+			if st != null:
+				streams.append(st)
+		_resolved[event_name] = streams
+
+func _load_stream(path: String) -> AudioStream:
+	if _stream_cache.has(path):
+		return _stream_cache[path]
+	if not ResourceLoader.exists(path):
+		push_warning("AETHER_AUDIO missing stream: " + path)
+		return null
+	var res = load(path)
+	if res is AudioStream:
+		_stream_cache[path] = res
+		return res as AudioStream
+	push_warning("AETHER_AUDIO failed to load stream: " + path)
+	return null
+
+func _make_pool_player(node_name: String, bus: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.name = node_name
+	p.bus = bus
+	p.volume_db = 0.0
+	add_child(p)
+	return p
+
+func _build_pools() -> void:
+	var ui_pool: Array = []
+	for i in UI_POOL_SIZE:
+		ui_pool.append(_make_pool_player("UiPool%d" % i, "UI"))
+	_pools["UI"] = ui_pool
+	var sfx_pool: Array = []
+	for i in SFX_POOL_SIZE:
+		sfx_pool.append(_make_pool_player("SfxPool%d" % i, "SFX"))
+	_pools["SFX"] = sfx_pool
+	var engine_pool: Array = []
+	for i in ENGINE_FX_POOL_SIZE:
+		engine_pool.append(_make_pool_player("EngineFxPool%d" % i, "Engine"))
+	_pools["Engine"] = engine_pool
+	for bus in _pools.keys():
+		for p in _pools[bus]:
+			_pool_event[p] = ""
+	_voice_player = _make_pool_player("VoicePlayer", "Voice")
+	_voice_player.finished.connect(_on_voice_finished)
+
+func _setup_music() -> void:
+	for scene in ["title", "flight"]:
+		var stream := _load_music_stream(str(MUSIC_PATHS[scene]), scene)
+		if stream == null:
+			_music_players[scene] = null
+			continue
+		var player := _make_pool_player("Music_" + scene.capitalize(), "Music")
+		player.stream = stream
+		player.volume_db = SILENCE_DB
+		_music_players[scene] = player
+
+func _load_music_stream(path: String, scene: String = "") -> AudioStream:
+	if not ResourceLoader.exists(path):
+		_log_music_failure(path, scene)
+		return null
+	var res = load(path)
+	if res is AudioStreamOggVorbis:
+		var ogg := res as AudioStreamOggVorbis
+		ogg.loop = true
+		ogg.loop_offset = 0.0
+		return ogg
+	_log_music_failure(path, scene)
+	return null
+
+func _log_music_failure(path: String, scene: String) -> void:
+	if scene != "" and not music_load_failed.has(scene):
+		music_load_failed.append(scene)
+	push_warning("AETHER_AUDIO music load failed (stays silent): " + path)
+
+func _setup_engine_rig() -> void:
+	var rig := EngineRigScene.instantiate()
+	rig.name = "EngineRig"
+	add_child(rig)
+	_engine_rig = rig
+	if rig.has_signal("ignite"):
+		rig.ignite.connect(func() -> void: play_event("engine.ignite"))
+	if rig.has_signal("shutdown"):
+		rig.shutdown.connect(func() -> void: play_event("engine.shutdown"))
+
+func _connect_web_hooks() -> void:
+	if not OS.has_feature("web"):
 		return
-
-	if not player_engine.playing:
-		player_engine.play()
-
-	# Throttle affects loudness and pitch
-	# Higher altitude slightly thins sound transmission
-	var air_trans := clampf(AtmosphereScript.get_density(altitude_m) / 1.225, 0.15, 1.0)
-	var vol_linear := throttle * master_volume * sfx_volume * air_trans
-	if vol_linear <= 0.001:
-		player_engine.volume_db = -80.0
-	else:
-		player_engine.volume_db = linear_to_db(vol_linear)
-	player_engine.pitch_scale = lerpf(0.7, 1.35, throttle)
-
-func play_countdown_beep(is_liftoff: bool = false) -> void:
-	if is_muted:
+	var js = Engine.get_singleton("JavaScriptBridge")
+	if js == null:
 		return
-	player_sfx.stream = stream_countdown_long if is_liftoff else stream_countdown_short
-	player_sfx.volume_db = linear_to_db(master_volume * sfx_volume)
-	player_sfx.pitch_scale = 1.0
-	player_sfx.play()
-
-func play_staging() -> void:
-	if is_muted:
+	_web_js = js
+	var window = js.get_interface("window")
+	if window == null:
 		return
-	player_sfx.stream = stream_staging
-	player_sfx.volume_db = linear_to_db(master_volume * sfx_volume)
-	player_sfx.pitch_scale = 1.0
-	player_sfx.play()
+	_web_vis_cb = js.create_callback(_on_web_visibility_js)
+	_web_unlock_cb = js.create_callback(_on_web_unlock_js)
+	window.__aetherAudioVis = _web_vis_cb
+	window.__aetherAudioUnlock = _web_unlock_cb
+	js.eval("(function(){ if (window.__aetherAudioHooks) return; window.__aetherAudioHooks = true; document.addEventListener('visibilitychange', function(){ if (window.__aetherAudioVis) window.__aetherAudioVis(document.hidden); }); window.addEventListener('pointerdown', function(){ if (window.__aetherAudioUnlock) window.__aetherAudioUnlock(); }, {passive:true}); window.addEventListener('keydown', function(){ if (window.__aetherAudioUnlock) window.__aetherAudioUnlock(); }); })();", true)
+	_publish_web_state()
 
-func play_touchdown() -> void:
-	if is_muted:
-		return
-	player_sfx.stream = stream_touchdown
-	player_sfx.volume_db = linear_to_db(master_volume * sfx_volume)
-	player_sfx.pitch_scale = 1.0
-	player_sfx.play()
+func _on_web_visibility_js(args: Array) -> void:
+	var hidden := bool(args[0]) if args.size() > 0 else false
+	set_suspended(hidden)
 
-func play_rcs() -> void:
-	if Time.get_ticks_msec() - last_rcs_ms < 150: return
-	last_rcs_ms = Time.get_ticks_msec()
-	if is_muted:
+func _on_web_unlock_js(_args: Array = []) -> void:
+	unlock_web_audio()
+
+func _input(event: InputEvent) -> void:
+	if web_audio_unlocked:
 		return
-	var rcs_player := AudioStreamPlayer.new()
-	add_child(rcs_player)
-	rcs_player.stream = stream_rcs
-	rcs_player.volume_db = linear_to_db(master_volume * sfx_volume * 0.4)
-	rcs_player.pitch_scale = randf_range(0.9, 1.2)
-	rcs_player.play()
-	rcs_player.finished.connect(rcs_player.queue_free)
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		unlock_web_audio()
+	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		unlock_web_audio()
+	elif event is InputEventKey and (event as InputEventKey).pressed:
+		unlock_web_audio()
+
+# ---------------------------------------------------------------- settings / buses
+
+## Applies slider values (0..100 %) mapped to dB with linear_to_db, global mute and the tier voice limit.
+func apply_settings(master_pct: float, music_pct: float, effects_pct: float, muted: bool, tier: int = -1) -> void:
+	master_volume = clampf(master_pct / 100.0, 0.0, 1.0)
+	music_volume = clampf(music_pct / 100.0, 0.0, 1.0)
+	sfx_volume = clampf(effects_pct / 100.0, 0.0, 1.0)
+	is_muted = muted
+	if tier >= 0:
+		# Low may lower SFX voices to 6; UI 4, RCS 4, Voice 1 stay.
+		_sfx_voice_limit = 6 if tier == 0 else SFX_POOL_SIZE
+	_apply_bus_volumes()
 
 func set_mute(muted: bool) -> void:
 	is_muted = muted
-	if is_muted:
-		player_engine.volume_db = -80.0
-		if player_engine.playing:
-			player_engine.stop()
+	_apply_bus_volumes()
 
-# ----------------- Procedural Sound Synthesis -----------------
+func set_quality_tier(tier: int) -> void:
+	_sfx_voice_limit = 6 if tier == 0 else SFX_POOL_SIZE
 
-func _generate_audio_streams() -> void:
-	stream_countdown_short = _synth_tone(880.0, 0.1, 0.5)
-	stream_countdown_long = _synth_tone(1320.0, 0.35, 0.7)
-	stream_touchdown = _synth_chord([523.25, 659.25, 783.99, 1046.5], 0.6)
-	stream_staging = _synth_noise_burst(0.2, 0.8, 60.0)
-	stream_rcs = _synth_noise_burst(0.08, 0.3, 400.0)
-	stream_alarm = _synth_tone(750.0, 0.15, 0.6)
-	stream_engine_rumble = _synth_engine_loop(0.8)
+func get_voice_limit(bus: String) -> int:
+	match bus:
+		"UI":
+			return UI_POOL_SIZE
+		"SFX":
+			return _sfx_voice_limit
+		"Voice":
+			return 1
+		"Engine":
+			return ENGINE_FX_POOL_SIZE
+	return 8
 
-func _synth_tone(freq: float, duration: float, volume: float) -> AudioStreamWAV:
-	var sample_rate := 22050
-	var sample_count := int(sample_rate * duration)
-	var bytes := PackedByteArray()
-	bytes.resize(sample_count * 2)
+func bus_volume_db_for(bus: String) -> float:
+	var trim := float(BASE_TRIMS.get(bus, 0.0))
+	var lin := 1.0
+	if bus == "Master":
+		lin = master_volume
+	elif bus == "Music":
+		lin = music_volume
+	else:
+		lin = sfx_volume
+	var db := trim + (linear_to_db(lin) if lin > 0.0 else SILENCE_DB)
+	if bus != "Master":
+		if _pause_active:
+			db += float(PAUSE_OFFSETS.get(bus, 0.0))
+		if _voice_duck_active and (bus == "Music" or bus == "Engine"):
+			db += VOICE_DUCK_DB
+	return clampf(db, SILENCE_DB, 6.0)
 
-	var two_pi := TAU
-	for i in range(sample_count):
-		var t := float(i) / float(sample_rate)
-		# Gentle envelope attack & release
-		var env := sin(float(i) / float(sample_count) * PI)
-		var val := sin(two_pi * freq * t) * env * volume
-		var val_16 := int(clampf(val, -1.0, 1.0) * 32767.0)
-		bytes.encode_s16(i * 2, val_16)
+func _apply_bus_volumes() -> void:
+	for bus in BUS_NAMES:
+		var idx := AudioServer.get_bus_index(bus)
+		if idx < 0:
+			continue
+		AudioServer.set_bus_volume_db(idx, bus_volume_db_for(bus))
+		AudioServer.set_bus_mute(idx, is_muted if bus == "Master" else false)
+	_publish_web_state()
 
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = sample_rate
-	wav.stereo = false
-	wav.data = bytes
-	return wav
+func is_voice_duck_active() -> bool:
+	return _voice_duck_active
 
-func _synth_chord(freqs: Array, duration: float) -> AudioStreamWAV:
-	var sample_rate := 22050
-	var sample_count := int(sample_rate * duration)
-	var bytes := PackedByteArray()
-	bytes.resize(sample_count * 2)
+func set_pause_active(paused: bool) -> void:
+	if _pause_active == paused:
+		return
+	_pause_active = paused
+	_apply_bus_volumes()
+	if _engine_rig != null:
+		_engine_rig.set_paused(paused)
+	if _voice_player != null and _voice_player.stream != null:
+		if paused and _voice_player.playing and not _voice_player.stream_paused:
+			_voice_player.stream_paused = true
+		elif not paused and _voice_player.stream_paused and not _suspended_voice:
+			_voice_player.stream_paused = false
+	_publish_web_state()
 
-	var num_notes := float(freqs.size())
-	for i in range(sample_count):
-		var t := float(i) / float(sample_rate)
-		var env := pow(1.0 - (float(i) / float(sample_count)), 0.8)
-		var val := 0.0
-		for f in freqs:
-			val += sin(TAU * float(f) * t)
-		val = (val / num_notes) * env * 0.7
-		var val_16 := int(clampf(val, -1.0, 1.0) * 32767.0)
-		bytes.encode_s16(i * 2, val_16)
+func is_pause_active() -> bool:
+	return _pause_active
 
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = sample_rate
-	wav.stereo = false
-	wav.data = bytes
-	return wav
+# ---------------------------------------------------------------- events
 
-func _synth_noise_burst(duration: float, volume: float, _filter_proxy: float) -> AudioStreamWAV:
-	var sample_rate := 22050
-	var sample_count := int(sample_rate * duration)
-	var bytes := PackedByteArray()
-	bytes.resize(sample_count * 2)
+## Fires a one-shot event by name. Returns true when a voice was started or queued.
+func play_event(event_name: String, opts: Dictionary = {}) -> bool:
+	if not EVENTS.has(event_name):
+		push_warning("AETHER_AUDIO unknown event: " + event_name)
+		return false
+	var row: Dictionary = EVENTS[event_name]
+	var kind := str(row.get("kind", "one_shot"))
+	if kind == "voice":
+		return _play_voice_event(event_name)
+	if kind == "loop":
+		return false
+	var now := int(Time.get_ticks_msec())
+	var cooldown := int(row.get("cooldown_ms", 0))
+	if cooldown > 0 and _last_played_ms.has(event_name) and now - int(_last_played_ms[event_name]) < cooldown:
+		return false
+	var bus := str(row.get("bus", "SFX"))
+	var max_voices := int(row.get("max_voices", 1))
+	if bus == "SFX":
+		max_voices = mini(max_voices, _sfx_voice_limit)
+	var active: Array = _prune_and_get_active(event_name, now)
+	if active.size() >= max_voices:
+		return false
+	if bus == "SFX" and _count_bus_voices("SFX", now) >= _sfx_voice_limit:
+		return false
+	var streams: Array = _resolved.get(event_name, [])
+	var player := _pick_pool_player(bus, now)
+	if player == null:
+		return false
+	var stream: AudioStream = null
+	if not streams.is_empty():
+		stream = streams[0] if streams.size() == 1 else streams[randi() % streams.size()]
+	var pitch_range: Array = row.get("pitch", [1.0, 1.0])
+	var pitch := randf_range(float(pitch_range[0]), float(pitch_range[1]))
+	if opts.has("pitch"):
+		pitch = float(opts["pitch"])
+	player.stream = stream
+	player.bus = bus
+	player.volume_db = float(row.get("base_db", 0.0))
+	player.pitch_scale = clampf(pitch, 0.25, 4.0)
+	player.stream_paused = false
+	if stream != null:
+		player.play()
+		var length_ms := int(ceil(stream.get_length() * 1000.0 / maxf(pitch, 0.01)))
+		active.append({"player": player, "end_ms": now + length_ms, "event": event_name})
+		_active_slots[event_name] = active
+		_pool_event[player] = event_name
+		_player_end_ms[player] = now + length_ms
+	else:
+		active.append({"player": player, "end_ms": now, "event": event_name})
+		_active_slots[event_name] = active
+	_last_played_ms[event_name] = now
+	play_counts[event_name] = int(play_counts.get(event_name, 0)) + 1
+	peak_active_voices[event_name] = maxi(int(peak_active_voices.get(event_name, 0)), active.size())
+	_total_played += 1
+	event_log.append({"event": event_name, "ms": now})
+	if event_log.size() > 4000:
+		event_log.pop_front()
+	_publish_web_state()
+	return true
 
-	var last := 0.0
-	for i in range(sample_count):
-		var env := pow(1.0 - (float(i) / float(sample_count)), 1.5)
-		var white := randf_range(-1.0, 1.0)
-		# Lowpass smoothing
-		last = lerpf(last, white, 0.25)
-		var val := last * env * volume
-		var val_16 := int(clampf(val, -1.0, 1.0) * 32767.0)
-		bytes.encode_s16(i * 2, val_16)
+func _prune_and_get_active(event_name: String, now: int) -> Array:
+	var active: Array = _active_slots.get(event_name, [])
+	if not active.is_empty():
+		var kept: Array = []
+		for slot in active:
+			if int(slot.get("end_ms", 0)) > now:
+				kept.append(slot)
+		active = kept
+		_active_slots[event_name] = active
+	return active
 
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = sample_rate
-	wav.stereo = false
-	wav.data = bytes
-	return wav
+func _count_bus_voices(bus: String, now: int) -> int:
+	var total := 0
+	for event_name in _active_slots.keys():
+		var row: Dictionary = EVENTS.get(event_name, {})
+		if str(row.get("bus", "")) != bus:
+			continue
+		total += _prune_and_get_active(event_name, now).size()
+	return total
 
-func _synth_engine_loop(duration: float) -> AudioStreamWAV:
-	var sample_rate := 22050
-	var sample_count := int(sample_rate * duration)
-	var bytes := PackedByteArray()
-	bytes.resize(sample_count * 2)
+func _pick_pool_player(bus: String, now: int) -> AudioStreamPlayer:
+	var pool: Array = _pools.get(bus, [])
+	if pool.is_empty():
+		return null
+	for p in pool:
+		var player := p as AudioStreamPlayer
+		if not player.playing and not player.stream_paused:
+			return player
+	# All players busy: steal the one that finishes first and release its slot.
+	var oldest: AudioStreamPlayer = null
+	var oldest_end := 0x7FFFFFFF
+	for p in pool:
+		var player := p as AudioStreamPlayer
+		var end_ms := int(_player_end_ms.get(player, 0))
+		if end_ms < oldest_end:
+			oldest_end = end_ms
+			oldest = player
+	if oldest != null:
+		var old_event := str(_pool_event.get(oldest, ""))
+		if old_event != "" and _active_slots.has(old_event):
+			var kept: Array = []
+			for slot in _active_slots[old_event]:
+				if slot.get("player", null) != oldest:
+					kept.append(slot)
+			_active_slots[old_event] = kept
+	return oldest
 
-	var lp := 0.0
-	for i in range(sample_count):
-		var t := float(i) / float(sample_rate)
-		var sub := sin(TAU * 48.0 * t) * 0.4 + sin(TAU * 96.0 * t) * 0.2
-		var noise := randf_range(-1.0, 1.0) * 0.5
-		lp = lerpf(lp, noise, 0.18)
-		var val := (sub + lp) * 0.8
-		var val_16 := int(clampf(val, -1.0, 1.0) * 32767.0)
-		bytes.encode_s16(i * 2, val_16)
+func get_active_voice_count(event_name: String) -> int:
+	return _prune_and_get_active(event_name, int(Time.get_ticks_msec())).size()
 
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = sample_rate
-	wav.stereo = false
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_end = sample_count
-	wav.data = bytes
-	return wav
+func get_total_played() -> int:
+	return _total_played
+
+func get_play_count(event_name: String) -> int:
+	return int(play_counts.get(event_name, 0))
+
+func pool_player_count(bus: String) -> int:
+	if bus == "Voice":
+		return 1 if _voice_player != null else 0
+	return (_pools.get(bus, []) as Array).size()
+
+# ---------------------------------------------------------------- voice + captions
+
+func play_voice(short_name: String) -> bool:
+	return _play_voice_event(voice_event_name(short_name))
+
+## Voice lines that play at most once per mission (orbit reached, deorbit burn).
+func play_voice_once(short_name: String) -> bool:
+	var key := short_name.trim_prefix("voice.")
+	if _once_played.has(key):
+		return false
+	_once_played[key] = true
+	return play_voice(key)
+
+func notify_voice(short_name: String) -> bool:
+	return play_voice(short_name)
+
+func has_played_once(short_name: String) -> bool:
+	return _once_played.has(short_name.trim_prefix("voice."))
+
+func _play_voice_event(event_name: String) -> bool:
+	if not EVENTS.has(event_name):
+		return false
+	if _voice_current != "" and _voice_player != null and (_voice_player.playing or _voice_player.stream_paused):
+		# One line at a time; a new line replaces the queued one (max 1).
+		if _voice_queue != "":
+			voice_replacements += 1
+		_voice_queue = event_name
+		return true
+	_start_voice(event_name)
+	return true
+
+func _start_voice(event_name: String) -> void:
+	var row: Dictionary = EVENTS.get(event_name, {})
+	if row.is_empty():
+		return
+	var caption := str(row.get("caption", ""))
+	var streams: Array = _resolved.get(event_name, [])
+	var length_s := 1.4
+	_voice_current = event_name
+	last_caption = caption
+	caption_history.append(caption)
+	var player := _voice_player
+	if player != null and not streams.is_empty():
+		var stream := streams[0] as AudioStream
+		length_s = stream.get_length()
+		player.stream = stream
+		player.bus = "Voice"
+		player.volume_db = float(row.get("base_db", 0.0))
+		player.pitch_scale = 1.0
+		player.stream_paused = _pause_active or _suspended
+		player.play()
+	elif player != null:
+		# Stream missing: keep the caption, silence the line.
+		player.stream = null
+	else:
+		_voice_current = ""
+	voice_history.append(event_name)
+	voice_starts += 1
+	play_counts[event_name] = int(play_counts.get(event_name, 0)) + 1
+	peak_active_voices[event_name] = 1
+	_total_played += 1
+	event_log.append({"event": event_name, "ms": int(Time.get_ticks_msec()), "caption": caption})
+	var duration := maxf(1.6, length_s + 0.5)
+	caption_signals += 1
+	caption_changed.emit(caption, duration)
+	_set_voice_duck(true)
+	_publish_web_state()
+	if player == null or player.stream == null:
+		# No stream: finish immediately on the next frame so the queue still advances.
+		call_deferred("_on_voice_finished")
+
+func _on_voice_finished() -> void:
+	if _voice_current == "" and _voice_queue == "":
+		return
+	_voice_current = ""
+	_set_voice_duck(false)
+	if _voice_queue != "":
+		var next := _voice_queue
+		_voice_queue = ""
+		_start_voice(next)
+	_publish_web_state()
+
+func _set_voice_duck(active: bool) -> void:
+	if _voice_duck_active == active:
+		return
+	_voice_duck_active = active
+	_apply_bus_volumes()
+
+func is_voice_playing() -> bool:
+	return _voice_current != ""
+
+func get_voice_current() -> String:
+	return _voice_current
+
+func get_voice_queue() -> String:
+	return _voice_queue
+
+# ---------------------------------------------------------------- engine rig
+
+## Reads the existing physics pressure for the active planet row: returns
+## pressure(altitude) / surface_pressure in 0..1. Airless worlds return 0.
+func engine_pressure_ratio(altitude_m: float) -> float:
+	var planet: Dictionary = PlanetCatalogScript.get_planet(AtmosphereScript.active_planet_id)
+	var surface := float(planet.get("surface_pressure", 0.0))
+	if surface <= 0.0:
+		return 0.0
+	return clampf(AtmosphereScript.get_pressure(altitude_m) / surface, 0.0, 1.0)
+
+## Called by GameManager with the viewed vehicle every physics frame.
+func update_engine(vehicle, is_active: bool, paused: bool = false) -> void:
+	if _engine_rig == null:
+		return
+	if paused:
+		_engine_rig.set_paused(true)
+		return
+	_engine_rig.set_paused(false)
+	if not is_active or vehicle == null or not is_instance_valid(vehicle):
+		_engine_rig.cut()
+		return
+	var throttle := 0.0
+	var ignited: bool = bool(vehicle.get("engine_ignited")) if vehicle.get("engine_ignited") != null else false
+	var cur: float = float(vehicle.get("current_throttle")) if vehicle.get("current_throttle") != null else 0.0
+	if ignited or cur > 0.005:
+		throttle = clampf(cur, 0.0, 1.0)
+	var result = vehicle.get("recovery_result")
+	if (result != null and str(result) != "") or bool(vehicle.get("is_touchdown")):
+		throttle = 0.0
+	var alt := float(vehicle.get("altitude_asl")) if vehicle.get("altitude_asl") != null else 0.0
+	_engine_rig.set_state(vehicle.get_instance_id(), throttle, engine_pressure_ratio(alt))
+
+func cut_engine() -> void:
+	if _engine_rig != null:
+		_engine_rig.cut()
+
+func reset_mission_audio() -> void:
+	_once_played.clear()
+	_voice_queue = ""
+	if _voice_player != null and _voice_player.playing:
+		_voice_player.stop()
+	_voice_current = ""
+	_set_voice_duck(false)
+	if _engine_rig != null:
+		_engine_rig.reset()
+
+func get_engine_rig() -> Node:
+	return _engine_rig
+
+# ---------------------------------------------------------------- music
+
+func set_music_scene(scene: String) -> void:
+	var target := "flight" if scene == "flight" else "title"
+	music_scene_requested = target
+	if not web_audio_unlocked:
+		return
+	_start_music_transition(target, false)
+
+func get_music_scene() -> String:
+	return _music_current
+
+func get_music_requested_scene() -> String:
+	return music_scene_requested
+
+func unlock_web_audio() -> void:
+	if web_audio_unlocked:
+		return
+	web_audio_unlocked = true
+	_start_music_transition(music_scene_requested, true)
+	_publish_web_state()
+
+func is_web_audio_unlocked() -> bool:
+	return web_audio_unlocked
+
+func is_music_playing(scene: String) -> bool:
+	var p = _music_players.get(scene, null)
+	return p != null and is_instance_valid(p) and (p as AudioStreamPlayer).playing and not (p as AudioStreamPlayer).stream_paused
+
+func get_music_player(scene: String) -> AudioStreamPlayer:
+	var p = _music_players.get(scene, null)
+	if p != null and is_instance_valid(p):
+		return p as AudioStreamPlayer
+	return null
+
+func _start_music_transition(scene: String, first_start: bool) -> void:
+	scene = "flight" if scene == "flight" else "title"
+	if _music_current == scene:
+		return
+	var dur := MUSIC_TO_FLIGHT_S if scene == "flight" else MUSIC_TO_TITLE_S
+	if first_start or _music_current == "":
+		dur = MUSIC_FIRST_START_S
+	_music_from = {"title": float(_music_gains.get("title", 0.0)), "flight": float(_music_gains.get("flight", 0.0))}
+	_music_target = {"title": 1.0 if scene == "title" else 0.0, "flight": 1.0 if scene == "flight" else 0.0}
+	_music_fade_t = 0.0
+	_music_fade_dur = dur
+	_music_current = scene
+	var incoming := get_music_player(scene)
+	if incoming != null:
+		if not incoming.playing:
+			incoming.stream_paused = false
+			incoming.volume_db = _gain_to_db(float(_music_from.get(scene, 0.0)))
+			incoming.play()
+	_publish_web_state()
+
+func _gain_to_db(gain: float) -> float:
+	return SILENCE_DB if gain <= 0.0001 else linear_to_db(gain)
+
+func _apply_music_volumes() -> void:
+	for scene in ["title", "flight"]:
+		var p := get_music_player(scene)
+		if p != null:
+			p.volume_db = _gain_to_db(float(_music_gains.get(scene, 0.0)))
+
+func _finish_music_fade() -> void:
+	for scene in ["title", "flight"]:
+		var p := get_music_player(scene)
+		var target := float(_music_target.get(scene, 0.0))
+		if p != null and target <= 0.0001:
+			p.stop()
+			p.stream_paused = false
+	_music_gains = _music_target.duplicate()
+	_apply_music_volumes()
+	_publish_web_state()
+
+func _process(delta: float) -> void:
+	if _music_fade_t < _music_fade_dur:
+		_music_fade_t = minf(_music_fade_dur, _music_fade_t + delta)
+		var k := _music_fade_t / maxf(_music_fade_dur, 0.001)
+		for scene in ["title", "flight"]:
+			_music_gains[scene] = lerpf(float(_music_from.get(scene, 0.0)), float(_music_target.get(scene, 0.0)), k)
+		_apply_music_volumes()
+		if _music_fade_t >= _music_fade_dur:
+			_finish_music_fade()
+	if _web_js != null:
+		_publish_timer += delta
+		if _publish_timer >= 0.25:
+			_publish_timer = 0.0
+			_publish_web_state()
+
+# ---------------------------------------------------------------- suspend (web tab hide, mobile background)
+
+func set_suspended(suspended: bool) -> void:
+	if _suspended == suspended:
+		return
+	_suspended = suspended
+	if suspended:
+		# Remember what was sounding so show/resume restores it without restarting loops.
+		_suspended_music.clear()
+		for scene in ["title", "flight"]:
+			var p := get_music_player(scene)
+			if p != null and p.playing and not p.stream_paused:
+				_suspended_music.append(scene)
+				p.stream_paused = true
+		_suspended_voice = _voice_player != null and _voice_player.stream != null and _voice_player.playing and not _voice_player.stream_paused
+		if _suspended_voice:
+			_voice_player.stream_paused = true
+	else:
+		for scene in _suspended_music:
+			var p := get_music_player(scene)
+			if p != null and p.stream_paused:
+				p.stream_paused = false
+		_suspended_music.clear()
+		if _suspended_voice and _voice_player != null and _voice_player.stream_paused and not _pause_active:
+			_voice_player.stream_paused = false
+		_suspended_voice = false
+	if _engine_rig != null:
+		_engine_rig.set_suspended(suspended)
+	_publish_web_state()
+
+func is_suspended() -> bool:
+	return _suspended
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		set_suspended(true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		set_suspended(false)
+
+# ---------------------------------------------------------------- web state for browser checks
+
+func _publish_web_state() -> void:
+	if _web_js == null:
+		return
+	var tp := get_music_player("title")
+	var fp := get_music_player("flight")
+	var state := {
+		"unlocked": web_audio_unlocked,
+		"suspended": _suspended,
+		"scene": _music_current,
+		"titlePlaying": tp != null and tp.playing and not tp.stream_paused,
+		"flightPlaying": fp != null and fp.playing and not fp.stream_paused,
+		"titlePos": snappedf(tp.get_playback_position(), 0.01) if tp != null and tp.playing else 0.0,
+		"flightPos": snappedf(fp.get_playback_position(), 0.01) if fp != null and fp.playing else 0.0,
+		"muted": is_muted,
+		"master": master_volume,
+		"music": music_volume,
+		"effects": sfx_volume,
+		"masterDb": snappedf(bus_volume_db_for("Master"), 0.01),
+		"musicDb": snappedf(bus_volume_db_for("Music"), 0.01),
+		"engineDb": snappedf(bus_volume_db_for("Engine"), 0.01),
+		"enginePlaying": _engine_rig != null and _engine_rig.playing_count() > 0,
+		"voice": _voice_current,
+		"caption": last_caption,
+		"events": _total_played,
+		"voices": voice_starts,
+		"musicPlayers": (1 if (tp != null and tp.playing and not tp.stream_paused) else 0) + (1 if (fp != null and fp.playing and not fp.stream_paused) else 0),
+		"engineLayers": _engine_rig.playing_count() if _engine_rig != null else 0,
+	}
+	var json := JSON.stringify(state)
+	_web_js.eval("window.__aetherAudioState = %s;" % json, true)
+
+# ---------------------------------------------------------------- test helpers
+
+func _reset_stats() -> void:
+	play_counts.clear()
+	peak_active_voices.clear()
+	_total_played = 0
+	voice_history.clear()
+	voice_starts = 0
+	voice_replacements = 0
+	last_caption = ""
+	caption_history.clear()
+	caption_signals = 0
+	event_log.clear()
+	_active_slots.clear()
+	_last_played_ms.clear()
+
+## Test hook: removes one music player to simulate a failed music load.
+func _test_drop_music_player(scene: String) -> void:
+	var p := get_music_player(scene)
+	if p != null:
+		p.stop()
+		p.queue_free()
+	_music_players[scene] = null
 
 func _exit_tree() -> void:
-	# Stop every player, including temporary RCS players, and release streams.
-	for child in get_children():
-		if child is AudioStreamPlayer:
-			child.stop()
-			child.stream = null
-	# The audio server releases playback objects on its mixer thread. Without one mixer
-	# period to drain them, a quit in the same frame leaves the stream and its playback
-	# in ObjectDB (the exit leak warning).
+	# Stop every audio node before exit and give the mixer one period to drain.
+	for bus in _pools.keys():
+		for p in _pools[bus]:
+			if p != null and is_instance_valid(p):
+				(p as AudioStreamPlayer).stop()
+				(p as AudioStreamPlayer).stream = null
+	for scene in _music_players.keys():
+		var mp = _music_players[scene]
+		if mp != null and is_instance_valid(mp):
+			(mp as AudioStreamPlayer).stop()
+			(mp as AudioStreamPlayer).stream = null
+	if _voice_player != null and is_instance_valid(_voice_player):
+		_voice_player.stop()
+		_voice_player.stream = null
+	if _engine_rig != null and is_instance_valid(_engine_rig):
+		_engine_rig.reset()
 	OS.delay_msec(100)
-	if instance == self: instance = null
+	if instance == self:
+		instance = null

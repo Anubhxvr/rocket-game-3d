@@ -10,6 +10,7 @@ static func _b(v) -> bool:
 ## error screen, so the game always starts.
 
 const PATH := "user://settings.cfg"
+const TMP_PATH := "user://settings.cfg.tmp"
 const SECTION := "settings"
 const VERSION := 1
 const QUALITY_VALUES := ["low", "balanced", "high"]
@@ -127,8 +128,20 @@ static func save_settings() -> bool:
 	var d := load_settings()
 	for key in d.keys():
 		cfg.set_value(SECTION, key, d[key])
-	var err := cfg.save(PATH)
-	return err == OK
+	# Safe save: write a temp file, then rename over the old one. On web this is
+	# what makes user:// writes reach IndexedDB before the page is closed or reloaded.
+	var err := cfg.save(TMP_PATH)
+	if err != OK:
+		return cfg.save(PATH) == OK
+	var dir := DirAccess.open("user://")
+	if dir:
+		var rename_err := dir.rename(TMP_PATH.get_file(), PATH.get_file())
+		if rename_err == OK:
+			return true
+	var direct_ok := cfg.save(PATH) == OK
+	if dir:
+		dir.remove(TMP_PATH.get_file())
+	return direct_ok
 
 static func set_value(key: String, value) -> void:
 	var d := load_settings()
@@ -145,6 +158,8 @@ static func delete_file() -> void:
 	_loaded = true
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	if FileAccess.file_exists(TMP_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PATH))
 
 static func quality() -> String:
 	return str(get_value("quality", default_quality()))
@@ -185,13 +200,21 @@ static func mark_hint_seen(hint_id: String) -> void:
 static func clear_hints() -> void:
 	set_value("hints_seen", [])
 
+## Round 4: round 3 keys master/music/sfx (0..100 %) + mute drive the six-bus mix.
+## "Effects" trims SFX, Engine, UI and Voice together from their layout trims.
 static func apply_audio() -> void:
 	var audio = AudioManager.instance
 	if audio == null:
 		return
-	audio.master_volume = clampf(float(get_value("master", 80.0)) / 100.0, 0.0, 1.0)
-	if "music_volume" in audio:
-		audio.music_volume = clampf(float(get_value("music", 70.0)) / 100.0, 0.0, 1.0)
-	audio.sfx_volume = clampf(float(get_value("sfx", 80.0)) / 100.0, 0.0, 1.0)
-	if audio.has_method("set_mute"):
-		audio.set_mute(_b(get_value("mute", false)))
+	var master_pct := float(get_value("master", 80.0))
+	var music_pct := float(get_value("music", 70.0))
+	var effects_pct := float(get_value("sfx", 80.0))
+	var muted := _b(get_value("mute", false))
+	audio.master_volume = clampf(master_pct / 100.0, 0.0, 1.0)
+	audio.music_volume = clampf(music_pct / 100.0, 0.0, 1.0)
+	audio.sfx_volume = clampf(effects_pct / 100.0, 0.0, 1.0)
+	audio.is_muted = muted
+	if audio.has_method("apply_settings"):
+		audio.apply_settings(master_pct, music_pct, effects_pct, muted, quality_tier())
+	else:
+		audio.set_mute(muted)

@@ -156,10 +156,27 @@ func set_result_context(context: Dictionary) -> void:
 func save_settings() -> void:
 	SettingsStore.save_settings()
 
+## Round 4 UI events go through the audio layer (never an AudioStreamPlayer here).
+func _play_ui(event_name: String) -> void:
+	if AudioManager.instance != null:
+		AudioManager.instance.play_event(event_name)
+
+func _on_ui_button_pressed(btn: Button) -> void:
+	if btn == null:
+		return
+	match str(btn.name):
+		"BtnCloseSettings", "BtnCloseControls", "BtnClose", "BtnCloseTop", "BtnControls", "BtnControlsPause", "BtnTitle", "BtnMissionControlPause", "BtnResultsMissionControl":
+			_play_ui("ui.back")
+		"BtnHudSimple", "BtnHudPro", "BtnQualityLow", "BtnQualityBalanced", "BtnQualityHigh", "BtnReplayHints":
+			_play_ui("ui.toggle")
+		_:
+			_play_ui("ui.tap")
+
 func show_launch_blocked(reason: String) -> void:
 	_launch_block_message = reason
 	_update_launch_blocked_labels()
 	_start_blocked_beat()
+	_play_ui("ui.deny")
 
 func clear_launch_blocked() -> void:
 	_launch_block_message = ""
@@ -334,6 +351,7 @@ func _refresh_quality_ui() -> void:
 func _on_quality_row_pressed(tier: int) -> void:
 	if not quality_tiers_for_platform(QualityTier.is_web()).has(int(tier)):
 		return
+	_play_ui("ui.toggle")
 	_set_tier(int(tier))
 
 func _refresh_hud_mode_ui() -> void:
@@ -366,18 +384,22 @@ func _refresh_settings_ui() -> void:
 func _on_master_changed(value: float) -> void:
 	SettingsStore.set_value("master", clampf(value, 0.0, 100.0))
 	SettingsStore.apply_audio()
+	_play_ui("ui.toggle")
 
 func _on_music_changed(value: float) -> void:
 	SettingsStore.set_value("music", clampf(value, 0.0, 100.0))
 	SettingsStore.apply_audio()
+	_play_ui("ui.toggle")
 
 func _on_sfx_changed(value: float) -> void:
 	SettingsStore.set_value("sfx", clampf(value, 0.0, 100.0))
 	SettingsStore.apply_audio()
+	_play_ui("ui.toggle")
 
 func _on_mute_toggled(toggled_on: bool) -> void:
 	SettingsStore.set_value("mute", toggled_on)
 	SettingsStore.apply_audio()
+	_play_ui("ui.toggle")
 
 func _on_shake_toggled(toggled_on: bool) -> void:
 	SettingsStore.set_value("camera_shake", toggled_on)
@@ -385,6 +407,7 @@ func _on_shake_toggled(toggled_on: bool) -> void:
 		game_manager.camera_controller.shake_enabled = toggled_on
 
 func _on_hud_mode_pressed(mode: String) -> void:
+	_play_ui("ui.toggle")
 	SettingsStore.set_hud_mode(mode)
 	_refresh_hud_mode_ui()
 	var hud := _hud_node()
@@ -392,6 +415,7 @@ func _on_hud_mode_pressed(mode: String) -> void:
 		hud.set_hud_mode(SettingsStore.hud_mode())
 
 func _on_replay_hints_pressed() -> void:
+	_play_ui("ui.toggle")
 	SettingsStore.clear_hints()
 	var hud := _hud_node()
 	if hud != null and hud.has_method("replay_hints"):
@@ -400,11 +424,13 @@ func _on_replay_hints_pressed() -> void:
 	btn_replay_hints.set_meta("hints_reset", true)
 
 func _on_settings_pressed() -> void:
+	_play_ui("ui.tap")
 	if settings_panel != null:
 		settings_panel.visible = true
 	_refresh_settings_ui()
 
 func _on_close_settings_pressed() -> void:
+	_play_ui("ui.back")
 	if settings_panel != null:
 		settings_panel.visible = false
 	SettingsStore.save_settings()
@@ -615,6 +641,10 @@ func _connect_signals() -> void:
 		slider_sfx.value_changed.connect(_on_sfx_changed)
 	if check_mute:
 		check_mute.toggled.connect(_on_mute_toggled)
+	# Round 4: every static menu button plays a UI event through the audio layer.
+	for b in [btn_launch, btn_controls_title, btn_mission_control_title, btn_rocket_builder_title, btn_resume, btn_restart_pause, btn_settings, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_restart_results, btn_results_mission_control, btn_results_title, btn_next_step, btn_close_settings, btn_hud_simple, btn_hud_pro, btn_replay_hints, btn_quality_low, btn_quality_balanced, btn_quality_high]:
+		if b != null:
+			(b as Button).pressed.connect(_on_ui_button_pressed.bind(b))
 	var check_shake := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/CheckShake") as CheckBox
 	if check_shake:
 		check_shake.set_pressed_no_signal(_b(SettingsStore.get_value("camera_shake", true)))
@@ -930,6 +960,7 @@ func _mc_launch_button() -> Button:
 	return _mission_control.find_child("BtnLaunchSelected", true, false) as Button
 
 func _toggle_planet_facts() -> void:
+	_play_ui("ui.toggle")
 	_planet_facts_open = not _planet_facts_open
 	if _planet_facts_panel != null:
 		_planet_facts_panel.visible = _planet_facts_open
@@ -959,6 +990,7 @@ func _open_mission_control() -> void:
 	_refresh_all()
 
 func _close_mission_control_to_title() -> void:
+	_play_ui("ui.back")
 	_mc_open = false
 	if _mission_control != null:
 		_mission_control.visible = false
@@ -974,6 +1006,7 @@ func _hide_overlays_for_flight() -> void:
 func _on_planet_pressed(planet_id: String) -> void:
 	if not PlanetCatalogScript.has_planet(planet_id):
 		return
+	_play_ui("ui.tap")
 	_mc_planet_id = planet_id
 	clear_launch_blocked()
 	_refresh_all()
@@ -982,6 +1015,7 @@ func _on_mission_pressed(mission_id: String) -> void:
 	if is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
 		if not game_manager.select_mission(mission_id):
 			return
+	_play_ui("ui.tap")
 	var mission := MissionCatalogScript.get_mission(mission_id)
 	_mc_selected_mission_id = mission_id
 	_mc_planet_id = str(mission.get("planet_id", _mc_planet_id))

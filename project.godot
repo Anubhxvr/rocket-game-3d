@@ -19,6 +19,15 @@ config/macos_native_icon="res://icon.icns"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="AetherSpaceProgram"
 
+[autoload]
+
+Audio="*res://scripts/audio_manager.gd"
+
+[audio]
+
+; 0 = Ambient: the iOS Ring/Silent switch mutes the game (native iOS only).
+general/ios/session_category=0
+
 [display]
 
 window/size/viewport_width=1280

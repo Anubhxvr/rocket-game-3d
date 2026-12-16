@@ -8,6 +8,15 @@
 
 The preview site was re-deployed on 16 December 2026 with all dream-round features (9 worlds, 12 missions, Rocket Builder, Mission Control, profile, touch controls), then again the same day after round 2 (launch block for TWR < 1.00 and the Jupiter mission profile retune), after round 3 (speed, camera, visible gimbal, real staging/ascent), and after the round-2 brief (Aether Space Program: curved horizon, sky, themes, launch effects, quality tiers; requestId `r2-aether-preview-20261216-e`, 20:13 UTC).
 
+## Round 4 (16 December 2026): audio rebuild
+
+- Final local export: `index.pck` 3,850,824 bytes (md5 `d182c0b693dadcc2cc4dc299261ca44c`), `index.wasm.gz` 10,084,297 bytes, `index.html` 6,035 bytes (title `Aether Space Program`, `Rotate your phone` present), worklets unchanged. Copied to `build/site`.
+- Preview deploy attempted once with `requestId: r4-audio-preview-20261216-a`: refused with `site_deployed_from_another_chat` — the live preview at https://starship-flight-simulation-zgstmn-preview.freebuff.site was last deployed from chat "GitHub Repo Code Visibility Question" (id `42422cf2-20dd-4e61-b28a-49ef83e3821d`). The tool requires `replaceChat` and Anubhav's explicit confirmation to replace that app; not done, so the public preview still serves the round-3 build (`index.pck` 707,968 bytes, md5 `3d186326345fde12bb26852ec227e893`). Production not deployed.
+- Browser checks on the local preview server (`python3 site/local_test_server.py 3001`, cloud Chromium, 1280×720 and 844×390): silent before first input; title music after first key/tap (1 player); tab hide/show holds position and resumes without doubled loops (title 2.01 → 2.01 → 2.98 s; flight 5.96 → 5.96 → 6.93 s, engine layers 3 → 0 → 3); Pause Music -18.1 dB / Engine -80 dB / 0 layers; resume restores; R restart keeps 1 music player + 3 engine layers; mute and sliders work; settings persist across reload after an 8 s IndexedDB flush; 0 console errors (only WebGL ReadPixels warnings from screenshots). Screenshots in `docs/screenshots/round4/`.
+- Web audio cost (1280×720, Low, 30 s launch after Launch): audio on 93 frames / 30,087 ms = 323.52 ms/frame (3.09 fps); all muted 90 frames / 30,113 ms = 334.59 ms/frame (2.99 fps); difference -11.07 ms/frame, below run noise — not measurable in the cloud browser.
+- Web settings note: `user://settings.cfg` is saved via temp file + rename; IndexedDB sync is asynchronous in the cloud browser, so allow ~8 s after a change before reloading in tests.
+- macOS export rebuilt for `round3_checks`: `build/macos/AetherSpaceProgram.zip` 63,091,117 bytes, sha256 `9aca4fe7f229c1e538665d3886ee8d1fe8842477af8bc83d7a5e63d3338bf7d1` (not tracked in git, same as round 3).
+
 ## Round 3 (16 December 2026): UI refresh, identity, Mac renderer, saves
 
 - Final local export: `index.pck` 710,064 bytes (md5 `1c9b1344a77102245464990ea0d9dfdb`), `index.wasm.gz` 10,084,297 bytes, HTML title `Aether Space Program`, "Rotate your phone" head include present (1 match).

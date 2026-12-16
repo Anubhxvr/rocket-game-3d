@@ -3,7 +3,6 @@
 [ext_resource type="PackedScene" path="res://scenes/launch_site.tscn" id="1_site"]
 [ext_resource type="PackedScene" path="res://scenes/ocean_platform.tscn" id="2_plat"]
 [ext_resource type="Script" path="res://scripts/camera_controller.gd" id="3_cam"]
-[ext_resource type="Script" path="res://scripts/audio_manager.gd" id="4_audio"]
 [ext_resource type="Script" path="res://scripts/staging_manager.gd" id="5_stage"]
 [ext_resource type="Script" path="res://scripts/game_manager.gd" id="6_game"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="7_hud"]
@@ -58,9 +57,6 @@ current = true
 near = 0.5
 far = 600000.0
 script = ExtResource("3_cam")
-
-[node name="AudioManager" type="Node" parent="."]
-script = ExtResource("4_audio")
 
 [node name="StagingManager" type="Node" parent="."]
 script = ExtResource("5_stage")

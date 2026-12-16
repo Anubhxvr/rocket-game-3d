@@ -1,3 +1,86 @@
+# Round 4 verification — 16 December 2026 (audio rebuild)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no Mac/iPhone. Full logs: `/tmp/r4_final/*.log` (plus `/tmp/r4_audio_full.log` for the real-time full-mission audio run). Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran with `--rendering-method gl_compatibility` and with the default Mobile renderer. User files in `~/.local/share/AetherSpaceProgram` were cleared before each check.
+
+## Headless checks
+
+All 24 runs exit 0 and print no `SCRIPT ERROR`, `SHADER ERROR` or `Parse Error` line.
+
+| # | Check | Script | Exit | Final line |
+|---|---|---|---|---|
+| 1 | Contracts | `tests/contracts.gd` | 0 | `CONTRACTS PASS[]` |
+| 2 | Regression | `tests/regression.gd` | 0 | `REGRESSION PASS failures=[]` |
+| 3 | Edge contracts | `tests/edge_contracts.gd` | 0 | `EDGE_CONTRACTS PASS failures=[]` |
+| 4 | World checks | `tests/world_checks.gd` | 0 | `WORLD_CHECKS PASS checks=84 failures=[]` |
+| 5 | Worlds and missions | `tests/worlds_checks.gd` | 0 | `WORLDS_CHECKS PASS checks=1058 failures=[]` |
+| 6 | Camera checks | `tests/camera_checks.gd` | 0 | `CAMERA_CHECKS PASS` |
+| 7 | Staging checks | `tests/staging_checks.gd` | 0 | `STAGING_CHECKS PASS failures=[]` |
+| 8 | Visual checks | `tests/visual_checks.gd` | 0 | `VISUAL_CHECKS PASS failures=[]` |
+| 9 | Planet theme | `tests/planet_theme_checks.gd` | 0 | `PLANET_THEME_CHECKS PASS failures=[]` |
+| 10 | Touch controls | `tests/touch_checks.gd` | 0 | `TOUCH_CHECKS PASS failures=[]` |
+| 11 | HUD | `tests/hud_checks.gd` | 0 | `HUD_CHECKS PASS failures=[]` |
+| 12 | Rocket builder | `tests/builder_checks.gd` | 0 | `BUILDER_CHECKS PASS failures=[]` |
+| 13 | Rocket design and parts | `tests/rocket_design_checks.gd` | 0 | `ROCKET_DESIGN_CHECKS PASS checks=601 failures=[]` |
+| 14 | Profile | `tests/profile_checks.gd` | 0 | `PROFILE_CHECKS PASS failures=[]` |
+| 15 | Menu and Mission Control | `tests/menu_checks.gd` | 0 | `MENU_CHECKS PASS failures=[]` |
+| 16 | Settings persistence | `tests/settings_checks.gd` | 0 | `SETTINGS_CHECKS PASS failures=[]` |
+| 17 | Round 3 identity/export | `tests/round3_checks.gd` | 0 | `ROUND3_CHECKS PASS failures=[]` |
+| 18 | Scenario sweep | `tests/scenario_sweep.gd` | 0 | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=5817` |
+| 19 | Inertia | `test_inertia.gd` | 0 | `TEST_INERTIA PASS failures=[]` |
+| 20 | Performance contracts | `tests/perf_checks.gd` | 0 | `PERF_CHECKS PASS failures=[]` |
+| 21 | Planet missions | `tests/planet_missions_checks.gd` | 0 | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+| 22 | Round 2 checks (Compatibility) | `tests/round2_checks.gd` | 0 | `ROUND2_CHECKS PASS failures=[]` |
+| 23 | Round 2 checks (Mobile) | `tests/round2_checks.gd` | 0 | `ROUND2_CHECKS PASS failures=[]` |
+| 24 | Audio (fast) | `tests/audio.gd` | 0 | `AUDIO_CHECKS PASS failures=[]` |
+
+`tests/round3_checks.gd` needs `build/macos/AetherSpaceProgram.zip`; it was rebuilt for this run (63,091,117 bytes, sha256 `9aca4fe7f229c1e538665d3886ee8d1fe8842477af8bc83d7a5e63d3338bf7d1`, not tracked in git, same as round 3). `planet_missions_checks.gd`: 12/12 missions complete with both stages `SAFE_TOUCHDOWN` (Earth Coastal 387.9 s, Earth Express 630.2 s, Earth Heavy Haul 409.0 s, Moon Touchdown 520.8 s, Moon High Hop 592.6 s, Mercury Dash 295.8 s, Venus Descent 252.9 s, Mars Landing 287.8 s, Saturn Rings 221.2 s, Uranus Ice 245.2 s, Neptune Deep 231.8 s, Jupiter Clouds 133.3 s, ship fuel 137,587 kg).
+
+## Round 4 audio checks (`tests/audio.gd`)
+
+Fast run (`--fixed-fps 60`, ~40 s) and full-mission run (`--script tests/audio.gd -- --full-mission`, real time, 394.6 s) both print `AUDIO_CHECKS PASS failures=[]`. The fast run writes the fast sections and keeps the mission section; the full run writes the mission section. Results: `docs/audio_results.json`.
+
+- Buses: Master + Music, SFX, Engine, UI, Voice, all children send to Master; Master last effect `AudioEffectHardLimiter` ceiling -0.3 dB, release 0.15 s; base trims 0 / -9 / -3 / -3 / -8 / -2 dB; no gameplay script uses `AudioStreamPlayer` directly (only `scripts/audio_manager.gd` and `scripts/engine_rig.gd`).
+- Event table: 26 rows (14 SFX/engine/loop rows + 12 voice rows), every row resolves to a stream and a bus; UI cooldown 30 ms / max 4; `rcs.puff` 0.14 s, pitch ±3 %, cooldown 70 ms, max 4; voice max 1, queue max 1 (newest replaces queued), captions equal the spoken words; Music and Engine -3 dB while a line plays.
+- Settings: defaults 80/70/80, unmuted; save → reload; delete → defaults; corrupt file → defaults; bad values → defaults; round-3 file loads; `linear_to_db` mapping; Effects trims SFX, Engine, UI and Voice together; Pause offsets Music -6 dB, Engine/SFX/Voice silent, UI unchanged, restored on resume; `audio/general/ios/session_category=0`.
+- Peak checks (real-time meters, `AudioServer.get_bus_peak_volume_left_db`): full throttle sea level Engine peak **-6.61 dB** (target -10..-3); throttle 0 after 0.5 s **-200 dB**; vacuum low -1.5 / mid -80 / high -80 dB (mid/high 75.5 and 72.5 dB below sea level); Moon low -1.5 / mid -80 / high -80 dB; Pause +0.3 s **-200 dB** (Music -6 dB, SFX -80 dB, UI 0 dB delta); resume -6.8 dB; after landing **-200 dB**; after reset **-200 dB**; limiter stress Master peak **-0.52 dB**.
+- Event storm: 200 `ui.tap` in 1006 ms → 34 plays, max 2 voices, 0 new audio nodes after warm-up; 100 `rcs.puff` in 1000 ms → 15 plays, min gap 70 ms, max 2 voices.
+- Once-only rules: `legs.deploy` once per false→true edge; `orbit_reached` and `deorbit_burn` once each when fired; `success`/`failure` only on the mission-conclusion signal (results audio waits for it); `ship_landed` only on landing missions.
+- Full automatic mission with audio (real time 394.6 s): booster and ship `SAFE_TOUCHDOWN` (ship 386.7 s, booster and conclusion 392.0 s); Master peak **-4.91 dB** over the whole mission (never above -0.3 dB); 0 new audio nodes; voices `countdown_3, countdown_2, ignition, countdown_1, liftoff, stage_separation, ship_landed, booster_landed, success` each once; `clamps.release` 1, `stage.separate` 1, `legs.deploy` 2, `touchdown.booster` 1, `touchdown.ship` 1, `warn.new` 2; `engine.ignite` 170 / `engine.shutdown` 249 (the guidance pulses the engine at minimum throttle during powered descent; each pulse starts and cuts the rig). Marks: ignition 2.0 s, Max-Q 55.1 s (28,871.7 Pa), separation 91.9 s (31,374.5 m, 900.2 m/s), ship landing 386.7 s, booster landing and conclusion 392.0 s.
+- Per-bus peaks/RMS at title, ignition, Max-Q, stage separation, booster landing, ship landing and results are in `docs/audio_results.json` (`mission.phases`). Child-bus capture taps sit at the bus input (pre-fader); `mission.post_fader_phases` adds the default trims. Post-fader highlights: title Music peak -16.41 / RMS -27.28 dB (Master -16.41 / -27.28); ignition Engine -8.83 / -18.56, Voice -7.94 / -14.28, Master -4.32 / -13.53; Max-Q Engine -11.32 / -22.13, Music -19.02 / -29.93, Master -11.64 / -21.53; stage separation Engine -6.00 / -21.05, SFX -8.46 / -29.22, UI -12.94 / -32.15, Voice -7.94 / -18.21, Master -3.22 / -16.55; booster landing SFX -7.94 / -26.39, Voice -7.94 / -15.42, Master -4.48 / -15.00; ship landing SFX -8.95 / -25.66, Voice -7.94 / -17.62, Master -3.88 / -16.90; results Voice -7.94 / -17.21, Music -17.47 / -29.55, Master -6.40 / -17.03. Engine is silent (-120 dB) at booster landing, ship landing and results.
+- Assets (`tools/check_audio_assets.py` `AUDIO_ASSETS PASS`): 30 files, 3,035,291 bytes = 2.895 MB (WAV 1,982,682 bytes, music 1,052,609 bytes = 1.004 MB); loops stereo PCM WAV with Loop Forward, seam 0.0000 % of full scale, DC < 0.00004; one-shots mono; durations engine_low 2.000 s, engine_mid 1.500 s, engine_high 1.000 s, engine_shutdown 0.260 s. Credits: `docs/AUDIO_CREDITS.md`.
+
+## Web checks (local preview server, cloud Chromium)
+
+Build: `build/site/index.pck` 3,850,824 bytes md5 `d182c0b693dadcc2cc4dc299261ca44c`, `index.wasm.gz` 10,084,297 bytes, `index.html` 6,035 bytes (title `Aether Space Program`, `Rotate your phone` present). Checked at 1280×720 and 844×390.
+
+- Silent before first input: `unlocked:false, scene:"", titlePlaying:false, musicPlayers:0, events:0`.
+- After first key/tap: `unlocked:true, scene:"title", titlePlaying:true, musicPlayers:1, titlePos 0.73 s` and advancing.
+- Tab hide/show at title: hidden → `suspended:true, titlePlaying:false, musicPlayers:0, titlePos 2.01`; 0.7 s later still 2.01; shown → `suspended:false, titlePlaying:true, musicPlayers:1, titlePos 2.98` (resumed from the held position, no doubled loop).
+- Launch (Enter): `scene:"flight", flightPlaying:true, titlePlaying:false, musicPlayers:1, enginePlaying:true, engineLayers:3, caption:"LIFTOFF"`.
+- Tab hide/show in flight: hidden → `flightPlaying:false, enginePlaying:false, engineLayers:0, musicPlayers:0, flightPos 5.96`; 0.7 s later still 5.96, 0 layers; shown → `flightPlaying:true, enginePlaying:true, engineLayers:3, musicPlayers:1, flightPos 6.93`.
+- Pause: `musicDb -18.1` (default -12.1, so -6 dB), `engineDb -80`, `engineLayers 0`, `enginePlaying:false`, `flightPlaying:true`; resume: `musicDb -12.1, engineDb -4.94, engineLayers 3`.
+- Restart (R): `flightPlaying:true, titlePlaying:false, musicPlayers:1, engineLayers:3, flightPos 15.51 → 17.5`, caption `IGNITION`; no stacked players.
+- Mute and sliders: mute toggles `muted` true/false; Master slider at 30 % → `master 0.28, masterDb -11.06`; defaults restored to 0.8 / 0.7 / 0.8 / unmuted.
+- Persistence across reload: mute ON + Master 0.28 saved, reload 8 s later (IndexedDB flush) → `muted:true, master:0.28, unlocked:false`; first tap then starts title music. Note: `user://settings.cfg` is written via temp file + rename; the cloud browser's IndexedDB sync is asynchronous, so a reload within ~3 s of the last change could miss the last write.
+- Console: 0 errors, 0 warnings other than WebGL `ReadPixels` performance messages caused by screenshot capture.
+- Screenshots: `docs/screenshots/round4/title_1280x720.png`, `title_844x390.png`, `pause_audio_1280x720.png`, `pause_audio_844x390.png`, `launch_caption_1280x720.png`.
+
+## Audio cost and FPS per device and preset
+
+- Web Low launch, 1280×720, 30 s rAF after Launch (countdown + liftoff, 3 engine layers + flight music): audio on 93 frames / 30,087 ms = **323.52 ms/frame (3.09 fps)**; all muted 90 frames / 30,113 ms = **334.59 ms/frame (2.99 fps)**; difference **-11.07 ms/frame** (audio on slightly faster), below the run-to-run spread (max frame gaps 483 vs 550 ms). Audio cost is **not measurable** in the cloud browser's software-like WebGL renderer.
+- Web Low 844×390 flight: 8–9 fps (round-3 measurement, not re-measured in round 4).
+- iPhone 17 High: not measured (no iPhone 17 in the VM). Mac IntelBook Air High / Balanced / Low: not measured (no Mac in the VM).
+
+## Not run / unverified
+
+- iPhone 17 (High): Ring/Silent switch, call or Siri interruption then resume, background/foreground, speaker and headphones, real FPS and audio cost — no device.
+- Mac Intel Air: volume/mute persistence across relaunch, output-device change, Pause, real FPS and audio cost — no Mac.
+- Bluetooth latency; mix balance and loudness comfort on real speakers/headphones; quality/taste of the synthesized assets and comms-tone callouts (no TTS at 0 kr).
+- Preview deploy: attempted once, refused with `site_deployed_from_another_chat` (live preview belongs to chat "GitHub Repo Code Visibility Question"); the public preview still serves the round-3 build. Production not deployed.
+- Real gameplay recordings: no ffmpeg/capture tool; `docs/recordings/round4_{launch,staging,landing}_18s.ogg` are offline preview mixes from the shipped assets.
+
+---
+
 # Round 3 verification — 16 December 2026 (UI refresh, identity, Mac renderer, export, saves)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no Mac/iPhone. Full logs: `/tmp/r3_final/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran with `--rendering-method gl_compatibility` and with the default Mobile renderer. User files in `~/.local/share/AetherSpaceProgram` (`settings.cfg`, `pilot_profile.cfg`, `rockets.cfg`) were cleared before each check.

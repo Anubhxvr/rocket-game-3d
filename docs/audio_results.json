@@ -1,0 +1,1380 @@
+{
+  "assets": {
+    "clamps_release.wav": {
+      "bits": 16,
+      "bytes": 44204,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.46,
+      "first_abs": 0.0001,
+      "frames": 22080,
+      "kind": "one-shot",
+      "last_abs": 0.0001,
+      "ok": true,
+      "path": "res://assets/audio/clamps_release.wav",
+      "peak_db": -4.0,
+      "rms_db": -18.99,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "engine_high.wav": {
+      "bits": 16,
+      "bytes": 192044,
+      "channels": 2,
+      "dc": 2.2e-05,
+      "duration_s": 1.0,
+      "first_abs": 0.0,
+      "frames": 48000,
+      "kind": "loop",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/engine_high.wav",
+      "peak_db": -3.66,
+      "rms_db": -17.0,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "engine_ignite.wav": {
+      "bits": 16,
+      "bytes": 44204,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.46,
+      "first_abs": 0.0,
+      "frames": 22080,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/engine_ignite.wav",
+      "peak_db": -4.0,
+      "rms_db": -13.22,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "engine_low.wav": {
+      "bits": 16,
+      "bytes": 384044,
+      "channels": 2,
+      "dc": 1.5e-05,
+      "duration_s": 2.0,
+      "first_abs": 0.0,
+      "frames": 96000,
+      "kind": "loop",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/engine_low.wav",
+      "peak_db": -3.43,
+      "rms_db": -15.0,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "engine_mid.wav": {
+      "bits": 16,
+      "bytes": 288044,
+      "channels": 2,
+      "dc": 1.4e-05,
+      "duration_s": 1.5,
+      "first_abs": 0.0,
+      "frames": 72000,
+      "kind": "loop",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/engine_mid.wav",
+      "peak_db": -3.05,
+      "rms_db": -15.0,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "engine_shutdown.wav": {
+      "bits": 16,
+      "bytes": 25004,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.26,
+      "first_abs": 0.0,
+      "frames": 12480,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/engine_shutdown.wav",
+      "peak_db": -4.0,
+      "rms_db": -16.68,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "legs_deploy.wav": {
+      "bits": 16,
+      "bytes": 53804,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.56,
+      "first_abs": 0.0,
+      "frames": 26880,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/legs_deploy.wav",
+      "peak_db": -4.0,
+      "rms_db": -14.32,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "music_flight.ogg": {
+      "bytes": 521146,
+      "channels": 2,
+      "duration_s": 60.0,
+      "kind": "music",
+      "loop": true,
+      "loop_offset": 0.0
+    },
+    "music_title.ogg": {
+      "bytes": 531463,
+      "channels": 2,
+      "duration_s": 48.0,
+      "kind": "music",
+      "loop": true,
+      "loop_offset": 0.0
+    },
+    "rcs_puff.wav": {
+      "bits": 16,
+      "bytes": 11476,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.119083333333333,
+      "first_abs": 0.0,
+      "frames": 5716,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/rcs_puff.wav",
+      "peak_db": -6.0,
+      "rms_db": -24.46,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "stage_separate.wav": {
+      "bits": 16,
+      "bytes": 88364,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.92,
+      "first_abs": 0.0,
+      "frames": 44160,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/stage_separate.wav",
+      "peak_db": -3.5,
+      "rms_db": -21.73,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "touchdown_booster.wav": {
+      "bits": 16,
+      "bytes": 59564,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.62,
+      "first_abs": 0.0,
+      "frames": 29760,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/touchdown_booster.wav",
+      "peak_db": -3.0,
+      "rms_db": -19.7,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "touchdown_ship.wav": {
+      "bits": 16,
+      "bytes": 59564,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.62,
+      "first_abs": 0.0001,
+      "frames": 29760,
+      "kind": "one-shot",
+      "last_abs": 0.0001,
+      "ok": true,
+      "path": "res://assets/audio/touchdown_ship.wav",
+      "peak_db": -4.0,
+      "rms_db": -17.21,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "ui_back.wav": {
+      "bits": 16,
+      "bytes": 10316,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.107,
+      "first_abs": 0.0,
+      "frames": 5136,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/ui_back.wav",
+      "peak_db": -6.0,
+      "rms_db": -16.95,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "ui_deny.wav": {
+      "bits": 16,
+      "bytes": 23084,
+      "channels": 1,
+      "dc": 1.2e-05,
+      "duration_s": 0.24,
+      "first_abs": 0.0,
+      "frames": 11520,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/ui_deny.wav",
+      "peak_db": -4.0,
+      "rms_db": -13.11,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "ui_tap.wav": {
+      "bits": 16,
+      "bytes": 3500,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.036,
+      "first_abs": 0.0001,
+      "frames": 1728,
+      "kind": "one-shot",
+      "last_abs": 0.0001,
+      "ok": true,
+      "path": "res://assets/audio/ui_tap.wav",
+      "peak_db": -6.0,
+      "rms_db": -18.41,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "ui_toggle.wav": {
+      "bits": 16,
+      "bytes": 8684,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.09,
+      "first_abs": 0.0001,
+      "frames": 4320,
+      "kind": "one-shot",
+      "last_abs": 0.0001,
+      "ok": true,
+      "path": "res://assets/audio/ui_toggle.wav",
+      "peak_db": -6.0,
+      "rms_db": -17.42,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_booster_landed.wav": {
+      "bits": 16,
+      "bytes": 57220,
+      "channels": 1,
+      "dc": 1.8e-05,
+      "duration_s": 0.595583333333333,
+      "first_abs": 0.0,
+      "frames": 28588,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_booster_landed.wav",
+      "peak_db": -4.0,
+      "rms_db": -9.98,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_countdown_1.wav": {
+      "bits": 16,
+      "bytes": 21736,
+      "channels": 1,
+      "dc": 1.7e-05,
+      "duration_s": 0.225958333333333,
+      "first_abs": 0.0,
+      "frames": 10846,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_countdown_1.wav",
+      "peak_db": -4.0,
+      "rms_db": -10.52,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_countdown_2.wav": {
+      "bits": 16,
+      "bytes": 35622,
+      "channels": 1,
+      "dc": 1.3e-05,
+      "duration_s": 0.370604166666667,
+      "first_abs": 0.0,
+      "frames": 17789,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_countdown_2.wav",
+      "peak_db": -4.0,
+      "rms_db": -10.5,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_countdown_3.wav": {
+      "bits": 16,
+      "bytes": 49580,
+      "channels": 1,
+      "dc": 1.8e-05,
+      "duration_s": 0.516,
+      "first_abs": 0.0,
+      "frames": 24768,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_countdown_3.wav",
+      "peak_db": -4.0,
+      "rms_db": -10.51,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_deorbit_burn.wav": {
+      "bits": 16,
+      "bytes": 58210,
+      "channels": 1,
+      "dc": 1.3e-05,
+      "duration_s": 0.605895833333333,
+      "first_abs": 0.0,
+      "frames": 29083,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_deorbit_burn.wav",
+      "peak_db": -4.0,
+      "rms_db": -10.85,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_failure.wav": {
+      "bits": 16,
+      "bytes": 65908,
+      "channels": 1,
+      "dc": 1.4e-05,
+      "duration_s": 0.686083333333333,
+      "first_abs": 0.0,
+      "frames": 32932,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_failure.wav",
+      "peak_db": -4.0,
+      "rms_db": -12.35,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_ignition.wav": {
+      "bits": 16,
+      "bytes": 49596,
+      "channels": 1,
+      "dc": 1.2e-05,
+      "duration_s": 0.516166666666667,
+      "first_abs": 0.0,
+      "frames": 24776,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_ignition.wav",
+      "peak_db": -4.0,
+      "rms_db": -10.52,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_liftoff.wav": {
+      "bits": 16,
+      "bytes": 53430,
+      "channels": 1,
+      "dc": 1.8e-05,
+      "duration_s": 0.556104166666667,
+      "first_abs": 0.0,
+      "frames": 26693,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_liftoff.wav",
+      "peak_db": -4.0,
+      "rms_db": -10.24,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_orbit_reached.wav": {
+      "bits": 16,
+      "bytes": 68300,
+      "channels": 1,
+      "dc": 1.8e-05,
+      "duration_s": 0.711,
+      "first_abs": 0.0,
+      "frames": 34128,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_orbit_reached.wav",
+      "peak_db": -4.0,
+      "rms_db": -10.29,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_ship_landed.wav": {
+      "bits": 16,
+      "bytes": 57234,
+      "channels": 1,
+      "dc": 1.3e-05,
+      "duration_s": 0.595729166666667,
+      "first_abs": 0.0,
+      "frames": 28595,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_ship_landed.wav",
+      "peak_db": -4.0,
+      "rms_db": -9.99,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_stage_separation.wav": {
+      "bits": 16,
+      "bytes": 61586,
+      "channels": 1,
+      "dc": 1.2e-05,
+      "duration_s": 0.6410625,
+      "first_abs": 0.0,
+      "frames": 30771,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_stage_separation.wav",
+      "peak_db": -4.0,
+      "rms_db": -10.65,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "voice_success.wav": {
+      "bits": 16,
+      "bytes": 75964,
+      "channels": 1,
+      "dc": 1.3e-05,
+      "duration_s": 0.790833333333333,
+      "first_abs": 0.0,
+      "frames": 37960,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/voice_success.wav",
+      "peak_db": -4.0,
+      "rms_db": -9.88,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    },
+    "warn_new.wav": {
+      "bits": 16,
+      "bytes": 32396,
+      "channels": 1,
+      "dc": 1.5e-05,
+      "duration_s": 0.337,
+      "first_abs": 0.0,
+      "frames": 16176,
+      "kind": "one-shot",
+      "last_abs": 0.0,
+      "ok": true,
+      "path": "res://assets/audio/warn_new.wav",
+      "peak_db": -3.0,
+      "rms_db": -15.4,
+      "sample_rate": 48000,
+      "seam_pct": 0.0
+    }
+  },
+  "buses": {
+    "base_trims_db": {
+      "Engine": -3.0,
+      "Master": 0.0,
+      "Music": -9.0,
+      "SFX": -3.0,
+      "UI": -8.0,
+      "Voice": -2.0
+    },
+    "names": [
+      "Master",
+      "Music",
+      "SFX",
+      "Engine",
+      "UI",
+      "Voice"
+    ],
+    "sends": "all children -> Master"
+  },
+  "event_storm": {
+    "rcs_puff": {
+      "calls": 100,
+      "cooldown_ms": 70,
+      "elapsed_ms": 1002,
+      "limit_voices": 4,
+      "max_voices_observed": 2,
+      "min_gap_ms": 70,
+      "plays": 15
+    },
+    "ui_tap": {
+      "calls": 200,
+      "cooldown_ms": 30,
+      "elapsed_ms": 1005,
+      "limit_voices": 4,
+      "max_voices_observed": 2,
+      "new_nodes": 0,
+      "plays": 34
+    }
+  },
+  "events": {
+    "clamps.release": {
+      "base_db": 0.0,
+      "bus": "SFX",
+      "cooldown_ms": 120,
+      "max_voices": 2,
+      "resolved": 1,
+      "streams": 1
+    },
+    "engine.ignite": {
+      "base_db": 0.0,
+      "bus": "Engine",
+      "cooldown_ms": 150,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "engine.loop": {
+      "base_db": 0.0,
+      "bus": "Engine",
+      "cooldown_ms": 0,
+      "max_voices": 3,
+      "resolved": 3,
+      "streams": 3
+    },
+    "engine.shutdown": {
+      "base_db": 0.0,
+      "bus": "Engine",
+      "cooldown_ms": 150,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "legs.deploy": {
+      "base_db": 0.0,
+      "bus": "SFX",
+      "cooldown_ms": 150,
+      "max_voices": 2,
+      "resolved": 1,
+      "streams": 1
+    },
+    "rcs.puff": {
+      "base_db": 0.0,
+      "bus": "SFX",
+      "cooldown_ms": 70,
+      "max_voices": 4,
+      "resolved": 1,
+      "streams": 1
+    },
+    "stage.separate": {
+      "base_db": 0.0,
+      "bus": "SFX",
+      "cooldown_ms": 200,
+      "max_voices": 2,
+      "resolved": 1,
+      "streams": 1
+    },
+    "touchdown.booster": {
+      "base_db": 0.0,
+      "bus": "SFX",
+      "cooldown_ms": 250,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "touchdown.ship": {
+      "base_db": 0.0,
+      "bus": "SFX",
+      "cooldown_ms": 250,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "ui.back": {
+      "base_db": 0.0,
+      "bus": "UI",
+      "cooldown_ms": 30,
+      "max_voices": 4,
+      "resolved": 1,
+      "streams": 1
+    },
+    "ui.deny": {
+      "base_db": 0.0,
+      "bus": "UI",
+      "cooldown_ms": 30,
+      "max_voices": 4,
+      "resolved": 1,
+      "streams": 1
+    },
+    "ui.tap": {
+      "base_db": 0.0,
+      "bus": "UI",
+      "cooldown_ms": 30,
+      "max_voices": 4,
+      "resolved": 1,
+      "streams": 1
+    },
+    "ui.toggle": {
+      "base_db": 0.0,
+      "bus": "UI",
+      "cooldown_ms": 30,
+      "max_voices": 4,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.booster_landed": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.countdown_1": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.countdown_2": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.countdown_3": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.deorbit_burn": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.failure": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.ignition": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.liftoff": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.orbit_reached": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.ship_landed": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.stage_separation": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "voice.success": {
+      "base_db": 0.0,
+      "bus": "Voice",
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    },
+    "warn.new": {
+      "base_db": 0.0,
+      "bus": "UI",
+      "cooldown_ms": 400,
+      "max_voices": 1,
+      "resolved": 1,
+      "streams": 1
+    }
+  },
+  "failures": [],
+  "full_mission_measured": false,
+  "gameplay_scripts_using_AudioStreamPlayer": [],
+  "generated": "2026-12-16",
+  "godot": "4.7.2",
+  "limiter": {
+    "ceiling_db": -0.3,
+    "class": "AudioEffectHardLimiter",
+    "pre_gain_db": 0.0,
+    "release_s": 0.15
+  },
+  "mission": {
+    "booster_result": "SAFE_TOUCHDOWN",
+    "captions": [
+      "THREE",
+      "TWO",
+      "IGNITION",
+      "ONE",
+      "LIFTOFF",
+      "STAGE SEPARATION",
+      "SHIP LANDED",
+      "BOOSTER LANDED",
+      "SUCCESS"
+    ],
+    "conclusion_full_success": true,
+    "event_counts": {
+      "clamps.release": 1.0,
+      "engine.ignite": 170.0,
+      "engine.shutdown": 249.0,
+      "legs.deploy": 2.0,
+      "stage.separate": 1.0,
+      "touchdown.booster": 1.0,
+      "touchdown.ship": 1.0,
+      "voice.booster_landed": 1.0,
+      "voice.countdown_1": 1.0,
+      "voice.countdown_2": 1.0,
+      "voice.countdown_3": 1.0,
+      "voice.ignition": 1.0,
+      "voice.liftoff": 1.0,
+      "voice.ship_landed": 1.0,
+      "voice.stage_separation": 1.0,
+      "voice.success": 1.0,
+      "warn.new": 2.0
+    },
+    "full_success": true,
+    "marks_ms": {
+      "booster_landing_ms": 391975.0,
+      "booster_result": "SAFE_TOUCHDOWN",
+      "conclusion_ms": 391975.0,
+      "ignition_ms": 2012.0,
+      "maxq_ms": 55082.0,
+      "maxq_pa": 28871.7,
+      "mission_start_ms": 32569.0,
+      "separation_altitude_m": 31374.5,
+      "separation_ms": 91901.0,
+      "separation_speed_mps": 900.2,
+      "ship_landing_ms": 386656.0,
+      "ship_result": "SAFE_TOUCHDOWN"
+    },
+    "master_limit_db": -0.3,
+    "master_peak_db": -4.91,
+    "mission_id": "earth_coastal_01",
+    "new_audio_nodes": 0.0,
+    "ok": true,
+    "phases": {
+      "booster_landing": {
+        "buckets": 2.0,
+        "peak_db": {
+          "Engine": -120.0,
+          "Master": -4.48,
+          "Music": -3.61,
+          "SFX": -3.0,
+          "UI": -120.0,
+          "Voice": -4.0
+        },
+        "rms_db": {
+          "Engine": -120.0,
+          "Master": -15.0,
+          "Music": -17.78,
+          "SFX": -21.45,
+          "UI": -120.0,
+          "Voice": -11.48
+        }
+      },
+      "ignition": {
+        "buckets": 1.0,
+        "peak_db": {
+          "Engine": -3.89,
+          "Master": -4.32,
+          "Music": -9.66,
+          "SFX": -120.0,
+          "UI": -120.0,
+          "Voice": -4.0
+        },
+        "rms_db": {
+          "Engine": -13.62,
+          "Master": -13.53,
+          "Music": -19.27,
+          "SFX": -120.0,
+          "UI": -120.0,
+          "Voice": -10.34
+        }
+      },
+      "maxq": {
+        "buckets": 1.0,
+        "peak_db": {
+          "Engine": -6.38,
+          "Master": -11.64,
+          "Music": -6.92,
+          "SFX": -120.0,
+          "UI": -120.0,
+          "Voice": -120.0
+        },
+        "rms_db": {
+          "Engine": -17.19,
+          "Master": -21.53,
+          "Music": -17.83,
+          "SFX": -120.0,
+          "UI": -120.0,
+          "Voice": -120.0
+        }
+      },
+      "results": {
+        "buckets": 3.0,
+        "peak_db": {
+          "Engine": -120.0,
+          "Master": -6.4,
+          "Music": -5.37,
+          "SFX": -120.0,
+          "UI": -120.0,
+          "Voice": -4.0
+        },
+        "rms_db": {
+          "Engine": -120.0,
+          "Master": -17.03,
+          "Music": -17.45,
+          "SFX": -120.0,
+          "UI": -120.0,
+          "Voice": -13.27
+        }
+      },
+      "ship_landing": {
+        "buckets": 3.0,
+        "peak_db": {
+          "Engine": -120.0,
+          "Master": -3.88,
+          "Music": -5.36,
+          "SFX": -4.01,
+          "UI": -120.0,
+          "Voice": -4.0
+        },
+        "rms_db": {
+          "Engine": -120.0,
+          "Master": -16.9,
+          "Music": -17.27,
+          "SFX": -20.72,
+          "UI": -120.0,
+          "Voice": -13.68
+        }
+      },
+      "stage_separation": {
+        "buckets": 3.0,
+        "peak_db": {
+          "Engine": -1.06,
+          "Master": -3.22,
+          "Music": -4.13,
+          "SFX": -3.52,
+          "UI": -3.0,
+          "Voice": -4.0
+        },
+        "rms_db": {
+          "Engine": -16.11,
+          "Master": -16.55,
+          "Music": -17.48,
+          "SFX": -24.28,
+          "UI": -22.21,
+          "Voice": -14.27
+        }
+      },
+      "title": {
+        "buckets": 3.0,
+        "peak_db": {
+          "Engine": -120.0,
+          "Master": -16.41,
+          "Music": -4.31,
+          "SFX": -120.0,
+          "UI": -120.0,
+          "Voice": -120.0
+        },
+        "rms_db": {
+          "Engine": -120.0,
+          "Master": -27.28,
+          "Music": -15.18,
+          "SFX": -120.0,
+          "UI": -120.0,
+          "Voice": -120.0
+        }
+      }
+    },
+    "real_duration_s": 394.6,
+    "rocket": "Coastal Standard",
+    "ship_result": "SAFE_TOUCHDOWN",
+    "voices_started": [
+      "voice.countdown_3",
+      "voice.countdown_2",
+      "voice.ignition",
+      "voice.countdown_1",
+      "voice.liftoff",
+      "voice.stage_separation",
+      "voice.ship_landed",
+      "voice.booster_landed",
+      "voice.success"
+    ],
+    "capture_note": "Child-bus AudioEffectCapture taps sit at the bus input (before the bus fader); add the default bus trims (Music -12.10, SFX -4.94, Engine -4.94, UI -9.94, Voice -3.94 dB) for post-fader levels. Master capture is pre-limiter; master_peak_db is the post-limiter Master meter peak over the whole mission. Silent buses read -120 dB (capture floor).",
+    "post_fader_phases": {
+      "booster_landing": {
+        "peak_db": {
+          "Master": -4.48,
+          "Music": -15.71,
+          "SFX": -7.94,
+          "Engine": -120.0,
+          "UI": -120.0,
+          "Voice": -7.94
+        },
+        "rms_db": {
+          "Master": -15.0,
+          "Music": -29.88,
+          "SFX": -26.39,
+          "Engine": -120.0,
+          "UI": -120.0,
+          "Voice": -15.42
+        }
+      },
+      "ignition": {
+        "peak_db": {
+          "Master": -4.32,
+          "Music": -21.76,
+          "SFX": -120.0,
+          "Engine": -8.83,
+          "UI": -120.0,
+          "Voice": -7.94
+        },
+        "rms_db": {
+          "Master": -13.53,
+          "Music": -31.37,
+          "SFX": -120.0,
+          "Engine": -18.56,
+          "UI": -120.0,
+          "Voice": -14.28
+        }
+      },
+      "maxq": {
+        "peak_db": {
+          "Master": -11.64,
+          "Music": -19.02,
+          "SFX": -120.0,
+          "Engine": -11.32,
+          "UI": -120.0,
+          "Voice": -120.0
+        },
+        "rms_db": {
+          "Master": -21.53,
+          "Music": -29.93,
+          "SFX": -120.0,
+          "Engine": -22.13,
+          "UI": -120.0,
+          "Voice": -120.0
+        }
+      },
+      "results": {
+        "peak_db": {
+          "Master": -6.4,
+          "Music": -17.47,
+          "SFX": -120.0,
+          "Engine": -120.0,
+          "UI": -120.0,
+          "Voice": -7.94
+        },
+        "rms_db": {
+          "Master": -17.03,
+          "Music": -29.55,
+          "SFX": -120.0,
+          "Engine": -120.0,
+          "UI": -120.0,
+          "Voice": -17.21
+        }
+      },
+      "ship_landing": {
+        "peak_db": {
+          "Master": -3.88,
+          "Music": -17.46,
+          "SFX": -8.95,
+          "Engine": -120.0,
+          "UI": -120.0,
+          "Voice": -7.94
+        },
+        "rms_db": {
+          "Master": -16.9,
+          "Music": -29.37,
+          "SFX": -25.66,
+          "Engine": -120.0,
+          "UI": -120.0,
+          "Voice": -17.62
+        }
+      },
+      "stage_separation": {
+        "peak_db": {
+          "Master": -3.22,
+          "Music": -16.23,
+          "SFX": -8.46,
+          "Engine": -6.0,
+          "UI": -12.94,
+          "Voice": -7.94
+        },
+        "rms_db": {
+          "Master": -16.55,
+          "Music": -29.58,
+          "SFX": -29.22,
+          "Engine": -21.05,
+          "UI": -32.15,
+          "Voice": -18.21
+        }
+      },
+      "title": {
+        "peak_db": {
+          "Master": -16.41,
+          "Music": -16.41,
+          "SFX": -120.0,
+          "Engine": -120.0,
+          "UI": -120.0,
+          "Voice": -120.0
+        },
+        "rms_db": {
+          "Master": -27.28,
+          "Music": -27.28,
+          "SFX": -120.0,
+          "Engine": -120.0,
+          "UI": -120.0,
+          "Voice": -120.0
+        }
+      }
+    },
+    "bus_trims_default_db": {
+      "Master": 0.0,
+      "Music": -12.1,
+      "SFX": -4.94,
+      "Engine": -4.94,
+      "UI": -9.94,
+      "Voice": -3.94
+    }
+  },
+  "once_callouts": {
+    "deorbit_burn": 1,
+    "legs_deploy": "one per false->true edge",
+    "orbit_reached": 1
+  },
+  "payload": {
+    "bytes": 3035291,
+    "files": 30,
+    "limit_music_mb": 4,
+    "limit_total_mb": 12,
+    "music_bytes": 1052609,
+    "music_mb": 1.004,
+    "total_mb": 2.895,
+    "wav_mb": 1.891
+  },
+  "peak_checks": {
+    "after_landing_engine_db": -200.0,
+    "after_reset_engine_db": -200.0,
+    "half_throttle_low_gain": 0.5,
+    "half_throttle_mid_gain": 0.5,
+    "half_throttle_pitch": 1.0,
+    "limiter_stress_master_peak_db": -0.3,
+    "moon_high_db": -80.0,
+    "moon_low_db": -1.5,
+    "moon_mid_db": -80.0,
+    "pause_engine_after_0_3s_db": -200.0,
+    "pause_music_delta_db": -6.0,
+    "pause_sfx_db": -80.0,
+    "pause_ui_delta_db": 0.0,
+    "resume_engine_peak_db": -6.8,
+    "sea_level_engine_peak_db": -6.1,
+    "sea_level_high_db": -7.5,
+    "sea_level_low_db": -1.5,
+    "sea_level_mid_db": -4.5,
+    "sea_level_pitch": 1.06,
+    "switch_gain_after_0_4s": 0.6,
+    "throttle_zero_after_0_5s_db": -200.0,
+    "vacuum_high_db": -80.0,
+    "vacuum_low_db": -1.5,
+    "vacuum_mid_db": -80.0,
+    "vacuum_pressure_ratio": 0.00034
+  },
+  "results_gating": {
+    "crash_sfx": 0,
+    "failure_on_conclusion": 1,
+    "success_before_conclusion": 0,
+    "success_on_conclusion": 1
+  },
+  "settings": {
+    "corrupt_file": "defaults",
+    "defaults": {
+      "effects": 80,
+      "master": 80,
+      "music": 70,
+      "mute": false
+    },
+    "round3_file": "loads",
+    "slider_mapping": "linear_to_db",
+    "verified": true
+  },
+  "voice_queue": {
+    "captions": [
+      "SUCCESS",
+      "LIFTOFF"
+    ],
+    "duck_db": {
+      "Engine": -3.0,
+      "Music": -3.0
+    },
+    "history": [
+      "voice.success",
+      "voice.liftoff"
+    ],
+    "max_queued": 1,
+    "replacements": 1
+  },
+  "web_checks": {
+    "build": {
+      "pck_bytes": 3850824,
+      "pck_md5": "d182c0b693dadcc2cc4dc299261ca44c",
+      "wasm_gz_bytes": 10084297,
+      "html_bytes": 6035,
+      "title": "Aether Space Program",
+      "rotate_hint": true
+    },
+    "checked_on": "local preview server (build/site) in cloud Chromium, 1280x720 and 844x390",
+    "silent_before_first_input": {
+      "unlocked": false,
+      "scene": "",
+      "titlePlaying": false,
+      "musicPlayers": 0,
+      "events": 0
+    },
+    "title_music_after_first_input": {
+      "unlocked": true,
+      "scene": "title",
+      "titlePlaying": true,
+      "musicPlayers": 1,
+      "titlePos_s": 0.73
+    },
+    "title_hide_show": {
+      "hidden": {
+        "suspended": true,
+        "titlePlaying": false,
+        "musicPlayers": 0,
+        "titlePos_s": 2.01
+      },
+      "hidden_0_7s_later": {
+        "titlePos_s": 2.01
+      },
+      "shown": {
+        "suspended": false,
+        "titlePlaying": true,
+        "musicPlayers": 1,
+        "titlePos_s": 2.98
+      }
+    },
+    "flight_after_launch": {
+      "scene": "flight",
+      "flightPlaying": true,
+      "titlePlaying": false,
+      "musicPlayers": 1,
+      "enginePlaying": true,
+      "engineLayers": 3,
+      "caption": "LIFTOFF"
+    },
+    "flight_hide_show": {
+      "hidden": {
+        "suspended": true,
+        "flightPlaying": false,
+        "enginePlaying": false,
+        "engineLayers": 0,
+        "flightPos_s": 5.96,
+        "musicPlayers": 0
+      },
+      "hidden_0_7s_later": {
+        "flightPos_s": 5.96,
+        "engineLayers": 0
+      },
+      "shown": {
+        "suspended": false,
+        "flightPlaying": true,
+        "enginePlaying": true,
+        "engineLayers": 3,
+        "flightPos_s": 6.93,
+        "musicPlayers": 1
+      }
+    },
+    "pause": {
+      "musicDb": -18.1,
+      "musicDb_default": -12.1,
+      "engineDb": -80.0,
+      "engineLayers": 0,
+      "enginePlaying": false,
+      "flightPlaying": true
+    },
+    "resume": {
+      "musicDb": -12.1,
+      "engineDb": -4.94,
+      "engineLayers": 3,
+      "enginePlaying": true
+    },
+    "restart_R": {
+      "first": {
+        "flightPlaying": true,
+        "titlePlaying": false,
+        "musicPlayers": 1,
+        "engineLayers": 3,
+        "flightPos_s": 15.51,
+        "caption": "IGNITION"
+      },
+      "second_1_3s_later": {
+        "flightPlaying": true,
+        "titlePlaying": false,
+        "musicPlayers": 1,
+        "engineLayers": 3,
+        "flightPos_s": 17.5
+      }
+    },
+    "mute_and_sliders": {
+      "mute_on": {
+        "muted": true
+      },
+      "master_slider_30pct": {
+        "master": 0.28,
+        "masterDb": -11.06,
+        "muted": true
+      },
+      "mute_off": {
+        "muted": false,
+        "masterDb": -11.06
+      },
+      "restored_defaults": {
+        "master": 0.8,
+        "music": 0.7,
+        "effects": 0.8,
+        "muted": false
+      }
+    },
+    "persistence_across_reload": {
+      "saved": {
+        "master": 0.28,
+        "muted": true
+      },
+      "after_reload_before_tap": {
+        "unlocked": false,
+        "muted": true,
+        "master": 0.28,
+        "music": 0.68,
+        "titlePlaying": false
+      },
+      "note": "user://settings.cfg is written with temp file + rename; IndexedDB sync is asynchronous, so the reload was done 8 s after the change. A reload within ~3 s of the last change in the slow cloud browser could miss the last write."
+    },
+    "console_errors": 0,
+    "console_warnings": "only WebGL ReadPixels performance warnings caused by screenshot capture",
+    "screenshots": [
+      "docs/screenshots/round4/title_1280x720.png",
+      "docs/screenshots/round4/title_844x390.png",
+      "docs/screenshots/round4/pause_audio_1280x720.png",
+      "docs/screenshots/round4/pause_audio_844x390.png",
+      "docs/screenshots/round4/launch_caption_1280x720.png"
+    ]
+  },
+  "web_audio_cost": {
+    "viewport": "1280x720",
+    "scene": "web Low launch, 0-30 s after Launch (countdown + liftoff, engine 3 layers + flight music)",
+    "audio_on": {
+      "frames": 93,
+      "elapsed_ms": 30087,
+      "avg_frame_ms": 323.52,
+      "fps": 3.09
+    },
+    "all_muted": {
+      "frames": 90,
+      "elapsed_ms": 30113,
+      "avg_frame_ms": 334.59,
+      "fps": 2.99
+    },
+    "difference_ms": -11.07,
+    "measurable": false,
+    "note": "Audio-on and all-muted averages differ by 11 ms/frame (3.4%), less than the run-to-run spread (max frame gaps 483 vs 550 ms). Audio cost is below the noise floor of the cloud browser's software-like WebGL renderer; not measurable there."
+  },
+  "fps_by_device": {
+    "web_low_cloud_chromium_1280x720_launch": {
+      "fps": 3.09,
+      "avg_frame_ms": 323.52,
+      "note": "cloud browser software-like WebGL; not a laptop/phone prediction"
+    },
+    "web_low_cloud_chromium_844x390_flight": {
+      "fps": "8-9 (round 3 measurement, not re-measured in round 4)"
+    },
+    "iphone17_high": "not measured - no iPhone 17 hardware in this VM",
+    "mac_intel_air_high": "not measured - no Intel Mac in this VM",
+    "mac_intel_air_balanced_low": "not measured - no Intel Mac in this VM"
+  },
+  "hardware_not_run": [
+    "iPhone 17 (High): Ring/Silent switch, call/Siri interruption and resume, background/foreground, speaker and headphones, real FPS and audio cost - not run (no device)",
+    "Mac Intel Air: relaunch persistence, output-device change, Pause, real FPS and audio cost - not run (no Mac)",
+    "Bluetooth latency - not run",
+    "Mix balance and loudness comfort on real speakers/headphones - not evaluated"
+  ],
+  "recordings": {
+    "note": "Offline preview mixes made by tools/make_audio_previews.py from the shipped assets at the measured mission event times (not gameplay/browser captures; voice ducking, pitch drift and exact throttle curves are approximated).",
+    "files": [
+      {
+        "path": "docs/recordings/round4_launch_18s.ogg",
+        "seconds": 18.0,
+        "bytes": 244365,
+        "content": "countdown 3-2-1, ignition, liftoff, clamps release, engine ramp, flight music"
+      },
+      {
+        "path": "docs/recordings/round4_staging_18s.ogg",
+        "seconds": 18.0,
+        "bytes": 234985,
+        "content": "engine cutoff, stage separation SFX + callout, ship engine relight"
+      },
+      {
+        "path": "docs/recordings/round4_landing_18s.ogg",
+        "seconds": 18.0,
+        "bytes": 186981,
+        "content": "ship touchdown + callout, booster touchdown + callout, success callout"
+      }
+    ]
+  }
+}

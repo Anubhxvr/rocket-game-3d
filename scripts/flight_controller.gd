@@ -516,7 +516,15 @@ func set_engine(ignite: bool, throttle_level: float = 1.0) -> void:
 	target_throttle = clampf(throttle_level, 0.0, 1.0) if ignite else 0.0
 
 func deploy_legs(deploy: bool) -> void:
-	legs_deployed = deploy
+	# Edge detection: guidance calls deploy_legs(h < 150.0) every physics frame, so
+	# legs.deploy fires once on the false -> true edge, at the start of leg extension.
+	if deploy and not legs_deployed:
+		legs_deployed = true
+		var audio = AudioManager.instance
+		if audio != null:
+			audio.play_event("legs.deploy")
+	else:
+		legs_deployed = deploy
 
 func get_fuel_ratio() -> float:
 	return propellant_mass / maxf(1.0, max_propellant)

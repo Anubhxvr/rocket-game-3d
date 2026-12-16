@@ -68,6 +68,7 @@ func _ready() -> void:
 	# Jolt clamps body speeds to 500 m/s by default; orbital-class ascents need more.
 	ProjectSettings.set_setting("physics/jolt_physics_3d/limits/max_linear_velocity", 3000.0)
 	process_mode = PROCESS_MODE_ALWAYS # Allows running while paused
+	AudioManagerScript.ensure(self)
 	SettingsStore.load_settings()
 	SettingsStore.apply_audio()
 	QualityTier.log_renderer_once()
@@ -80,8 +81,30 @@ func _ready() -> void:
 	_connect_platform_signals()
 	_apply_preview_environment()
 	_setup_initial_game()
+	_connect_audio_captions()
 	call_deferred("_apply_query_tier")
+	call_deferred("_apply_query_audio")
 	call_deferred("_maybe_start_photo_mode")
+
+func _connect_audio_captions() -> void:
+	var audio = AudioManagerScript.instance
+	if audio == null or hud_controller == null:
+		return
+	var cb := Callable(hud_controller, "show_caption")
+	if not audio.caption_changed.is_connected(cb):
+		audio.caption_changed.connect(cb)
+
+func _apply_query_audio() -> void:
+	# Test hook for web frame-time checks: ?mute=1 mutes everything; ?silent=1 also cuts music and engine.
+	if AudioManagerScript.instance == null:
+		return
+	if _query_param("mute") != "":
+		AudioManagerScript.instance.set_mute(true)
+	if _query_param("silent") != "":
+		AudioManagerScript.instance.set_mute(true)
+		AudioManagerScript.instance.cut_engine()
+		AudioManagerScript.instance.music_volume = 0.0
+		AudioManagerScript.instance._apply_bus_volumes()
 
 # --- Mission / rocket / environment API -------------------------------------
 
@@ -188,6 +211,11 @@ func return_to_menu() -> void:
 	is_game_active = false
 	_warp_index = 0
 	Engine.time_scale = 1.0
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.set_pause_active(false)
+		AudioManagerScript.instance.reset_mission_audio()
+		AudioManagerScript.instance.cut_engine()
+		AudioManagerScript.instance.set_music_scene("title")
 	if camera_controller:
 		camera_controller.current_mode = camera_controller.CameraMode.CHASE
 		camera_controller.is_mouse_dragging = false
@@ -336,7 +364,10 @@ func _connect_platform_signals() -> void:
 		platform_b.vehicle_touchdown.connect(_on_platform_touchdown)
 	if staging_manager:
 		staging_manager.countdown_tick.connect(func(seconds: int):
-			if hud_controller: hud_controller.show_notification("T−%d / automatic launch sequence" % seconds, 1.5))
+			if hud_controller: hud_controller.show_notification("T−%d / automatic launch sequence" % seconds, 1.5)
+			if seconds >= 1 and seconds <= 3 and AudioManagerScript.instance:
+				AudioManagerScript.instance.notify_voice("countdown_%d" % seconds))
+		staging_manager.liftoff_occurred.connect(_on_liftoff_occurred)
 		staging_manager.staging_occurred.connect(_on_staging_occurred)
 		staging_manager.mission_concluded.connect(_on_mission_concluded)
 		staging_manager.stage_notification.connect(_on_stage_notification)
@@ -430,6 +461,10 @@ func start_mission() -> bool:
 		return false
 	if menu_controller and menu_controller.has_method("clear_launch_blocked"):
 		menu_controller.clear_launch_blocked()
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.set_pause_active(false)
+		AudioManagerScript.instance.reset_mission_audio()
+		AudioManagerScript.instance.set_music_scene("flight")
 	_apply_selected_mission_for_flight()
 	# Respawn the pad stack so its RigidBody3D is created after the runtime Jolt
 	# velocity-limit setting is active (the preview stack can keep the 500 m/s cap).
@@ -453,6 +488,10 @@ func restart_mission() -> bool:
 		return false
 	if menu_controller and menu_controller.has_method("clear_launch_blocked"):
 		menu_controller.clear_launch_blocked()
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.set_pause_active(false)
+		AudioManagerScript.instance.reset_mission_audio()
+		AudioManagerScript.instance.set_music_scene("flight")
 	if camera_controller:
 		camera_controller.current_mode = camera_controller.CameraMode.CHASE
 		camera_controller.is_mouse_dragging = false
@@ -548,8 +587,8 @@ func _physics_process(delta: float) -> void:
 
 	# Update atmosphere visuals (sky color, stars, horizon)
 	_update_environment_atmosphere()
-	if AudioManagerScript.instance and is_instance_valid(selected_vehicle):
-		AudioManagerScript.instance.set_engine_state(selected_vehicle.current_throttle, selected_vehicle.altitude_asl, selected_vehicle.engine_ignited)
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.update_engine(selected_vehicle, is_game_active, is_paused)
 
 	# Process manual steering input when autopilot is OFF
 	if selected_vehicle and is_instance_valid(selected_vehicle) and not selected_vehicle.is_autopilot:
@@ -590,7 +629,7 @@ func _process_manual_flight_inputs(_delta: float) -> void:
 	selected_vehicle.gimbal_yaw = -yaw * 0.8
 
 	if AudioManagerScript.instance and (absf(pitch) > 0.1 or absf(yaw) > 0.1 or absf(roll) > 0.1):
-		AudioManagerScript.instance.play_rcs()
+		AudioManagerScript.instance.play_event("rcs.puff")
 
 func _toggle_viewed_vehicle() -> void:
 	if is_instance_valid(selected_vehicle):
@@ -612,6 +651,26 @@ func _toggle_viewed_vehicle() -> void:
 		if hud_controller:
 			hud_controller.active_vehicle = selected_vehicle
 			hud_controller.show_notification("Switched view to %s" % selected_vehicle.vehicle_name)
+		if AudioManagerScript.instance:
+			# Same rig; the engine layer crossfades to the newly viewed vehicle in 100 ms.
+			AudioManagerScript.instance.update_engine(selected_vehicle, is_game_active, is_paused)
+
+## Round 5 hooks: orbit missions call these; "orbit reached" replaces "ship landed".
+func notify_orbit_reached() -> bool:
+	if AudioManagerScript.instance == null:
+		return false
+	return AudioManagerScript.instance.play_voice_once("orbit_reached")
+
+## Round 5 hook: deorbit burn callout, once per mission.
+func notify_deorbit_burn() -> bool:
+	if AudioManagerScript.instance == null:
+		return false
+	return AudioManagerScript.instance.play_voice_once("deorbit_burn")
+
+func _on_liftoff_occurred() -> void:
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.play_event("clamps.release")
+		AudioManagerScript.instance.notify_voice("liftoff")
 
 func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	current_stack = null
@@ -619,11 +678,16 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	current_ship = ship_node as FlightControllerScript
 	if hud_controller and hud_controller.has_method("play_beat"):
 		hud_controller.play_beat("staging")
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.play_event("stage.separate")
+		AudioManagerScript.instance.notify_voice("stage_separation")
 	QualityTier.configure_vehicle(current_booster)
 	QualityTier.configure_vehicle(current_ship)
 	QualityTier.apply_shadow_casters(get_parent())
 	# Stay on the ship after staging. The booster view is one V press away.
 	selected_vehicle = current_ship
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.update_engine(selected_vehicle, is_game_active, is_paused)
 
 	if camera_controller:
 		camera_controller.set_target_vehicle(current_ship, "Ship")
@@ -641,6 +705,19 @@ func _on_platform_touchdown(v_name: String, result: String, details: Dictionary)
 		if hud_controller.has_method("play_beat"):
 			hud_controller.play_beat("touchdown")
 	if camera_controller: camera_controller.add_camera_shake(0.4)
+	# Round 4 audio: one-shot SFX per real touchdown; landing callouts only for a
+	# safe landing. "Ship landed" is for landing missions only (orbit missions
+	# replace it with "orbit reached" in round 5). Success/failure waits for the
+	# mission-conclusion signal in _on_mission_concluded().
+	if result == "SAFE_TOUCHDOWN" and AudioManagerScript.instance:
+		var lower := v_name.to_lower()
+		if lower.contains("booster"):
+			AudioManagerScript.instance.play_event("touchdown.booster")
+			AudioManagerScript.instance.notify_voice("booster_landed")
+		elif lower.contains("ship"):
+			AudioManagerScript.instance.play_event("touchdown.ship")
+			if MissionCatalogScript.is_landing_mission(_current_mission()):
+				AudioManagerScript.instance.notify_voice("ship_landed")
 
 func _on_stage_notification(msg: String) -> void:
 	if hud_controller:
@@ -700,6 +777,9 @@ func toggle_lights() -> bool:
 func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 	_warp_index = 0
 	Engine.time_scale = 1.0
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.cut_engine()
+		AudioManagerScript.instance.notify_voice("success" if full_success else "failure")
 	var mission := _current_mission()
 	var planet := PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
 	var xp_before := ProfileScript.get_total_xp()
@@ -770,6 +850,8 @@ func toggle_pause() -> void:
 	if staging_manager != null:
 		pass
 	Engine.time_scale = 1.0 if is_paused else float(TIME_WARP_MULTIPLIERS[_warp_index])
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.set_pause_active(is_paused)
 	if menu_controller and menu_controller.has_method("show_pause"):
 		menu_controller.show_pause(is_paused)
 	if not is_paused:

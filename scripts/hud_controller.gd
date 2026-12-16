@@ -75,6 +75,14 @@ const BEAT_COLORS := {
 var banner_timer: float = 0.0
 var _banner_alpha: float = 0.0
 
+# Voice caption (same words as the callout; always shown, even when muted).
+var caption_panel: PanelContainer = null
+var lbl_caption: Label = null
+var _caption_timer: float = 0.0
+var _caption_alpha: float = 0.0
+var last_caption_text: String = ""
+var caption_updates: int = 0
+
 # Vehicle & System references
 var active_vehicle: FlightControllerScript = null
 var booster_vehicle: FlightControllerScript = null
@@ -143,6 +151,7 @@ func _ready() -> void:
 	game_manager = get_node_or_null("../../GameManager")
 	_add_controls()
 	_add_touch_controls()
+	_add_caption_panel()
 	_build_pro_grid()
 	_style_panels()
 	lbl_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -195,6 +204,59 @@ func show_notification(text: String, duration: float = 4.0) -> void:
 		_set_text(lbl_banner, text)
 		_set_banner_alpha(1.0)
 		banner_timer = duration
+
+## Voice callout caption: always shown with the callout's words (also when muted).
+func show_caption(text: String, duration: float = 2.0) -> void:
+	if text == "" or caption_panel == null or lbl_caption == null:
+		return
+	last_caption_text = text
+	caption_updates += 1
+	lbl_caption.text = text
+	caption_panel.visible = true
+	caption_panel.modulate.a = 1.0
+	_caption_alpha = 1.0
+	_caption_timer = maxf(0.6, duration)
+	_position_caption_panel()
+
+func _add_caption_panel() -> void:
+	if caption_panel != null:
+		return
+	caption_panel = PanelContainer.new()
+	caption_panel.name = "CaptionPanel"
+	caption_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.055, 0.085, 0.92)
+	sb.border_color = Color(0.45, 0.88, 1.0, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	caption_panel.add_theme_stylebox_override("panel", sb)
+	lbl_caption = Label.new()
+	lbl_caption.name = "LblCaption"
+	lbl_caption.text = ""
+	lbl_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl_caption.add_theme_font_size_override("font_size", 24)
+	lbl_caption.add_theme_color_override("font_color", Color(0.97, 0.98, 1.0))
+	caption_panel.add_child(lbl_caption)
+	add_child(caption_panel)
+	_position_caption_panel()
+
+func _position_caption_panel() -> void:
+	if caption_panel == null:
+		return
+	var s := size
+	if s.x < 100.0 or s.y < 100.0:
+		s = Vector2(1280.0, 720.0)
+	var w := minf(620.0, maxf(220.0, s.x - 32.0))
+	var h := 46.0
+	caption_panel.size = Vector2(w, h)
+	caption_panel.position = Vector2((s.x - w) * 0.5, 58.0)
 
 func play_beat(kind: String) -> void:
 	if not BEAT_COLORS.has(kind):
@@ -308,6 +370,9 @@ func _update_warnings(delta: float) -> void:
 	if id != _warning_id:
 		_warning_id = id
 		_warning_time = 0.0
+		# warn.new: once when a new top-priority warning appears; silent for blink cycles.
+		if AudioManager.instance != null:
+			AudioManager.instance.play_event("warn.new")
 	_active_warning = w
 	if warning_panel != null:
 		warning_panel.visible = true
@@ -455,6 +520,21 @@ func _set_bar(bar: ProgressBar, value: float, tooltip: String) -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	# Voice caption fade
+	if _caption_timer > 0.0:
+		_caption_timer -= delta
+		var ca := 1.0 if _caption_timer > 0.25 else clampf(_caption_timer / 0.25, 0.0, 1.0)
+		if not is_equal_approx(ca, _caption_alpha):
+			_caption_alpha = ca
+			if caption_panel != null:
+				caption_panel.modulate.a = ca
+		if _caption_timer <= 0.0:
+			_caption_timer = 0.0
+			if caption_panel != null:
+				caption_panel.visible = false
+				caption_panel.modulate.a = 1.0
+			_caption_alpha = 1.0
+
 	# Toast banner fade
 	if banner_timer > 0.0:
 		banner_timer -= delta
@@ -906,6 +986,8 @@ func _add_controls() -> void:
 	controls.custom_minimum_size = Vector2(0, 40)
 	controls.add_theme_font_size_override("font_size", 24)
 	controls.pressed.connect(func() -> void:
+		if AudioManager.instance != null:
+			AudioManager.instance.play_event("ui.tap")
 		var menu := get_node_or_null("../Menu")
 		if menu != null and menu.has_method("show_controls"):
 			menu.show_controls(true))
@@ -917,6 +999,8 @@ func _add_controls() -> void:
 	_btn_telemetry_toggle.custom_minimum_size = Vector2(0, 40)
 	_btn_telemetry_toggle.add_theme_font_size_override("font_size", 24)
 	_btn_telemetry_toggle.pressed.connect(func() -> void:
+		if AudioManager.instance != null:
+			AudioManager.instance.play_event("ui.toggle")
 		set_hud_mode("pro" if hud_mode == "simple" else "simple"))
 	_controls_bar.add_child(_btn_telemetry_toggle)
 
@@ -937,5 +1021,7 @@ func _update_controls_visibility() -> void:
 	_controls_bar.visible = not touch_visible
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and active_hint != "":
-		_position_hint(active_hint)
+	if what == NOTIFICATION_RESIZED:
+		if active_hint != "":
+			_position_hint(active_hint)
+		_position_caption_panel()

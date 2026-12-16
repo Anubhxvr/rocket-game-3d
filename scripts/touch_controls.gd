@@ -799,6 +799,8 @@ func _activate_tap(control: Control) -> void:
 		return
 	var node_name := str(control.name)
 	_record_action(node_name)
+	if AudioManager.instance != null:
+		AudioManager.instance.play_event("ui.tap")
 	match node_name:
 		"BtnThrottleUp":
 			_on_throttle_up_pressed()
@@ -836,6 +838,8 @@ func _activate_hold(control: Control) -> void:
 		return
 	var node_name := str(control.name)
 	_record_action(node_name)
+	if AudioManager.instance != null:
+		AudioManager.instance.play_event("ui.tap")
 	if node_name == "BtnStage":
 		_on_stage_pressed()
 

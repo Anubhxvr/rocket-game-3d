@@ -23,6 +23,18 @@ const _ORDER := [
 	"jupiter_clouds",
 ]
 
+## Round 4/5: landing missions end with the ship on Platform B ("ship landed").
+## Orbit missions (added in round 5) set "orbit_mission" = true and use
+## "orbit reached" instead.
+static func is_landing_mission(mission: Dictionary) -> bool:
+	if mission == null:
+		return true
+	if bool(mission.get("orbit_mission", false)):
+		return false
+	if bool(mission.get("orbit_target", false)):
+		return false
+	return true
+
 static func get_ids() -> Array:
 	return _ORDER.duplicate()
 
