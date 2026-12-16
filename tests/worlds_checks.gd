@@ -51,14 +51,15 @@ func check_planets() -> void:
 				check(typeof(fact) == TYPE_STRING and String(fact).length() > 0, label + ": fact not a string")
 		check(typeof(p.get("is_gas_giant")) == TYPE_BOOL, label + ": is_gas_giant not bool")
 		for key in ["surface_gravity", "radius_m", "surface_density", "scale_height", "surface_pressure",
-				"atmosphere_top", "sun_energy", "apogee", "separation_speed", "ship_ascent_reserve",
+				"atmosphere_top", "sun_energy", "apogee", "separation_altitude", "separation_speed", "ship_ascent_reserve",
 				"recovery_timeout", "ship_propellant", "recommended_twr"]:
 			var value = p.get(key)
 			check((typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT) and is_finite(float(value)) and float(value) >= 0.0,
 				label + ": bad number " + key + " = " + str(value))
 		check(float(p.surface_gravity) > 0.0 and float(p.radius_m) > 0.0, label + ": gravity/radius must be positive")
 		check(float(p.scale_height) > 0.0 and float(p.atmosphere_top) > 0.0, label + ": scale height/top must be positive")
-		check(float(p.apogee) > 0.0 and float(p.separation_speed) > 0.0, label + ": mission numbers must be positive")
+		check(float(p.apogee) > 0.0 and float(p.separation_speed) > 0.0 and float(p.separation_altitude) > 0.0, label + ": mission numbers must be positive")
+		check(float(p.separation_altitude) < float(p.apogee), label + ": separation altitude must be below apogee")
 		check(float(p.ship_ascent_reserve) > 0.0 and float(p.recovery_timeout) > 0.0 and float(p.ship_propellant) > 0.0, label + ": fuel/time values must be positive")
 		check(float(p.recommended_twr) >= 1.0, label + ": recommended_twr too low")
 		check(typeof(p.get("xp_reward")) == TYPE_INT and int(p.xp_reward) >= 100 and int(p.xp_reward) <= 600, label + ": xp_reward out of range")
@@ -69,7 +70,7 @@ func check_planets() -> void:
 			check(typeof(pos) == TYPE_VECTOR3 and finite_vec(pos), label + ": bad platform " + key)
 			if typeof(pos) == TYPE_VECTOR3:
 				check(near(pos.y, 2.0, 1e-6), label + ": platform deck target Y must be 2.0")
-				check(pos.x > 0.0 and pos.x <= 4000.0, label + ": platform X out of range")
+				check(pos.x > 0.0 and pos.x <= 250000.0, label + ": platform X out of range")
 				check(absf(pos.z) <= 150.0, label + ": platform Z out of range")
 		if id in ["moon", "mercury"]:
 			check(near(float(p.surface_density), 0.0, 1e-9) and near(float(p.surface_pressure), 0.0, 1e-9), label + ": airless world must have zero density and pressure")
@@ -105,11 +106,12 @@ func check_earth_baseline() -> void:
 	check(color_near(e.sky_horizon, Color(0.70, 0.82, 0.95)), "Earth sky horizon baseline")
 	check(color_near(e.sky_ground, Color(0.20, 0.35, 0.25)), "Earth sky ground baseline")
 	check(e.platform_a.is_equal_approx(Vector3(900, 2, 60)), "Earth platform A baseline")
-	check(e.platform_b.is_equal_approx(Vector3(3500, 2, -60)), "Earth platform B baseline")
-	check(near(float(e.apogee), 18000.0, 1e-9), "Earth apogee baseline")
-	check(near(float(e.separation_speed), 220.0, 1e-9), "Earth separation speed baseline")
+	check(e.platform_b.is_equal_approx(Vector3(45000, 2, -60)), "Earth platform B baseline")
+	check(near(float(e.apogee), 65000.0, 1e-9), "Earth apogee baseline")
+	check(near(float(e.separation_altitude), 30000.0, 1e-9), "Earth separation altitude baseline")
+	check(near(float(e.separation_speed), 900.0, 1e-9), "Earth separation speed baseline")
 	check(near(float(e.ship_ascent_reserve), 100000.0, 1e-9), "Earth ascent reserve baseline")
-	check(near(float(e.recovery_timeout), 650.0, 1e-9), "Earth recovery timeout baseline")
+	check(near(float(e.recovery_timeout), 900.0, 1e-9), "Earth recovery timeout baseline")
 	check(near(float(e.ship_propellant), 300000.0, 1e-9), "Earth ship propellant baseline")
 	check(int(e.xp_reward) == 100, "Earth xp reward baseline")
 
@@ -130,24 +132,37 @@ func check_missions() -> void:
 		check(PlanetCatalogScript.has_planet(String(m.planet_id)), label + ": unknown planet_id " + str(m.planet_id))
 		check(m.difficulty in ["Easy", "Moderate", "Hard", "Extreme", "Legendary"], label + ": difficulty " + str(m.difficulty))
 		check(typeof(m.get("reward_xp")) == TYPE_INT and int(m.reward_xp) > 0, label + ": reward_xp")
-		for key in ["ship_apogee", "separation_speed", "ship_ascent_reserve", "recovery_timeout", "ship_propellant"]:
+		for key in ["ship_apogee", "separation_altitude", "separation_speed", "ship_ascent_reserve", "recovery_timeout", "ship_propellant"]:
 			var value = m.get(key)
 			check((typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT) and is_finite(float(value)) and float(value) > 0.0, label + ": bad number " + key)
+		check(float(m.separation_altitude) < float(m.ship_apogee), label + ": separation altitude must be below ship apogee")
 		for key in ["platform_a", "platform_b"]:
 			var pos = m.get(key)
-			check(typeof(pos) == TYPE_VECTOR3 and finite_vec(pos) and near(pos.y, 2.0, 1e-6) and pos.x > 0.0 and absf(pos.z) <= 150.0, label + ": bad " + key)
+			check(typeof(pos) == TYPE_VECTOR3 and finite_vec(pos) and near(pos.y, 2.0, 1e-6) and pos.x > 0.0 and pos.x <= 250000.0 and absf(pos.z) <= 150.0, label + ": bad " + key)
 	# Unknown id falls back to default.
 	check(MissionCatalogScript.get_mission("no_such_mission").get("id") == "earth_coastal_01", "Unknown mission must fall back to default")
 	# Default mission equals baseline numbers.
 	var d: Dictionary = MissionCatalogScript.get_mission("earth_coastal_01")
 	check(d.planet_id == "earth", "Default mission planet")
-	check(near(float(d.ship_apogee), 18000.0, 1e-9), "Default mission apogee")
-	check(near(float(d.separation_speed), 220.0, 1e-9), "Default mission separation speed")
+	check(near(float(d.ship_apogee), 65000.0, 1e-9), "Default mission apogee")
+	check(near(float(d.separation_altitude), 30000.0, 1e-9), "Default mission separation altitude")
+	check(near(float(d.separation_speed), 900.0, 1e-9), "Default mission separation speed")
 	check(near(float(d.ship_ascent_reserve), 100000.0, 1e-9), "Default mission ascent reserve")
-	check(near(float(d.recovery_timeout), 650.0, 1e-9), "Default mission timeout")
+	check(near(float(d.recovery_timeout), 900.0, 1e-9), "Default mission timeout")
 	check(near(float(d.ship_propellant), 300000.0, 1e-9), "Default mission ship propellant")
 	check(d.platform_a.is_equal_approx(Vector3(900, 2, 60)), "Default mission platform A")
-	check(d.platform_b.is_equal_approx(Vector3(3500, 2, -60)), "Default mission platform B")
+	check(d.platform_b.is_equal_approx(Vector3(45000, 2, -60)), "Default mission platform B")
+	# Real staging targets: Earth hops separate at 30-40 km and 900-1200 m/s;
+	# the orbital mission separates at 65-70 km and 1.6-2.0 km/s.
+	for hop_id in ["earth_coastal_01", "earth_heavy_haul"]:
+		var hop: Dictionary = MissionCatalogScript.get_mission(hop_id)
+		check(float(hop.separation_altitude) >= 30000.0 and float(hop.separation_altitude) <= 40000.0, hop_id + ": hop separation altitude not in 30-40 km")
+		check(float(hop.separation_speed) >= 900.0 and float(hop.separation_speed) <= 1200.0, hop_id + ": hop separation speed not in 900-1200 m/s")
+	var orbital: Dictionary = MissionCatalogScript.get_mission("earth_express")
+	check(float(orbital.separation_altitude) >= 65000.0 and float(orbital.separation_altitude) <= 70000.0, "earth_express: orbital separation altitude not in 65-70 km")
+	check(float(orbital.separation_speed) >= 1600.0 and float(orbital.separation_speed) <= 2000.0, "earth_express: orbital separation speed not in 1.6-2.0 km/s")
+	# Downrange Platform B positions match the staging profile (larger map).
+	check(float(orbital.platform_b.x) > 20000.0, "earth_express: Platform B should be far downrange for the orbital mission")
 	# Every planet has at least one mission; Earth has extra variants.
 	for pid in PlanetCatalogScript.get_ids():
 		var list: Array = MissionCatalogScript.get_missions_for_planet(pid)

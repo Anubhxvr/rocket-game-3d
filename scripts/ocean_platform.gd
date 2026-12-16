@@ -30,6 +30,7 @@ var final_landing_details: Dictionary = {}
 
 var _ring_mat: StandardMaterial3D = null
 var _marker_mat: StandardMaterial3D = null
+var _beacon_mat: StandardMaterial3D = null
 
 func _ready() -> void:
 	_build_deck_details()
@@ -49,28 +50,48 @@ func _build_deck_details() -> void:
 	_marker_mat.emission_enabled = true
 	_marker_mat.emission = Color(0.9, 0.96, 1.0)
 	_marker_mat.emission_energy_multiplier = 1.6
-	# Built once; no runtime node creation.
+	# Built once; markers and stripes are merged into one mesh per material.
+	var marker_tool := SurfaceTool.new()
+	marker_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var marker_mesh := BoxMesh.new()
+	marker_mesh.size = Vector3(1.4, 0.25, 1.4)
 	for corner in [Vector3(-36.5, 2.22, -18.5), Vector3(36.5, 2.22, -18.5), Vector3(-36.5, 2.22, 18.5), Vector3(36.5, 2.22, 18.5)]:
-		var marker := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(1.4, 0.25, 1.4)
-		marker.mesh = mesh
-		marker.material_override = _marker_mat
-		marker.position = corner
-		marker.visibility_range_end = 4000.0
-		add_child(marker)
+		marker_tool.append_from(marker_mesh, 0, Transform3D(Basis.IDENTITY, corner))
+	var marker_node := MeshInstance3D.new()
+	marker_node.name = "DeckMarkers"
+	marker_node.mesh = marker_tool.commit()
+	marker_node.material_override = _marker_mat
+	marker_node.visibility_range_end = 4000.0
+	marker_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(marker_node)
 	var hazard := StandardMaterial3D.new()
 	hazard.albedo_color = Color(0.85, 0.62, 0.16)
 	hazard.roughness = 0.6
+	var stripe_tool := SurfaceTool.new()
+	stripe_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(1.6, 0.08, 38.0)
 	for side in [-1.0, 1.0]:
-		var stripe := MeshInstance3D.new()
-		var smesh := BoxMesh.new()
-		smesh.size = Vector3(1.6, 0.08, 38.0)
-		stripe.mesh = smesh
-		stripe.material_override = hazard
-		stripe.position = Vector3(side * 37.6, 2.14, 0.0)
-		stripe.visibility_range_end = 4000.0
-		add_child(stripe)
+		stripe_tool.append_from(stripe_mesh, 0, Transform3D(Basis.IDENTITY, Vector3(side * 37.6, 2.14, 0.0)))
+	var stripe_node := MeshInstance3D.new()
+	stripe_node.name = "DeckStripes"
+	stripe_node.mesh = stripe_tool.commit()
+	stripe_node.material_override = hazard
+	stripe_node.visibility_range_end = 4000.0
+	stripe_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stripe_node)
+	# Emissive beacon markers (no OmniLight3D cost).
+	if beacon_lights:
+		_beacon_mat = StandardMaterial3D.new()
+		_beacon_mat.albedo_color = Color(0.2, 1.0, 0.3)
+		_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_beacon_mat.emission_enabled = true
+		_beacon_mat.emission = Color(0.2, 1.0, 0.3)
+		_beacon_mat.emission_energy_multiplier = 2.0
+		for child in beacon_lights.get_children():
+			if child is MeshInstance3D:
+				(child as MeshInstance3D).material_override = _beacon_mat
+				(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Called by PlanetTheme. classic=true restores the original Earth look.
 func apply_theme(accent: Color, _ground_color: Color, classic: bool = false) -> void:
@@ -82,6 +103,9 @@ func apply_theme(accent: Color, _ground_color: Color, classic: bool = false) -> 
 		_marker_mat.emission = light_color
 	if beacon_lights:
 		var beacon_color := Color(0.2, 1.0, 0.3) if classic else accent.lerp(Color(0.3, 1.0, 0.4), 0.35)
+		if _beacon_mat:
+			_beacon_mat.albedo_color = beacon_color
+			_beacon_mat.emission = beacon_color
 		for child in beacon_lights.get_children():
 			if child is OmniLight3D:
 				(child as OmniLight3D).light_color = beacon_color

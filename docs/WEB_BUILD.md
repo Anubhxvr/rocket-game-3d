@@ -2,11 +2,11 @@
 
 ## Public play link
 
-- Preview (public, live, verified 16 December 2026, redeployed after round 2): https://starship-flight-simulation-zgstmn-preview.freebuff.site
+- Preview (public, live, verified 16 December 2026, redeployed after round 3): https://starship-flight-simulation-zgstmn-preview.freebuff.site
 - Production (not deployed yet, needs Anubhav's OK): https://starship-flight-simulation-zgstmn.freebuff.site
 - Site id: `112d47c2-bede-4ce0-8ba8-7dac6ca1ade6` (Sites panel; do not put it in `.freebuff/project-id`).
 
-The preview site was re-deployed on 16 December 2026 with all dream-round features (9 worlds, 12 missions, Rocket Builder, Mission Control, profile, touch controls), then again the same day after round 2 (launch block for TWR < 1.00 and the Jupiter mission profile retune).
+The preview site was re-deployed on 16 December 2026 with all dream-round features (9 worlds, 12 missions, Rocket Builder, Mission Control, profile, touch controls), then again the same day after round 2 (launch block for TWR < 1.00 and the Jupiter mission profile retune), and again after round 3 (speed, camera, visible gimbal, real staging/ascent).
 
 ## How the web build is made
 
@@ -20,7 +20,7 @@ mkdir -p build/web
 /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --export-release "Web" build/web/index.html
 ```
 
-Final export sizes (16 December 2026, round 2): `index.wasm` 39,514,754 bytes, `index.pck` 298,932 bytes, plus `index.html`, `index.js`, icons and the two audio worklets. `grep -c 'Rotate your phone' build/web/index.html` returns 1 (the head include landed in the export HTML). Run the editor import (`--headless --editor --path . --quit`) again after the export so the `.import` files for the PNGs in `build/web` and `build/site` are regenerated; they are tracked with the build.
+Final export sizes (16 December 2026, round 3): `index.wasm` 39,514,754 bytes, `index.pck` 317,572 bytes, `index.wasm.gz` 10,084,297 bytes, plus `index.html`, `index.js`, icons and the two audio worklets. `grep -c 'Rotate your phone' build/web/index.html` returns 1 (the head include landed in the export HTML). Run the editor import (`--headless --editor --path . --quit`) again after the export so the `.import` files for the PNGs in `build/web` and `build/site` are regenerated; they are tracked with the build.
 
 ## How the site is packed (25 MiB per file limit)
 
@@ -39,6 +39,15 @@ Local test server: `python3 site/local_test_server.py 3000` (serves `build/site`
 Deploy command uses the Sites tool with `manifestPath: site-manifest.json`, `environment: "preview"`, a fresh `requestId`, and the site id above. `site-manifest.json` points at `site/worker.js` and `build/site`.
 
 ## Verification on the live public URL (16 December 2026)
+
+Round 3 (fresh query `?r3=after&final=1`, cloud Chromium, 1024 x 693, 16 December 2026):
+
+- Title-screen frame rate (cache cleared, wait 10.5 s + 2 s, 5 s rAF count): 6.29 fps before -> 8.08 fps after (default Balanced, shadows/MSAA off, 0.75 scale, full sky/sea, clouds). Low title measured 9.96 fps in a probe build. The cloud browser's WebGL fragment throughput is software-like (simple full-screen shader 60 fps; 24-iteration shader 12.65 fps), so 50-60 fps was not reached there.
+- Title loaded with `Graphics: Balanced` default; Enter started the Earth mission; pause showed `FPS: 8` and `Graphics: Balanced`; ascent at T+01:11 was at 19.25 km / 641.7 m/s in the gravity turn; at T+02:15 the HUD showed `TRACKING: SHIP`, `SECO AND COAST`, 60.04 km, so the camera stayed on the ship after staging; V switched to the booster (`TRACKING: BOOSTER`, `COAST TO APOGEE`) and back. No console errors; only WebGL ReadPixels warnings from screenshots.
+- Screenshots: `docs/web-r3-title-final.png`, `docs/web-r3-pause-final.png`, `docs/web-r3-flight-early.png`, `docs/web-r3-flight-mid.png`, `docs/web-r3-flight-staged.png`, `docs/web-r3-flight-booster-view.png`, `docs/web-r3-flight-ship-view.png`.
+- Not checked in the browser: full landing flight (covered headless for all 12 missions), phone viewport, physical touch device.
+
+Earlier rounds:
 
 Cloud Chromium loaded the redeployed preview site fresh and checked:
 

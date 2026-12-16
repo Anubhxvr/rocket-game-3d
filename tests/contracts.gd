@@ -4,6 +4,27 @@ func _initialize() -> void:
 	call_deferred("run")
 func check(ok: bool, message: String) -> void:
 	if not ok: failures.append(message)
+func _shader_param(mat: Material, param: String) -> float:
+	if mat is ShaderMaterial:
+		var v = (mat as ShaderMaterial).get_shader_parameter(param)
+		if v is float or v is int:
+			return float(v)
+	return -1.0
+func _low_detail(gm: GameManager) -> float:
+	var sky_val := -1.0
+	if gm.environment_world and gm.environment_world.environment and gm.environment_world.environment.sky:
+		sky_val = _shader_param(gm.environment_world.environment.sky.sky_material, "low_detail")
+	var ocean_val := -1.0
+	if gm.world_node:
+		var ocean := gm.world_node.get_node_or_null("LaunchSite/Terrain/Ocean") as MeshInstance3D
+		if ocean:
+			var om = ocean.get_surface_override_material(0)
+			if om == null:
+				om = ocean.material_override
+			ocean_val = _shader_param(om, "low_detail")
+	if is_equal_approx(sky_val, ocean_val):
+		return sky_val
+	return -1.0
 func run() -> void:
 	for angle in [0.0, 0.001, PI - 0.001, PI]:
 		var target := Vector3.UP.rotated(Vector3.RIGHT, angle)
@@ -19,14 +40,26 @@ func run() -> void:
 		check(absf(Atmosphere.get_density(height-0.1)-Atmosphere.get_density(height+0.1)) < 0.001, "Density discontinuity")
 		check(Atmosphere.get_sky_parameters(height-0.1).ground_bottom.is_equal_approx(Atmosphere.get_sky_parameters(height+0.1).ground_bottom), "Sky discontinuity")
 	menu._set_quality(0)
-	check(not gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_DISABLED,"Economy settings")
+	check(not gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_DISABLED,"Low settings")
+	check(absf(root.scaling_3d_scale - 0.70) < 0.001, "Low render scale: %.3f" % root.scaling_3d_scale)
+	check(is_equal_approx(_low_detail(gm), 1.0), "Low shaders not in cheap mode: %.2f" % _low_detail(gm))
 	menu._set_quality(1)
-	check(gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_2X,"Balanced settings")
+	# Balanced keeps speed first: no shadows, no MSAA, 0.75 render scale and full shaders.
+	check(not gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_DISABLED, "Balanced fast settings")
+	check(absf(root.scaling_3d_scale - 0.75) < 0.001, "Balanced render scale: %.3f" % root.scaling_3d_scale)
+	check(is_equal_approx(_low_detail(gm), 0.0), "Balanced shaders not in full mode: %.2f" % _low_detail(gm))
 	# Actual contact cases, independent of autopilot and with pre-impact speeds retained.
+	# Positions are relative to the live platform decks so mission retuning cannot break this.
+	var plat_a: Vector3 = gm.platform_a.get_deck_target_position()
+	var plat_b: Vector3 = gm.platform_b.get_deck_target_position()
 	for scenario in ["wrong", "hard", "miss"]:
 		var body: FlightController = load("res://scenes/booster.tscn").instantiate()
-		body.position = Vector3(3500,2.2,-60) if scenario == "wrong" else Vector3(900,2.2,60)
-		if scenario == "miss": body.position = Vector3(1200,-0.5,60)
+		if scenario == "wrong":
+			body.position = plat_b + Vector3(0, 0.2, 0)
+		elif scenario == "hard":
+			body.position = plat_a + Vector3(0, 0.2, 0)
+		else:
+			body.position = plat_a + Vector3(300, -2.5, 0)
 		body.is_autopilot = false
 		body.has_flown = true
 		body.legs_deployed = true

@@ -91,6 +91,7 @@ static func build(body: RigidBody3D) -> void:
 		bell_mat.roughness = 0.35
 		for i in 7:
 			var bell := MeshInstance3D.new()
+			bell.name = "Bell%d" % (i + 1)
 			var mesh := CylinderMesh.new()
 			mesh.top_radius = 0.5
 			mesh.bottom_radius = 1.0
@@ -99,7 +100,31 @@ static func build(body: RigidBody3D) -> void:
 			bell.mesh = mesh
 			bell.material_override = bell_mat
 			bell.position = Vector3(cos(i*TAU/6)*2.7,0.5,sin(i*TAU/6)*2.7) if i < 6 else Vector3(0,0.5,0)
-			visuals.add_child(bell)
+			_add_gimbal_pivot(visuals, bell, 1.8)
+	# Separated stages: wrap the scene's engine bells in top-mounted gimbal pivots.
+	if visuals and body.vehicle_name != "Stack":
+		var engine_root_name := "EngineSection" if body.vehicle_name == "Booster" else ("EngineCluster" if body.vehicle_name == "Ship" else "")
+		var engine_root := visuals.get_node_or_null(engine_root_name) as Node3D if engine_root_name != "" else null
+		if engine_root:
+			for child in engine_root.get_children():
+				if child is MeshInstance3D and child.mesh is CylinderMesh:
+					var bell_mesh := child.mesh as CylinderMesh
+					_add_gimbal_pivot(engine_root, child as MeshInstance3D, bell_mesh.height)
+
+# Wrap one engine bell in a pivot at the top of the nozzle so gimbal rotation swings
+# the bell from its mount instead of its center. The pivot is found by name prefix.
+static func _add_gimbal_pivot(parent: Node3D, bell: MeshInstance3D, height: float) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "GimbalPivot_" + bell.name
+	pivot.position = bell.position + Vector3(0.0, height * 0.5, 0.0)
+	pivot.set_meta("gimbal_bell", true)
+	parent.add_child(pivot)
+	if bell.get_parent():
+		bell.get_parent().remove_child(bell)
+	pivot.add_child(bell)
+	bell.position = Vector3(0.0, -height * 0.5, 0.0)
+	bell.rotation = Vector3.ZERO
+	return pivot
 
 static func particle_mesh(color: Color, glowing: bool = false) -> PrimitiveMesh:
 	var mesh := QuadMesh.new()

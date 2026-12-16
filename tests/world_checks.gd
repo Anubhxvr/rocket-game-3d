@@ -82,11 +82,12 @@ func run() -> void:
 	var config: MissionConfig = load("res://assets/default_mission.tres")
 	check(config != null, "MissionConfig resource loads")
 	check(config.platform_a.is_equal_approx(Vector3(900, 0, 60)), "Config platform A default")
-	check(config.platform_b.is_equal_approx(Vector3(3500, 0, -60)), "Config platform B default")
-	check(near(config.ship_apogee, 18000.0, 1e-6), "Config ship apogee")
-	check(near(config.separation_speed, 220.0, 1e-6), "Config separation speed")
+	check(config.platform_b.is_equal_approx(Vector3(45000, 0, -60)), "Config platform B default")
+	check(near(config.ship_apogee, 65000.0, 1e-6), "Config ship apogee")
+	check(near(config.separation_altitude, 30000.0, 1e-6), "Config separation altitude")
+	check(near(config.separation_speed, 900.0, 1e-6), "Config separation speed")
 	check(near(config.ship_ascent_reserve, 100000.0, 1e-6), "Config ascent reserve")
-	check(near(config.recovery_timeout, 650.0, 1e-6), "Config recovery timeout")
+	check(near(config.recovery_timeout, 900.0, 1e-6), "Config recovery timeout")
 
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -97,6 +98,7 @@ func run() -> void:
 	check(gm.platform_a.global_position.is_equal_approx(config.platform_a), "Platform A global position fixed")
 	check(gm.platform_b.global_position.is_equal_approx(config.platform_b), "Platform B global position fixed")
 	check(gm.staging_manager.staging_speed == config.separation_speed, "Staging speed wired from config")
+	check(gm.staging_manager.staging_altitude == config.separation_altitude, "Staging altitude wired from config")
 	check(gm.platform_a.assigned_vehicle_name == "Booster" and gm.platform_a.platform_id == "Platform A", "Platform A identity")
 	check(gm.platform_b.assigned_vehicle_name == "Ship" and gm.platform_b.platform_id == "Platform B", "Platform B identity")
 
@@ -104,7 +106,7 @@ func run() -> void:
 	var target_a: Vector3 = gm.platform_a.get_deck_target_position()
 	var target_b: Vector3 = gm.platform_b.get_deck_target_position()
 	check(target_a.is_equal_approx(Vector3(900, 2, 60)), "Platform A deck target")
-	check(target_b.is_equal_approx(Vector3(3500, 2, -60)), "Platform B deck target")
+	check(target_b.is_equal_approx(Vector3(45000, 2, -60)), "Platform B deck target")
 	for plat in [gm.platform_a, gm.platform_b]:
 		var col := plat.get_node("CollisionShape3D") as CollisionShape3D
 		var box := col.shape as BoxShape3D

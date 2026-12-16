@@ -1,6 +1,7 @@
 extends Node3D
 ## Lightweight local scenery; no distant collision geometry or additional viewports.
 ## All geometry is built once in _ready(); runtime flight never adds nodes.
+## Static details are merged into one mesh per material to keep draw calls low.
 ## PlanetTheme reads the shared materials through the "theme_materials" metadata.
 
 const DEFAULT_COLORS := {
@@ -14,6 +15,9 @@ const DEFAULT_COLORS := {
 	"rock": Color("6b6760"),
 	"light": Color(0.9, 0.96, 1.0),
 }
+
+## Tiny ground details farther than this from the pad are dropped.
+const DETAIL_RANGE := 300.0
 
 var theme_materials: Dictionary = {}
 
@@ -33,43 +37,65 @@ func glow_material(color: Color, energy: float = 1.8) -> StandardMaterial3D:
 	mat.emission_energy_multiplier = energy
 	return mat
 
-func box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	node.mesh = mesh
-	node.material_override = mat
-	node.position = pos
-	node.visibility_range_end = 2400.0
-	parent.add_child(node)
-	return node
+## Collects primitive meshes into one SurfaceTool per material, then commits one
+## MeshInstance3D per material. This keeps draw calls low while every material
+## stays shared with PlanetTheme through "theme_materials".
+class MeshBatch:
+	var tools: Dictionary = {}
+	var order: Array = []
 
-func cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, mat: Material, segments: int = 12) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = segments
-	mesh.rings = 1
-	node.mesh = mesh
-	node.material_override = mat
-	node.position = pos
-	node.visibility_range_end = 2400.0
-	parent.add_child(node)
-	return node
+	func add(mat: Material, mesh: Mesh, xform: Transform3D) -> void:
+		var st: SurfaceTool
+		if tools.has(mat):
+			st = tools[mat]
+		else:
+			st = SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tools[mat] = st
+			order.append(mat)
+		st.append_from(mesh, 0, xform)
 
-func _add_hill(parent: Node3D, pos: Vector3, radius: float, mat: Material) -> void:
-	var hill := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radial_segments = 12
-	mesh.rings = 6
-	mesh.radius = radius
-	mesh.height = radius * 1.5
-	hill.mesh = mesh
-	hill.material_override = mat
-	hill.position = pos
-	parent.add_child(hill)
+	func add_box(mat: Material, pos: Vector3, size: Vector3, rot_z: float = 0.0) -> void:
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		var basis := Basis.IDENTITY
+		if rot_z != 0.0:
+			basis = Basis(Vector3(0, 0, 1), rot_z)
+		add(mat, mesh, Transform3D(basis, pos))
+
+	func add_cylinder(mat: Material, pos: Vector3, radius: float, height: float, segments: int = 12) -> void:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = radius
+		mesh.bottom_radius = radius
+		mesh.height = height
+		mesh.radial_segments = segments
+		mesh.rings = 1
+		add(mat, mesh, Transform3D(Basis.IDENTITY, pos))
+
+	func add_sphere(mat: Material, pos: Vector3, radius: float, height: float, radial: int = 8, rings: int = 4, scale: Vector3 = Vector3.ONE) -> void:
+		var mesh := SphereMesh.new()
+		mesh.radial_segments = radial
+		mesh.rings = rings
+		mesh.radius = radius
+		mesh.height = height
+		add(mat, mesh, Transform3D(Basis.from_scale(scale), pos))
+
+	func commit_into(parent: Node3D, prefix: String, range_end: float, cast_shadow: bool = false) -> int:
+		var count := 0
+		for mat in order:
+			var st: SurfaceTool = tools[mat]
+			var mesh := st.commit()
+			if mesh == null:
+				continue
+			var node := MeshInstance3D.new()
+			node.name = "%s_%d" % [prefix, count]
+			node.mesh = mesh
+			node.material_override = mat
+			node.visibility_range_end = range_end
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(node)
+			count += 1
+		return count
 
 func _ready() -> void:
 	var steel := material(Color("536875"), 0.6)
@@ -90,101 +116,96 @@ func _ready() -> void:
 	if site == null:
 		return
 	var coast_mats := _build_coast(site)
+	var site_batch := MeshBatch.new()
 
 	# --- Launch complex ground plane, road and fence ---
-	box(site, Vector3(-105, 0.12, 70), Vector3(280, 0.12, 15), road)
-	box(site, Vector3(-70, 0.14, 0), Vector3(140, 0.15, 90), concrete)
+	site_batch.add_box(road, Vector3(-105, 0.12, 70), Vector3(280, 0.12, 15))
+	site_batch.add_box(concrete, Vector3(-70, 0.14, 0), Vector3(140, 0.15, 90))
 	for i in 20:
-		box(site, Vector3(-240 + i * 14, 0.22, 70), Vector3(6, 0.08, 0.35), marking)
+		site_batch.add_box(marking, Vector3(-240 + i * 14, 0.22, 70), Vector3(6, 0.08, 0.35))
 	for z in [-65, 95]:
 		for i in 25:
-			box(site, Vector3(-250 + i * 12, 2, z), Vector3(0.2, 4, 0.2), steel)
-		box(site, Vector3(-106, 1.2, z), Vector3(290, 0.12, 0.12), steel)
-		box(site, Vector3(-106, 3, z), Vector3(290, 0.12, 0.12), steel)
+			site_batch.add_box(steel, Vector3(-250 + i * 12, 2, z), Vector3(0.2, 4, 0.2))
+		site_batch.add_box(steel, Vector3(-106, 1.2, z), Vector3(290, 0.12, 0.12))
+		site_batch.add_box(steel, Vector3(-106, 3, z), Vector3(290, 0.12, 0.12))
 
 	# --- Tower bracing and service arms ---
 	for y in range(10, 140, 10):
-		box(site, Vector3(-22, y, 0), Vector3(13, 0.6, 13), marking)
+		site_batch.add_box(marking, Vector3(-22, y, 0), Vector3(13, 0.6, 13))
 		for z in [-6.1, 6.1]:
-			var brace := box(site, Vector3(-22, y - 5, z), Vector3(0.5, 15, 0.5), steel)
-			brace.rotation.z = 0.8
+			site_batch.add_box(steel, Vector3(-22, y - 5, z), Vector3(0.5, 15, 0.5), 0.8)
 	for z in [-38, -34, -30]:
-		box(site, Vector3(-45, 1.2, z), Vector3(80, 0.6, 0.6), steel)
-	box(site, Vector3(17, 1, 0), Vector3(12, 2, 18), steel)
+		site_batch.add_box(steel, Vector3(-45, 1.2, z), Vector3(80, 0.6, 0.6))
+	site_batch.add_box(steel, Vector3(17, 1, 0), Vector3(12, 2, 18))
 
 	# --- Flame trench shadow and hazard apron around the mount ---
-	box(site, Vector3(0, 0.235, 0), Vector3(19, 0.03, 19), dark_steel)
-	box(site, Vector3(0, 0.25, 10.6), Vector3(20, 0.04, 0.5), hazard)
-	box(site, Vector3(-10.6, 0.25, 0), Vector3(0.5, 0.04, 20), hazard)
+	site_batch.add_box(dark_steel, Vector3(0, 0.235, 0), Vector3(19, 0.03, 19))
+	site_batch.add_box(hazard, Vector3(0, 0.25, 10.6), Vector3(20, 0.04, 0.5))
+	site_batch.add_box(hazard, Vector3(-10.6, 0.25, 0), Vector3(0.5, 0.04, 20))
 
 	# --- Lightning protection masts with red warning lights ---
 	for corner in [Vector3(-13, 0, -13), Vector3(-13, 0, 13), Vector3(-31, 0, -13), Vector3(-31, 0, 13)]:
-		box(site, corner + Vector3(0, 74, 0), Vector3(0.45, 148, 0.45), steel)
-		box(site, corner + Vector3(0, 149.2, 0), Vector3(1.2, 0.9, 1.2), red_light)
+		site_batch.add_box(steel, corner + Vector3(0, 74, 0), Vector3(0.45, 148, 0.45))
+		site_batch.add_box(red_light, corner + Vector3(0, 149.2, 0), Vector3(1.2, 0.9, 1.2))
 
 	# --- Floodlight poles around the pad ---
 	for pole in [Vector2(-62, 58), Vector2(-62, -58), Vector2(-12, 54), Vector2(-12, -54), Vector2(-98, 32), Vector2(-98, -32)]:
 		var px: float = pole.x
 		var pz: float = pole.y
-		box(site, Vector3(px, 6.5, pz), Vector3(0.4, 13, 0.4), steel)
-		box(site, Vector3(px, 13.3, pz), Vector3(2.6, 0.5, 0.8), light_mat)
+		site_batch.add_box(steel, Vector3(px, 6.5, pz), Vector3(0.4, 13, 0.4))
+		site_batch.add_box(light_mat, Vector3(px, 13.3, pz), Vector3(2.6, 0.5, 0.8))
 
 	# --- Support buildings, vertical tanks and pipes ---
-	box(site, Vector3(-152, 3.2, -42), Vector3(26, 6.4, 14), concrete)
-	box(site, Vector3(-152, 7.06, -42), Vector3(26.6, 0.3, 14.6), dark_steel)
-	box(site, Vector3(-152, 4.0, -34.6), Vector3(6, 2.4, 0.3), light_mat)
-	box(site, Vector3(-186, 2.6, 52), Vector3(18, 5.2, 11), steel)
-	cylinder(site, Vector3(-72, 2.4, -68), 2.2, 9.0, steel)
-	cylinder(site, Vector3(-65, 2.4, -68), 2.2, 9.0, steel)
-	box(site, Vector3(-86, 0.9, -48), Vector3(30, 0.5, 0.7), steel)
+	site_batch.add_box(concrete, Vector3(-152, 3.2, -42), Vector3(26, 6.4, 14))
+	site_batch.add_box(dark_steel, Vector3(-152, 7.06, -42), Vector3(26.6, 0.3, 14.6))
+	site_batch.add_box(light_mat, Vector3(-152, 4.0, -34.6), Vector3(6, 2.4, 0.3))
+	site_batch.add_box(steel, Vector3(-186, 2.6, 52), Vector3(18, 5.2, 11))
+	site_batch.add_cylinder(steel, Vector3(-72, 2.4, -68), 2.2, 9.0)
+	site_batch.add_cylinder(steel, Vector3(-65, 2.4, -68), 2.2, 9.0)
+	site_batch.add_box(steel, Vector3(-86, 0.9, -48), Vector3(30, 0.5, 0.7))
 
-	# --- Low-poly bushes and rocks near the shoreline ---
+	# --- Low-poly bushes and rocks near the shoreline (dropped past 300 m) ---
 	for i in 14:
 		var angle := 0.35 + i * 0.41
 		var rx := 40.0 + sin(angle * 2.3) * 240.0
 		var rz := cos(angle * 1.7) * 520.0 + sin(i * 5.1) * 60.0
+		if Vector2(rx, rz).length() > DETAIL_RANGE:
+			continue
 		var rsize := 1.6 + fmod(absf(sin(i * 2.7)) * 3.4, 3.0)
-		var rock_node := MeshInstance3D.new()
-		var rock_mesh := SphereMesh.new()
-		rock_mesh.radial_segments = 7
-		rock_mesh.rings = 4
-		rock_mesh.radius = rsize
-		rock_mesh.height = rsize * 1.5
-		rock_node.mesh = rock_mesh
-		rock_node.material_override = grass if i % 3 == 0 else rock_mat
-		rock_node.position = Vector3(rx, rsize * 0.35, rz)
-		rock_node.scale = Vector3(1.0, 0.7, 1.0)
-		rock_node.visibility_range_end = 1200.0
-		site.add_child(rock_node)
+		site_batch.add_sphere(grass if i % 3 == 0 else rock_mat, Vector3(rx, rsize * 0.35, rz), rsize, rsize * 1.5, 7, 4, Vector3(1.0, 0.7, 1.0))
 
 	# --- Distant and nearer low-poly hills ---
 	for i in 12:
 		var pos := Vector3(-300 - i * 100, -20, sin(i * 1.7) * 650)
-		_add_hill(site, pos, 70.0 + i * 4, grass_far)
+		site_batch.add_sphere(grass_far, pos, 70.0 + i * 4, (70.0 + i * 4) * 1.5, 12, 6)
 	for i in 6:
 		var hx := -360.0 - i * 85.0
 		var hz := sin(i * 2.1 + 0.7) * 480.0
-		_add_hill(site, Vector3(hx, -14, hz), 34.0 + (i % 3) * 9.0, grass)
+		var hr := 34.0 + (i % 3) * 9.0
+		site_batch.add_sphere(grass, Vector3(hx, -14, hz), hr, hr * 1.5, 12, 6)
+	site_batch.commit_into(site, "SiteDetails", 6000.0)
 
-	# --- Ocean platforms: markings, deck lights, labels ---
+	# --- Ocean platforms: merged markings, deck lights, labels ---
 	for name in ["PlatformA", "PlatformB"]:
 		var platform: Node3D = parent.get_node_or_null(name)
 		if platform == null:
 			continue
 		var color_mat: Material = accent_a if name == "PlatformA" else accent_b
+		var batch := MeshBatch.new()
 		for x in [-39, 39]:
-			box(platform, Vector3(x, 2.1, 0), Vector3(0.6, 0.1, 44), color_mat)
+			batch.add_box(color_mat, Vector3(x, 2.1, 0), Vector3(0.6, 0.1, 44))
 		for z in [-21, 21]:
-			box(platform, Vector3(0, 2.1, z), Vector3(78, 0.1, 0.6), color_mat)
-		box(platform, Vector3(-32, 5, 12), Vector3(9, 6, 12), steel)
-		box(platform, Vector3(-32, 8.2, 12), Vector3(9.8, 0.4, 12.8), dark_steel)
-		box(platform, Vector3(33, 5.5, -14), Vector3(1.4, 7, 1.4), steel)
-		box(platform, Vector3(33, 9.2, -14), Vector3(2.4, 0.4, 2.4), light_mat)
+			batch.add_box(color_mat, Vector3(0, 2.1, z), Vector3(78, 0.1, 0.6))
+		batch.add_box(steel, Vector3(-32, 5, 12), Vector3(9, 6, 12))
+		batch.add_box(dark_steel, Vector3(-32, 8.2, 12), Vector3(9.8, 0.4, 12.8))
+		batch.add_box(steel, Vector3(33, 5.5, -14), Vector3(1.4, 7, 1.4))
+		batch.add_box(light_mat, Vector3(33, 9.2, -14), Vector3(2.4, 0.4, 2.4))
 		for cx in [-35.0, 35.0]:
 			for cz in [-18.0, 18.0]:
-				box(platform, Vector3(cx, 2.22, cz), Vector3(1.3, 0.22, 1.3), color_mat)
-		box(platform, Vector3(0, 2.2, 15.5), Vector3(62, 0.06, 0.4), hazard)
-		box(platform, Vector3(0, 2.2, -15.5), Vector3(62, 0.06, 0.4), hazard)
+				batch.add_box(color_mat, Vector3(cx, 2.22, cz), Vector3(1.3, 0.22, 1.3))
+		batch.add_box(hazard, Vector3(0, 2.2, 15.5), Vector3(62, 0.06, 0.4))
+		batch.add_box(hazard, Vector3(0, 2.2, -15.5), Vector3(62, 0.06, 0.4))
+		batch.commit_into(platform, "PlatformDetails", 4000.0)
 		var label := Label3D.new()
 		label.text = "A / BOOSTER" if name == "PlatformA" else "B / SHIP"
 		label.position = Vector3(0, 2.2, 12)
@@ -193,21 +214,19 @@ func _ready() -> void:
 		label.font_size = 64
 		platform.add_child(label)
 
-	# --- Sparse low clouds: direct children of Scenery so quality mode can toggle them ---
-	var cloudmat := material(DEFAULT_COLORS.cloud)
-	for i in 18:
-		var cloud := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radial_segments = 12
-		mesh.rings = 4
-		mesh.radius = 180
-		mesh.height = 80
-		cloud.mesh = mesh
-		cloud.material_override = cloudmat
-		cloud.position = Vector3(sin(i * 2.7) * 7000, 1600 + i % 4 * 280, cos(i * 2.7) * 7000)
-		cloud.scale = Vector3(3, 1, 1)
-		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(cloud)
+	# --- Simple flat cloud layer: one merged mesh, direct child of Scenery so quality can toggle it ---
+	var cloudmat := material(DEFAULT_COLORS.cloud, 0.0, 1.0)
+	var cloud_batch := MeshBatch.new()
+	for i in 14:
+		var ang := i * 2.399
+		var dist := 1400.0 + fmod(i * 733.0, 4200.0)
+		var cx := cos(ang) * dist
+		var cz := sin(ang) * dist
+		var cy := 1500.0 + float(i % 4) * 180.0
+		var cw := 420.0 + fmod(i * 197.0, 520.0)
+		var cd := 260.0 + fmod(i * 131.0, 320.0)
+		cloud_batch.add_box(cloudmat, Vector3(cx, cy, cz), Vector3(cw, 14.0, cd))
+	cloud_batch.commit_into(self, "CloudLayer", 30000.0)
 
 	theme_materials = {
 		"grass": grass,

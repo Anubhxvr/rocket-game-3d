@@ -5,6 +5,8 @@ uniform vec3 deep_color = vec3(0.025, 0.12, 0.17);
 uniform vec3 shallow_color = vec3(0.07, 0.26, 0.31);
 uniform float wave_scale = 1.0;
 uniform float sparkle = 0.25;
+// 1.0 on the Low quality preset: flat cheap sea, no waves or fresnel.
+uniform float low_detail = 0.0;
 varying vec3 world;
 
 void vertex() {
@@ -12,6 +14,11 @@ void vertex() {
 }
 
 void fragment() {
+	if (low_detail > 0.5) {
+		ALBEDO = mix(deep_color, shallow_color, 0.35);
+		ROUGHNESS = 0.85;
+		METALLIC = 0.0;
+	} else {
 	float t = TIME * wave_scale;
 	float w1 = sin(world.x * 0.09 + t * 0.7) * sin(world.z * 0.13 + t * 0.5);
 	float w2 = sin(world.x * 0.31 - t * 1.1 + world.z * 0.17) * 0.5;
@@ -26,4 +33,5 @@ void fragment() {
 	ALBEDO = base;
 	ROUGHNESS = mix(0.68, 0.38, band);
 	METALLIC = 0.15;
+	}
 }

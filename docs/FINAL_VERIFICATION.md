@@ -1,3 +1,94 @@
+# Round 3 verification — 16 December 2026 (speed, camera, gimbal, real staging/ascent)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/r3final/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root. User profile files were cleared before each check. All 18 checks ran in one loop in about 2.5 minutes.
+
+## Headless checks
+
+All 18 checks exit 0 and print no `SCRIPT ERROR`, `SHADER ERROR` or `Parse Error` line.
+
+| # | Check | Script | Exit | Final line |
+|---|---|---|---|---|
+| 1 | Contracts | `tests/contracts.gd` | 0 | `CONTRACTS PASS[]` |
+| 2 | Regression | `tests/regression.gd` | 0 | `REGRESSION PASS failures=[]` |
+| 3 | Edge contracts | `tests/edge_contracts.gd` | 0 | `EDGE_CONTRACTS PASS failures=[]` |
+| 4 | World checks | `tests/world_checks.gd` | 0 | `WORLD_CHECKS PASS checks=78 failures=[]` |
+| 5 | Worlds and missions | `tests/worlds_checks.gd` | 0 | `WORLDS_CHECKS PASS checks=1058 failures=[]` |
+| 6 | Camera checks | `tests/camera_checks.gd` | 0 | `CAMERA_CHECKS PASS` |
+| 7 | Staging checks | `tests/staging_checks.gd` | 0 | `STAGING_CHECKS PASS failures=[]` |
+| 8 | Visual checks | `tests/visual_checks.gd` | 0 | `VISUAL_CHECKS PASS failures=[]` |
+| 9 | Planet theme | `tests/planet_theme_checks.gd` | 0 | `PLANET_THEME_CHECKS PASS failures=[]` |
+| 10 | Touch controls | `tests/touch_checks.gd` | 0 | `TOUCH_CHECKS PASS failures=[]` |
+| 11 | Rocket builder | `tests/builder_checks.gd` | 0 | `BUILDER_CHECKS PASS failures=[]` |
+| 12 | Rocket design and parts | `tests/rocket_design_checks.gd` | 0 | `ROCKET_DESIGN_CHECKS PASS checks=601 failures=[]` |
+| 13 | Profile | `tests/profile_checks.gd` | 0 | `PROFILE_CHECKS PASS failures=[]` |
+| 14 | Menu and Mission Control | `tests/menu_checks.gd` | 0 | `MENU_CHECKS PASS failures=[]` |
+| 15 | Scenario sweep | `tests/scenario_sweep.gd` | 0 | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=5890` |
+| 16 | Inertia | `test_inertia.gd` | 0 | `TEST_INERTIA PASS failures=[]` |
+| 17 | Performance contracts | `tests/perf_checks.gd` | 0 | `PERF_CHECKS PASS failures=[]` |
+| 18 | Planet missions | `tests/planet_missions_checks.gd` | 0 | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+
+## New behaviour checks
+
+- **Speed (`tests/perf_checks.gd`):** `PERF_COUNTS scenery_meshes=1 site_meshes=25 platform_a_meshes=13 platform_b_meshes=13`; no `SphereMesh` clouds, no `OmniLight3D` beacons, ocean plane >= 600 km, DelugeSteam <= 64 particles; phone -> Low (0), laptop -> Balanced (1); `OptQuality` labels; `LblFPS` updates only on change; hidden HUD makes no text writes and unchanged values make no extra writes; minimap bounds cover platforms at (120000, -40000) and (60000, -90000); Low = 0.70 scale, cheap sky/ocean `low_detail = 1.0`, clouds hidden, shadows + MSAA off; Balanced = 0.75 scale, `low_detail = 0.0`, clouds visible, shadows + MSAA off.
+- **Camera (`tests/camera_checks.gd`):** near 0.5 / far 600,000; look-ahead 24 m; 1800 m/s horizontal chase max distance 111.02 m, max view angle 13.23 deg, settled offset error 0.0 m; 1749 m/s ascending max distance 111.02 m, angle 12.97 deg, settled error 0.001 m; 30 vs 120 fps after 3 s at 1800 m/s offset difference 0.0011 m; after staging `selected_vehicle == ship`, `tracked_vehicle == ship`; toggles go booster (0), ship (1), alternating. Mode cycle, orbit ground clamp, frame-rate settle and vertical roll sweep still pass.
+- **Gimbal (`tests/visual_checks.gd`):** stack 7 gimbal pivots; full pitch and full yaw tilt bells, `Plume` and `ExhaustCore` by 8.0 deg on stack, booster and ship; 0.5/-0.5 command gives 4.0 deg on each axis; engine off gives 0.0 deg; zero command returns upright; axes distinct; exhaust core top stays on the mount.
+- **Staging/ascent (`tests/staging_checks.gd`, `world_checks.gd`, `worlds_checks.gd`, `planet_missions_checks.gd`):** `separation_altitude` present on all missions/planets/MissionConfig; GameManager writes staging altitude and speed; stack tilt stays below 1 deg under 950 m and tilts after the pitch kick; separation only at or above the altitude and speed targets; booster cold-gas flip occurs near apogee with engine off and `rcs_activity` > 0.15, then the first post-staging ignition is BOOSTBACK_BURN; camera/ship selection after staging; Earth hop and orbital staging ranges below.
+
+## Earth regression (`docs/regression_results.json`)
+
+All 3 reset trials pass with both stages `SAFE_TOUCHDOWN` (`failures: []`). New baseline after the ascent/guidance rebuild:
+
+| Vehicle | Error from centre (m) | Fuel left (kg) | Vertical (m/s) | Horizontal (m/s) | Mission time (s) |
+|---|---|---|---|---|---|
+| Booster (all trials) | 1.691 | 61,213.9 | -1.361 | 0.771 | 387.9 |
+| Ship (trials 1, 3) | 0.833 | 218,754.5 | -1.803 | 0.755 | 387.9 |
+| Ship (trial 2) | 0.443 | 219,341.7 | -1.673 | 0.922 | 387.9 |
+
+Independent-recovery, pause, camera cycling, manual handback, fuel-starved and unreachable-target cases still pass.
+
+## Planet missions (automatic flight, recommended rockets)
+
+| Mission | World | Rocket | Staging | Booster | Ship | Time (s) |
+|---|---|---|---|---|---|---|
+| earth_coastal_01 | Earth | Coastal Standard | 31,375 m @ 900 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 387.9 |
+| earth_express | Earth | Interplanetary Heavy | 68,000 m @ 1,831 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 630.2 |
+| earth_heavy_haul | Earth | Interplanetary Heavy | 34,015 m @ 1,132 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 409.0 |
+| moon_touchdown | Moon | Lunar Scout | 3,003 m @ 300 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 520.8 |
+| moon_high_hop | Moon | Lunar Scout | 4,000 m @ 348 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 592.6 |
+| mercury_dash | Mercury | Lunar Scout | 5,004 m @ 367 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 295.8 |
+| venus_descent | Venus | Interplanetary Heavy | 8,003 m @ 437 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 252.9 |
+| mars_landing | Mars | Lunar Scout | 5,003 m @ 366 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 287.8 |
+| saturn_rings | Saturn | Interplanetary Heavy | 10,005 m @ 517 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 221.2 |
+| uranus_ice | Uranus | Interplanetary Heavy | 10,006 m @ 538 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 245.2 |
+| neptune_deep | Neptune | Interplanetary Heavy | 11,854 m @ 560 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 231.8 |
+| jupiter_clouds | Jupiter | Titan Ultra | 6,007 m @ 485 m/s | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 133.3 |
+
+Earth hops are in the 30–40 km / 900–1200 m/s range (31.4 km/900, 34.0 km/1,132); Earth orbital is in the 65–70 km / 1.6–2.0 km/s range (68.0 km/1,831). Jupiter ship fuel 137,587 kg (>= 60,000 kg check passes). Booster fuel/error rows are in `docs/WORK_STATUS.md`; cold-gas flip 8.3–12.3 s, peak rate 14.7 deg/s, RCS 0.20–1.00, engine off, starts near apogee (29.6–30.0 m/s vertical), then boostback burn.
+
+## Performance measurement (cloud browser)
+
+- Browser: cloud Chromium, 1024 x 693, dpr 1, renderer string `ANGLE (AMD, AMD Radeon RX 9060 XT (0x00007590) Direct3D11 vs_5_0 ps_5_0, D3D11)`. Method: clear browser cache, load the preview URL fresh, wait 10.5 s + 2 s, count `requestAnimationFrame` frames for 5 s at the title screen.
+- **Before:** 32 frames / 5,088.7 ms = **6.29 fps** (`?r3=before`).
+- **After:** 41 frames / 5,073.2 ms = **8.08 fps** (`?r3=after&final=1`, default Balanced, shadows/MSAA off, 0.75 scale, full sky/sea, clouds).
+- Probe build measurements (same browser/viewport): Low title 9.96 fps; cheap-shader 0.75 probe 9.23 fps; Balanced without shadows/MSAA 8.44 fps; Balanced default (shadows + MSAA) 4.7 fps. In-flight early rAF count 7.51 fps; pause FPS label read 8. Raw WebGL benchmarks in the same browser: simple full-screen gradient or 4-sin shader 60 fps, 400 small draw calls 60 fps, 24-iteration sin/cos/pow full-screen shader 12.65 fps. The cloud browser's fragment throughput is software-like, so 50–60 fps was not reached there; the laptop and phone targets remain unverified on real hardware.
+
+## Web build and public browser verification
+
+- Preview redeployed on 16 December 2026 after round 3: `index.wasm` 39,514,754 bytes, `index.pck` 317,572 bytes, `build/site/index.wasm.gz` 10,084,297 bytes, mobile head include present.
+- Cloud Chromium at 1024 x 693, fresh query `?r3=after&final=1`: title loaded and defaulted to `Graphics: Balanced`; Enter started the Earth mission with HUD and touch controls; at T+01:11 the stack was at 19.25 km / 641.7 m/s in the gravity turn with the camera centered; at T+02:15 the top bar showed `TRACKING: SHIP`, `SECO AND COAST`, 60.04 km (camera stayed on ship after staging); V switched to `TRACKING: BOOSTER` (`COAST TO APOGEE`) and back to the ship; pause showed `FPS: 8`, `Graphics: Balanced`. No console errors; only WebGL ReadPixels warnings from screenshots.
+- Screenshots: `docs/web-r3-title-final.png`, `docs/web-r3-pause-final.png`, `docs/web-r3-flight-early.png`, `docs/web-r3-flight-mid.png`, `docs/web-r3-flight-staged.png`, `docs/web-r3-flight-booster-view.png`, `docs/web-r3-flight-ship-view.png`.
+- Not done in the browser: full flight to landing (covered headless for all 12 missions), phone viewport, touch-device testing, Low-preset click-through on the final build (covered headless and in an earlier probe build).
+
+## Not verified in this VM
+
+- 50–60 fps on a real laptop and 30+ fps on a phone; phone frame rate, touch input on a physical phone, portrait hint on a real device.
+- Audio balance and sound output; mouse orbit feel; prolonged manual flight.
+- Native OpenGL rendering/screenshots after the graphics pass; `docs/native_results.json` remains historical data from 30 October 2026.
+- Mac performance; native macOS export (not produced).
+- Production deployment (not done; needs Anubhav's OK). Nothing is pushed to GitHub.
+
+---
+
 # Round 2 verification — 16 December 2026 (launch block + Jupiter margin)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/final3/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root. User profile files were cleared before the run.

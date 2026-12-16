@@ -1,4 +1,63 @@
-# Working checkpoint — 16 December 2026 (round 2: launch block + Jupiter margin)
+# Working checkpoint — 16 December 2026 (round 3: make the game feel right)
+
+## Verified state (Linux headless VM, Godot 4.7.2)
+
+**Public play link (preview site, live, redeployed 16 December 2026):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
+Production site not deployed; local commits only, nothing pushed to GitHub.
+
+### What changed this round
+
+Helpers used `docs/AGENT_BOARD.md` (main was the only board writer): Speed, Camera, Gimbal and Ascent ran in parallel; main integrated, profiled the web build, updated docs and verified.
+
+- **Speed:** scenery merged per material (`Scenery` = 1 flat cloud layer mesh instead of 18 cloud spheres; LaunchSite 25 meshes total; platforms 13 meshes each), rocks/bushes past 300 m dropped, dynamic `OmniLight3D` beacons replaced by emissive meshes (0 point lights), DelugeSteam 96 -> 48 particles, ocean plane 100,000 -> 600,000 m square. `low_detail` shader uniform for cheap Low sky/sea. 3D render scale 0.70 (Low) / 0.75 (Balanced) with native-resolution UI text. `OptQuality` labels `Graphics: Low (fast)` / `Graphics: Balanced`; phone defaults to Low, laptop to Balanced (`TouchControls.is_phone_device()`, `MenuController.default_quality_index(is_phone)`); pause menu FPS label `LblFPS` (updates only when the integer changes). HUD text/bar writes are cached (`HUDController.text_updates`), hidden HUD skips work, navball/map redraw only when changed, minimap bounds dynamic (`get_map_bounds()`) to cover platforms up to 250 km; TouchControls `_process` early-outs. After profiling, main also turned shadows and MSAA off on both presets (they cost ~2x on the cloud browser), kept Balanced at 0.75 scale + clouds + full sky/sea shaders, kept Low at 0.70 + cheap sky/sea + no clouds, and branched the detailed sky shader (star hash only when visible, sun `pow` only near the Sun).
+- **Camera:** frame-rate independent follow with position feed-forward, `smooth_speed` 12, `look_smooth_speed` 18, velocity look-ahead 0.12 s capped at 24 m, near/far 0.5 m / 600,000 m. At 1800 m/s: max camera-to-vehicle distance 111 m, max view angle 13.2 deg, settled offset error 0.0 m, 30 vs 120 fps offset difference 0.0011 m. After staging the HUD/camera stay on the ship; V switches ship -> booster -> ship.
+- **Gimbal:** `vehicle_visuals.gd` wraps every bell in a top-mounted `GimbalPivot_*` (stack 7 bells, booster 3, ship 3); `flight_controller.gd` tilts the bell pivots, `Plume` and `ExhaustCore` with `gimbal_pitch/yaw` up to 8.0 deg; 0.5/-0.5 command gives 4.0 deg per axis; engine off gives 0.0 deg. Public `gimbal_pitch/yaw`, `gimbal_range_deg`, `rcs_activity` kept.
+- **Real staging and ascent:** `separation_altitude` added to MissionConfig, all 12 missions and 9 planets, plus `pitch_kick_deg`; GameManager writes `staging_manager.staging_altitude/speed`; stack climbs straight up below 1 km (max tilt < 1 deg below 950 m), makes a 6–8 deg pitch kick, then follows prograde; separation requires altitude >= separation_altitude AND speed >= separation_speed. Earth hops stage at 31.4 km / 900 m/s (`earth_coastal_01`) and 34.0 km / 1,132 m/s (`earth_heavy_haul`); Earth orbital (`earth_express`) at 68.0 km / 1,831 m/s. Platform B moved downrange (45 km / 75 km / 40 km for Earth; main scene default 45 km). Booster: separation clearance, coast to apogee, RCS-only cold-gas flip (engine off, 8.3–12.3 s, peak 14.7 deg/s, RCS 0.20–1.00, starts at 29.6–30.0 m/s vertical speed), then boostback burn, entry trim and landing; no hard engine turn at 6 km. Ship: ascent/coast/entry/landing to Platform B. Rocket/parts: `orbital_1800` tank (2,100 t propellant, 112 m) and `titan_cluster` 46 MN; Interplanetary Heavy uses `orbital_1800` + `standard_300`; Jolt velocity limit raised at runtime and the pad stack respawned in `start_mission()` so the 500 m/s cap no longer clips orbital ascents. GameManager `_on_staging_occurred` selects the ship and targets the camera on the ship.
+- **Tests:** new `tests/perf_checks.gd`; camera checks (high-speed chase, look-ahead, far plane, ship-first staging), visual checks (gimbal tilt on stack/booster/ship), mission/world checks (separation altitude/speed, Earth ranges, no tilt below 1 km, cold-gas flip + boostback), contracts/perf quality expectations updated for the fast Balanced preset. Regression frame caps raised for longer flights; `docs/regression_results.json` now holds the round-3 Earth baseline.
+
+### Full headless run (logs `/tmp/r3final/`)
+
+All 18 checks exit 0 with 0 `SCRIPT ERROR` / `SHADER ERROR` / `Parse Error` lines: contracts `CONTRACTS PASS[]`, regression `REGRESSION PASS failures=[]`, edge_contracts `EDGE_CONTRACTS PASS failures=[]`, world_checks `WORLD_CHECKS PASS checks=78 failures=[]`, worlds_checks `WORLDS_CHECKS PASS checks=1058 failures=[]`, camera_checks `CAMERA_CHECKS PASS`, staging_checks `STAGING_CHECKS PASS failures=[]`, visual_checks `VISUAL_CHECKS PASS failures=[]`, planet_theme_checks `PLANET_THEME_CHECKS PASS failures=[]`, touch_checks `TOUCH_CHECKS PASS failures=[]`, builder_checks `BUILDER_CHECKS PASS failures=[]`, rocket_design_checks `ROCKET_DESIGN_CHECKS PASS checks=601 failures=[]`, profile_checks `PROFILE_CHECKS PASS failures=[]`, menu_checks `MENU_CHECKS PASS failures=[]`, scenario_sweep `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=5890`, test_inertia `TEST_INERTIA PASS failures=[]`, perf_checks `PERF_CHECKS PASS failures=[]` (`PERF_COUNTS scenery_meshes=1 site_meshes=25 platform_a_meshes=13 platform_b_meshes=13`), planet_missions_checks `PLANET_MISSIONS PASS passed=12/12 failures=[]`.
+
+Earth regression: booster error 1.69 m, fuel 61,214 kg; ship error 0.83 / 0.44 m, fuel 218,755–219,342 kg; vertical about -1.36 (booster) / -1.67 to -1.80 (ship) m/s; mission 387.9 s; both `SAFE_TOUCHDOWN` in all three trials.
+
+### Planet missions (automatic flight, recommended rockets)
+
+| Mission | Rocket | Staging | Booster result / err / fuel | Ship result / err / fuel | Time (s) |
+|---|---|---|---|---|---|
+| earth_coastal_01 | Coastal Standard | 31,375 m @ 900 m/s | SAFE / 1.69 m / 61,214 kg | SAFE / 0.83 m / 218,754 kg | 387.9 |
+| earth_express | Interplanetary Heavy | 68,000 m @ 1,831 m/s | SAFE / 1.79 m / 63,216 kg | SAFE / 1.34 m / 64,642 kg | 630.2 |
+| earth_heavy_haul | Interplanetary Heavy | 34,015 m @ 1,132 m/s | SAFE / 3.76 m / 326,741 kg | SAFE / 1.55 m / 218,931 kg | 409.0 |
+| moon_touchdown | Lunar Scout | 3,003 m @ 300 m/s | SAFE / 3.85 m / 266,254 kg | SAFE / 2.56 m / 119,452 kg | 520.8 |
+| moon_high_hop | Lunar Scout | 4,000 m @ 348 m/s | SAFE / 3.84 m / 249,320 kg | SAFE / 2.92 m / 116,148 kg | 592.6 |
+| mercury_dash | Lunar Scout | 5,004 m @ 367 m/s | SAFE / 2.96 m / 220,222 kg | SAFE / 3.02 m / 112,434 kg | 295.8 |
+| venus_descent | Interplanetary Heavy | 8,003 m @ 437 m/s | SAFE / 3.03 m / 934,928 kg | SAFE / 1.55 m / 233,920 kg | 252.9 |
+| mars_landing | Lunar Scout | 5,003 m @ 366 m/s | SAFE / 2.64 m / 220,518 kg | SAFE / 2.98 m / 116,622 kg | 287.8 |
+| saturn_rings | Interplanetary Heavy | 10,005 m @ 517 m/s | SAFE / 2.74 m / 720,174 kg | SAFE / 1.85 m / 213,162 kg | 221.2 |
+| uranus_ice | Interplanetary Heavy | 10,006 m @ 538 m/s | SAFE / 2.07 m / 816,941 kg | SAFE / 1.84 m / 231,594 kg | 245.2 |
+| neptune_deep | Interplanetary Heavy | 11,854 m @ 560 m/s | SAFE / 1.62 m / 667,903 kg | SAFE / 1.07 m / 227,800 kg | 231.8 |
+| jupiter_clouds | Titan Ultra | 6,007 m @ 485 m/s | SAFE / 2.72 m / 154,914 kg | SAFE / 2.08 m / 137,587 kg | 133.3 |
+
+Jupiter ship fuel 137,587 kg (>= 60,000 kg check passes). Booster cold-gas flip: 8.3–12.3 s, peak 14.7 deg/s, RCS activity 0.20–1.00, engine off, starts near apogee (29.6–30.0 m/s vertical).
+
+### Browser verification and FPS (cloud Chromium, 1024 x 693, 16 December 2026)
+
+- Preview site redeployed after round 3 (fresh query `?r3=after&final=1`): `index.wasm` 39,514,754 bytes, `index.pck` 317,572 bytes, `index.wasm.gz` 10,084,297 bytes.
+- **FPS before:** 6.29 fps (32 frames / 5,088.7 ms) at the title screen, 1024 x 693, cache cleared, loaded `?r3=before`, waited 10.5 s + 2 s, counted `requestAnimationFrame` for 5 s. Renderer reported `ANGLE (AMD, AMD Radeon RX 9060 XT (0x00007590) Direct3D11 vs_5_0 ps_5_0, D3D11)`.
+- **FPS after:** 8.08 fps (41 frames / 5,073.2 ms), same method and viewport on the final build, title screen, default Balanced. In the probe build Low title measured 9.96 fps. In flight the pause menu FPS label read 8, and an rAF count in early flight gave 7.51 fps.
+- The cloud browser's WebGL fragment throughput is far below a real GPU: in the same browser a simple full-screen shader and 400 small draw calls run at 60 fps, but a 24-iteration sin/cos/pow full-screen test shader runs at only 12.65 fps. Probe builds showed shadows + MSAA + detailed shaders made Balanced 4.7 fps; turning shadows/MSAA off brought Balanced (full shaders) to 8.44 fps, and the cheap-shader 0.75 probe to 9.23 fps. The 50–60 fps laptop target and 30+ fps phone target were NOT measured; real laptop/phone performance is still unverified.
+- Flight check: Enter started the Earth mission (HUD and touch controls visible). At T+01:11 the stack was at 19.25 km, 641.7 m/s, tilted in the gravity turn with the camera centered. At T+02:15 the top bar showed `TRACKING: SHIP`, `SECO AND COAST`, 60.04 km — the HUD/camera stayed on the ship after staging. V switched to `TRACKING: BOOSTER` (`COAST TO APOGEE`) and V again returned to the ship. Pause showed `FPS: 8`, `Graphics: Balanced`. No console errors; only WebGL ReadPixels performance warnings from screenshots.
+- Screenshots: `docs/web-r3-title-final.png`, `docs/web-r3-pause-final.png`, `docs/web-r3-flight-early.png`, `docs/web-r3-flight-mid.png`, `docs/web-r3-flight-staged.png`, `docs/web-r3-flight-booster-view.png`, `docs/web-r3-flight-ship-view.png`. Browser flight was not flown to landing; the 12-mission landing results above are from headless runs.
+
+### Remaining gaps and unverified items
+
+- 50–60 fps on a real laptop and 30+ fps on a phone are not verified; the cloud browser only reached 8.08 fps (Balanced) / 9.96 fps (Low) at the title screen. Real GPU performance, phone frame rate, touch input, portrait hint, audio balance and mouse feel still need a human check.
+- Production site not deployed (needs Anubhav's OK). Nothing is pushed to GitHub.
+- Still out of scope: interplanetary transfer flights, true orbital mechanics, curved Earth, wind, moving decks, articulated fin/flap or leg physics, multiplayer.
+
+---
+
+# Previous round — 16 December 2026 (round 2: launch block + Jupiter margin)
 
 ## Verified state (Linux headless VM, Godot 4.7.2)
 

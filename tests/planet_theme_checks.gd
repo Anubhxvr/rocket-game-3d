@@ -99,6 +99,12 @@ func run() -> void:
 		check(deep.is_finite() and shallow.is_finite() and not deep.is_equal_approx(shallow), "Moon ocean colours not set")
 	var mats: Dictionary = scenery.get_meta("theme_materials", {})
 	check(not mats.is_empty(), "Theme materials metadata missing")
+	var cloud_nodes := 0
+	for child in scenery.get_children():
+		if child is MeshInstance3D:
+			cloud_nodes += 1
+			check(not ((child as MeshInstance3D).mesh is SphereMesh), "Cloud layer still uses SphereMesh")
+	check(cloud_nodes >= 1 and cloud_nodes <= 4, "Cloud layer should be a few merged meshes, found %d" % cloud_nodes)
 	var cloud_mat := mats.get("cloud") as StandardMaterial3D
 	check(cloud_mat != null and cloud_mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and is_zero_approx(cloud_mat.albedo_color.a), "Airless clouds not hidden")
 	check(mats.get("platform_a") is StandardMaterial3D and (mats.get("platform_a") as StandardMaterial3D).albedo_color.is_equal_approx(Color(0.75, 0.80, 0.90)), "Platform A accent not applied")

@@ -2,6 +2,16 @@
 
 Goal: KSP-style rocket game. Fly to every planet, build your own rocket, more missions and content, better graphics, playable in a browser.
 
+## Round 3 outcome — 16 December 2026 (make the game feel right: speed, camera, gimbal, staging)
+
+- **Board:** helpers Speed, Camera, Gimbal and Ascent used `docs/AGENT_BOARD.md` in parallel; main was sole board writer and owned docs, web export, preview deploy, browser checks and final integration.
+- **Speed done:** merged scenery per material (1 cloud-layer mesh instead of 18 spheres; LaunchSite 25 meshes; platforms 13 meshes each), no OmniLights, 300 m detail cutoff, cheap Low sky/sea (`low_detail`), 0.70/0.75 3D render scale, sharp UI text, phone -> Low / laptop -> Balanced defaults, pause FPS label, cached HUD writes, hidden-HUD skip, dynamic minimap bounds to 250 km platforms, ocean plane 600 km square. Shadows and MSAA are off on both presets after profiling; Balanced keeps 0.75 scale, clouds and full sky/sea.
+- **Camera done:** feed-forward follow, faster catch-up, 24 m look-ahead, near/far 0.5 m / 600 km; stays on the ship after staging; V switches to booster only when chosen. Measured at 1800 m/s: max distance 111 m, max view angle 13.2 deg, settled offset 0.0 m, 30 vs 120 fps difference 0.0011 m.
+- **Gimbal done:** all engine bells on pivots; bells, `Plume` and `ExhaustCore` tilt up to 8.0 deg with the steering command on stack, booster and ship; zero tilt with engine off.
+- **Staging/ascent done:** `separation_altitude` in mission/planet data; straight up below 1 km, pitch kick, prograde gravity turn; staging when altitude AND speed targets are met; Earth hops 31.4 km/900 m/s and 34.0 km/1,132 m/s, Earth orbital 68.0 km/1,831 m/s; booster cold-gas flip at the top of the arc (engine off, RCS 0.20–1.00, 14.7 deg/s peak) then boostback; ship stays selected after staging; Platform B moved downrange; new `orbital_1800` tank and 46 MN Titan cluster for orbital ascents.
+- **Verified:** all 18 headless checks pass (exit 0, no script/shader errors; logs `/tmp/r3final/`); all 12 missions pass with both stages SAFE_TOUCHDOWN. Cloud-browser title FPS at 1024 x 693: 6.29 -> 8.08 fps (Balanced); Low 9.96 fps in a probe build. The 50–60 fps laptop and 30+ fps phone targets are NOT verified in the cloud browser (its WebGL fragment work is software-like). Browser flight check showed the ship-first camera after staging, V -> booster -> ship, pause FPS 8 and Graphics: Balanced; screenshots `docs/web-r3-*.png`. Preview site redeployed; production not deployed; nothing pushed.
+- **Remaining next steps:** (1) Anubhav plays the public link on his laptop and phone and reports real FPS and feel (camera, gimbal, booster flip, staging); (2) if more speed is needed, cut 3D fill cost further (for example flat sky or lower-detail site materials) based on his hardware numbers; (3) deploy production and push when Anubhav says OK; (4) later: more parts/missions and, if wanted, real orbital transfer.
+
 ## Round 2 outcome — 16 December 2026 (launch block + Jupiter margin)
 
 - **Shared board:** `docs/AGENT_BOARD.md` created and rules added to `AGENTS.md` for every future round (helpers read the board, add short dated entries, send requests through the main agent; main keeps it current; never two helpers edit the same file at once).

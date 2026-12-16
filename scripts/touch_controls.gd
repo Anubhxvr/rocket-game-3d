@@ -11,6 +11,7 @@ const MANUAL_ACTION_BUTTONS := ["BtnEngine", "BtnThrottleUp", "BtnThrottleDown"]
 var game_manager = null
 var _held_actions: Dictionary = {}
 var _manual_dim_state: int = -1
+var _vis_sig: Array = []
 var _normal_box: StyleBoxFlat = null
 var _hover_box: StyleBoxFlat = null
 var _pressed_box: StyleBoxFlat = null
@@ -24,6 +25,27 @@ var force_visible := false:
 
 static func is_touch_device() -> bool:
 	return OS.has_feature("web") or DisplayServer.is_touchscreen_available()
+
+## True only for phones/tablets, so laptops and desktops default to Balanced.
+static func is_phone_device() -> bool:
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return true
+	var os_name := OS.get_name()
+	if os_name == "Android" or os_name == "iOS":
+		return true
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var bridge = Engine.get_singleton("JavaScriptBridge")
+		if bridge != null:
+			var code := "(function(){try{var ua=navigator.userAgent||'';if(/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua))return 1;if(navigator.userAgentData&&navigator.userAgentData.mobile)return 1;if(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)return 1;return 0;}catch(e){return 0;}})()"
+			var result = bridge.call("eval", code)
+			if result is bool:
+				return bool(result)
+			if result is int or result is float:
+				return int(result) == 1
+			if result is String:
+				var s := str(result).to_lower()
+				return s == "1" or s == "true"
+	return false
 
 func setup(gm: Node) -> void:
 	game_manager = gm
@@ -185,10 +207,29 @@ func _add_steer_button(node_name: String, text: String, rect: Rect2, action: Str
 
 # ---------------------------------------------------------------- visibility
 
+func _visibility_signature() -> Array:
+	if not is_instance_valid(game_manager):
+		return [false, false, false, false, force_visible]
+	var results_visible := false
+	var controls_visible := false
+	var menu = game_manager.get("menu_controller")
+	if menu != null and is_instance_valid(menu):
+		var results = menu.get_node_or_null("ResultsScreen")
+		if results is CanvasItem:
+			results_visible = (results as CanvasItem).visible
+		var controls = menu.get_node_or_null("ControlsPanel")
+		if controls is CanvasItem:
+			controls_visible = (controls as CanvasItem).visible
+	return [bool(game_manager.get("is_game_active")), bool(game_manager.get("is_paused")), results_visible, controls_visible, force_visible]
+
 func _process(_delta: float) -> void:
-	_update_visibility()
+	var sig := _visibility_signature()
+	if sig != _vis_sig:
+		_vis_sig = sig
+		_update_visibility()
 	if not visible:
-		_release_held_actions()
+		if not _held_actions.is_empty():
+			_release_held_actions()
 	else:
 		_update_manual_dimming()
 

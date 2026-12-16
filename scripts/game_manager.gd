@@ -52,6 +52,8 @@ var selected_mission_id: String = ""
 var rocket_design = null # RocketDesign resource (never null after _current_design())
 
 func _ready() -> void:
+	# Jolt clamps body speeds to 500 m/s by default; orbital-class ascents need more.
+	ProjectSettings.set_setting("physics/jolt_physics_3d/limits/max_linear_velocity", 3000.0)
 	process_mode = PROCESS_MODE_ALWAYS # Allows running while paused
 	selected_mission_id = MissionCatalogScript.get_default_id()
 	rocket_design = RocketDesignScript.default_design()
@@ -253,7 +255,8 @@ func _apply_selected_mission_for_flight() -> void:
 	_atmosphere_planet_setup(mission, planet)
 	var design := _current_design()
 	if staging_manager:
-		staging_manager.staging_speed = float(mission.get("separation_speed", 220.0))
+		staging_manager.staging_altitude = float(mission.get("separation_altitude", 32000.0))
+		staging_manager.staging_speed = float(mission.get("separation_speed", 1000.0))
 		staging_manager.configure_mission(mission, design)
 	_configure_stack_design(current_stack)
 
@@ -371,7 +374,8 @@ func _spawn_initial_stack() -> void:
 	var plat_a_pos: Vector3 = platform_a.get_deck_target_position() if platform_a else mission.platform_a
 	var plat_b_pos: Vector3 = platform_b.get_deck_target_position() if platform_b else mission.platform_b
 	if staging_manager:
-		staging_manager.staging_speed = float(mission.get("separation_speed", 220.0))
+		staging_manager.staging_altitude = float(mission.get("separation_altitude", 32000.0))
+		staging_manager.staging_speed = float(mission.get("separation_speed", 1000.0))
 		staging_manager.configure_mission(mission, design)
 		staging_manager.setup_manager(current_stack, booster_scene, ship_scene, plat_a_pos, plat_b_pos, launch_site)
 
@@ -384,6 +388,9 @@ func start_mission() -> bool:
 	if menu_controller and menu_controller.has_method("clear_launch_blocked"):
 		menu_controller.clear_launch_blocked()
 	_apply_selected_mission_for_flight()
+	# Respawn the pad stack so its RigidBody3D is created after the runtime Jolt
+	# velocity-limit setting is active (the preview stack can keep the 500 m/s cap).
+	_spawn_initial_stack()
 	if menu_controller and menu_controller.has_method("show_title"):
 		menu_controller.show_title(false)
 	is_game_active = true
@@ -565,12 +572,13 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	current_stack = null
 	current_booster = booster_node as FlightControllerScript
 	current_ship = ship_node as FlightControllerScript
-	selected_vehicle = current_booster # Default view follows booster recovery first, user can press V anytime
+	# Stay on the ship after staging. The booster view is one V press away.
+	selected_vehicle = current_ship
 
 	if camera_controller:
-		camera_controller.set_target_vehicle(current_booster, "Booster")
+		camera_controller.set_target_vehicle(current_ship, "Ship")
 	if hud_controller:
-		hud_controller.active_vehicle = current_booster
+		hud_controller.active_vehicle = current_ship
 		hud_controller.booster_vehicle = current_booster
 		hud_controller.ship_vehicle = current_ship
 		hud_controller.guidance_booster = staging_manager.guidance_booster

@@ -54,7 +54,7 @@ func run() -> void:
 		var frames := 0
 		var checked_staging := false
 		var before_fuel := 0.0
-		while sm.current_state != StagingManager.MissionState.MISSION_COMPLETE and frames < 36000:
+		while sm.current_state != StagingManager.MissionState.MISSION_COMPLETE and frames < 54000:
 			if is_instance_valid(gm.current_stack):
 				before_fuel = gm.current_stack.propellant_mass
 			await tick()
@@ -90,7 +90,7 @@ func run() -> void:
 					if _valid(gm.camera_controller):
 						gm.camera_controller.cycle_camera_mode()
 		if sm.current_state != StagingManager.MissionState.MISSION_COMPLETE:
-			check(false, "Trial %d mission did not complete within 36000 frames (state=%s elapsed=%.1f)" % [trial + 1, StagingManager.MissionState.keys()[sm.current_state], sm.mission_elapsed_time])
+			check(false, "Trial %d mission did not complete within 54000 frames (state=%s elapsed=%.1f)" % [trial + 1, StagingManager.MissionState.keys()[sm.current_state], sm.mission_elapsed_time])
 		check(checked_staging, "Trial %d mission never staged" % (trial + 1))
 		for pair in [["Booster", gm.current_booster], ["Ship", gm.current_ship]]:
 			var label: String = pair[0]
@@ -112,7 +112,8 @@ func run() -> void:
 	# Independent controllers initialized in a recoverable descent, then adversarial cases.
 	for name in ["Booster", "Ship"]:
 		var body: FlightController = load("res://scenes/%s.tscn" % name.to_lower()).instantiate()
-		body.position = Vector3(3500, 600, -60) if name == "Ship" else Vector3(900,600,60)
+		var deck_target: Vector3 = gm.platform_b.get_deck_target_position() if name == "Ship" else gm.platform_a.get_deck_target_position()
+		body.position = Vector3(deck_target.x, 600.0, deck_target.z)
 		body.linear_velocity = Vector3(3,-35,0)
 		main.get_node("World").add_child(body)
 		var guide = load("res://scripts/guidance_%s.gd" % name.to_lower()).new()
@@ -151,7 +152,7 @@ func run() -> void:
 		abort("Adversarial setup: missing body or guidance (booster=%s ship=%s guidance_booster=%s guidance_ship=%s)" % [_body_state(gm.current_booster), _body_state(gm.current_ship), _body_state(sm.guidance_booster), _body_state(sm.guidance_ship)])
 		return
 	gm.current_booster.propellant_mass = 0.0
-	sm.guidance_ship.target_platform_pos = Vector3(100000, 2, 0)
+	sm.guidance_ship.target_platform_pos = Vector3(400000, 2, 0)
 	await tick(5)
 	check(sm.guidance_booster.current_phase == sm.guidance_booster.Phase.LANDING_FAILED, "Fuel starvation not failed")
 	check(sm.guidance_ship.current_phase == sm.guidance_ship.Phase.LANDING_FAILED, "Unreachable target not failed")

@@ -231,9 +231,9 @@ static func presets() -> Array:
 	var interplanetary := RocketDesign.new()
 	interplanetary.design_name = "Interplanetary Heavy"
 	interplanetary.booster_engine_id = "titan_cluster"
-	interplanetary.booster_tank_id = "heavy_1300"
+	interplanetary.booster_tank_id = "orbital_1800"
 	interplanetary.ship_engine_id = "vacuum_9"
-	interplanetary.ship_tank_id = "long_600"
+	interplanetary.ship_tank_id = "standard_300"
 	interplanetary.nose_id = "cargo_blunt"
 	interplanetary.fins_id = "heavy_fins"
 	interplanetary.livery_id = "solar_flare"

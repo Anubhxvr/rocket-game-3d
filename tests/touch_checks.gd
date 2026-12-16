@@ -20,6 +20,7 @@ func run() -> void:
 	var hud = main.get_node("UI/HUD")
 	var tc = hud.get_node_or_null("TouchControls")
 	check(tc != null, "TouchControls node missing under HUD")
+	check(not TouchControls.is_phone_device(), "Headless desktop should not be detected as a phone")
 	if tc != null:
 		tc.set_force_visible(true)
 		await process_frame

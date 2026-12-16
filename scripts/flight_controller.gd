@@ -100,6 +100,7 @@ var engine_light: OmniLight3D = null
 var exhaust_core: MeshInstance3D = null
 var rcs_jets_particles: CPUParticles3D = null
 var legs_visual: Node3D = null
+var gimbal_bell_pivots: Array[Node3D] = []
 
 func _ready() -> void:
 	# Disable engine-level default gravity so we can apply precise altitude-dependent gravity
@@ -128,6 +129,12 @@ func _find_visual_components() -> void:
 	exhaust_core = get_node_or_null("ExhaustCore") as MeshInstance3D
 	rcs_jets_particles = get_node_or_null("RCSJets") as CPUParticles3D
 	legs_visual = get_node_or_null("Visuals/LandingLegs") as Node3D
+	gimbal_bell_pivots.clear()
+	var visuals := get_node_or_null("Visuals") as Node3D
+	if visuals:
+		for node in visuals.find_children("GimbalPivot_*", "Node3D", true, false):
+			if node is Node3D:
+				gimbal_bell_pivots.append(node as Node3D)
 
 func _setup_internal_sensors() -> void:
 	if not ground_ray:
@@ -458,18 +465,32 @@ static func attitude_error(current_up: Vector3, desired_up: Vector3, fallback_ax
 func _update_visual_effects(_delta: float) -> void:
 	if is_instance_valid(rcs_jets_particles):
 		rcs_jets_particles.emitting = rcs_activity > 0.15 and recovery_result == ""
+	var engine_on := current_throttle > 0.01 and propellant_mass > 0.0
+	# Engine gimbal visuals: bells, exhaust core and plume tilt with the steering command.
+	# gimbal_pitch tilts thrust toward +Z (rotation about +X); gimbal_yaw tilts thrust toward
+	# +X (negative rotation about +Z). No tilt when the engine is off.
+	var pitch_cmd := clampf(gimbal_pitch, -1.0, 1.0) if engine_on else 0.0
+	var yaw_cmd := clampf(gimbal_yaw, -1.0, 1.0) if engine_on else 0.0
+	var range_rad := deg_to_rad(clampf(gimbal_range_deg, 0.0, 45.0))
+	var gimbal_rot := Vector3(pitch_cmd * range_rad, 0.0, -yaw_cmd * range_rad)
+	for pivot in gimbal_bell_pivots:
+		if is_instance_valid(pivot):
+			pivot.rotation = gimbal_rot
 	if is_instance_valid(exhaust_core):
-		exhaust_core.visible = current_throttle > 0.01 and propellant_mass > 0.0
-		exhaust_core.scale.y = maxf(0.05, current_throttle)
-		exhaust_core.position.y = -7.0 * exhaust_core.scale.y
+		exhaust_core.visible = engine_on
+		var core_scale_y := maxf(0.05, current_throttle)
+		var core_basis := Basis.from_euler(gimbal_rot)
+		# Keep the cone's top at the engine mount (body origin) while it tilts and stretches.
+		exhaust_core.transform = Transform3D(core_basis * Basis.from_scale(Vector3(1.0, core_scale_y, 1.0)), -(core_basis * Vector3(0.0, 7.0 * core_scale_y, 0.0)))
 	if is_instance_valid(plume_particles):
-		plume_particles.emitting = (current_throttle > 0.01 and propellant_mass > 0.0)
+		plume_particles.emitting = engine_on
+		plume_particles.rotation = gimbal_rot
 		if plume_particles.emitting:
 			var expansion := clampf(1.0 + (altitude_asl / 15000.0) * 1.5, 1.0, 2.5)
 			plume_particles.scale = Vector3(expansion, current_throttle * 1.2, expansion)
 
 	if is_instance_valid(engine_light):
-		engine_light.visible = (current_throttle > 0.01 and propellant_mass > 0.0)
+		engine_light.visible = engine_on
 		if engine_light.visible:
 			engine_light.light_energy = current_throttle * 5.0
 

@@ -99,12 +99,12 @@ func run() -> void:
 	check(_count_named(main.get_node("World"), "Booster") == 1 and _count_named(main.get_node("World"), "Ship") == 1, "Staging: second call spawned duplicate stages")
 	check(sm.current_state == StagingManager.MissionState.SEPARATED_FLIGHT, "Staging: second call changed state")
 
-	# 6. Suppression is restored after 3 seconds; the stages fly clear of the pad meanwhile.
-	await tick(220)
+	# 6. Suppression is restored after 6 seconds; the stages fly clear of the pad meanwhile.
+	await tick(400)
 	check(is_instance_valid(booster_ref) and is_instance_valid(ship_ref), "Collision: stages freed during suppression window")
 	if is_instance_valid(booster_ref) and is_instance_valid(ship_ref):
-		check(not booster_ref.get_collision_exceptions().has(ship_ref), "Collision: booster exception not restored after 3 s")
-		check(not ship_ref.get_collision_exceptions().has(booster_ref), "Collision: ship exception not restored after 3 s")
+		check(not booster_ref.get_collision_exceptions().has(ship_ref), "Collision: booster exception not restored after 6 s")
+		check(not ship_ref.get_collision_exceptions().has(booster_ref), "Collision: ship exception not restored after 6 s")
 
 	# 7. A lost guidance controller must conclude the mission as a failure, not hang.
 	var concluded: Array = []
@@ -136,6 +136,28 @@ func run() -> void:
 	check(sm.current_state == StagingManager.MissionState.ASCENT, "Reset: liftoff did not occur within 900 frames (state=%s)" % StagingManager.MissionState.keys()[sm.current_state])
 	if is_instance_valid(gm.current_stack):
 		check(not gm.current_stack.freeze, "Reset: stack still frozen after liftoff")
+
+	# 9. Real ascent profile: mission staging targets wired, straight up below 1 km,
+	# pitch kick after 1 km, and a prograde gravity turn.
+	check(absf(sm.staging_altitude - 30000.0) < 0.01, "Default mission staging altitude wired: %.1f m" % sm.staging_altitude)
+	check(absf(sm.staging_speed - 900.0) < 0.01, "Default mission staging speed wired: %.1f m/s" % sm.staging_speed)
+	var max_tilt_low := 0.0
+	var max_tilt_kick := 0.0
+	var ascent_frames := 0
+	while ascent_frames < 3000 and sm.current_state == StagingManager.MissionState.ASCENT and is_instance_valid(gm.current_stack):
+		await tick()
+		ascent_frames += 1
+		if not is_instance_valid(gm.current_stack):
+			break
+		var alt: float = gm.current_stack.altitude_asl
+		var tilt: float = rad_to_deg(gm.current_stack.global_basis.y.angle_to(Vector3.UP))
+		if alt < 950.0:
+			max_tilt_low = maxf(max_tilt_low, tilt)
+		elif alt > 1300.0 and alt < 8000.0:
+			max_tilt_kick = maxf(max_tilt_kick, tilt)
+	check(max_tilt_low < 1.0, "Ascent tilted %.2f deg below 1 km (no early tilt on the pad)" % max_tilt_low)
+	check(max_tilt_kick > 1.0, "Ascent did not pitch over after 1 km (max %.2f deg)" % max_tilt_kick)
+	check(is_instance_valid(gm.current_stack) and gm.current_stack.altitude_asl > 4000.0, "Ascent did not climb normally after the pitch kick")
 	finish()
 
 func _count_named(parent: Node, node_name: String) -> int:

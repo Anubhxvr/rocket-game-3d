@@ -147,6 +147,13 @@ theme_override_font_sizes/font_size = 22
 text = "MISSION PAUSED"
 horizontal_alignment = 1
 
+[node name="LblFPS" type="Label" parent="PauseMenu/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "FPS: --"
+horizontal_alignment = 1
+
 [node name="BtnResume" type="Button" parent="PauseMenu/Panel/VBox"]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2

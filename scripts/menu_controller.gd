@@ -9,6 +9,10 @@ const ProfileScript = preload("res://scripts/profile.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const TouchControlsScript = preload("res://scripts/touch_controls.gd")
+
+const RENDER_SCALE_LOW := 0.70
+const RENDER_SCALE_BALANCED := 0.75
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -34,6 +38,7 @@ const TEXT_DIM := Color(0.68, 0.82, 0.92)
 @onready var slider_master_vol: HSlider = $PauseMenu/Panel/VBox/MasterVol/Slider
 @onready var slider_sfx_vol: HSlider = $PauseMenu/Panel/VBox/SFXVol/Slider
 @onready var check_shake: CheckBox = $PauseMenu/Panel/VBox/CheckShake
+@onready var lbl_fps: Label = get_node_or_null("PauseMenu/Panel/VBox/LblFPS")
 
 # Controls Panel
 @onready var btn_close_controls: Button = $ControlsPanel/Panel/VBox/BtnClose
@@ -69,6 +74,10 @@ var _result_context: Dictionary = {}
 var _lbl_launch_blocked: Label = null
 var _lbl_launch_blocked_mc: Label = null
 var _launch_block_message: String = ""
+
+# Pause-menu FPS counter state (updated only when the integer changes).
+var _last_fps: int = -1
+var fps_label_updates: int = 0
 
 func _ready() -> void:
 	_add_options()
@@ -143,6 +152,26 @@ func show_title(visible_state: bool) -> void:
 
 func show_pause(visible_state: bool) -> void:
 	$PauseMenu.visible = visible_state
+	if visible_state:
+		_last_fps = -1
+		_update_fps_label(int(round(Engine.get_frames_per_second())))
+
+func _process(_delta: float) -> void:
+	if $PauseMenu.visible:
+		_update_fps_label(int(round(Engine.get_frames_per_second())))
+
+## 0 = Low (phone default), 1 = Balanced (laptop/desktop default).
+static func default_quality_index(is_phone: bool) -> int:
+	return 0 if is_phone else 1
+
+func _update_fps_label(fps: int) -> void:
+	var value := maxi(fps, 0)
+	if value == _last_fps:
+		return
+	_last_fps = value
+	fps_label_updates += 1
+	if lbl_fps != null:
+		lbl_fps.text = "FPS: %d" % value
 
 func show_controls(visible_state: bool) -> void:
 	$ControlsPanel.visible = visible_state
@@ -943,12 +972,13 @@ func _add_options() -> void:
 	var quality := OptionButton.new()
 	quality.name = "OptQuality"
 	quality.focus_mode = Control.FOCUS_NONE
-	quality.add_item("Graphics: Economy (no shadows / no MSAA)")
-	quality.add_item("Graphics: Balanced (shadows / 2× MSAA)")
-	quality.select(0)
+	quality.add_item("Graphics: Low (fast)")
+	quality.add_item("Graphics: Balanced")
+	var default_index := default_quality_index(TouchControlsScript.is_phone_device())
+	quality.select(default_index)
 	quality.item_selected.connect(_set_quality)
 	options.add_child(quality)
-	_set_quality(0)
+	_set_quality(default_index)
 	var mute := CheckBox.new()
 	mute.name = "CheckMute"
 	mute.focus_mode = Control.FOCUS_NONE
@@ -961,12 +991,33 @@ func _add_options() -> void:
 func _set_quality(index: int) -> void:
 	if not is_instance_valid(game_manager):
 		return
+	var balanced := index >= 1
+	# Shadows and MSAA are the largest GPU costs on laptop and web GPUs. Both
+	# presets keep them off: Balanced uses a higher render scale, clouds and the
+	# full sky/sea shaders; Low uses 0.70 scale and the cheap sky/sea.
 	if game_manager.directional_sun:
-		game_manager.directional_sun.shadow_enabled = index == 1
-	get_viewport().msaa_3d = Viewport.MSAA_2X if index == 1 else Viewport.MSAA_DISABLED
-	var scenery: Node3D = null
+		game_manager.directional_sun.shadow_enabled = false
+	var vp := get_viewport()
+	if vp != null:
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		# 3D is drawn at 0.70/0.75 of the window and stretched to fill; UI text
+		# stays at native resolution because CanvasItems ignore scaling_3d_scale.
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = RENDER_SCALE_BALANCED if balanced else RENDER_SCALE_LOW
+	var low_detail := 0.0 if balanced else 1.0
+	if game_manager.environment_world and game_manager.environment_world.environment and game_manager.environment_world.environment.sky:
+		var sky_mat = game_manager.environment_world.environment.sky.sky_material
+		if sky_mat is ShaderMaterial:
+			(sky_mat as ShaderMaterial).set_shader_parameter("low_detail", low_detail)
 	if game_manager.world_node:
-		scenery = game_manager.world_node.get_node_or_null("Scenery")
-	if scenery:
-		for cloud in scenery.get_children():
-			cloud.visible = index == 1
+		var ocean_node = game_manager.world_node.get_node_or_null("LaunchSite/Terrain/Ocean") as MeshInstance3D
+		if ocean_node:
+			var ocean_mat = ocean_node.get_surface_override_material(0)
+			if ocean_mat == null:
+				ocean_mat = ocean_node.material_override
+			if ocean_mat is ShaderMaterial:
+				(ocean_mat as ShaderMaterial).set_shader_parameter("low_detail", low_detail)
+		var scenery: Node3D = game_manager.world_node.get_node_or_null("Scenery")
+		if scenery:
+			for cloud in scenery.get_children():
+				cloud.visible = balanced

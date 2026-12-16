@@ -9,7 +9,7 @@ var deluge_timer := 0.0
 
 var is_arm_retracted: bool = false
 var arm_rotation_angle: float = 0.0
-var _beacon_light: OmniLight3D = null
+var _beacon_mat: StandardMaterial3D = null
 var _beacon_phase := 0.0
 
 func _process(delta: float) -> void:
@@ -19,9 +19,9 @@ func _process(delta: float) -> void:
 	if is_arm_retracted and umbilical_arm:
 		arm_rotation_angle = move_toward(arm_rotation_angle, -deg_to_rad(75.0), delta * 1.2)
 		umbilical_arm.rotation.y = arm_rotation_angle
-	if _beacon_light:
+	if _beacon_mat:
 		_beacon_phase += delta
-		_beacon_light.light_energy = 1.6 + 1.0 * sin(_beacon_phase * 2.2)
+		_beacon_mat.emission_energy_multiplier = 1.6 + 1.0 * sin(_beacon_phase * 2.2)
 
 func trigger_ignition_deluge() -> void:
 	is_arm_retracted = true
@@ -49,27 +49,22 @@ func reset_launch_site() -> void:
 func _ready() -> void:
 	if deluge_particles:
 		deluge_particles.mesh = preload("res://scripts/vehicle_visuals.gd").particle_mesh(Color(0.72,0.78,0.8))
-	# Tower obstruction beacon; built once in _ready so node counts stay constant.
+	# Tower obstruction beacon: an emissive mesh only (no dynamic light cost).
+	# Built once in _ready so node counts stay constant.
 	var tower := get_node_or_null("Tower") as Node3D
-	if tower and _beacon_light == null:
-		_beacon_light = OmniLight3D.new()
-		_beacon_light.name = "TowerBeacon"
-		_beacon_light.light_color = Color(1.0, 0.28, 0.18)
-		_beacon_light.light_energy = 2.2
-		_beacon_light.omni_range = 70.0
-		_beacon_light.position = Vector3(0, 72, 0)
-		tower.add_child(_beacon_light)
+	if tower and _beacon_mat == null:
+		_beacon_mat = StandardMaterial3D.new()
+		_beacon_mat.albedo_color = Color(1.0, 0.28, 0.18)
+		_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_beacon_mat.emission_enabled = true
+		_beacon_mat.emission = Color(1.0, 0.28, 0.18)
+		_beacon_mat.emission_energy_multiplier = 2.0
 		var bulb := MeshInstance3D.new()
-		bulb.name = "TowerBeaconBulb"
+		bulb.name = "TowerBeacon"
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3(1.2, 1.2, 1.2)
 		bulb.mesh = mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.28, 0.18)
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.emission_enabled = true
-		mat.emission = Color(1.0, 0.28, 0.18)
-		mat.emission_energy_multiplier = 2.0
-		bulb.material_override = mat
+		bulb.material_override = _beacon_mat
 		bulb.position = Vector3(0, 72, 0)
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tower.add_child(bulb)

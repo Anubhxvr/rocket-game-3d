@@ -41,6 +41,7 @@ const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 @onready var map_control: Control = $MapContainer/RadarMap
 
 var banner_timer: float = 0.0
+var _banner_alpha: float = 0.0
 
 # Vehicle & System references
 var active_vehicle: FlightControllerScript = null
@@ -55,6 +56,11 @@ var mission_elapsed: float = 0.0
 var camera_mode_text: String = "CHASE"
 var touch_controls = null
 
+# Caching: labels/bars are written only when their value changes.
+var text_updates: int = 0
+var _navball_sig: Array = []
+var _map_sig: Array = []
+
 func _ready() -> void:
 	_add_controls()
 	_add_touch_controls()
@@ -68,43 +74,98 @@ func _ready() -> void:
 
 func show_notification(text: String, duration: float = 4.0) -> void:
 	if lbl_banner and banner_panel:
-		lbl_banner.text = text
-		banner_panel.modulate.a = 1.0
+		_set_text(lbl_banner, text)
+		_set_banner_alpha(1.0)
 		banner_timer = duration
 
+func _set_banner_alpha(alpha: float) -> void:
+	if not banner_panel:
+		return
+	if not is_equal_approx(_banner_alpha, alpha):
+		_banner_alpha = alpha
+		banner_panel.modulate.a = alpha
+
+func _set_text(label: Label, text: String) -> void:
+	if label == null:
+		return
+	if label.text != text:
+		label.text = text
+		text_updates += 1
+
+func _set_modulate(item: CanvasItem, color: Color) -> void:
+	if item == null:
+		return
+	if item.modulate != color:
+		item.modulate = color
+
+func _set_bar(bar: ProgressBar, value: float, tooltip: String) -> void:
+	if bar == null:
+		return
+	if not is_equal_approx(bar.value, value):
+		bar.value = value
+	if bar.tooltip_text != tooltip:
+		bar.tooltip_text = tooltip
+
 func _process(delta: float) -> void:
+	if not visible:
+		return
 	# Toast banner fade
 	if banner_timer > 0.0:
 		banner_timer -= delta
 		if banner_timer <= 0.8:
-			banner_panel.modulate.a = banner_timer / 0.8
+			_set_banner_alpha(clampf(banner_timer / 0.8, 0.0, 1.0))
 		else:
-			banner_panel.modulate.a = 1.0
-	else:
-		banner_panel.modulate.a = 0.0
+			_set_banner_alpha(1.0)
+	elif _banner_alpha != 0.0:
+		_set_banner_alpha(0.0)
 
 	_update_header()
 	_update_telemetry()
 	_update_recovery_status()
+	_update_draws()
 
+func _update_draws() -> void:
 	if navball_control:
-		navball_control.queue_redraw()
+		var nsig := _navball_signature()
+		if nsig != _navball_sig:
+			_navball_sig = nsig
+			navball_control.queue_redraw()
 	if map_control:
-		map_control.queue_redraw()
+		var msig := _map_signature()
+		if msig != _map_sig:
+			_map_sig = msig
+			map_control.queue_redraw()
+
+func _navball_signature() -> Array:
+	if active_vehicle and is_instance_valid(active_vehicle):
+		var b := active_vehicle.global_transform.basis
+		return [active_vehicle.get_instance_id(), b.x, b.y, b.z, navball_control.size]
+	return [0, navball_control.size]
+
+func _map_signature() -> Array:
+	var sig: Array = [platform_a_pos, platform_b_pos, map_control.size]
+	for v in [booster_vehicle, ship_vehicle, active_vehicle]:
+		if v and is_instance_valid(v):
+			sig.append(v.get_instance_id())
+			sig.append(v.global_position)
+			sig.append(v.linear_velocity)
+		else:
+			sig.append(0)
+	return sig
 
 func _update_header() -> void:
 	# Mission time formatted T+MM:SS
 	var mins := int(mission_elapsed / 60.0)
 	var secs := int(mission_elapsed) % 60
-	lbl_mission_time.text = "T+%02d:%02d" % [mins, secs]
-	lbl_camera_mode.text = "CAM: %s" % camera_mode_text
+	_set_text(lbl_mission_time, "T+%02d:%02d" % [mins, secs])
+	_set_text(lbl_camera_mode, "CAM: %s" % camera_mode_text)
 
 	if active_vehicle and is_instance_valid(active_vehicle):
-		lbl_vehicle_name.text = "TRACKING: %s" % active_vehicle.vehicle_name.to_upper()
-		lbl_control_mode.text = "AUTOPILOT: ON" if active_vehicle.is_autopilot else "MANUAL [G]"
-		lbl_control_mode.modulate = Color(0.2, 0.9, 0.4) if active_vehicle.is_autopilot else Color(1.0, 0.7, 0.2)
+		_set_text(lbl_vehicle_name, "TRACKING: %s" % active_vehicle.vehicle_name.to_upper())
+		_set_text(lbl_control_mode, "AUTOPILOT: ON" if active_vehicle.is_autopilot else "MANUAL [G]")
+		_set_modulate(lbl_control_mode, Color(0.2, 0.9, 0.4) if active_vehicle.is_autopilot else Color(1.0, 0.7, 0.2))
 	else:
-		lbl_vehicle_name.text = "NO VEHICLE"
+		_set_text(lbl_vehicle_name, "NO VEHICLE")
 
 func _update_telemetry() -> void:
 	if not active_vehicle or not is_instance_valid(active_vehicle):
@@ -112,70 +173,69 @@ func _update_telemetry() -> void:
 
 	var alt := active_vehicle.altitude_asl
 	if alt > 1000.0:
-		lbl_alt.text = "ALT: %.2f km" % (alt / 1000.0)
+		_set_text(lbl_alt, "ALT: %.2f km" % (alt / 1000.0))
 	else:
-		lbl_alt.text = "ALT: %.0f m" % alt
+		_set_text(lbl_alt, "ALT: %.0f m" % alt)
 
-	lbl_clearance.text = "CLEARANCE: %.1f m" % active_vehicle.ground_clearance
+	_set_text(lbl_clearance, "CLEARANCE: %.1f m" % active_vehicle.ground_clearance)
 
 	var vy := active_vehicle.vertical_speed
-	lbl_v_speed.text = "VERT V: %+.1f m/s" % vy
+	_set_text(lbl_v_speed, "VERT V: %+.1f m/s" % vy)
 	if vy < -10.0:
-		lbl_v_speed.modulate = Color(1.0, 0.35, 0.35)
+		_set_modulate(lbl_v_speed, Color(1.0, 0.35, 0.35))
 	elif vy < -4.5:
-		lbl_v_speed.modulate = Color(1.0, 0.85, 0.35)
+		_set_modulate(lbl_v_speed, Color(1.0, 0.85, 0.35))
 	else:
-		lbl_v_speed.modulate = Color(0.35, 1.0, 0.45)
+		_set_modulate(lbl_v_speed, Color(0.35, 1.0, 0.45))
 
-	lbl_h_speed.text = "HORIZ V: %.1f m/s" % active_vehicle.horizontal_speed
-	lbl_total_speed.text = "SPEED: %.1f m/s (Mach %.2f)" % [active_vehicle.total_speed, active_vehicle.total_speed / 340.0]
-	lbl_q_pressure.text = "Q: %.1f kPa" % (active_vehicle.dynamic_pressure / 1000.0)
+	_set_text(lbl_h_speed, "HORIZ V: %.1f m/s" % active_vehicle.horizontal_speed)
+	_set_text(lbl_total_speed, "SPEED: %.1f m/s (Mach %.2f)" % [active_vehicle.total_speed, active_vehicle.total_speed / 340.0])
+	_set_text(lbl_q_pressure, "Q: %.1f kPa" % (active_vehicle.dynamic_pressure / 1000.0))
 
-	bar_throttle.value = active_vehicle.current_throttle * 100.0
-	bar_throttle.tooltip_text = "Throttle: %.0f%%" % (active_vehicle.current_throttle * 100.0)
+	_set_bar(bar_throttle, active_vehicle.current_throttle * 100.0, "Throttle: %.0f%%" % (active_vehicle.current_throttle * 100.0))
 
 	var fuel_pct := active_vehicle.get_fuel_ratio() * 100.0
-	bar_fuel.value = fuel_pct
-	lbl_fuel.text = "FUEL: %.0f kg (%.1f%%)" % [active_vehicle.propellant_mass, fuel_pct]
+	_set_bar(bar_fuel, fuel_pct, "")
+	_set_text(lbl_fuel, "FUEL: %.0f kg (%.1f%%)" % [active_vehicle.propellant_mass, fuel_pct])
 	if fuel_pct < 15.0:
-		bar_fuel.modulate = Color(1.0, 0.2, 0.2)
+		_set_modulate(bar_fuel, Color(1.0, 0.2, 0.2))
 	elif fuel_pct < 30.0:
-		bar_fuel.modulate = Color(1.0, 0.8, 0.2)
+		_set_modulate(bar_fuel, Color(1.0, 0.8, 0.2))
 	else:
-		bar_fuel.modulate = Color(0.2, 0.8, 1.0)
+		_set_modulate(bar_fuel, Color(0.2, 0.8, 1.0))
 
 func _update_recovery_status() -> void:
-	lbl_booster_status.modulate = Color.WHITE
-	lbl_ship_status.modulate = Color.WHITE
+	_set_modulate(lbl_booster_status, Color.WHITE)
+	_set_modulate(lbl_ship_status, Color.WHITE)
 	# Booster
 	if guidance_booster and is_instance_valid(guidance_booster):
-		lbl_booster_phase.text = "Phase: %s" % guidance_booster.get_phase_name()
+		_set_text(lbl_booster_phase, "Phase: %s" % guidance_booster.get_phase_name())
 		var booster_reserve_t := booster_vehicle.propellant_mass / 1000.0 if is_instance_valid(booster_vehicle) else 0.0
-		lbl_booster_dist.text = "Error: %.0f m | reserve %.0f t" % [guidance_booster.target_error_dist, booster_reserve_t]
-		lbl_booster_status.text = "Status: %s" % guidance_booster.landing_result_text
+		_set_text(lbl_booster_dist, "Error: %.0f m | reserve %.0f t" % [guidance_booster.target_error_dist, booster_reserve_t])
+		_set_text(lbl_booster_status, "Status: %s" % guidance_booster.landing_result_text)
 		if guidance_booster.landing_result_text == "LANDED_SUCCESS":
-			lbl_booster_status.modulate = Color(0.2, 1.0, 0.4)
+			_set_modulate(lbl_booster_status, Color(0.2, 1.0, 0.4))
 		elif guidance_booster.current_phase == guidance_booster.Phase.LANDING_FAILED:
-			lbl_booster_status.modulate = Color(1.0, 0.2, 0.2)
+			_set_modulate(lbl_booster_status, Color(1.0, 0.2, 0.2))
 	else:
-		lbl_booster_phase.text = "Phase: STACK ASCENT"
-		lbl_booster_dist.text = "Target: Platform A"
-		lbl_booster_status.text = "Status: ATTACHED"
+		_set_text(lbl_booster_phase, "Phase: STACK ASCENT")
+		_set_text(lbl_booster_dist, "Target: Platform A")
+		_set_text(lbl_booster_status, "Status: ATTACHED")
 
 	# Ship
 	if guidance_ship and is_instance_valid(guidance_ship):
-		lbl_ship_phase.text = "Phase: %s" % guidance_ship.get_phase_name()
+		_set_text(lbl_ship_phase, "Phase: %s" % guidance_ship.get_phase_name())
 		var ship_reserve_t := ship_vehicle.propellant_mass / 1000.0 if is_instance_valid(ship_vehicle) else 0.0
-		lbl_ship_dist.text = "Error: %.0f m | reserve %.0f t" % [guidance_ship.target_error_dist, ship_reserve_t]
-		lbl_ship_status.text = "Status: %s" % guidance_ship.landing_result_text
+		_set_text(lbl_ship_dist, "Error: %.0f m | reserve %.0f t" % [guidance_ship.target_error_dist, ship_reserve_t])
+		_set_text(lbl_ship_status, "Status: %s" % guidance_ship.landing_result_text)
 		if guidance_ship.landing_result_text == "LANDED_SUCCESS":
-			lbl_ship_status.modulate = Color(0.2, 1.0, 0.4)
+			_set_modulate(lbl_ship_status, Color(0.2, 1.0, 0.4))
 		elif guidance_ship.current_phase == guidance_ship.Phase.LANDING_FAILED:
-			lbl_ship_status.modulate = Color(1.0, 0.2, 0.2)
+			_set_modulate(lbl_ship_status, Color(1.0, 0.2, 0.2))
 	else:
-		lbl_ship_phase.text = "Phase: STACK ASCENT"
-		lbl_ship_dist.text = "Target: Platform B"
-		lbl_ship_status.text = "Status: ATTACHED"
+		_set_text(lbl_ship_phase, "Phase: STACK ASCENT")
+		_set_text(lbl_ship_dist, "Target: Platform B")
+		_set_text(lbl_ship_status, "Status: ATTACHED")
 
 # ----------------- Custom 2D Canvas Drawing -----------------
 
@@ -192,7 +252,6 @@ func _on_navball_draw() -> void:
 
 	# Compute pitch & roll
 	var basis := active_vehicle.global_transform.basis
-	var forward := -basis.z.normalized()
 	var up := basis.y.normalized()
 	var pitch_deg := rad_to_deg(asin(clampf(up.y, -1.0, 1.0)))
 
@@ -209,6 +268,32 @@ func _on_navball_draw() -> void:
 	navball_control.draw_line(Vector2(center.x, center.y - 12), Vector2(center.x, center.y + 12), Color.YELLOW, 2.0)
 	navball_control.draw_arc(center, radius, 0.0, TAU, 32, Color(0.6, 0.7, 0.8), 2.0)
 
+## World-space X/Z bounds (Rect2.position = min X/Z, size = span) that cover the
+## pad, both platforms and every active vehicle with a margin. Platforms can be
+## far downrange, so the minimap scales to fit them.
+func get_map_bounds() -> Rect2:
+	var min_x := 0.0
+	var max_x := 0.0
+	var min_z := 0.0
+	var max_z := 0.0
+	var points: Array[Vector2] = [
+		Vector2(0.0, 0.0),
+		Vector2(platform_a_pos.x, platform_a_pos.z),
+		Vector2(platform_b_pos.x, platform_b_pos.z),
+	]
+	for v in [booster_vehicle, ship_vehicle, active_vehicle]:
+		if v and is_instance_valid(v):
+			points.append(Vector2(v.global_position.x, v.global_position.z))
+	for p in points:
+		min_x = minf(min_x, p.x)
+		max_x = maxf(max_x, p.x)
+		min_z = minf(min_z, p.y)
+		max_z = maxf(max_z, p.y)
+	var cx := (min_x + max_x) * 0.5
+	var cz := (min_z + max_z) * 0.5
+	var half := maxf(maxf(max_x - min_x, max_z - min_z) * 0.5, 500.0) * 1.12
+	return Rect2(cx - half, cz - half, half * 2.0, half * 2.0)
+
 func _on_map_draw() -> void:
 	var rect_size := map_control.size
 	var bg_rect := Rect2(Vector2.ZERO, rect_size)
@@ -216,11 +301,12 @@ func _on_map_draw() -> void:
 	map_control.draw_rect(bg_rect, Color(0.05, 0.08, 0.12, 0.88))
 	map_control.draw_rect(bg_rect, Color(0.2, 0.4, 0.6), false, 1.5)
 
-	# Map scale: covers Launch Site (X=0) to beyond Platform B (X=3500m), and Z=-500 to +500m
-	var map_min_x := -300.0
-	var map_max_x := 4000.0
-	var map_min_z := -800.0
-	var map_max_z := 800.0
+	var bounds := get_map_bounds()
+	var map_min_x := bounds.position.x
+	var map_max_x := bounds.end.x
+	var map_min_z := bounds.position.y
+	var map_max_z := bounds.end.y
+	var px_per_m := (rect_size.x - 20.0) / maxf(bounds.size.x, 1.0)
 
 	var to_screen := func(world_x: float, world_z: float) -> Vector2:
 		var tx: float = (world_x - map_min_x) / (map_max_x - map_min_x)
@@ -231,8 +317,8 @@ func _on_map_draw() -> void:
 		)
 
 	# Draw Coastline
-	var coast_p1: Vector2 = to_screen.call(0.0, -800.0)
-	var coast_p2: Vector2 = to_screen.call(0.0, 800.0)
+	var coast_p1: Vector2 = to_screen.call(0.0, map_min_z)
+	var coast_p2: Vector2 = to_screen.call(0.0, map_max_z)
 	map_control.draw_line(coast_p1, coast_p2, Color(0.4, 0.6, 0.3, 0.6), 2.0)
 
 	# Draw Launch Site
@@ -253,16 +339,19 @@ func _on_map_draw() -> void:
 	if booster_vehicle and is_instance_valid(booster_vehicle):
 		var b_screen: Vector2 = to_screen.call(booster_vehicle.global_position.x, booster_vehicle.global_position.z)
 		map_control.draw_circle(b_screen, 4.0, Color(0.3, 1.0, 0.3))
-		# Velocity line
-		var b_vel_end: Vector2 = b_screen + Vector2(booster_vehicle.linear_velocity.x, -booster_vehicle.linear_velocity.z) * 0.05
-		map_control.draw_line(b_screen, b_vel_end, Color(0.3, 1.0, 0.3), 1.5)
+		var b_vel := Vector2(booster_vehicle.linear_velocity.x, -booster_vehicle.linear_velocity.z) * px_per_m * 6.0
+		if b_vel.length() > 28.0:
+			b_vel = b_vel.normalized() * 28.0
+		map_control.draw_line(b_screen, b_screen + b_vel, Color(0.3, 1.0, 0.3), 1.5)
 
 	# Draw Ship if active
 	if ship_vehicle and is_instance_valid(ship_vehicle):
 		var s_screen: Vector2 = to_screen.call(ship_vehicle.global_position.x, ship_vehicle.global_position.z)
 		map_control.draw_circle(s_screen, 4.0, Color(1.0, 0.9, 0.2))
-		var s_vel_end: Vector2 = s_screen + Vector2(ship_vehicle.linear_velocity.x, -ship_vehicle.linear_velocity.z) * 0.05
-		map_control.draw_line(s_screen, s_vel_end, Color(1.0, 0.9, 0.2), 1.5)
+		var s_vel := Vector2(ship_vehicle.linear_velocity.x, -ship_vehicle.linear_velocity.z) * px_per_m * 6.0
+		if s_vel.length() > 28.0:
+			s_vel = s_vel.normalized() * 28.0
+		map_control.draw_line(s_screen, s_screen + s_vel, Color(1.0, 0.9, 0.2), 1.5)
 
 	# Draw Stack if pre-staging
 	if active_vehicle and is_instance_valid(active_vehicle) and active_vehicle.vehicle_name == "Stack":

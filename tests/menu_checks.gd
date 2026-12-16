@@ -49,6 +49,28 @@ func run() -> void:
 	var pause_menu: Control = menu.get_node("PauseMenu")
 	var results: Control = menu.get_node("ResultsScreen")
 
+	# --- 0. Quality presets, phone/laptop defaults and pause FPS counter ---
+	var opt_quality := menu.get_node_or_null("PauseMenu/Panel/VBox/OptQuality") as OptionButton
+	check(opt_quality != null, "OptQuality missing")
+	if opt_quality != null:
+		check(opt_quality.item_count == 2, "OptQuality should have 2 presets")
+		check(opt_quality.get_item_text(0).contains("Low"), "Low preset label missing: " + opt_quality.get_item_text(0))
+		check(opt_quality.get_item_text(1).contains("Balanced"), "Balanced preset label missing: " + opt_quality.get_item_text(1))
+		check(opt_quality.selected == 1, "Laptop/desktop default should be Balanced, got %d" % opt_quality.selected)
+	check(MenuController.default_quality_index(true) == 0, "Phone default should be Low")
+	check(MenuController.default_quality_index(false) == 1, "Laptop default should be Balanced")
+	check(not TouchControls.is_phone_device(), "Headless desktop should not be detected as a phone")
+	var lbl_fps := menu.get_node_or_null("PauseMenu/Panel/VBox/LblFPS") as Label
+	check(lbl_fps != null, "Pause menu FPS label missing")
+	if lbl_fps != null:
+		menu._update_fps_label(58)
+		check(lbl_fps.text == "FPS: 58", "FPS label text wrong: " + lbl_fps.text)
+		var fps_updates_before: int = menu.fps_label_updates
+		menu._update_fps_label(58)
+		check(menu.fps_label_updates == fps_updates_before, "FPS label updated for an unchanged value")
+		menu._update_fps_label(61)
+		check(lbl_fps.text == "FPS: 61" and menu.fps_label_updates == fps_updates_before + 1, "FPS label did not update on change")
+
 	# --- 1. Title summary ---
 	var lbl_mission: Label = menu.get_node("TitleScreen/Panel/VBox/LblMissionInfo")
 	var lbl_rocket: Label = menu.get_node("TitleScreen/Panel/VBox/LblRocketInfo")

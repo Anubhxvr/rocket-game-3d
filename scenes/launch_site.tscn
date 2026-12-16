@@ -22,7 +22,7 @@ albedo_color = Color(0.76, 0.72, 0.55, 1)
 roughness = 0.9
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_ocean"]
-size = Vector2(100000, 100000)
+size = Vector2(600000, 600000)
 
 [sub_resource type="ShaderMaterial" id="Mat_Ocean"]
 shader = ExtResource("2_water")
@@ -115,8 +115,8 @@ surface_material_override/0 = SubResource("Mat_Tower")
 [node name="DelugeSteam" type="CPUParticles3D" parent="Mount"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 emitting = false
-amount = 96
-lifetime = 2.5
+amount = 48
+lifetime = 2.0
 speed_scale = 1.2
 explosiveness = 0.2
 randomness = 0.3

@@ -22,14 +22,27 @@ enum MissionState {
 	MISSION_COMPLETE
 }
 
-@export var staging_altitude: float = 9000.0 # meters
-@export var staging_speed: float = 220.0 # m/s
+@export var staging_altitude: float = 32000.0 # meters
+@export var staging_speed: float = 1000.0 # m/s
 @export var countdown_start_seconds: float = 4.0
+
+# Gravity-turn profile: straight up to ~1 km, a small pitch kick, then follow prograde.
+const GRAVITY_TURN_ALTITUDE := 1000.0
+const PITCH_KICK_DEG := 12.0
+const PITCH_KICK_END_ALTITUDE := 4000.0
+const PITCH_KICK_MAX_TIME := 12.0
 
 var current_state: MissionState = MissionState.PRELAUNCH
 var countdown_timer: float = 4.0
 var last_reported_second: int = 5
 var mission_elapsed_time: float = 0.0
+var ascent_phase: String = "VERTICAL"
+var ascent_pitch_kick_deg: float = 6.0
+var ascent_kick_done: bool = false
+var ascent_kick_timer: float = 0.0
+var last_staging_altitude: float = 0.0
+var last_staging_speed: float = 0.0
+var last_staging_time: float = 0.0
 
 # Vehicle references
 var rocket_stack: FlightControllerScript = null
@@ -59,11 +72,16 @@ var rocket_design = null # RocketDesign resource or null for baseline defaults
 ## Called by GameManager before a mission starts: mission flight profile and rocket.
 func configure_mission(mission: Dictionary, design) -> void:
 	mission_params = {
-		"ship_apogee": float(mission.get("ship_apogee", 18000.0)),
+		"ship_apogee": float(mission.get("ship_apogee", 65000.0)),
 		"ship_ascent_reserve": float(mission.get("ship_ascent_reserve", 100000.0)),
-		"recovery_timeout": float(mission.get("recovery_timeout", 650.0)),
+		"recovery_timeout": float(mission.get("recovery_timeout", 900.0)),
 		"ship_propellant": float(mission.get("ship_propellant", 300000.0)),
 	}
+	if mission.has("separation_altitude"):
+		staging_altitude = float(mission["separation_altitude"])
+	if mission.has("separation_speed"):
+		staging_speed = float(mission["separation_speed"])
+	ascent_pitch_kick_deg = clampf(float(mission.get("pitch_kick_deg", 6.0)), 1.0, 20.0)
 	rocket_design = design
 
 func _has_design() -> bool:
@@ -124,6 +142,12 @@ func _recovery_error(body) -> float:
 
 func setup_manager(stack: FlightControllerScript, booster_scn: PackedScene, ship_scn: PackedScene, plat_a: Vector3, plat_b: Vector3, launch_site: Node3D = null) -> void:
 	mission_elapsed_time = 0.0
+	ascent_phase = "VERTICAL"
+	ascent_kick_done = false
+	ascent_kick_timer = 0.0
+	last_staging_altitude = 0.0
+	last_staging_speed = 0.0
+	last_staging_time = 0.0
 	booster_vehicle = null
 	ship_vehicle = null
 	guidance_booster = null
@@ -197,7 +221,7 @@ func _process_countdown(delta: float) -> void:
 		liftoff_occurred.emit()
 		stage_notification.emit("Liftoff! Hold-down release confirmed.")
 
-func _process_stack_ascent(_delta: float) -> void:
+func _process_stack_ascent(delta: float) -> void:
 	if not is_instance_valid(rocket_stack):
 		current_state = MissionState.MISSION_COMPLETE
 		stage_notification.emit("Launch failed: vehicle lost during ascent.")
@@ -205,27 +229,66 @@ func _process_stack_ascent(_delta: float) -> void:
 		return
 
 	var alt := rocket_stack.altitude_asl
+	var speed := rocket_stack.linear_velocity.length()
 	if mission_elapsed_time > 300.0 or rocket_stack.propellant_mass <= 0.0 or (mission_elapsed_time > 10.0 and alt < 1.0):
 		rocket_stack.finish_recovery("LAUNCH_FAILED")
 		current_state = MissionState.MISSION_COMPLETE
 		mission_concluded.emit(false, {"elapsed_time": mission_elapsed_time})
 		return
 	if rocket_stack.is_autopilot:
-		_steer_stack((Vector3.UP + Vector3.RIGHT * clampf(alt / 80000.0, 0.0, 0.06)).normalized())
+		var desired_up := Vector3.UP
+		if alt < GRAVITY_TURN_ALTITUDE:
+			# Straight up off the pad: no tilt below ~1 km.
+			ascent_phase = "VERTICAL"
+			desired_up = Vector3.UP
+		elif not ascent_kick_done:
+			# Small pitch kick toward downrange (+X). Hold it until the velocity vector
+			# itself has tilted, so the following prograde turn has a real flight-path angle.
+			ascent_phase = "PITCH_KICK"
+			var kick_rad := deg_to_rad(ascent_pitch_kick_deg)
+			var kick_dir := (Vector3.UP * cos(kick_rad) + Vector3.RIGHT * sin(kick_rad)).normalized()
+			desired_up = kick_dir
+			ascent_kick_timer += delta
+			var vel_dir := rocket_stack.linear_velocity.normalized() if speed > 1.0 else Vector3.UP
+			var vel_tilt := vel_dir.angle_to(Vector3.UP)
+			if vel_tilt >= kick_rad * 0.8 or alt >= PITCH_KICK_END_ALTITUDE or ascent_kick_timer >= PITCH_KICK_MAX_TIME:
+				ascent_kick_done = true
+		else:
+			# Gravity turn: follow the direction of travel (prograde).
+			ascent_phase = "GRAVITY_TURN"
+			desired_up = rocket_stack.linear_velocity.normalized() if speed > 5.0 else Vector3.UP
+		_steer_stack(desired_up)
 		rocket_stack.set_engine(true, 1.0)
-	if alt >= staging_altitude or rocket_stack.vertical_speed >= staging_speed or rocket_stack.propellant_mass < _ascent_fuel_threshold():
+	if alt >= staging_altitude and speed >= staging_speed:
 		perform_stage_separation()
+	elif rocket_stack.propellant_mass <= _ship_tank_capacity() + 1.0:
+		# Booster propellant is gone before both staging targets were reached.
+		rocket_stack.finish_recovery("LAUNCH_FAILED")
+		current_state = MissionState.MISSION_COMPLETE
+		mission_concluded.emit(false, {"elapsed_time": mission_elapsed_time})
+		return
 
 func _steer_stack(desired_up_world: Vector3) -> void:
 	if rocket_stack:
 		rocket_stack.steer_towards(desired_up_world, 4.0, 2.8)
 
+# Cold-gas thrusters must be able to turn the whole stage. The default 10 MN*m
+# budget is sized for the 70 m baseline booster; long custom tanks have much more
+# inertia, so scale the RCS budget with stage mass and height. The steering loop
+# still limits the requested angular acceleration, so larger stages keep a
+# gentle, damped flip.
+func _rcs_budget_for(stage_wet_mass: float, height: float) -> float:
+	return maxf(10000000.0, 0.06 * maxf(stage_wet_mass, 1.0) * height * height)
+
 func perform_stage_separation() -> void:
 	if current_state != MissionState.ASCENT:
 		return
 
+	last_staging_altitude = rocket_stack.altitude_asl if is_instance_valid(rocket_stack) else 0.0
+	last_staging_speed = rocket_stack.linear_velocity.length() if is_instance_valid(rocket_stack) else 0.0
+	last_staging_time = mission_elapsed_time
 	current_state = MissionState.SEPARATED_FLIGHT
-	stage_notification.emit("MECO confirmed. Staging sequence initiated. Separating Super Heavy Booster and Starship.")
+	stage_notification.emit("MECO confirmed at %.1f km and %.0f m/s. Staging sequence initiated. Separating Super Heavy Booster and Starship." % [last_staging_altitude / 1000.0, last_staging_speed])
 
 	if AudioManagerScript.instance:
 		AudioManagerScript.instance.play_staging()
@@ -270,6 +333,7 @@ func perform_stage_separation() -> void:
 	booster_vehicle.specific_impulse = _booster_engine_isp()
 	booster_vehicle.drag_cross_section_side = 450.0 * (booster_height / 70.0)
 	booster_vehicle.configure_mass_model(booster_height)
+	booster_vehicle.rcs_torque = _rcs_budget_for(booster_dry + booster_cap, booster_height)
 	rocket_parent.add_child(booster_vehicle)
 	booster_vehicle.global_position = stack_pos
 	booster_vehicle.global_transform.basis = stack_basis
@@ -294,18 +358,20 @@ func perform_stage_separation() -> void:
 	ship_vehicle.specific_impulse = _ship_engine_isp()
 	ship_vehicle.drag_cross_section_side = 450.0 * (ship_height / 50.0)
 	ship_vehicle.configure_mass_model(70.0, ship_height)
+	ship_vehicle.rcs_torque = _rcs_budget_for(ship_dry + ship_cap, ship_height)
 	rocket_parent.add_child(ship_vehicle)
 	ship_vehicle.global_position = stack_pos + stack_basis.y * booster_height
 	ship_vehicle.global_transform.basis = stack_basis
-	# Separation impulse (+6 m/s along vehicle axis)
-	var sep_impulse := stack_basis.y * 6.0
+	# Separation impulse (+15 m/s along vehicle axis) so the stages clear each other
+	# quickly even in dense air, where the lighter ship decelerates faster than the booster.
+	var sep_impulse := stack_basis.y * 15.0
 	ship_vehicle.linear_velocity = stack_lin_vel + stack_ang_vel.cross(stack_basis.y * (ship_pivot - stack_com)) + sep_impulse
 	booster_vehicle.linear_velocity -= sep_impulse * ship_vehicle.mass / booster_vehicle.mass
 	booster_vehicle.add_collision_exception_with(ship_vehicle)
 	ship_vehicle.add_collision_exception_with(booster_vehicle)
 	var separating_booster := booster_vehicle
 	var separating_ship := ship_vehicle
-	get_tree().create_timer(3.0, false).timeout.connect(func():
+	get_tree().create_timer(6.0, false).timeout.connect(func():
 		if is_instance_valid(separating_booster) and is_instance_valid(separating_ship):
 			separating_booster.remove_collision_exception_with(separating_ship)
 			separating_ship.remove_collision_exception_with(separating_booster))

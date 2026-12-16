@@ -11,13 +11,21 @@ enum CameraMode {
 }
 
 @export var current_mode: CameraMode = CameraMode.CHASE
-@export var smooth_speed: float = 6.0
+@export var smooth_speed: float = 12.0
+@export var look_smooth_speed: float = 18.0
+@export var look_ahead_time: float = 0.12
+@export var max_look_ahead: float = 24.0
 @export var orbit_distance: float = 85.0
 @export var chase_distance: float = 75.0
 @export var chase_elevation: float = 20.0
 
 var tracked_vehicle: Node3D = null
 var current_vehicle_name: String = "Stack"
+# Last frame's vehicle position, used for feed-forward so the chase camera
+# moves with the vehicle instead of trailing behind at high speed.
+var _last_vehicle_pos: Vector3 = Vector3.ZERO
+var last_look_target: Vector3 = Vector3.ZERO
+var last_velocity: Vector3 = Vector3.ZERO
 
 # Fixed landmark locations
 var launch_tower_pos: Vector3 = Vector3(-45.0, 40.0, 35.0)
@@ -39,15 +47,36 @@ var shake_enabled: bool = true
 
 func _ready() -> void:
 	current = true
+	# Large map: platforms can sit far downrange and the ocean plane is 600 km wide.
+	near = 0.5
+	far = 600000.0
 
 func set_target_vehicle(vehicle: Node3D, v_name: String) -> void:
 	tracked_vehicle = vehicle
 	current_vehicle_name = v_name
 	_view_up = Vector3.UP
+	last_velocity = Vector3.ZERO
 	if is_instance_valid(vehicle):
+		_last_vehicle_pos = vehicle.global_position
+		last_look_target = vehicle.global_position
 		var h := 120.0 if v_name == "Stack" else (70.0 if v_name == "Booster" else 50.0)
 		global_position = vehicle.global_position + Vector3(h * 1.3, h * 0.9, h * 1.6)
 		look_at(vehicle.global_position + Vector3.UP * h * 0.5)
+
+func _vehicle_velocity() -> Vector3:
+	if is_instance_valid(tracked_vehicle) and "linear_velocity" in tracked_vehicle:
+		var v = tracked_vehicle.get("linear_velocity")
+		if v is Vector3 and (v as Vector3).is_finite():
+			return v
+	return Vector3.ZERO
+
+## Small lead point ahead of the vehicle along its velocity, clamped so the
+## rocket stays near the middle of the frame at orbital speeds.
+func _look_ahead_offset(velocity: Vector3) -> Vector3:
+	var offset := velocity * look_ahead_time
+	if offset.length() > max_look_ahead:
+		offset = offset.normalized() * max_look_ahead
+	return offset
 
 func cycle_camera_mode() -> void:
 	var next_idx := (int(current_mode) + 1) % int(CameraMode.size())
@@ -80,11 +109,25 @@ func _process(delta: float) -> void:
 		return
 
 	var height := 120.0 if current_vehicle_name == "Stack" else (70.0 if current_vehicle_name == "Booster" else 50.0)
-	var target_pos := tracked_vehicle.global_position + tracked_vehicle.global_basis.y * height * 0.5
+	var vehicle_pos := tracked_vehicle.global_position
+	var target_pos := vehicle_pos + tracked_vehicle.global_basis.y * height * 0.5
+	var velocity := _vehicle_velocity()
+	last_velocity = velocity
+	var look_target := target_pos + _look_ahead_offset(velocity)
+	last_look_target = look_target
 	# Exponential smoothing factors: independent of frame rate, never clamped
 	# before use (clamping at large delta would add hidden frame-rate dependence).
 	var dt_factor := 1.0 - exp(-smooth_speed * delta)
-	var look_factor := 1.0 - exp(-smooth_speed * 1.5 * delta)
+	var look_factor := 1.0 - exp(-look_smooth_speed * delta)
+
+	# Feed-forward: carry the camera with the vehicle's motion, then smooth only
+	# the residual offset. This removes the steady-state lag at high speed.
+	# Large jumps (teleport/reset) are ignored; set_target_vehicle snaps instead.
+	var vehicle_delta := vehicle_pos - _last_vehicle_pos
+	var follows_vehicle := current_mode == CameraMode.CHASE or current_mode == CameraMode.ORBIT or (current_mode == CameraMode.CINEMATIC and target_pos.y >= 400.0)
+	if follows_vehicle and vehicle_delta.length() <= 500.0:
+		global_position += vehicle_delta
+	_last_vehicle_pos = vehicle_pos
 
 	match current_mode:
 		CameraMode.CHASE:
@@ -93,8 +136,8 @@ func _process(delta: float) -> void:
 			# Also ensure elevation above target
 			var desired_pos := target_pos + back_offset + Vector3.UP * chase_elevation
 			global_position = global_position.lerp(desired_pos, dt_factor)
-			# Look slightly above vehicle center of mass
-			_smooth_look_at(target_pos, dt_factor)
+			# Look slightly above vehicle center of mass and a little ahead of travel
+			_smooth_look_at(look_target, look_factor)
 
 		CameraMode.ORBIT:
 			# Spherical coordinate positioning centered on vehicle
@@ -140,7 +183,7 @@ func _process(delta: float) -> void:
 				var cinematic_offset := Vector3(-chase_distance * 0.8, chase_elevation * 1.2, chase_distance * 0.6)
 				var desired_pos := target_pos + cinematic_offset
 				global_position = global_position.lerp(desired_pos, dt_factor)
-				_smooth_look_at(target_pos, look_factor)
+				_smooth_look_at(look_target, look_factor)
 
 	# Apply subtle screen shake
 	if shake_intensity > 0.001:

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless visual-system checks: vehicle visuals build, emitter caps and throttle response,
-## leg visuals follow physical state, scenery is built once and stays stable on reset.
+## leg visuals follow physical state, scenery is built once and stays stable on reset,
+## and engine gimbal tilts bells, exhaust core and plume with the steering command.
 var failures: Array[String] = []
 func _initialize() -> void:
 	call_deferred("run")
@@ -13,6 +14,98 @@ func count_descendants(node: Node) -> int:
 	for child in node.get_children():
 		total += 1 + count_descendants(child)
 	return total
+func gimbal_pivots(visuals: Node3D) -> Array:
+	var pivots: Array = []
+	if visuals:
+		for node in visuals.find_children("GimbalPivot_*", "Node3D", true, false):
+			pivots.append(node)
+	return pivots
+func check_gimbal_rig(body: FlightController, label: String, expected_bells: int) -> void:
+	var visuals := body.get_node_or_null("Visuals") as Node3D
+	check(visuals != null, "%s Visuals missing for gimbal" % label)
+	if visuals == null:
+		return
+	var pivots := gimbal_pivots(visuals)
+	check(pivots.size() == expected_bells, "%s gimbal bell pivots expected %d, found %d" % [label, expected_bells, pivots.size()])
+	for pivot in pivots:
+		var bell: MeshInstance3D = pivot.get_child(0) as MeshInstance3D if pivot.get_child_count() > 0 else null
+		check(bell != null and bell.mesh is CylinderMesh, "%s gimbal pivot has no bell mesh" % label)
+		if bell and bell.mesh is CylinderMesh:
+			var h: float = (bell.mesh as CylinderMesh).height
+			check(absf(bell.position.y + h * 0.5) < 0.01, "%s bell is not mounted at its top pivot" % label)
+	var plume := body.get_node_or_null("Plume") as CPUParticles3D
+	var core := body.get_node_or_null("ExhaustCore") as MeshInstance3D
+	check(plume != null, "%s plume missing for gimbal" % label)
+	check(core != null, "%s exhaust core missing for gimbal" % label)
+	# Freeze physics so the test can hold a gimbal command and inspect the render state.
+	body.set_physics_process(false)
+	# Engine off: a steering command must not tilt anything.
+	body.set_engine(false, 0.0)
+	body.current_throttle = 0.0
+	body.gimbal_pitch = 1.0
+	body.gimbal_yaw = 1.0
+	body._update_visual_effects(0.0)
+	for pivot in pivots:
+		check(pivot.rotation.length() < 0.0001, "%s bell tilted with engine off" % label)
+	if plume:
+		check(plume.rotation.length() < 0.0001, "%s plume tilted with engine off" % label)
+	if core:
+		check(core.transform.basis.y.normalized().angle_to(Vector3.UP) < 0.0001, "%s exhaust core tilted with engine off" % label)
+	# Engine on, full pitch command: bells and plume tilt by gimbal_range_deg about +X.
+	var range_deg: float = body.gimbal_range_deg
+	var range_rad := deg_to_rad(range_deg)
+	body.set_engine(true, 1.0)
+	body.current_throttle = 1.0
+	body.propellant_mass = body.max_propellant
+	body.gimbal_pitch = 1.0
+	body.gimbal_yaw = 0.0
+	body._update_visual_effects(0.0)
+	for pivot in pivots:
+		check(absf(pivot.rotation.x - range_rad) < 0.001, "%s bell pitch tilt %.3f deg, expected %.3f" % [label, rad_to_deg(pivot.rotation.x), range_deg])
+		check(absf(pivot.rotation.z) < 0.001, "%s bell pitch command leaked into yaw" % label)
+	if plume:
+		check(absf(plume.rotation.x - range_rad) < 0.001, "%s plume pitch tilt %.3f deg, expected %.3f" % [label, rad_to_deg(plume.rotation.x), range_deg])
+		check(absf(plume.rotation.z) < 0.001, "%s plume pitch command leaked into yaw" % label)
+	if core:
+		var axis := core.transform.basis.y.normalized()
+		check(absf(axis.angle_to(Vector3.UP) - range_rad) < 0.002, "%s exhaust core pitch tilt %.3f deg, expected %.3f" % [label, rad_to_deg(axis.angle_to(Vector3.UP)), range_deg])
+		check(axis.z > 0.0 and absf(axis.x) < 0.001, "%s exhaust core pitch tilted the wrong way" % label)
+		check((core.transform * Vector3(0.0, 7.0, 0.0)).length() < 0.01, "%s exhaust core top moved off the engine mount" % label)
+	# Full yaw command: bells and plume tilt about -Z (thrust toward +X).
+	body.gimbal_pitch = 0.0
+	body.gimbal_yaw = 1.0
+	body._update_visual_effects(0.0)
+	for pivot in pivots:
+		check(absf(pivot.rotation.z + range_rad) < 0.001, "%s bell yaw tilt %.3f deg, expected %.3f" % [label, rad_to_deg(pivot.rotation.z), -range_deg])
+		check(absf(pivot.rotation.x) < 0.001, "%s bell yaw command leaked into pitch" % label)
+	if plume:
+		check(absf(plume.rotation.z + range_rad) < 0.001, "%s plume yaw tilt %.3f deg, expected %.3f" % [label, rad_to_deg(plume.rotation.z), -range_deg])
+		check(absf(plume.rotation.x) < 0.001, "%s plume yaw command leaked into pitch" % label)
+	if core:
+		var axis := core.transform.basis.y.normalized()
+		check(absf(axis.angle_to(Vector3.UP) - range_rad) < 0.002, "%s exhaust core yaw tilt %.3f deg, expected %.3f" % [label, rad_to_deg(axis.angle_to(Vector3.UP)), range_deg])
+		check(axis.x > 0.0 and absf(axis.z) < 0.001, "%s exhaust core yaw tilted the wrong way" % label)
+	# Combined command, then return to zero.
+	body.gimbal_pitch = 0.5
+	body.gimbal_yaw = -0.5
+	body._update_visual_effects(0.0)
+	for pivot in pivots:
+		check(absf(pivot.rotation.x - range_rad * 0.5) < 0.001, "%s bell combined pitch wrong" % label)
+		check(absf(pivot.rotation.z - range_rad * 0.5) < 0.001, "%s bell combined yaw wrong" % label)
+	body.gimbal_pitch = 0.0
+	body.gimbal_yaw = 0.0
+	body._update_visual_effects(0.0)
+	for pivot in pivots:
+		check(pivot.rotation.length() < 0.0001, "%s bell did not return upright" % label)
+	if plume:
+		check(plume.rotation.length() < 0.0001, "%s plume did not return upright" % label)
+	if core:
+		check(core.transform.basis.y.normalized().angle_to(Vector3.UP) < 0.0001, "%s exhaust core did not return upright" % label)
+	# Restore idle state and physics.
+	body.set_engine(false, 0.0)
+	body.current_throttle = 0.0
+	body._update_visual_effects(0.0)
+	body.set_physics_process(true)
 func run() -> void:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -45,13 +138,11 @@ func run() -> void:
 			check(not jets.emitting, "RCS jets emit while idle")
 		if core:
 			check(not core.visible, "Exhaust core visible while engine is off")
-		# Count stack nozzles added by vehicle_visuals.
-		var bells := 0
+		# Stack nozzles are wrapped in top-mounted gimbal pivots by vehicle_visuals.
 		if visuals:
-			for child in visuals.get_children():
-				if child is MeshInstance3D and child.mesh is CylinderMesh:
-					bells += 1
-		check(bells == 7, "Stack nozzle bells expected 7, found %d" % bells)
+			var pivots := gimbal_pivots(visuals)
+			check(pivots.size() == 7, "Stack nozzle bells expected 7, found %d" % pivots.size())
+		check_gimbal_rig(stack, "Stack", 7)
 	# Node counts in persistent scenery must not grow during flight or reset.
 	for i in 30:
 		await physics_frame
@@ -105,6 +196,8 @@ func run() -> void:
 		if plume: check(not plume.emitting, "%s plume still emits after cutoff" % scene_name)
 		if core: check(not core.visible, "%s exhaust core still visible after cutoff" % scene_name)
 		if engine_light: check(not engine_light.visible, "%s EngineLight still visible after cutoff" % scene_name)
+		# Gimbal visuals: bells, exhaust core and plume tilt with the steering command.
+		check_gimbal_rig(body, scene_name.capitalize(), 3)
 		# Manual steering with autopilot off must fire RCS jets, idle must stop them.
 		if jets:
 			body.is_autopilot = false
