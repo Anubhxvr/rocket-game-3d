@@ -47,7 +47,7 @@ var shake_enabled: bool = true
 
 func _ready() -> void:
 	current = true
-	# Large map: platforms can sit far downrange and the ocean plane is 600 km wide.
+	# The curved ground script raises the far plane with the grid radius when needed.
 	near = 0.5
 	far = 600000.0
 

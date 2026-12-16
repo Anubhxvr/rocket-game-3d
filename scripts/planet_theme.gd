@@ -1,188 +1,236 @@
 class_name PlanetTheme
-extends RefCounted
-## Applies a planet dictionary (see docs/ROADMAP_DREAM.md section 1) to the local
-## scenery, ocean shader, sky palette, ambient light and sun. Earth reproduces the
-## original baseline look. Every call is null-safe and idempotent.
+extends Resource
+## One resource per world (assets/themes/<id>.tres). Holds the same physical
+## values physics uses (PlanetCatalog overlays them onto its planet dictionary)
+## plus the sky, haze, cloud and ground palette shared by the sky shader, the
+## curved ground shader, the sun, the platforms and the old scenery materials.
+## All apply helpers are null-safe and idempotent.
 
-# Baseline Earth values (must match world_detail.gd, ocean.gdshader, atmosphere.gdshader).
-const EARTH_AMBIENT := Color(0.65, 0.72, 0.8)
-const EARTH_SUN_ENERGY := 1.3
-const EARTH_GRASS := Color("56694a")
-const EARTH_COAST := Color("4e674b")
-const EARTH_BEACH := Color("b4ac88")
-const EARTH_CLOUD := Color(0.83, 0.88, 0.9)
-const EARTH_PLATFORM_A := Color("52cddd")
-const EARTH_PLATFORM_B := Color("f2ae61")
-const EARTH_MARKING := Color("d6c28d")
-const EARTH_ROCK := Color("6b6760")
-const EARTH_LIGHT := Color(0.9, 0.96, 1.0)
-const EARTH_OCEAN_DEEP := Color(0.025, 0.12, 0.17)
-const EARTH_OCEAN_SHALLOW := Color(0.07, 0.26, 0.31)
-const EARTH_SKY_HORIZON := Color(0.57, 0.72, 0.80)
-const EARTH_SKY_ZENITH := Color(0.12, 0.36, 0.63)
-const EARTH_SPACE_HORIZON := Color(0.055, 0.12, 0.25)
-const EARTH_SPACE_ZENITH := Color(0.003, 0.007, 0.025)
-const EARTH_BELOW := Color(0.025, 0.07, 0.10)
-const EARTH_ATMOSPHERE_TOP := 50000.0
+@export var planet_id: String = "earth"
+@export var display_name: String = "Earth"
 
+# --- Physics parameters (synced with PlanetCatalog; physics reads these) ---
+@export var radius_m: float = 0.0
+@export var surface_gravity: float = 0.0
+@export var surface_density: float = 0.0
+@export var scale_height: float = 7500.0
+@export var surface_pressure: float = 0.0
+@export var atmosphere_top: float = 50000.0
+
+# --- Theme rules ---
+@export var airless: bool = false
+@export var has_ocean: bool = false
+@export var is_gas_giant: bool = false
+@export var has_clouds: bool = false
+@export var star_always: bool = false
+
+# --- Lighting / sun ---
+@export var sun_energy: float = 1.0
+@export var sun_elevation_deg: float = 30.0
+@export var sun_azimuth_deg: float = 100.0
+@export var exposure: float = 1.0
+
+# --- Clouds ---
+@export var cloud_height_m: float = 4500.0
+@export var cloud_amount: float = 0.0
+
+# --- Palette ---
+@export_group("Palette")
+@export var sea_deep: Color = Color(0.012, 0.075, 0.22)
+@export var sea_shallow: Color = Color(0.03, 0.26, 0.32)
+@export var land_green: Color = Color(0.16, 0.33, 0.12)
+@export var land_brown: Color = Color(0.36, 0.28, 0.17)
+@export var sand: Color = Color(0.78, 0.70, 0.52)
+@export var rock: Color = Color(0.42, 0.40, 0.38)
+@export var foam: Color = Color(0.95, 0.97, 1.0)
+@export var sky_zenith: Color = Color(0.09, 0.31, 0.72)
+@export var sky_horizon: Color = Color(0.58, 0.78, 0.94)
+@export var sky_haze: Color = Color(0.82, 0.90, 0.97)
+@export var sky_deep_blue: Color = Color(0.025, 0.10, 0.32)
+@export var sky_space_zenith: Color = Color(0.001, 0.002, 0.006)
+@export var sky_space_horizon: Color = Color(0.006, 0.015, 0.04)
+@export var sky_rim: Color = Color(0.35, 0.62, 1.0)
+@export var sun_color: Color = Color(1.0, 0.96, 0.88)
+@export var sunset_color: Color = Color(1.0, 0.52, 0.25)
+@export var cloud_color: Color = Color(0.96, 0.97, 0.99)
+@export var ambient_color: Color = Color(0.65, 0.72, 0.80)
+@export var light_color: Color = Color(0.95, 0.97, 1.0)
+@export var platform_a: Color = Color(0.25, 0.85, 0.95)
+@export var platform_b: Color = Color(0.95, 0.68, 0.38)
+
+const THEME_DIR := "res://assets/themes/"
+const WORLD_IDS := ["mercury", "venus", "earth", "moon", "mars", "jupiter", "saturn", "uranus", "neptune"]
+
+static var _theme_cache: Dictionary = {}
+
+static func theme_path(id: String) -> String:
+	return THEME_DIR + id + ".tres"
+
+## Loads one theme resource; falls back to Earth when the id or file is missing.
+static func get_theme(id: String) -> PlanetTheme:
+	var key := id if WORLD_IDS.has(id) else "earth"
+	if _theme_cache.has(key):
+		var cached = _theme_cache[key]
+		if cached is PlanetTheme:
+			return cached as PlanetTheme
+	var path := theme_path(key)
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is PlanetTheme:
+			_theme_cache[key] = res
+			return res as PlanetTheme
+	if key != "earth":
+		return get_theme("earth")
+	var fallback := PlanetTheme.new()
+	fallback.planet_id = "earth"
+	fallback.display_name = "Earth"
+	_theme_cache["earth"] = fallback
+	return fallback
+
+static func load_all() -> Dictionary:
+	var out: Dictionary = {}
+	for id in WORLD_IDS:
+		out[id] = get_theme(id)
+	return out
+
+static func clear_cache() -> void:
+	_theme_cache.clear()
+
+static func sun_direction(theme: PlanetTheme) -> Vector3:
+	if theme == null:
+		return Vector3(0.3, 0.5, 0.8).normalized()
+	var el := deg_to_rad(clampf(theme.sun_elevation_deg, 2.0, 85.0))
+	var az := deg_to_rad(theme.sun_azimuth_deg)
+	return Vector3(cos(el) * sin(az), sin(el), cos(el) * cos(az)).normalized()
+
+static func _sun_basis(dir: Vector3) -> Basis:
+	var z := dir.normalized()
+	var x := Vector3.UP.cross(z)
+	if x.length_squared() < 0.0001:
+		x = Vector3.RIGHT
+	x = x.normalized()
+	var y := z.cross(x).normalized()
+	return Basis(x, y, z)
+
+static func apply_sun(directional_sun: DirectionalLight3D, theme: PlanetTheme) -> void:
+	if directional_sun == null:
+		return
+	var theme_use := theme if theme != null else get_theme("earth")
+	var dir := sun_direction(theme_use)
+	# DirectionalLight3D shines along local -Z, so local +Z points to the Sun.
+	directional_sun.transform = Transform3D(_sun_basis(dir), Vector3(0.0, 100.0, 0.0))
+	directional_sun.light_color = theme_use.sun_color
+	directional_sun.light_energy = theme_use.sun_energy
+	if "sky_mode" in directional_sun:
+		directional_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+
+## Backwards-compatible entry: takes a planet dictionary (PlanetCatalog shape).
 static func apply(planet: Dictionary, world_node: Node3D, environment_world: WorldEnvironment, directional_sun: DirectionalLight3D) -> void:
-	var planet_id := str(planet.get("id", "earth"))
-	var earth_like := planet_id == "" or planet_id == "earth"
+	var id := str(planet.get("id", "earth")) if planet != null else "earth"
+	apply_theme(get_theme(id), world_node, environment_world, directional_sun)
 
-	var ambient := EARTH_AMBIENT
-	var sun_energy := EARTH_SUN_ENERGY
-	var sun_color := Color.WHITE
-	var grass := EARTH_GRASS
-	var coast := EARTH_COAST
-	var beach := EARTH_BEACH
-	var cloud := EARTH_CLOUD
-	var accent_a := EARTH_PLATFORM_A
-	var accent_b := EARTH_PLATFORM_B
-	var marking := EARTH_MARKING
-	var rock := EARTH_ROCK
-	var light_color := EARTH_LIGHT
-	var ocean_deep := EARTH_OCEAN_DEEP
-	var ocean_shallow := EARTH_OCEAN_SHALLOW
-	var datum_horizon := EARTH_SKY_HORIZON
-	var datum_zenith := EARTH_SKY_ZENITH
-	var space_horizon := EARTH_SPACE_HORIZON
-	var space_zenith := EARTH_SPACE_ZENITH
-	var below := EARTH_BELOW
-	var atmosphere_top := EARTH_ATMOSPHERE_TOP
-	var star_color := Color.WHITE
-	var star_surface := 0.0
-	var star_gain := 1.0
-	var airless := false
-	var ground := EARTH_GRASS
+static func apply_theme(theme: PlanetTheme, world_node: Node3D, environment_world: WorldEnvironment, directional_sun: DirectionalLight3D) -> void:
+	var t: PlanetTheme = theme if theme != null else get_theme("earth")
+	var sun_dir := sun_direction(t)
+	var cloud_amt := t.cloud_amount if t.has_clouds and not t.airless else 0.0
 
-	if not earth_like:
-		ground = _as_color(planet.get("ground_color"), EARTH_GRASS)
-		var ocean := _as_color(planet.get("ocean_color"), EARTH_OCEAN_SHALLOW)
-		var accent := _as_color(planet.get("accent"), EARTH_PLATFORM_A)
-		ambient = _as_color(planet.get("ambient_color"), EARTH_AMBIENT)
-		sun_energy = _finite_float(planet.get("sun_energy"), EARTH_SUN_ENERGY, 0.15, 3.0)
-		var sky_top := _as_color(planet.get("sky_top"), EARTH_SKY_ZENITH)
-		var sky_horizon := _as_color(planet.get("sky_horizon"), EARTH_SKY_HORIZON)
-		var sky_ground := _as_color(planet.get("sky_ground"), Color(0.2, 0.35, 0.25))
-		var density := _finite_float(planet.get("surface_density"), 1.225, 0.0, 100000.0)
-		airless = density <= 0.0
-		atmosphere_top = _finite_float(planet.get("atmosphere_top"), 50000.0, 1000.0, 400000.0)
-
-		grass = ground.darkened(0.08)
-		coast = ground.darkened(0.20)
-		beach = ground.lerp(Color(0.82, 0.78, 0.66), 0.55)
-		cloud = EARTH_CLOUD.lerp(sky_horizon, 0.35).lerp(ground, 0.10)
-		accent_a = accent
-		accent_b = accent.lerp(Color(1.0, 0.68, 0.30), 0.50)
-		marking = accent.lerp(Color.WHITE, 0.55)
-		rock = ground.lerp(Color(0.45, 0.43, 0.42), 0.50)
-		light_color = accent.lerp(Color.WHITE, 0.40)
-		ocean_deep = ocean.darkened(0.45)
-		ocean_shallow = ocean.lerp(Color.WHITE, 0.12)
-		sun_color = Color.WHITE.lerp(sky_horizon, 0.12)
-
-		datum_zenith = sky_top
-		datum_horizon = sky_horizon
-		if airless:
-			space_zenith = sky_top
-			space_horizon = sky_horizon.lerp(sky_top, 0.35)
-			star_surface = 0.90
-			star_gain = 0.95
-			star_color = Color.WHITE.lerp(sky_horizon, 0.10)
-			cloud = Color(cloud.r, cloud.g, cloud.b, 0.0)
-		else:
-			space_zenith = EARTH_SPACE_ZENITH
-			space_horizon = sky_horizon.lerp(Color(0.02, 0.05, 0.15), 0.80)
-		below = sky_ground.darkened(0.15)
-
-	# --- Environment and sun ---
+	# --- Sky shader uniforms (theme-owned only; tier uniforms untouched) ---
 	if environment_world != null and environment_world.environment != null:
 		var env: Environment = environment_world.environment
-		env.ambient_light_color = ambient
+		env.ambient_light_color = t.ambient_color
+		env.tonemap_exposure = clampf(t.exposure, 0.3, 2.5)
 		var sky: Sky = env.sky
 		if sky != null and sky.sky_material is ShaderMaterial:
-			var sky_mat := sky.sky_material as ShaderMaterial
-			sky_mat.set_shader_parameter("atmosphere_top", atmosphere_top)
-			_set_shader_color(sky_mat, "datum_horizon", datum_horizon)
-			_set_shader_color(sky_mat, "datum_zenith", datum_zenith)
-			_set_shader_color(sky_mat, "space_horizon", space_horizon)
-			_set_shader_color(sky_mat, "space_zenith", space_zenith)
-			_set_shader_color(sky_mat, "below_color", below)
-			_set_shader_color(sky_mat, "star_color", star_color)
-			sky_mat.set_shader_parameter("star_surface", star_surface)
-			sky_mat.set_shader_parameter("star_gain", star_gain)
-	if directional_sun != null:
-		directional_sun.light_energy = sun_energy
-		directional_sun.light_color = sun_color
+			var sm := sky.sky_material as ShaderMaterial
+			sm.set_shader_parameter("planet_radius", t.radius_m)
+			sm.set_shader_parameter("atmosphere_top", t.atmosphere_top)
+			sm.set_shader_parameter("scale_height", t.scale_height)
+			sm.set_shader_parameter("surface_density", t.surface_density)
+			sm.set_shader_parameter("star_surface", 1.0 if (t.star_always or t.airless) else 0.0)
+			sm.set_shader_parameter("zenith_color", _v3(t.sky_zenith))
+			sm.set_shader_parameter("horizon_color", _v3(t.sky_horizon))
+			sm.set_shader_parameter("haze_color", _v3(t.sky_haze))
+			sm.set_shader_parameter("deep_blue", _v3(t.sky_deep_blue))
+			sm.set_shader_parameter("space_zenith", _v3(t.sky_space_zenith))
+			sm.set_shader_parameter("space_horizon", _v3(t.sky_space_horizon))
+			sm.set_shader_parameter("rim_color", _v3(t.sky_rim))
+			sm.set_shader_parameter("sun_color", _v3(t.sun_color))
+			sm.set_shader_parameter("sunset_color", _v3(t.sunset_color))
+			sm.set_shader_parameter("below_color", _v3(t.sky_space_zenith.darkened(0.1)))
+			sm.set_shader_parameter("cloud_color", _v3(t.cloud_color))
+			sm.set_shader_parameter("star_color", Vector3(1.0, 0.97, 0.92))
+			sm.set_shader_parameter("cloud_amount", cloud_amt)
+			sm.set_shader_parameter("cloud_height", t.cloud_height_m)
 
-	# --- Scenery, ocean and platforms ---
-	if world_node == null or not is_instance_valid(world_node):
-		return
-	var scenery := world_node.get_node_or_null("Scenery")
-	if scenery != null:
-		var mats: Dictionary = scenery.get_meta("theme_materials", {})
-		_set_albedo(mats.get("grass"), grass)
-		_set_albedo(mats.get("grass_far"), grass.darkened(0.22))
-		_set_albedo(mats.get("coast"), coast)
-		_set_albedo(mats.get("beach"), beach)
-		_set_albedo(mats.get("marking"), marking)
-		_set_albedo(mats.get("rock"), rock)
-		_set_albedo(mats.get("platform_a"), accent_a)
-		_set_albedo(mats.get("platform_b"), accent_b)
-		_set_emissive(mats.get("light"), light_color)
-		var cloud_mat: Material = mats.get("cloud")
-		if cloud_mat is StandardMaterial3D:
-			var cm := cloud_mat as StandardMaterial3D
-			if airless:
-				cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				cm.albedo_color = Color(cloud.r, cloud.g, cloud.b, 0.0)
-			else:
-				cm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-				cm.albedo_color = Color(cloud.r, cloud.g, cloud.b, 1.0)
+	apply_sun(directional_sun, t)
 
-	var ocean_node := world_node.get_node_or_null("LaunchSite/Terrain/Ocean") as MeshInstance3D
-	if ocean_node != null:
-		var ocean_mat: ShaderMaterial = null
-		if ocean_node.get_surface_override_material(0) is ShaderMaterial:
-			ocean_mat = ocean_node.get_surface_override_material(0) as ShaderMaterial
-		elif ocean_node.material_override is ShaderMaterial:
-			ocean_mat = ocean_node.material_override as ShaderMaterial
-		if ocean_mat != null:
-			_set_shader_color(ocean_mat, "deep_color", ocean_deep)
-			_set_shader_color(ocean_mat, "shallow_color", ocean_shallow)
+	# --- Curved ground / sea material ---
+	if world_node != null and is_instance_valid(world_node):
+		var ground_node := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+		if ground_node != null:
+			if ground_node.has_method("set_planet_radius"):
+				ground_node.set_planet_radius(t.radius_m)
+			var gm: ShaderMaterial = null
+			if ground_node.has_method("get_ground_material"):
+				gm = ground_node.get_ground_material() as ShaderMaterial
+			elif ground_node is MeshInstance3D:
+				var mi := ground_node as MeshInstance3D
+				if mi.material_override is ShaderMaterial:
+					gm = mi.material_override as ShaderMaterial
+				elif mi.get_surface_override_material(0) is ShaderMaterial:
+					gm = mi.get_surface_override_material(0) as ShaderMaterial
+			if gm != null:
+				gm.set_shader_parameter("planet_radius", t.radius_m)
+				gm.set_shader_parameter("sun_dir", Vector3(sun_dir.x, sun_dir.y, sun_dir.z))
+				gm.set_shader_parameter("sun_color", _v3(t.sun_color))
+				gm.set_shader_parameter("sea_deep", _v3(t.sea_deep))
+				gm.set_shader_parameter("sea_shallow", _v3(t.sea_shallow))
+				gm.set_shader_parameter("land_green", _v3(t.land_green))
+				gm.set_shader_parameter("land_brown", _v3(t.land_brown))
+				gm.set_shader_parameter("sand_color", _v3(t.sand))
+				gm.set_shader_parameter("rock_color", _v3(t.rock))
+				gm.set_shader_parameter("foam_color", _v3(t.foam))
+				gm.set_shader_parameter("sky_horizon_color", _v3(t.sky_horizon))
+				gm.set_shader_parameter("sky_zenith_color", _v3(t.sky_zenith))
+				gm.set_shader_parameter("haze_color", _v3(t.sky_haze))
+				gm.set_shader_parameter("rim_color", _v3(t.sky_rim))
+				gm.set_shader_parameter("cloud_color", _v3(t.cloud_color))
+				gm.set_shader_parameter("ambient_color", _v3(t.ambient_color))
+				gm.set_shader_parameter("airless", 1.0 if t.airless else 0.0)
+				gm.set_shader_parameter("is_gas_giant", 1.0 if t.is_gas_giant else 0.0)
+				gm.set_shader_parameter("has_ocean", 1.0 if (t.has_ocean and not t.airless) else 0.0)
+				gm.set_shader_parameter("cloud_amount", cloud_amt)
+				gm.set_shader_parameter("cloud_height", t.cloud_height_m)
 
-	for entry in [["PlatformA", accent_a], ["PlatformB", accent_b]]:
-		var plat := world_node.get_node_or_null(entry[0])
-		if plat != null and plat.has_method("apply_theme"):
-			if earth_like:
-				plat.apply_theme(entry[1], ground, true)
-			else:
-				plat.apply_theme(entry[1], ground, false)
+		# --- Scenery materials (old low-poly props) ---
+		var scenery := world_node.get_node_or_null("Scenery")
+		if scenery != null:
+			var mats: Dictionary = scenery.get_meta("theme_materials", {})
+			_set_albedo(mats.get("grass"), t.land_green)
+			_set_albedo(mats.get("grass_far"), t.land_green.darkened(0.22))
+			_set_albedo(mats.get("coast"), t.land_green.darkened(0.2))
+			_set_albedo(mats.get("beach"), t.sand)
+			var accent_a := t.platform_a
+			var accent_b := t.platform_b
+			_set_albedo(mats.get("marking"), accent_a.lerp(Color.WHITE, 0.55))
+			_set_albedo(mats.get("rock"), t.rock)
+			_set_albedo(mats.get("platform_a"), accent_a)
+			_set_albedo(mats.get("platform_b"), accent_b)
+			_set_emissive(mats.get("light"), t.light_color)
+
+		# --- Platforms ---
+		var earth_like := t.planet_id == "earth"
+		for entry in [["PlatformA", t.platform_a], ["PlatformB", t.platform_b]]:
+			var plat := world_node.get_node_or_null(entry[0])
+			if plat != null and plat.has_method("apply_theme"):
+				plat.apply_theme(entry[1], t.land_green, earth_like)
 
 # --- Helpers ---------------------------------------------------------------
 
-static func _as_color(value, fallback: Color) -> Color:
-	if value is Color:
-		var c := value as Color
-		if is_finite(c.r) and is_finite(c.g) and is_finite(c.b):
-			return c
-	elif value is Vector3:
-		var v := value as Vector3
-		if is_finite(v.x) and is_finite(v.y) and is_finite(v.z):
-			return Color(v.x, v.y, v.z)
-	return fallback
-
-static func _finite_float(value, fallback: float, lo: float, hi: float) -> float:
-	var f := fallback
-	if value is float or value is int:
-		f = float(value)
-	if not is_finite(f):
-		f = fallback
-	return clampf(f, lo, hi)
-
-static func _set_shader_color(mat: ShaderMaterial, param: String, color: Color) -> void:
-	if mat != null:
-		mat.set_shader_parameter(param, Vector3(color.r, color.g, color.b))
+## Theme colours are authored in sRGB; shader ALBEDO/COLOR work in linear space.
+static func _v3(c: Color) -> Vector3:
+	var lin := c.srgb_to_linear()
+	return Vector3(lin.r, lin.g, lin.b)
 
 static func _set_albedo(mat, color: Color) -> void:
 	if mat is StandardMaterial3D:

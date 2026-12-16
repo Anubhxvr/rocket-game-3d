@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="PlanetTheme" format=3]
+
+[ext_resource type="Script" path="res://scripts/planet_theme.gd" id="1_jd8q1"]
+
+[resource]
+script = ExtResource("1_jd8q1")
+planet_id = "uranus"
+display_name = "Uranus"
+radius_m = 25362000.0
+surface_gravity = 8.87
+surface_density = 0.42
+scale_height = 27500.0
+surface_pressure = 100000.0
+atmosphere_top = 60000.0
+is_gas_giant = true
+has_clouds = true
+sun_energy = 0.4
+sun_elevation_deg = 29.0
+cloud_height_m = 3500.0
+cloud_amount = 1.0
+sea_deep = Color(0.4, 0.66, 0.76, 1)
+sea_shallow = Color(0.55, 0.82, 0.88, 1)
+land_green = Color(0.68, 0.88, 0.9, 1)
+land_brown = Color(0.42, 0.7, 0.78, 1)
+sand = Color(0.8, 0.93, 0.94, 1)
+rock = Color(0.32, 0.55, 0.64, 1)
+foam = Color(0.9, 0.97, 0.98, 1)
+sky_zenith = Color(0.3, 0.55, 0.7, 1)
+sky_horizon = Color(0.68, 0.88, 0.92, 1)
+sky_haze = Color(0.78, 0.93, 0.95, 1)
+sky_deep_blue = Color(0.16, 0.34, 0.48, 1)
+sky_space_zenith = Color(0.002, 0.004, 0.006, 1)
+sky_space_horizon = Color(0.01, 0.02, 0.04, 1)
+sky_rim = Color(0.55, 0.85, 0.95, 1)
+sun_color = Color(1, 0.98, 0.94, 1)
+sunset_color = Color(0.8, 0.85, 0.9, 1)
+cloud_color = Color(0.88, 0.96, 0.97, 1)
+ambient_color = Color(0.65, 0.8, 0.88, 1)
+light_color = Color(0.88, 0.96, 1, 1)
+platform_a = Color(0.55, 0.9, 0.95, 1)
+platform_b = Color(0.78, 0.82, 0.6, 1)

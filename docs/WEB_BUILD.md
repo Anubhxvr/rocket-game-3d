@@ -2,11 +2,11 @@
 
 ## Public play link
 
-- Preview (public, live, verified 16 December 2026, redeployed after round 3): https://starship-flight-simulation-zgstmn-preview.freebuff.site
+- Preview (public, live, verified 16 December 2026, redeployed after the round-2 brief / Aether Space Project): https://starship-flight-simulation-zgstmn-preview.freebuff.site
 - Production (not deployed yet, needs Anubhav's OK): https://starship-flight-simulation-zgstmn.freebuff.site
 - Site id: `112d47c2-bede-4ce0-8ba8-7dac6ca1ade6` (Sites panel; do not put it in `.freebuff/project-id`).
 
-The preview site was re-deployed on 16 December 2026 with all dream-round features (9 worlds, 12 missions, Rocket Builder, Mission Control, profile, touch controls), then again the same day after round 2 (launch block for TWR < 1.00 and the Jupiter mission profile retune), and again after round 3 (speed, camera, visible gimbal, real staging/ascent).
+The preview site was re-deployed on 16 December 2026 with all dream-round features (9 worlds, 12 missions, Rocket Builder, Mission Control, profile, touch controls), then again the same day after round 2 (launch block for TWR < 1.00 and the Jupiter mission profile retune), after round 3 (speed, camera, visible gimbal, real staging/ascent), and after the round-2 brief (Aether Space Project: curved horizon, sky, themes, launch effects, quality tiers; requestId `r2-aether-preview-20261216-e`, 20:13 UTC).
 
 ## How the web build is made
 
@@ -20,7 +20,7 @@ mkdir -p build/web
 /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --export-release "Web" build/web/index.html
 ```
 
-Final export sizes (16 December 2026, round 3): `index.wasm` 39,514,754 bytes, `index.pck` 317,572 bytes, `index.wasm.gz` 10,084,297 bytes, plus `index.html`, `index.js`, icons and the two audio worklets. `grep -c 'Rotate your phone' build/web/index.html` returns 1 (the head include landed in the export HTML). Run the editor import (`--headless --editor --path . --quit`) again after the export so the `.import` files for the PNGs in `build/web` and `build/site` are regenerated; they are tracked with the build.
+Final export sizes (16 December 2026, round-2 brief / Aether Space Project): `index.wasm` 39,514,754 bytes, `index.pck` 385,824 bytes (md5 `f23d4fd1442a2c379fa8edb9ad89306d`), `index.wasm.gz` 10,084,297 bytes, plus `index.html` (title `Aether Space Project`), `index.js`, icons and the two audio worklets. `grep -c 'Rotate your phone' build/web/index.html` returns 1 (the head include landed in the export HTML). Run the editor import (`--headless --editor --path . --quit`) again after the export so the `.import` files for the PNGs in `build/web` and `build/site` are regenerated; they are tracked with the build.
 
 ## How the site is packed (25 MiB per file limit)
 
@@ -39,6 +39,12 @@ Local test server: `python3 site/local_test_server.py 3000` (serves `build/site`
 Deploy command uses the Sites tool with `manifestPath: site-manifest.json`, `environment: "preview"`, a fresh `requestId`, and the site id above. `site-manifest.json` points at `site/worker.js` and `build/site`.
 
 ## Verification on the live public URL (16 December 2026)
+
+Round-2 brief / Aether Space Project (final build, cloud Chromium, 1024 x 693, fresh URLs, 16 December 2026):
+
+- Title-screen FPS (wait 10.5 s + 2 s, 5 s rAF count): **Balanced 4.22 fps** (22 frames / 5,212 ms), **Low 4.63 fps** (24 frames / 5,181.1 ms); before this round (round-1 final build) Balanced was 8.08 fps. Title draw calls 85 Balanced / 64 Low; flight draw calls 97–146. The drop is the cost of the richer curved ground, sky, clouds and shadows on the cloud browser's software-like WebGL fragment path; the 50–60 fps laptop target is not verified there.
+- Full Earth Coastal Flight / 01 mission flown in the browser (default Balanced): **FULL MISSION SUCCESS**, 387.9 s, XP +100, booster `SAFE_TOUCHDOWN` error 1.69 m / 61,214 kg, ship `SAFE_TOUCHDOWN` error 0.59 m / 219,081 kg; 0 console errors. Screenshots: `docs/web-r4-title.png`, `docs/web-r4-title-low.png`, `docs/web-r4-launch.png`, `docs/web-r4-liftoff.png`, `docs/web-r4-flight-1.png`, `docs/web-r4-flight-2.png`, `docs/web-r4-flight-3.png`, `docs/web-r4-results.png`; altitude shots in `docs/screenshots/round2/`.
+- Not checked in the browser: High/Mobile tiers (need a Mac/iPhone), phone viewport on the final build, physical touch device.
 
 Round 3 (fresh query `?r3=after&final=1`, cloud Chromium, 1024 x 693, 16 December 2026):
 

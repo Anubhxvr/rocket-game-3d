@@ -1,67 +1,57 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/launch_site.gd" id="1_site"]
-
-[ext_resource type="Shader" path="res://assets/ocean.gdshader" id="2_water"]
+[ext_resource type="Script" path="res://scripts/curved_ground.gd" id="2_ground"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(900, 4, 1600)
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_land"]
-size = Vector2(800, 1600)
-
-[sub_resource type="StandardMaterial3D" id="Mat_Land"]
-albedo_color = Color(0.24, 0.35, 0.22, 1)
-roughness = 0.85
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_beach"]
-size = Vector2(100, 1600)
-
-[sub_resource type="StandardMaterial3D" id="Mat_Beach"]
-albedo_color = Color(0.76, 0.72, 0.55, 1)
-roughness = 0.9
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_ocean"]
-size = Vector2(600000, 600000)
-
-[sub_resource type="ShaderMaterial" id="Mat_Ocean"]
-shader = ExtResource("2_water")
+[sub_resource type="BoxShape3D" id="BoxShape3D_mount"]
+size = Vector3(24, 5, 24)
 
 [sub_resource type="BoxMesh" id="BoxMesh_mount"]
 size = Vector3(24, 5, 24)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Concrete"]
-albedo_color = Color(0.38, 0.4, 0.42, 1)
-roughness = 0.8
+albedo_color = Color(0.44, 0.41, 0.36, 1)
+roughness = 0.86
+metallic = 0.05
 
 [sub_resource type="BoxMesh" id="BoxMesh_tower"]
 size = Vector3(12, 140, 12)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Tower"]
-albedo_color = Color(0.22, 0.25, 0.28, 1)
-metallic = 0.75
-roughness = 0.4
+albedo_color = Color(0.21, 0.25, 0.30, 1)
+metallic = 0.82
+roughness = 0.34
 
 [sub_resource type="BoxMesh" id="BoxMesh_arm"]
 size = Vector3(18, 2.5, 4.0)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Arm"]
-albedo_color = Color(0.35, 0.38, 0.42, 1)
-metallic = 0.6
-roughness = 0.4
+albedo_color = Color(0.42, 0.44, 0.46, 1)
+metallic = 0.72
+roughness = 0.36
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_tank"]
 top_radius = 6.0
 bottom_radius = 6.0
 height = 25.0
+radial_segments = 20
+rings = 2
 
 [sub_resource type="StandardMaterial3D" id="Mat_Tank"]
-albedo_color = Color(0.85, 0.88, 0.9, 1)
-metallic = 0.5
-roughness = 0.3
+albedo_color = Color(0.88, 0.89, 0.90, 1)
+metallic = 0.55
+roughness = 0.28
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_mount"]
-size = Vector3(24, 5, 24)
+[sub_resource type="Curve" id="Curve_scale_steam"]
+_data = [Vector2(0, 0.35), 0.0, 1.6, 0, 0, Vector2(0.35, 0.8), 0.7, 0.8, 0, 0, Vector2(1, 1.25), 0.2, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Curve" id="Curve_scale_dust"]
+_data = [Vector2(0, 0.3), 0.0, 1.8, 0, 0, Vector2(0.4, 0.85), 0.6, 0.7, 0, 0, Vector2(1, 1.3), 0.15, 0.0, 0, 0]
+point_count = 3
 
 [node name="LaunchSite" type="Node3D"]
 script = ExtResource("1_site")
@@ -75,24 +65,23 @@ shape = SubResource("BoxShape3D_ground")
 [node name="Terrain" type="Node3D" parent="."]
 
 [node name="CoastLand" type="MeshInstance3D" parent="Terrain"]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -450, 0.05, 0)
-mesh = SubResource("PlaneMesh_land")
-surface_material_override/0 = SubResource("Mat_Land")
+cast_shadow = 0
 
 [node name="Beach" type="MeshInstance3D" parent="Terrain"]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
-mesh = SubResource("PlaneMesh_beach")
-surface_material_override/0 = SubResource("Mat_Beach")
+cast_shadow = 0
 
 [node name="Ocean" type="MeshInstance3D" parent="Terrain"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
-mesh = SubResource("PlaneMesh_ocean")
-surface_material_override/0 = SubResource("Mat_Ocean")
+script = ExtResource("2_ground")
 
 [node name="Mount" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 
-[node name="MountMesh" type="MeshInstance3D" parent="Mount"]
+[node name="MountMesh" type="MeshInstance3D" parent="Mount" groups=["shadow_caster"]]
+cast_shadow = 1
 mesh = SubResource("BoxMesh_mount")
 surface_material_override/0 = SubResource("Mat_Concrete")
 
@@ -113,26 +102,50 @@ mesh = SubResource("BoxMesh_arm")
 surface_material_override/0 = SubResource("Mat_Tower")
 
 [node name="DelugeSteam" type="CPUParticles3D" parent="Mount"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+emitting = false
+amount = 56
+lifetime = 3.6
+speed_scale = 1.0
+explosiveness = 0.25
+randomness = 0.45
+emission_shape = 1
+emission_sphere_radius = 2.5
+direction = Vector3(1, 0.75, 0)
+spread = 65.0
+gravity = Vector3(0, 1.8, 0)
+initial_velocity_min = 28.0
+initial_velocity_max = 58.0
+scale_amount_min = 6.0
+scale_amount_max = 17.0
+scale_amount_curve = SubResource("Curve_scale_steam")
+color = Color(0.93, 0.95, 0.98, 0.62)
+
+[node name="ExhaustDust" type="CPUParticles3D" parent="Mount"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
 emitting = false
 amount = 48
-lifetime = 2.0
-speed_scale = 1.2
-explosiveness = 0.2
-randomness = 0.3
-direction = Vector3(1, 0.4, 0)
-spread = 45.0
-gravity = Vector3(0, 1.5, 0)
-initial_velocity_min = 25.0
-initial_velocity_max = 50.0
-scale_amount_min = 5.0
-scale_amount_max = 14.0
-color = Color(0.95, 0.96, 0.98, 0.65)
+lifetime = 5.4
+speed_scale = 1.0
+explosiveness = 0.35
+randomness = 0.5
+emission_shape = 1
+emission_sphere_radius = 4.0
+direction = Vector3(1, 0.35, 0.2)
+spread = 62.0
+gravity = Vector3(0, 2.2, 0)
+initial_velocity_min = 38.0
+initial_velocity_max = 76.0
+scale_amount_min = 8.0
+scale_amount_max = 22.0
+scale_amount_curve = SubResource("Curve_scale_dust")
+color = Color(0.66, 0.60, 0.52, 0.56)
 
 [node name="Tower" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22, 70, 0)
 
-[node name="TowerMesh" type="MeshInstance3D" parent="Tower"]
+[node name="TowerMesh" type="MeshInstance3D" parent="Tower" groups=["shadow_caster"]]
+cast_shadow = 1
 mesh = SubResource("BoxMesh_tower")
 surface_material_override/0 = SubResource("Mat_Tower")
 

@@ -1,3 +1,70 @@
+# Round 2 brief verification — 16 December 2026 (Aether Space Project: curved horizon, sky, themes, launch effects, tiers)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/r2_final/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran twice, once with `--rendering-method gl_compatibility` and once with the default Forward+ renderer. User profile files were cleared before each check. All 20 runs finished in one loop in about 2.5 minutes.
+
+## Headless checks
+
+All 20 runs exit 0 and print no `SCRIPT ERROR`, `SHADER ERROR` or `Parse Error` line.
+
+| # | Check | Script | Exit | Final line |
+|---|---|---|---|---|
+| 1 | Contracts | `tests/contracts.gd` | 0 | `CONTRACTS PASS[]` |
+| 2 | Regression | `tests/regression.gd` | 0 | `REGRESSION PASS failures=[]` |
+| 3 | Edge contracts | `tests/edge_contracts.gd` | 0 | `EDGE_CONTRACTS PASS failures=[]` |
+| 4 | World checks | `tests/world_checks.gd` | 0 | `WORLD_CHECKS PASS checks=84 failures=[]` |
+| 5 | Worlds and missions | `tests/worlds_checks.gd` | 0 | `WORLDS_CHECKS PASS checks=1058 failures=[]` |
+| 6 | Camera checks | `tests/camera_checks.gd` | 0 | `CAMERA_CHECKS PASS` |
+| 7 | Staging checks | `tests/staging_checks.gd` | 0 | `STAGING_CHECKS PASS failures=[]` |
+| 8 | Visual checks | `tests/visual_checks.gd` | 0 | `VISUAL_CHECKS PASS failures=[]` |
+| 9 | Planet theme | `tests/planet_theme_checks.gd` | 0 | `PLANET_THEME_CHECKS PASS failures=[]` |
+| 10 | Touch controls | `tests/touch_checks.gd` | 0 | `TOUCH_CHECKS PASS failures=[]` |
+| 11 | Rocket builder | `tests/builder_checks.gd` | 0 | `BUILDER_CHECKS PASS failures=[]` |
+| 12 | Rocket design and parts | `tests/rocket_design_checks.gd` | 0 | `ROCKET_DESIGN_CHECKS PASS checks=601 failures=[]` |
+| 13 | Profile | `tests/profile_checks.gd` | 0 | `PROFILE_CHECKS PASS failures=[]` |
+| 14 | Menu and Mission Control | `tests/menu_checks.gd` | 0 | `MENU_CHECKS PASS failures=[]` |
+| 15 | Scenario sweep | `tests/scenario_sweep.gd` | 0 | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=6111` |
+| 16 | Inertia | `test_inertia.gd` | 0 | `TEST_INERTIA PASS failures=[]` |
+| 17 | Performance contracts | `tests/perf_checks.gd` | 0 | `PERF_CHECKS PASS failures=[]` |
+| 18 | Planet missions | `tests/planet_missions_checks.gd` | 0 | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+| 19 | Round 2 checks (Compatibility) | `tests/round2_checks.gd` | 0 | `ROUND2_CHECKS PASS failures=[]` |
+| 20 | Round 2 checks (Forward+) | `tests/round2_checks.gd` | 0 | `ROUND2_CHECKS PASS failures=[]` |
+
+Round-2 check numbers: `ROUND2_HORIZON horizon_80km=1012798 grid_radius_80km=1265998 ratio=1.25 drop_500km=19650.5`; `ROUND2_COUNTS casters=30 bad_casters=0 ground_rings=64x128`.
+
+## New behaviour checks (`tests/round2_checks.gd`, `tests/planet_theme_checks.gd`)
+
+- Horizon formula: exact sphere drop from each theme radius, grid radius >= 1.2× horizon at 80 km (actual 1.25), raw local vertex bend (no `world_vertex_coords`), camera-following snapped ring grid, ring counts 32×64 / 48×96 / 64×128 by tier.
+- 9 `PlanetTheme` resources: radius, gravity, atmosphere top, scale height, airless/gas-giant/ocean flags, sun elevation 25–35° for Earth (30°), sea on +X; physics overlay reads the same values and physics constants are unchanged.
+- Airless worlds: stars always visible, no clouds; gas giants: cloud tops, no solid surface.
+- Sky shader compiles on Compatibility and Forward+; density `exp(-h/H)`, star fade, sun disc 0.5° with positive `dot(EYEDIR, LIGHT0_DIRECTION)`, clouds analytic sphere intersection, no SSR/volumetric fog.
+- Tiers: shadow modes/atlases (High PSSM 2×2048, Mobile PSSM 2×1024, Low/Balanced Orthogonal 1024), tonemap AgX (High/Mobile) vs Filmic (Low/Balanced), glow High/Mobile only, radiance 256/128/128/64, particle backend CPU (Low/Balanced) vs GPU (Mobile/High), plume inner cone + shock diamonds High only, only rocket/pad/tower cast shadows (30 casters, 0 bad).
+- FPS/draw-call hooks (`AETHER_STATS`), photo mode, launch effects (two emitters, one plume cone, one nozzle light).
+
+## Earth regression and planet missions
+
+Earth regression unchanged: booster error 1.69 m / 61,214 kg; ship error 0.83 m (trial 1, 3) and 0.44 m (trial 2) / 218,754–219,342 kg; mission 387.9 s; both `SAFE_TOUCHDOWN` in all three trials. All 12 planet missions pass with both stages `SAFE_TOUCHDOWN` (table in the round-3 section below); Jupiter ship fuel 137,587 kg.
+
+## Performance measurement (cloud browser, 1024 × 693)
+
+- Method: fresh URL, wait 10.5 s + 2 s, count `requestAnimationFrame` for 5 s at the title screen; renderer `ANGLE (AMD, AMD Radeon RX 9060 XT (0x00007590) Direct3D11 vs_5_0 ps_5_0, D3D11)`.
+- **Before (round-1 final build):** 8.08 fps Balanced (41 frames / 5,073.2 ms).
+- **After (final build):** **Balanced 4.22 fps** (22 frames / 5,212 ms), **Low 4.63 fps** (24 frames / 5,181.1 ms). Title draw calls 85 Balanced / 64 Low; flight draw calls 146 (ignition), 114 (liftoff), 97–99 (ascent), 114 (results). 0 console errors.
+- The cloud browser's WebGL fragment throughput is software-like; the richer curved ground, sky, clouds and shadows lowered the cloud-browser number from round 1. The 50–60 fps laptop target and 30+ fps phone target are NOT verified on real hardware.
+
+## Web build and browser flight
+
+- Final preview deploy `r2-aether-preview-20261216-e` (16 December 2026 20:13 UTC): `index.pck` 385,824 bytes (md5 `f23d4fd1442a2c379fa8edb9ad89306d`), `index.wasm.gz` 10,084,297 bytes, HTML title `Aether Space Project`, "Rotate your phone" head include present.
+- **Full browser flight to touchdown (default Balanced):** Enter started Earth Coastal Flight / 01; screenshots at T+00:02 (pad/tower/HUD) and T+00:13 (liftoff, 546 m, plume visible); mission ran to the results screen: **FULL MISSION SUCCESS**, Coastal Flight / 01 · Earth, XP +100, Mission Duration 387.9 s, Booster `SAFE_TOUCHDOWN` error 1.69 m / 61,214 kg, Ship `SAFE_TOUCHDOWN` error 0.59 m / 219,081 kg (Vv −1.72 m/s, Vh 0.86 m/s), best landing error Booster 1.69 m · Ship 0.59 m. No console errors.
+- Screenshots: `docs/screenshots/round2/earth_{100m,5km,30km,80km}_balanced_gl_compatibility.png` (photo mode, fixed sun/pitch, Balanced, Compatibility); `docs/web-r4-title.png`, `docs/web-r4-title-low.png`, `docs/web-r4-launch.png`, `docs/web-r4-liftoff.png`, `docs/web-r4-flight-1.png`, `docs/web-r4-flight-2.png`, `docs/web-r4-flight-3.png`, `docs/web-r4-results.png`.
+
+## Not verified in this VM
+
+- High (Forward+ Metal) and Mobile (Mobile Metal) rendering on a MacBook and iPhone 17; only headless protocol/table checks ran for those tiers.
+- 50–60 fps on a real laptop and 30+ fps on a phone; phone touch input, audio balance, mouse feel, portrait hint on a real device.
+- Production deployment (not done; needs Anubhav's OK). Nothing is pushed to GitHub.
+
+---
+
 # Round 3 verification — 16 December 2026 (speed, camera, gimbal, real staging/ascent)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/r3final/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root. User profile files were cleared before each check. All 18 checks ran in one loop in about 2.5 minutes.

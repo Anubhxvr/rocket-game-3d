@@ -94,10 +94,12 @@ var requested_torque := Vector3.ZERO
 # Ground contact raycast
 var ground_ray: RayCast3D = null
 
-# Particles and visual references (cached once after vehicle_visuals.build())
-var plume_particles: CPUParticles3D = null
+# Plume and visual references (cached once after vehicle_visuals.build())
+var plume_high_detail: bool = false
 var engine_light: OmniLight3D = null
 var exhaust_core: MeshInstance3D = null
+var plume_inner: MeshInstance3D = null
+var shock_diamonds: MeshInstance3D = null
 var rcs_jets_particles: CPUParticles3D = null
 var legs_visual: Node3D = null
 var gimbal_bell_pivots: Array[Node3D] = []
@@ -124,10 +126,15 @@ func _ready() -> void:
 	_find_visual_components()
 
 func _find_visual_components() -> void:
-	plume_particles = get_node_or_null("Plume") as CPUParticles3D
 	engine_light = get_node_or_null("EngineLight") as OmniLight3D
 	exhaust_core = get_node_or_null("ExhaustCore") as MeshInstance3D
+	plume_inner = get_node_or_null("PlumeInner") as MeshInstance3D
+	shock_diamonds = get_node_or_null("ShockDiamonds") as MeshInstance3D
 	rcs_jets_particles = get_node_or_null("RCSJets") as CPUParticles3D
+	if plume_inner != null:
+		plume_inner.visible = false
+	if shock_diamonds != null:
+		shock_diamonds.visible = false
 	legs_visual = get_node_or_null("Visuals/LandingLegs") as Node3D
 	gimbal_bell_pivots.clear()
 	var visuals := get_node_or_null("Visuals") as Node3D
@@ -476,23 +483,32 @@ func _update_visual_effects(_delta: float) -> void:
 	for pivot in gimbal_bell_pivots:
 		if is_instance_valid(pivot):
 			pivot.rotation = gimbal_rot
+	var core_basis := Basis.from_euler(gimbal_rot)
+	var core_scale_y := maxf(0.05, current_throttle)
+	var expansion := clampf(1.0 + (altitude_asl / 18000.0) * 0.75, 1.0, 2.0)
 	if is_instance_valid(exhaust_core):
 		exhaust_core.visible = engine_on
-		var core_scale_y := maxf(0.05, current_throttle)
-		var core_basis := Basis.from_euler(gimbal_rot)
 		# Keep the cone's top at the engine mount (body origin) while it tilts and stretches.
-		exhaust_core.transform = Transform3D(core_basis * Basis.from_scale(Vector3(1.0, core_scale_y, 1.0)), -(core_basis * Vector3(0.0, 7.0 * core_scale_y, 0.0)))
-	if is_instance_valid(plume_particles):
-		plume_particles.emitting = engine_on
-		plume_particles.rotation = gimbal_rot
-		if plume_particles.emitting:
-			var expansion := clampf(1.0 + (altitude_asl / 15000.0) * 1.5, 1.0, 2.5)
-			plume_particles.scale = Vector3(expansion, current_throttle * 1.2, expansion)
+		exhaust_core.transform = Transform3D(core_basis * Basis.from_scale(Vector3(expansion, core_scale_y, expansion)), -(core_basis * Vector3(0.0, 7.0 * core_scale_y, 0.0)))
+	if is_instance_valid(plume_inner):
+		var high_on := engine_on and plume_high_detail
+		plume_inner.visible = high_on
+		var inner_scale_y := maxf(0.05, current_throttle * 0.92)
+		plume_inner.transform = Transform3D(core_basis * Basis.from_scale(Vector3(expansion, inner_scale_y, expansion)), -(core_basis * Vector3(0.0, 4.5 * inner_scale_y, 0.0)))
+	if is_instance_valid(shock_diamonds):
+		var shock_on := engine_on and plume_high_detail
+		shock_diamonds.visible = shock_on
+		shock_diamonds.transform = Transform3D(core_basis * Basis.from_scale(Vector3(expansion, core_scale_y, expansion)), core_basis * Vector3(0.0, -0.6 * core_scale_y, 0.0))
 
 	if is_instance_valid(engine_light):
 		engine_light.visible = engine_on
 		if engine_light.visible:
-			engine_light.light_energy = current_throttle * 5.0
+			engine_light.light_energy = current_throttle * 5.5
+
+## QualityTier calls this: High shows the inner cone and shock diamonds.
+func set_high_detail_plume(enabled: bool) -> void:
+	plume_high_detail = enabled
+	_update_visual_effects(0.0)
 
 func set_engine(ignite: bool, throttle_level: float = 1.0) -> void:
 	if recovery_result != "": ignite = false

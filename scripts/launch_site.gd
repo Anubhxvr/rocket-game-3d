@@ -1,38 +1,70 @@
 class_name LaunchSite
 extends Node3D
+## Launch pad controller: tower arm, hold clamps, pad steam + exhaust dust emitters.
+## Low/Balanced web tiers use the two CPUParticles3D emitters in the scene; High and
+## Mobile tiers use two lazily created GPUParticles3D emitters with the same look.
 
 @onready var umbilical_arm: Node3D = $Tower/UmbilicalArm
 @onready var hold_clamps: Node3D = $Mount/HoldClamps
 @onready var deluge_particles: CPUParticles3D = $Mount/DelugeSteam
+@onready var dust_particles: CPUParticles3D = $Mount/ExhaustDust
 
+var using_gpu_particles: bool = false
 var deluge_timer := 0.0
-
 var is_arm_retracted: bool = false
 var arm_rotation_angle: float = 0.0
 var _beacon_mat: StandardMaterial3D = null
 var _beacon_phase := 0.0
+var _gpu_built := false
+var _gpu_deluge: GPUParticles3D = null
+var _gpu_dust: GPUParticles3D = null
+
+func _ready() -> void:
+	if deluge_particles:
+		deluge_particles.mesh = preload("res://scripts/vehicle_visuals.gd").particle_mesh(Color(0.86, 0.90, 0.94))
+	if dust_particles:
+		dust_particles.mesh = preload("res://scripts/vehicle_visuals.gd").particle_mesh(Color(0.70, 0.62, 0.52))
+	# Tower obstruction beacon: an emissive mesh only (no dynamic light cost).
+	var tower := get_node_or_null("Tower") as Node3D
+	if tower and _beacon_mat == null:
+		_beacon_mat = StandardMaterial3D.new()
+		_beacon_mat.albedo_color = Color(1.0, 0.42, 0.20)
+		_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_beacon_mat.emission_enabled = true
+		_beacon_mat.emission = Color(1.0, 0.42, 0.20)
+		_beacon_mat.emission_energy_multiplier = 2.4
+		var bulb := MeshInstance3D.new()
+		bulb.name = "TowerBeacon"
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(1.4, 1.4, 1.4)
+		bulb.mesh = mesh
+		bulb.material_override = _beacon_mat
+		bulb.position = Vector3(0, 72, 0)
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tower.add_child(bulb)
 
 func _process(delta: float) -> void:
 	if deluge_timer > 0.0:
 		deluge_timer -= delta
-		if deluge_timer <= 0.0 and deluge_particles: deluge_particles.emitting = false
+		if deluge_timer <= 0.0:
+			_stop_all_emitters()
 	if is_arm_retracted and umbilical_arm:
 		arm_rotation_angle = move_toward(arm_rotation_angle, -deg_to_rad(75.0), delta * 1.2)
 		umbilical_arm.rotation.y = arm_rotation_angle
 	if _beacon_mat:
 		_beacon_phase += delta
-		_beacon_mat.emission_energy_multiplier = 1.6 + 1.0 * sin(_beacon_phase * 2.2)
+		_beacon_mat.emission_energy_multiplier = 1.8 + 1.0 * sin(_beacon_phase * 2.2)
 
 func trigger_ignition_deluge() -> void:
 	is_arm_retracted = true
-	if deluge_particles:
-		deluge_particles.emitting = true
+	_set_emitter("pad", true)
 
 func trigger_liftoff() -> void:
 	is_arm_retracted = true
-	deluge_timer = 6.0
+	deluge_timer = 7.0
+	_set_emitter("pad", true)
+	_set_emitter("dust", true)
 	if hold_clamps:
-		# Lower or open clamps visually
 		hold_clamps.position.y = -1.5
 
 func reset_launch_site() -> void:
@@ -43,28 +75,120 @@ func reset_launch_site() -> void:
 		umbilical_arm.rotation.y = 0.0
 	if hold_clamps:
 		hold_clamps.position.y = 2.5
+	_stop_all_emitters()
+
+## QualityTier calls this: true on High/Mobile (GPU particles), false on Low/Balanced (CPU).
+func set_particle_backend(use_gpu: bool) -> void:
+	using_gpu_particles = use_gpu
+	if use_gpu:
+		_ensure_gpu_emitters()
+	_stop_all_emitters()
+	if deluge_particles:
+		deluge_particles.visible = not use_gpu
+		deluge_particles.emitting = false
+	if dust_particles:
+		dust_particles.visible = not use_gpu
+		dust_particles.emitting = false
+	if _gpu_built:
+		if _gpu_deluge:
+			_gpu_deluge.visible = use_gpu
+		if _gpu_dust:
+			_gpu_dust.visible = use_gpu
+
+func is_gpu_backend_active() -> bool:
+	return using_gpu_particles and _gpu_built
+
+func get_active_emitters() -> Array:
+	var out: Array = []
+	if using_gpu_particles:
+		if _gpu_deluge != null:
+			out.append(_gpu_deluge)
+		if _gpu_dust != null:
+			out.append(_gpu_dust)
+	else:
+		if deluge_particles != null:
+			out.append(deluge_particles)
+		if dust_particles != null:
+			out.append(dust_particles)
+	return out
+
+func get_pad_emitter() -> Node3D:
+	if using_gpu_particles and _gpu_deluge != null:
+		return _gpu_deluge
+	return deluge_particles
+
+func get_dust_emitter() -> Node3D:
+	if using_gpu_particles and _gpu_dust != null:
+		return _gpu_dust
+	return dust_particles
+
+func _set_emitter(kind: String, on: bool) -> void:
+	if using_gpu_particles:
+		_ensure_gpu_emitters()
+		var node: Node3D = _gpu_deluge if kind == "pad" else _gpu_dust
+		if node is GPUParticles3D:
+			(node as GPUParticles3D).emitting = on
+	elif kind == "pad":
+		if deluge_particles:
+			deluge_particles.emitting = on
+	else:
+		if dust_particles:
+			dust_particles.emitting = on
+
+func _stop_all_emitters() -> void:
 	if deluge_particles:
 		deluge_particles.emitting = false
+	if dust_particles:
+		dust_particles.emitting = false
+	if _gpu_deluge:
+		_gpu_deluge.emitting = false
+	if _gpu_dust:
+		_gpu_dust.emitting = false
 
-func _ready() -> void:
-	if deluge_particles:
-		deluge_particles.mesh = preload("res://scripts/vehicle_visuals.gd").particle_mesh(Color(0.72,0.78,0.8))
-	# Tower obstruction beacon: an emissive mesh only (no dynamic light cost).
-	# Built once in _ready so node counts stay constant.
-	var tower := get_node_or_null("Tower") as Node3D
-	if tower and _beacon_mat == null:
-		_beacon_mat = StandardMaterial3D.new()
-		_beacon_mat.albedo_color = Color(1.0, 0.28, 0.18)
-		_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_beacon_mat.emission_enabled = true
-		_beacon_mat.emission = Color(1.0, 0.28, 0.18)
-		_beacon_mat.emission_energy_multiplier = 2.0
-		var bulb := MeshInstance3D.new()
-		bulb.name = "TowerBeacon"
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(1.2, 1.2, 1.2)
-		bulb.mesh = mesh
-		bulb.material_override = _beacon_mat
-		bulb.position = Vector3(0, 72, 0)
-		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		tower.add_child(bulb)
+func _ensure_gpu_emitters() -> void:
+	if _gpu_built:
+		return
+	var mount := get_node_or_null("Mount")
+	if mount == null:
+		return
+	var helper = preload("res://scripts/vehicle_visuals.gd")
+	_gpu_deluge = _make_gpu_emitter("GpuPadSteam", helper.particle_mesh(Color(0.86, 0.90, 0.94)), 128, 3.6,
+		Color(0.93, 0.95, 0.98, 0.62), Vector3(1, 0.75, 0), 65.0, 28.0, 58.0, 6.0, 17.0, 1.8)
+	_gpu_dust = _make_gpu_emitter("GpuExhaustDust", helper.particle_mesh(Color(0.70, 0.62, 0.52)), 96, 5.4,
+		Color(0.66, 0.60, 0.52, 0.56), Vector3(1, 0.35, 0.2), 62.0, 38.0, 76.0, 8.0, 22.0, 2.2)
+	_gpu_deluge.position = Vector3(0, 1.0, 0)
+	_gpu_dust.position = Vector3(0, 2.2, 0)
+	mount.add_child(_gpu_deluge)
+	mount.add_child(_gpu_dust)
+	_gpu_built = true
+	_gpu_deluge.visible = using_gpu_particles
+	_gpu_dust.visible = using_gpu_particles
+
+func _make_gpu_emitter(emitter_name: String, mesh: PrimitiveMesh, amount: int, lifetime: float, color: Color,
+		direction: Vector3, spread: float, v_min: float, v_max: float, s_min: float, s_max: float, gravity_y: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = emitter_name
+	p.amount = amount
+	p.lifetime = lifetime
+	p.explosiveness = 0.3
+	p.randomness = 0.45
+	p.local_coords = false
+	p.emitting = false
+	p.visible = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ParticleProcessMaterial.new()
+	mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	mat.emission_sphere_radius = 3.0
+	mat.direction = direction.normalized()
+	mat.spread = spread
+	mat.gravity = Vector3(0, gravity_y, 0)
+	mat.initial_velocity_min = v_min
+	mat.initial_velocity_max = v_max
+	mat.scale_min = s_min
+	mat.scale_max = s_max
+	mat.color = color
+	mat.damping_min = 1.2
+	mat.damping_max = 2.6
+	p.process_material = mat
+	p.draw_pass_1 = mesh
+	return p

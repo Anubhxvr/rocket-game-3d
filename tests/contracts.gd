@@ -39,15 +39,16 @@ func run() -> void:
 	for height in [12000.0,50000.0]:
 		check(absf(Atmosphere.get_density(height-0.1)-Atmosphere.get_density(height+0.1)) < 0.001, "Density discontinuity")
 		check(Atmosphere.get_sky_parameters(height-0.1).ground_bottom.is_equal_approx(Atmosphere.get_sky_parameters(height+0.1).ground_bottom), "Sky discontinuity")
-	menu._set_quality(0)
-	check(not gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_DISABLED,"Low settings")
+	menu._set_tier(QualityTier.Tier.LOW)
+	check(gm.directional_sun.shadow_enabled and gm.directional_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL and root.msaa_3d == Viewport.MSAA_DISABLED,"Low lighting settings")
 	check(absf(root.scaling_3d_scale - 0.70) < 0.001, "Low render scale: %.3f" % root.scaling_3d_scale)
 	check(is_equal_approx(_low_detail(gm), 1.0), "Low shaders not in cheap mode: %.2f" % _low_detail(gm))
-	menu._set_quality(1)
-	# Balanced keeps speed first: no shadows, no MSAA, 0.75 render scale and full shaders.
-	check(not gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_DISABLED, "Balanced fast settings")
+	menu._set_tier(QualityTier.Tier.BALANCED)
+	# Balanced web preset: 0.75 render scale, full web shaders, orthogonal 1024 shadow atlas, no MSAA/glow.
+	check(gm.directional_sun.shadow_enabled and gm.directional_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL and root.msaa_3d == Viewport.MSAA_DISABLED, "Balanced lighting settings")
 	check(absf(root.scaling_3d_scale - 0.75) < 0.001, "Balanced render scale: %.3f" % root.scaling_3d_scale)
 	check(is_equal_approx(_low_detail(gm), 0.0), "Balanced shaders not in full mode: %.2f" % _low_detail(gm))
+	menu._set_tier(QualityTier.Tier.HIGH)
 	# Actual contact cases, independent of autopilot and with pre-impact speeds retained.
 	# Positions are relative to the live platform decks so mission retuning cannot break this.
 	var plat_a: Vector3 = gm.platform_a.get_deck_target_position()

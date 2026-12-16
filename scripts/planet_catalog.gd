@@ -355,6 +355,19 @@ static func get_ids() -> Array:
 static func has_planet(id: String) -> bool:
 	return _PLANETS.has(id)
 
+const _PHYSICS_FIELDS := ["radius_m", "surface_gravity", "surface_density", "scale_height", "surface_pressure", "atmosphere_top"]
+
+## Physics reads the physical fields held by the world's PlanetTheme resource.
+## The dictionary values above stay as fallbacks (and are identical to the themes).
 static func get_planet(id: String) -> Dictionary:
 	var key := id if _PLANETS.has(id) else EARTH_ID
-	return (_PLANETS[key] as Dictionary).duplicate(true)
+	var out := (_PLANETS[key] as Dictionary).duplicate(true)
+	var path := "res://assets/themes/%s.tres" % key
+	if ResourceLoader.exists(path):
+		var theme = load(path)
+		if theme != null:
+			for field in _PHYSICS_FIELDS:
+				var value = theme.get(field)
+				if value != null:
+					out[field] = float(value)
+	return out

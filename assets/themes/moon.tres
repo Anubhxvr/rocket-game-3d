@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlanetTheme" format=3]
+
+[ext_resource type="Script" path="res://scripts/planet_theme.gd" id="1_ytqmn"]
+
+[resource]
+script = ExtResource("1_ytqmn")
+planet_id = "moon"
+display_name = "Moon"
+radius_m = 1737400.0
+surface_gravity = 1.62
+atmosphere_top = 30000.0
+airless = true
+star_always = true
+sun_energy = 1.4
+cloud_height_m = 2500.0
+sea_deep = Color(0.08, 0.08, 0.09, 1)
+sea_shallow = Color(0.12, 0.12, 0.13, 1)
+land_green = Color(0.46, 0.45, 0.43, 1)
+land_brown = Color(0.22, 0.22, 0.23, 1)
+sand = Color(0.52, 0.5, 0.47, 1)
+rock = Color(0.36, 0.35, 0.33, 1)
+foam = Color(0.55, 0.55, 0.55, 1)
+sky_zenith = Color(0.001, 0.001, 0.002, 1)
+sky_horizon = Color(0.004, 0.004, 0.006, 1)
+sky_haze = Color(0.012, 0.012, 0.014, 1)
+sky_deep_blue = Color(0.002, 0.002, 0.004, 1)
+sky_space_zenith = Color(0.0004, 0.0004, 0.0008, 1)
+sky_space_horizon = Color(0.002, 0.002, 0.004, 1)
+sky_rim = Color(0.07, 0.07, 0.09, 1)
+sun_color = Color(1, 0.98, 0.94, 1)
+sunset_color = Color(1, 0.78, 0.55, 1)
+cloud_color = Color(0.7, 0.7, 0.7, 1)
+ambient_color = Color(0.55, 0.56, 0.6, 1)
+light_color = Color(0.92, 0.94, 1, 1)
+platform_a = Color(0.85, 0.85, 0.9, 1)
+platform_b = Color(0.9, 0.78, 0.55, 1)

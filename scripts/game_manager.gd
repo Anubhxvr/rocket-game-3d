@@ -51,16 +51,27 @@ var manual_throttle_target: float = 0.0
 var selected_mission_id: String = ""
 var rocket_design = null # RocketDesign resource (never null after _current_design())
 
+# Round 2: sky altitude caching, photo mode and on-demand stats.
+var _last_sky_altitude: float = -1.0e9
+var photo_mode_active: bool = false
+var _debug_stats: bool = false
+var _stats_timer: float = 0.0
+
 func _ready() -> void:
 	# Jolt clamps body speeds to 500 m/s by default; orbital-class ascents need more.
 	ProjectSettings.set_setting("physics/jolt_physics_3d/limits/max_linear_velocity", 3000.0)
 	process_mode = PROCESS_MODE_ALWAYS # Allows running while paused
+	if DisplayServer.get_name() != "headless":
+		get_window().title = str(ProjectSettings.get_setting("application/config/name", "Aether Space Project"))
 	selected_mission_id = MissionCatalogScript.get_default_id()
 	rocket_design = RocketDesignScript.default_design()
+	_debug_stats = _query_param("stats") != ""
 	_setup_default_inputs()
 	_connect_platform_signals()
 	_apply_preview_environment()
 	_setup_initial_game()
+	call_deferred("_apply_query_tier")
+	call_deferred("_maybe_start_photo_mode")
 
 # --- Mission / rocket / environment API -------------------------------------
 
@@ -189,6 +200,22 @@ func return_to_menu() -> void:
 	menu_entered.emit()
 
 func _set_sky_altitude(altitude: float) -> void:
+	# Only push a new sky altitude when it really moves; every change refreshes the
+	# sky cubemap pass, so avoid doing it every physics tick.
+	if absf(altitude - _last_sky_altitude) < maxf(2.0, absf(altitude) * 0.002):
+		if world_node:
+			var ground_hint := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+			if ground_hint != null and ground_hint.has_method("set_altitude"):
+				ground_hint.set_altitude(altitude)
+		return
+	_set_sky_altitude_exact(altitude)
+
+func _set_sky_altitude_exact(altitude: float) -> void:
+	_last_sky_altitude = altitude
+	if world_node:
+		var ground_hint := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+		if ground_hint != null and ground_hint.has_method("set_altitude"):
+			ground_hint.set_altitude(altitude)
 	if not environment_world or not environment_world.environment:
 		return
 	var sky: Sky = environment_world.environment.sky
@@ -222,7 +249,7 @@ func _atmosphere_planet_setup(mission: Dictionary, planet: Dictionary) -> void:
 	AtmosphereScript.set_active_planet(str(planet.get("id", "earth")))
 	_set_platforms_from_mission(mission)
 	PlanetThemeScript.apply(planet, world_node, environment_world, directional_sun)
-	_set_sky_altitude(0.0)
+	_set_sky_altitude_exact(0.0)
 	_update_camera_platform_views()
 	if hud_controller:
 		hud_controller.platform_a_pos = platform_a.get_deck_target_position() if platform_a else mission.get("platform_a", Vector3(900.0, 2.0, 60.0))
@@ -355,6 +382,8 @@ func _spawn_initial_stack() -> void:
 		get_parent().add_child(current_stack)
 
 	selected_vehicle = current_stack
+	QualityTier.configure_vehicle(current_stack)
+	QualityTier.apply_shadow_casters(get_parent())
 
 	if camera_controller:
 		camera_controller.shake_intensity = 0.0
@@ -531,7 +560,7 @@ func _update_environment_atmosphere() -> void:
 		mat.sky_horizon_color = sky_params.sky_horizon
 		mat.ground_bottom_color = sky_params.ground_bottom
 	elif sky and sky.sky_material is ShaderMaterial:
-		sky.sky_material.set_shader_parameter("altitude", current_alt)
+		_set_sky_altitude(current_alt)
 
 func _process_manual_flight_inputs(_delta: float) -> void:
 	var pitch := Input.get_axis("pitch_down", "pitch_up")
@@ -572,6 +601,9 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	current_stack = null
 	current_booster = booster_node as FlightControllerScript
 	current_ship = ship_node as FlightControllerScript
+	QualityTier.configure_vehicle(current_booster)
+	QualityTier.configure_vehicle(current_ship)
+	QualityTier.apply_shadow_casters(get_parent())
 	# Stay on the ship after staging. The booster view is one V press away.
 	selected_vehicle = current_ship
 
@@ -646,6 +678,166 @@ func toggle_controls_panel() -> void:
 		var ctrl_node: Control = menu_controller.get_node_or_null("ControlsPanel")
 		var is_vis: bool = ctrl_node.visible if ctrl_node else false
 		menu_controller.show_controls(not is_vis)
+
+# --- Round 2 photo mode, query params and debug stats -------------------------
+
+func _query_param(param_name: String) -> String:
+	if OS.has_feature("web"):
+		var jsbridge = Engine.get_singleton("JavaScriptBridge")
+		if jsbridge != null:
+			var expr := "(()=>{try{const v=new URLSearchParams(window.location.search).get('%s');return v===null?'':String(v);}catch(e){return '';}})()" % param_name
+			var res = jsbridge.eval(expr, true)
+			if res != null:
+				return str(res)
+		return ""
+	var prefix := "--" + param_name + "="
+	for arg in OS.get_cmdline_args():
+		if arg.begins_with(prefix):
+			return arg.substr(prefix.length())
+	return ""
+
+## Optional ?tier=low|balanced|mobile|high (or --tier=...) override for preview checks.
+func _apply_query_tier() -> void:
+	if photo_mode_active:
+		return
+	var tier_s := _query_param("tier").to_lower()
+	if tier_s != "" and menu_controller != null and menu_controller.has_method("_set_tier"):
+		match tier_s:
+			"low": menu_controller._set_tier(QualityTier.Tier.LOW)
+			"balanced": menu_controller._set_tier(QualityTier.Tier.BALANCED)
+			"mobile": menu_controller._set_tier(QualityTier.Tier.MOBILE)
+			"high": menu_controller._set_tier(QualityTier.Tier.HIGH)
+			_: pass
+	if _query_param("noshadow") != "" and directional_sun != null:
+		directional_sun.shadow_enabled = false
+	if _query_param("noclouds") != "":
+		if environment_world and environment_world.environment and environment_world.environment.sky and environment_world.environment.sky.sky_material is ShaderMaterial:
+			(environment_world.environment.sky.sky_material as ShaderMaterial).set_shader_parameter("cloud_amount", 0.0)
+		if world_node:
+			var g := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+			if g != null and g.has_method("get_ground_material"):
+				g.get_ground_material().set_shader_parameter("cloud_amount", 0.0)
+	if _query_param("noground") != "" and world_node:
+		var g2 := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+		if g2 is Node3D:
+			(g2 as Node3D).visible = false
+	if _query_param("noui") != "":
+		var ui := get_node_or_null("../UI") as CanvasLayer
+		if ui != null:
+			ui.visible = false
+	if _query_param("nobg") != "" and environment_world != null and environment_world.environment != null:
+		environment_world.environment.background_mode = Environment.BG_COLOR
+		environment_world.environment.background_color = Color(0.05, 0.1, 0.2)
+	if _query_param("skymode") != "" and environment_world != null and environment_world.environment != null and environment_world.environment.sky != null:
+		environment_world.environment.sky.process_mode = int(_query_param("skymode"))
+	if _query_param("noworld") != "" and world_node != null:
+		for ch in world_node.get_children():
+			if ch is Node3D:
+				(ch as Node3D).visible = false
+	if _query_param("rings") != "" and world_node != null:
+		var rg := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+		var parts := _query_param("rings").split("x")
+		if rg != null and rg.has_method("configure_rings") and parts.size() == 2:
+			rg.configure_rings(int(parts[0]), int(parts[1]))
+	if _query_param("nocast") != "":
+		for m in find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _query_param("nolights") != "":
+		for nd in find_children("*", "OmniLight3D", true, false):
+			(nd as OmniLight3D).visible = false
+	if _query_param("noparticles") != "":
+		for pname in ["ExhaustCore", "PlumeInner", "ShockDiamonds", "RCSJets"]:
+			var pn := find_child(pname, true, false)
+			if pn is Node3D: (pn as Node3D).visible = false
+	if world_node != null:
+		if _query_param("norocket") != "":
+			for ch in world_node.get_children():
+				if ch is RigidBody3D:
+					(ch as RigidBody3D).visible = false
+		if _query_param("nosite") != "":
+			var ls := world_node.get_node_or_null("LaunchSite") as Node3D
+			if ls != null: ls.visible = false
+		if _query_param("noplats") != "":
+			for pn in ["PlatformA", "PlatformB"]:
+				var pn_node := world_node.get_node_or_null(pn) as Node3D
+				if pn_node != null: pn_node.visible = false
+		if _query_param("nohills") != "":
+			var hc := world_node.get_node_or_null("Scenery") as Node3D
+			if hc != null: hc.visible = false
+
+## Photo mode (?photo=1&alt=80000&tier=balanced on web, or --photo=1 --alt=... natively):
+## fixed Earth theme, fixed sun, fixed pitch/yaw, no UI, same camera for every altitude.
+func _maybe_start_photo_mode() -> void:
+	var photo := _query_param("photo")
+	if photo == "" or photo == "0" or photo.to_lower() == "false":
+		return
+	photo_mode_active = true
+	var alt := 100.0
+	var alt_s := _query_param("alt")
+	if alt_s != "":
+		alt = maxf(1.0, float(alt_s))
+	var tier_s := _query_param("tier").to_lower()
+	selected_mission_id = "earth_coastal_01"
+	rocket_design = RocketDesignScript.default_design()
+	if menu_controller and menu_controller.has_method("_set_tier"):
+		match tier_s:
+			"low": menu_controller._set_tier(QualityTier.Tier.LOW)
+			"balanced": menu_controller._set_tier(QualityTier.Tier.BALANCED)
+			"mobile": menu_controller._set_tier(QualityTier.Tier.MOBILE)
+			"high": menu_controller._set_tier(QualityTier.Tier.HIGH)
+			_: pass
+	is_game_active = false
+	is_paused = false
+	get_tree().paused = false
+	_apply_preview_environment()
+	if stack_scene:
+		_spawn_initial_stack()
+	var ui := get_node_or_null("../UI") as CanvasLayer
+	if ui != null:
+		ui.visible = false
+	if menu_controller != null:
+		menu_controller.visible = false
+	# Fixed camera: sea on +X (right), coast/land on -X, yaw 16 deg toward the sea
+	# and pitch -6 deg so the sun/glint sit in the right of frame at every altitude.
+	const PHOTO_PITCH_DEG := -6.0
+	const PHOTO_YAW_DEG := -16.0
+	const PHOTO_POS_X := 26.0
+	const PHOTO_POS_Z := 190.0
+	var yaw := deg_to_rad(PHOTO_YAW_DEG)
+	var pitch := deg_to_rad(PHOTO_PITCH_DEG)
+	var forward := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+	var cam_pos := Vector3(PHOTO_POS_X, alt, PHOTO_POS_Z)
+	if camera_controller:
+		camera_controller.set_process(false)
+		camera_controller.set_physics_process(false)
+		camera_controller.current_mode = CameraControllerScript.CameraMode.CHASE
+		camera_controller.near = 0.5
+		camera_controller.far = 8000000.0
+		camera_controller.global_transform = Transform3D(Basis.looking_at(forward, Vector3.UP), cam_pos)
+		camera_controller.current = true
+	_set_sky_altitude_exact(alt)
+	if world_node:
+		var ground := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+		if ground != null and ground.has_method("update_grid"):
+			ground.update_grid(cam_pos, alt)
+	print("PHOTO_MODE alt=%.1f tier=%s renderer=%s" % [alt, QualityTier.tier_label(QualityTier.current_tier), QualityTier.renderer_label()])
+
+func _process(delta: float) -> void:
+	if not _debug_stats:
+		return
+	_stats_timer += delta
+	if _stats_timer >= 0.5:
+		_stats_timer = 0.0
+		var alt := 0.0
+		if selected_vehicle and is_instance_valid(selected_vehicle):
+			alt = selected_vehicle.altitude_asl
+		var draws := int(round(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+		var fps := int(round(Engine.get_frames_per_second()))
+		var stats_text := "AETHER_STATS tier=%s renderer=%s fps=%d draws=%d alt=%.0f active=%s photo=%s" % [
+			QualityTier.tier_label(QualityTier.current_tier), QualityTier.renderer_label(), fps, draws, alt, str(is_game_active), str(photo_mode_active)]
+		get_window().title = stats_text
+		if _stats_timer == 0.0:
+			print(stats_text)
 
 func _notification(what: int) -> void:
 	# Clear held inputs when window focus is lost (Requirement 12)

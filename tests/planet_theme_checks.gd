@@ -1,172 +1,209 @@
 extends SceneTree
 const PlanetThemeScript = preload("res://scripts/planet_theme.gd")
-## Checks PlanetTheme.apply: finite colour changes, idempotence, Earth reset,
-## missing-node safety and constant scenery node counts.
+const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+## Round 2 theme checks: 9 PlanetTheme resources load, physical fields match
+## PlanetCatalog exactly, airless and gas-giant rules hold, sun direction sign is
+## consistent between the light (+Z), sky and curved ground, apply is null-safe,
+## idempotent and restores colours, and persistent scenery node counts stay fixed.
+
 var failures: Array[String] = []
+
 func _initialize() -> void:
 	call_deferred("run")
+
 func check(ok: bool, message: String) -> void:
 	if not ok:
 		failures.append(message)
 		push_error(message)
+
 func count_descendants(node: Node) -> int:
 	var total := 0
 	for child in node.get_children():
 		total += 1 + count_descendants(child)
 	return total
-func shader_vec3(mat: ShaderMaterial, param: String) -> Vector3:
-	var v = mat.get_shader_parameter(param)
-	if v is Vector3:
-		return v
-	return Vector3(INF, INF, INF)
+
 func finite_color(c: Color) -> bool:
 	return is_finite(c.r) and is_finite(c.g) and is_finite(c.b)
-func earth_planet() -> Dictionary:
-	return {
-		"id": "earth", "name": "Earth",
-		"surface_gravity": 9.80665, "radius_m": 6371000.0,
-		"surface_density": 1.225, "scale_height": 7500.0, "surface_pressure": 101325.0,
-		"atmosphere_top": 50000.0,
-		"sky_top": Color(0.25, 0.55, 0.95), "sky_horizon": Color(0.70, 0.82, 0.95), "sky_ground": Color(0.20, 0.35, 0.25),
-		"ambient_color": Color(0.65, 0.72, 0.8), "sun_energy": 1.3,
-		"ground_color": Color(0.34, 0.41, 0.29), "ocean_color": Color(0.05, 0.2, 0.26),
-		"is_gas_giant": false, "accent": Color(0.32, 0.8, 0.87),
-	}
-func moon_planet() -> Dictionary:
-	return {
-		"id": "moon", "name": "Moon",
-		"surface_density": 0.0, "scale_height": 7500.0, "surface_pressure": 0.0, "atmosphere_top": 25000.0,
-		"sky_top": Color(0.002, 0.002, 0.006), "sky_horizon": Color(0.012, 0.012, 0.02), "sky_ground": Color(0.02, 0.02, 0.025),
-		"ambient_color": Color(0.35, 0.38, 0.45), "sun_energy": 1.7,
-		"ground_color": Color(0.46, 0.46, 0.48), "ocean_color": Color(0.03, 0.03, 0.04),
-		"is_gas_giant": false, "accent": Color(0.75, 0.80, 0.90),
-	}
-func mars_planet() -> Dictionary:
-	return {
-		"id": "mars", "name": "Mars",
-		"surface_density": 0.02, "scale_height": 11100.0, "surface_pressure": 636.0, "atmosphere_top": 40000.0,
-		"sky_top": Color(0.30, 0.20, 0.16), "sky_horizon": Color(0.72, 0.48, 0.34), "sky_ground": Color(0.36, 0.22, 0.15),
-		"ambient_color": Color(0.70, 0.55, 0.45), "sun_energy": 1.15,
-		"ground_color": Color(0.55, 0.27, 0.16), "ocean_color": Color(0.30, 0.16, 0.10),
-		"is_gas_giant": false, "accent": Color(1.0, 0.55, 0.25),
-	}
-func jupiter_planet() -> Dictionary:
-	return {
-		"id": "jupiter", "name": "Jupiter",
-		"surface_density": 0.16, "scale_height": 27000.0, "surface_pressure": 100000.0, "atmosphere_top": 60000.0,
-		"sky_top": Color(0.45, 0.36, 0.28), "sky_horizon": Color(0.80, 0.68, 0.52), "sky_ground": Color(0.55, 0.44, 0.35),
-		"ambient_color": Color(0.80, 0.74, 0.64), "sun_energy": 0.8,
-		"ground_color": Color(0.75, 0.62, 0.45), "ocean_color": Color(0.70, 0.55, 0.40),
-		"is_gas_giant": true, "accent": Color(0.95, 0.75, 0.45),
-	}
+
+func v3_from_color(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+func lin(c: Color) -> Color:
+	return c.srgb_to_linear()
+
+func shader_color(mat: ShaderMaterial, param: String) -> Color:
+	var v = mat.get_shader_parameter(param)
+	if v is Vector3:
+		var vv := v as Vector3
+		return Color(vv.x, vv.y, vv.z)
+	return Color(INF, INF, INF)
+
+func near(a: float, b: float, eps: float = 0.0001) -> bool:
+	return absf(a - b) <= eps
+
 func run() -> void:
+	PlanetThemeScript.clear_cache()
+	var themes: Dictionary = PlanetThemeScript.load_all()
+	var ids: Array = PlanetCatalogScript.get_ids()
+	check(themes.size() == 9 and ids.size() == 9, "Expected 9 themes, got %d" % themes.size())
+	var all_finite := true
+	for id in ids:
+		var t = themes.get(id)
+		check(t is PlanetTheme, "Theme missing for " + str(id))
+		if not (t is PlanetTheme):
+			continue
+		var th := t as PlanetTheme
+		check(th.planet_id == str(id), "Theme id mismatch: " + str(id))
+		check(th.radius_m > 0.0 and th.surface_gravity > 0.0 and th.scale_height > 0.0 and th.atmosphere_top > 0.0, "Non-finite physical values: " + str(id))
+		# Physics values come from the same resource.
+		var planet: Dictionary = PlanetCatalogScript.get_planet(str(id))
+		for field in ["radius_m", "surface_gravity", "surface_density", "scale_height", "surface_pressure", "atmosphere_top"]:
+			check(near(float(planet.get(field, -1.0)), float(th.get(field)), 0.000001), "Physics mismatch %s.%s: %s vs %s" % [str(id), field, str(planet.get(field)), str(th.get(field))])
+		check(th.sun_elevation_deg >= 25.0 and th.sun_elevation_deg <= 35.0, "Sun elevation out of 25-35 deg: " + str(id))
+		check(th.sun_energy > 0.0 and is_finite(th.sun_energy), "Sun energy invalid: " + str(id))
+		for color_field in ["sea_deep", "sea_shallow", "land_green", "land_brown", "sand", "rock", "foam", "sky_zenith", "sky_horizon", "sky_haze", "sky_deep_blue", "sky_space_zenith", "sky_space_horizon", "sky_rim", "sun_color", "sunset_color", "cloud_color", "ambient_color", "light_color", "platform_a", "platform_b"]:
+			var c = th.get(color_field)
+			if not (c is Color and finite_color(c as Color)):
+				all_finite = false
+	check(all_finite, "Some theme colours are not finite")
+
+	# --- Airless rules (Mercury, Moon) ---
+	for air_id in ["mercury", "moon"]:
+		var t := themes[air_id] as PlanetTheme
+		check(t.airless and t.star_always, air_id + ": must be airless with stars always")
+		check(t.surface_density == 0.0 and t.atmosphere_top > 0.0, air_id + ": airless density/top")
+		check(not t.has_ocean and not t.has_clouds and t.cloud_amount == 0.0, air_id + ": airless must have no ocean/clouds")
+		check(t.has_clouds == false and t.cloud_amount == 0.0, air_id + ": clouds off")
+	# --- Gas giant rules ---
+	for gas_id in ["jupiter", "saturn", "uranus", "neptune"]:
+		var t := themes[gas_id] as PlanetTheme
+		check(t.is_gas_giant, gas_id + ": must be a gas giant")
+		check(not t.has_ocean, gas_id + ": gas giant has no solid surface/ocean")
+		check(t.has_clouds and t.cloud_amount > 0.5, gas_id + ": gas giant cloud-top theme")
+	# --- Earth rules ---
+	var earth := themes["earth"] as PlanetTheme
+	check(earth.has_ocean and earth.has_clouds and not earth.airless and not earth.is_gas_giant, "Earth flags wrong")
+	check(earth.sun_elevation_deg >= 25.0 and earth.sun_elevation_deg <= 35.0, "Earth sun elevation must be 25-35 deg")
+	var earth_dir := PlanetThemeScript.sun_direction(earth)
+	check(earth_dir.y > 0.45 and earth_dir.y < 0.56, "Earth sun is not about 30 deg up: %.3f" % earth_dir.y)
+	check(earth_dir.x > 0.4 and earth_dir.z < 0.0, "Earth sun should be over the sea (+X) ahead of the -Z view for glint: " + str(earth_dir))
+	check(not (themes["mars"] as PlanetTheme).airless and not (themes["venus"] as PlanetTheme).airless, "Mars/Venus must have atmospheres")
+
+	# --- Live scene apply/reset checks ---
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await physics_frame
 	await process_frame
-	var gm: GameManager = main.get_node("GameManager")
 	var world: Node3D = main.get_node("World")
 	var env_node: WorldEnvironment = main.get_node("WorldEnvironment")
 	var sun: DirectionalLight3D = main.get_node("DirectionalSun")
 	var scenery: Node3D = world.get_node_or_null("Scenery")
 	check(scenery != null, "Scenery node missing")
 	var scenery_count := count_descendants(scenery) if scenery else 0
-	check(scenery_count > 0, "Scenery built no nodes")
 	var sky_mat := env_node.environment.sky.sky_material as ShaderMaterial
 	check(sky_mat != null, "Sky shader material missing")
-	var ocean_node := world.get_node_or_null("LaunchSite/Terrain/Ocean") as MeshInstance3D
-	var ocean_mat: ShaderMaterial = null
-	if ocean_node != null:
-		if ocean_node.get_surface_override_material(0) is ShaderMaterial:
-			ocean_mat = ocean_node.get_surface_override_material(0) as ShaderMaterial
-		elif ocean_node.material_override is ShaderMaterial:
-			ocean_mat = ocean_node.material_override as ShaderMaterial
-	check(ocean_mat != null, "Ocean shader material missing")
+	var ground := world.get_node_or_null("LaunchSite/Terrain/Ocean")
+	check(ground != null and ground.has_method("get_ground_material"), "Curved ground node missing")
+	var ground_mat: ShaderMaterial = ground.get_ground_material() if ground else null
+	check(ground_mat != null, "Ground shader material missing")
 
-	# --- Moon apply ---
-	PlanetThemeScript.apply(moon_planet(), world, env_node, sun)
-	var moon_ambient := env_node.environment.ambient_light_color
-	check(finite_color(moon_ambient) and moon_ambient.is_equal_approx(Color(0.35, 0.38, 0.45)), "Moon ambient colour not applied")
-	check(is_finite(sun.light_energy) and is_equal_approx(sun.light_energy, 1.7), "Moon sun energy not applied")
-	if sky_mat:
-		check(shader_vec3(sky_mat, "datum_zenith").is_equal_approx(Vector3(0.002, 0.002, 0.006)), "Moon sky zenith not applied")
-		var star_surface = sky_mat.get_shader_parameter("star_surface")
-		check(star_surface != null and is_equal_approx(float(star_surface), 0.90), "Airless star_surface not set")
-		check(is_equal_approx(float(sky_mat.get_shader_parameter("atmosphere_top")), 25000.0), "Moon atmosphere_top not set")
-	if ocean_mat:
-		var deep := shader_vec3(ocean_mat, "deep_color")
-		var shallow := shader_vec3(ocean_mat, "shallow_color")
-		check(deep.is_finite() and shallow.is_finite() and not deep.is_equal_approx(shallow), "Moon ocean colours not set")
+	# Apply Moon (airless).
+	PlanetThemeScript.apply(PlanetCatalogScript.get_planet("moon"), world, env_node, sun)
+	var moon := themes["moon"] as PlanetTheme
+	check(env_node.environment.ambient_light_color.is_equal_approx(moon.ambient_color), "Moon ambient not applied")
+	check(is_equal_approx(sun.light_energy, moon.sun_energy), "Moon sun energy not applied")
+	check(shader_color(sky_mat, "zenith_color").is_equal_approx(lin(moon.sky_zenith)), "Moon sky zenith not applied")
+	check(near(float(sky_mat.get_shader_parameter("star_surface")), 1.0), "Airless star_surface not 1.0")
+	check(near(float(sky_mat.get_shader_parameter("surface_density")), 0.0), "Airless density not 0")
+	check(near(float(sky_mat.get_shader_parameter("cloud_amount")), 0.0), "Airless cloud_amount not 0")
+	check(near(float(sky_mat.get_shader_parameter("atmosphere_top")), moon.atmosphere_top), "Moon atmosphere_top not set")
+	check(near(float(sky_mat.get_shader_parameter("planet_radius")), moon.radius_m, 0.5), "Moon planet_radius not set")
+	if ground_mat:
+		check(near(float(ground_mat.get_shader_parameter("airless")), 1.0), "Moon ground airless not set")
+		check(near(float(ground_mat.get_shader_parameter("has_ocean")), 0.0), "Moon ground has_ocean not 0")
+		check(shader_color(ground_mat, "land_green").is_equal_approx(lin(moon.land_green)), "Moon ground land_green not applied")
+		check(near(float(ground_mat.get_shader_parameter("planet_radius")), moon.radius_m, 0.5), "Moon ground radius not applied")
+	var moon_dir := PlanetThemeScript.sun_direction(moon)
+	check(sun.global_transform.basis.z.dot(moon_dir) > 0.9999, "Sun light +Z does not match moon sun direction")
+	if ground_mat:
+		var gsun = ground_mat.get_shader_parameter("sun_dir")
+		check(gsun is Vector3 and (gsun as Vector3).dot(sun.global_transform.basis.z) > 0.9999, "Ground sun_dir sign differs from sun light")
+		check(gsun is Vector3 and (gsun as Vector3).y > 0.0, "Ground sun_dir not above horizon")
 	var mats: Dictionary = scenery.get_meta("theme_materials", {})
-	check(not mats.is_empty(), "Theme materials metadata missing")
-	var cloud_nodes := 0
-	for child in scenery.get_children():
-		if child is MeshInstance3D:
-			cloud_nodes += 1
-			check(not ((child as MeshInstance3D).mesh is SphereMesh), "Cloud layer still uses SphereMesh")
-	check(cloud_nodes >= 1 and cloud_nodes <= 4, "Cloud layer should be a few merged meshes, found %d" % cloud_nodes)
-	var cloud_mat := mats.get("cloud") as StandardMaterial3D
-	check(cloud_mat != null and cloud_mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and is_zero_approx(cloud_mat.albedo_color.a), "Airless clouds not hidden")
-	check(mats.get("platform_a") is StandardMaterial3D and (mats.get("platform_a") as StandardMaterial3D).albedo_color.is_equal_approx(Color(0.75, 0.80, 0.90)), "Platform A accent not applied")
+	var grass_mat := mats.get("grass") as StandardMaterial3D
+	check(grass_mat != null and grass_mat.albedo_color.is_equal_approx(moon.land_green), "Moon grass material not applied")
 	var ring_mesh := world.get_node("PlatformA").get_node("LandingRing") as MeshInstance3D
 	var ring_a := ring_mesh.get_surface_override_material(0) as StandardMaterial3D
 	if ring_a == null:
 		ring_a = ring_mesh.material_override as StandardMaterial3D
 	check(ring_a != null and finite_color(ring_a.albedo_color), "Platform ring material missing")
-	var moon_ring_color := ring_a.albedo_color if ring_a else Color.BLACK
+	var moon_ring := ring_a.albedo_color if ring_a else Color.BLACK
 
-	# --- Mars apply changes values and is finite ---
-	PlanetThemeScript.apply(mars_planet(), world, env_node, sun)
-	var mars_ambient := env_node.environment.ambient_light_color
-	check(finite_color(mars_ambient) and mars_ambient.is_equal_approx(Color(0.70, 0.55, 0.45)), "Mars ambient colour not applied")
-	check(not mars_ambient.is_equal_approx(moon_ambient), "Mars ambient did not change from Moon")
-	check(is_equal_approx(sun.light_energy, 1.15), "Mars sun energy not applied")
-	var grass_mat := mats.get("grass") as StandardMaterial3D
-	check(grass_mat != null and finite_color(grass_mat.albedo_color) and grass_mat.albedo_color.is_equal_approx(Color(0.55, 0.27, 0.16).darkened(0.08)), "Mars grass tint not applied")
-	check(cloud_mat != null and cloud_mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and is_equal_approx(cloud_mat.albedo_color.a, 1.0), "Mars clouds not restored")
+	# Apply Mars (dry, thin atmosphere) — colours change, finiteness holds.
+	PlanetThemeScript.apply(PlanetCatalogScript.get_planet("mars"), world, env_node, sun)
+	var mars := themes["mars"] as PlanetTheme
+	check(env_node.environment.ambient_light_color.is_equal_approx(mars.ambient_color), "Mars ambient not applied")
+	check(not env_node.environment.ambient_light_color.is_equal_approx(moon.ambient_color), "Mars ambient did not change from Moon")
+	check(is_equal_approx(sun.light_energy, mars.sun_energy), "Mars sun energy not applied")
+	check(shader_color(sky_mat, "zenith_color").is_equal_approx(lin(mars.sky_zenith)), "Mars sky zenith not applied")
+	check(near(float(sky_mat.get_shader_parameter("star_surface")), 0.0), "Mars star_surface should be 0")
+	check(near(float(sky_mat.get_shader_parameter("cloud_amount")), mars.cloud_amount), "Mars cloud amount not applied")
+	check(grass_mat != null and grass_mat.albedo_color.is_equal_approx(mars.land_green), "Mars grass tint not applied")
+	if ground_mat:
+		check(near(float(ground_mat.get_shader_parameter("has_ocean")), 0.0), "Dry Mars should have has_ocean 0")
+		check(near(float(ground_mat.get_shader_parameter("airless")), 0.0), "Mars is not airless")
+		check(shader_color(ground_mat, "sea_shallow").is_equal_approx(lin(mars.sea_shallow)), "Mars sea_shallow not applied")
+		check((ground_mat.get_shader_parameter("sun_dir") as Vector3).dot(sun.global_transform.basis.z) > 0.9999, "Mars sun_dir mismatch")
+	check(ring_a != null and not ring_a.albedo_color.is_equal_approx(moon_ring), "Platform ring did not change with planet")
 	var mars_ring_color := ring_a.albedo_color if ring_a else Color.BLACK
-	check(not mars_ring_color.is_equal_approx(moon_ring_color), "Platform ring did not change with planet")
-	if sky_mat:
-		check(shader_vec3(sky_mat, "datum_zenith").is_equal_approx(Vector3(0.30, 0.20, 0.16)), "Mars sky zenith not applied")
-		check(is_equal_approx(float(sky_mat.get_shader_parameter("star_surface")), 0.0), "Mars star_surface should be 0")
-		check(is_equal_approx(float(sky_mat.get_shader_parameter("atmosphere_top")), 40000.0), "Mars atmosphere_top not set")
 
-	# --- Idempotence ---
+	# Idempotence.
 	var grass_before := grass_mat.albedo_color if grass_mat else Color.BLACK
-	var ocean_deep_before := shader_vec3(ocean_mat, "deep_color") if ocean_mat else Vector3.ZERO
-	PlanetThemeScript.apply(mars_planet(), world, env_node, sun)
-	check(grass_mat != null and grass_mat.albedo_color.is_equal_approx(grass_before), "Applying Mars twice changed grass colour")
-	check(ocean_mat != null and shader_vec3(ocean_mat, "deep_color").is_equal_approx(ocean_deep_before), "Applying Mars twice changed ocean colour")
-	check(env_node.environment.ambient_light_color.is_equal_approx(mars_ambient), "Applying Mars twice changed ambient colour")
+	var land_before: Color = shader_color(ground_mat, "land_green") if ground_mat else Color.BLACK
+	PlanetThemeScript.apply(PlanetCatalogScript.get_planet("mars"), world, env_node, sun)
+	check(grass_mat != null and grass_mat.albedo_color.is_equal_approx(grass_before), "Applying Mars twice changed grass")
+	check(env_node.environment.ambient_light_color.is_equal_approx(mars.ambient_color), "Applying Mars twice changed ambient")
+	if ground_mat:
+		check(shader_color(ground_mat, "land_green").is_equal_approx(land_before), "Applying Mars twice changed ground colour")
+	check(ring_a != null and ring_a.albedo_color.is_equal_approx(mars_ring_color), "Applying Mars twice changed ring")
 
-	# --- Jupiter gas giant data keys do not break maths ---
-	PlanetThemeScript.apply(jupiter_planet(), world, env_node, sun)
-	check(finite_color(env_node.environment.ambient_light_color) and is_equal_approx(sun.light_energy, 0.8), "Jupiter theme not applied")
-	check(shader_vec3(ocean_mat, "deep_color").is_finite(), "Jupiter ocean colour not finite")
+	# Gas giant Jupiter: cloud-top theme, no solid surface.
+	PlanetThemeScript.apply(PlanetCatalogScript.get_planet("jupiter"), world, env_node, sun)
+	var jupiter := themes["jupiter"] as PlanetTheme
+	check(env_node.environment.ambient_light_color.is_equal_approx(jupiter.ambient_color), "Jupiter ambient not applied")
+	check(is_equal_approx(sun.light_energy, jupiter.sun_energy), "Jupiter sun energy not applied")
+	if ground_mat:
+		check(near(float(ground_mat.get_shader_parameter("is_gas_giant")), 1.0), "Jupiter is_gas_giant not set on ground")
+		check(near(float(ground_mat.get_shader_parameter("has_ocean")), 0.0), "Jupiter must have no solid surface/ocean")
+		check(shader_color(ground_mat, "land_green").is_equal_approx(lin(jupiter.land_green)), "Jupiter palette not applied")
+		check(shader_color(ground_mat, "sea_shallow").is_equal_approx(lin(jupiter.sea_shallow)), "Jupiter cloud band palette not applied")
+	check(near(float(sky_mat.get_shader_parameter("cloud_amount")), jupiter.cloud_amount), "Jupiter cloud amount not applied")
 
-	# --- Earth restores the baseline ---
-	PlanetThemeScript.apply(earth_planet(), world, env_node, sun)
-	check(env_node.environment.ambient_light_color.is_equal_approx(PlanetThemeScript.EARTH_AMBIENT), "Earth ambient not restored")
-	check(is_equal_approx(sun.light_energy, 1.3), "Earth sun energy not restored")
-	check(sun.light_color.is_equal_approx(Color.WHITE), "Earth sun colour not restored")
-	if sky_mat:
-		check(is_equal_approx(float(sky_mat.get_shader_parameter("atmosphere_top")), 50000.0), "Earth atmosphere_top not restored")
-		check(shader_vec3(sky_mat, "datum_zenith").is_equal_approx(Vector3(0.12, 0.36, 0.63)), "Earth sky zenith not restored")
-		check(is_equal_approx(float(sky_mat.get_shader_parameter("star_surface")), 0.0), "Earth star_surface not restored")
-	if ocean_mat:
-		check(shader_vec3(ocean_mat, "deep_color").is_equal_approx(Vector3(0.025, 0.12, 0.17)), "Earth ocean deep colour not restored")
-		check(shader_vec3(ocean_mat, "shallow_color").is_equal_approx(Vector3(0.07, 0.26, 0.31)), "Earth ocean shallow colour not restored")
-	check(grass_mat != null and grass_mat.albedo_color.is_equal_approx(PlanetThemeScript.EARTH_GRASS), "Earth grass not restored")
-	check(cloud_mat != null and cloud_mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "Earth clouds not restored")
-	check(ring_a != null and ring_a.albedo_color.is_equal_approx(Color(0.95, 0.75, 0.1)), "Earth ring colour not restored")
+	# Earth restores the baseline palette and sun direction.
+	PlanetThemeScript.apply(PlanetCatalogScript.get_planet("earth"), world, env_node, sun)
+	check(env_node.environment.ambient_light_color.is_equal_approx(earth.ambient_color), "Earth ambient not restored")
+	check(is_equal_approx(sun.light_energy, earth.sun_energy), "Earth sun energy not restored")
+	check(shader_color(sky_mat, "zenith_color").is_equal_approx(lin(earth.sky_zenith)), "Earth sky zenith not restored")
+	check(shader_color(sky_mat, "haze_color").is_equal_approx(lin(earth.sky_haze)), "Earth haze not restored")
+	check(near(float(sky_mat.get_shader_parameter("star_surface")), 0.0), "Earth star_surface not restored")
+	check(near(float(sky_mat.get_shader_parameter("planet_radius")), earth.radius_m, 0.5), "Earth radius not restored")
+	if ground_mat:
+		check(shader_color(ground_mat, "sea_deep").is_equal_approx(lin(earth.sea_deep)), "Earth sea_deep not restored")
+		check(shader_color(ground_mat, "sea_shallow").is_equal_approx(lin(earth.sea_shallow)), "Earth sea_shallow not restored")
+		check(near(float(ground_mat.get_shader_parameter("has_ocean")), 1.0), "Earth has_ocean not restored")
+		check(near(float(ground_mat.get_shader_parameter("airless")), 0.0), "Earth airless not restored")
+		check(near(float(ground_mat.get_shader_parameter("is_gas_giant")), 0.0), "Earth is_gas_giant not restored")
+		check((ground_mat.get_shader_parameter("sun_dir") as Vector3).dot(PlanetThemeScript.sun_direction(earth)) > 0.9999, "Earth ground sun_dir mismatch")
+	check(grass_mat != null and grass_mat.albedo_color.is_equal_approx(earth.land_green), "Earth land colour not restored")
+	check(ring_a != null and ring_a.albedo_color.is_equal_approx(Color(0.95, 0.75, 0.1)), "Earth ring colour not restored to classic gold")
+	check(near(float(ground.get_shader_param("planet_radius")), earth.radius_m, 0.5), "CurvedGround planet_radius not restored")
 
-	# --- Missing nodes and partial dicts are safe ---
+	# Missing nodes and partial dicts are safe.
 	PlanetThemeScript.apply({}, null, null, null)
-	PlanetThemeScript.apply(moon_planet(), null, env_node, sun)
-	PlanetThemeScript.apply(moon_planet(), world, null, null)
+	PlanetThemeScript.apply(PlanetCatalogScript.get_planet("moon"), null, env_node, sun)
+	PlanetThemeScript.apply(PlanetCatalogScript.get_planet("moon"), world, null, null)
 	PlanetThemeScript.apply({}, world, env_node, sun)
-	# Restore Earth after the partial dict call.
-	PlanetThemeScript.apply(earth_planet(), world, env_node, sun)
+	PlanetThemeScript.apply(PlanetCatalogScript.get_planet("earth"), world, env_node, sun)
 	check(count_descendants(scenery) == scenery_count, "Scenery node count changed after planet theme calls")
 
 	main.queue_free()

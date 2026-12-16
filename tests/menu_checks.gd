@@ -53,13 +53,16 @@ func run() -> void:
 	var opt_quality := menu.get_node_or_null("PauseMenu/Panel/VBox/OptQuality") as OptionButton
 	check(opt_quality != null, "OptQuality missing")
 	if opt_quality != null:
-		check(opt_quality.item_count == 2, "OptQuality should have 2 presets")
-		check(opt_quality.get_item_text(0).contains("Low"), "Low preset label missing: " + opt_quality.get_item_text(0))
-		check(opt_quality.get_item_text(1).contains("Balanced"), "Balanced preset label missing: " + opt_quality.get_item_text(1))
-		check(opt_quality.selected == 1, "Laptop/desktop default should be Balanced, got %d" % opt_quality.selected)
+		check(opt_quality.item_count == 2, "OptQuality should have 2 options")
+		check(opt_quality.get_item_text(0).contains("Low"), "Low option label missing: " + opt_quality.get_item_text(0))
+		check(opt_quality.get_item_text(1) == QualityTier.option_labels()[1], "Second option label wrong: " + opt_quality.get_item_text(1))
+		check(opt_quality.selected == 1, "Higher quality default should be selected, got %d" % opt_quality.selected)
 	check(MenuController.default_quality_index(true) == 0, "Phone default should be Low")
-	check(MenuController.default_quality_index(false) == 1, "Laptop default should be Balanced")
+	check(MenuController.default_quality_index(false) == 1, "Laptop default should be the higher option")
 	check(not TouchControls.is_phone_device(), "Headless desktop should not be detected as a phone")
+	check(str(ProjectSettings.get_setting("application/config/name")) == "Aether Space Project", "Window/project title must be Aether Space Project")
+	var title_lbl := menu.get_node("TitleScreen/Panel/VBox/Title") as Label
+	check(title_lbl != null and title_lbl.text == "AETHER SPACE PROJECT", "Title screen header must be AETHER SPACE PROJECT")
 	var lbl_fps := menu.get_node_or_null("PauseMenu/Panel/VBox/LblFPS") as Label
 	check(lbl_fps != null, "Pause menu FPS label missing")
 	if lbl_fps != null:

@@ -1,5 +1,8 @@
 extends RefCounted
-## Shared inexpensive vehicle material and exhaust setup.
+## Shared vehicle materials, gimbal bell pivots, additive plume cones, shock
+## diamonds and RCS jets. High tier shows the inner cone + shock diamonds;
+## every tier has one outer additive plume cone and one warm nozzle light.
+
 static func build(body: RigidBody3D) -> void:
 	var visuals: Node3D = body.get_node_or_null("Visuals")
 	var metal := ShaderMaterial.new()
@@ -50,24 +53,73 @@ static func build(body: RigidBody3D) -> void:
 			foot.material_override = leg_mat
 			foot.position = Vector3(7.5,0.15,0)
 			pivot.add_child(foot)
-	var plume: CPUParticles3D = body.get_node_or_null("Plume") as CPUParticles3D
-	if plume:
-		plume.mesh = particle_mesh(Color(1.0,0.53,0.12), true)
+
+	# --- One outer additive plume cone (all tiers) ---
+	var exhaust_shader: Shader = preload("res://assets/exhaust.gdshader")
 	var core := MeshInstance3D.new()
 	core.name = "ExhaustCore"
 	var cone := CylinderMesh.new()
 	cone.top_radius = 2.0
 	cone.bottom_radius = 0.2
 	cone.height = 14.0
-	cone.radial_segments = 16
-	cone.rings = 1
+	cone.radial_segments = 20
+	cone.rings = 2
 	core.mesh = cone
 	var exhaust_mat := ShaderMaterial.new()
-	exhaust_mat.shader = preload("res://assets/exhaust.gdshader")
+	exhaust_mat.shader = exhaust_shader
 	core.material_override = exhaust_mat
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	core.position.y = -7.0
 	core.visible = false
 	body.add_child(core)
+
+	# --- High-tier extras: inner bright cone and shock diamonds (hidden elsewhere) ---
+	var inner := MeshInstance3D.new()
+	inner.name = "PlumeInner"
+	var inner_cone := CylinderMesh.new()
+	inner_cone.top_radius = 1.1
+	inner_cone.bottom_radius = 0.08
+	inner_cone.height = 9.0
+	inner_cone.radial_segments = 16
+	inner_cone.rings = 2
+	inner.mesh = inner_cone
+	var inner_mat := ShaderMaterial.new()
+	inner_mat.shader = exhaust_shader
+	inner_mat.set_shader_parameter("core_color", Color(1.0, 0.98, 0.92, 1.0))
+	inner_mat.set_shader_parameter("outer_color", Color(1.0, 0.74, 0.34, 1.0))
+	inner_mat.set_shader_parameter("intensity", 1.45)
+	inner.material_override = inner_mat
+	inner.position = Vector3(0.0, -4.5, 0.0)
+	inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inner.visible = false
+	body.add_child(inner)
+
+	var shock := MeshInstance3D.new()
+	shock.name = "ShockDiamonds"
+	var shock_tool := SurfaceTool.new()
+	shock_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var diamond := SphereMesh.new()
+	diamond.radial_segments = 10
+	diamond.rings = 5
+	diamond.radius = 1.0
+	diamond.height = 1.35
+	for i in 5:
+		var y_off := -1.4 - float(i) * 1.45
+		var rad := 0.72 - float(i) * 0.10
+		var xf := Transform3D(Basis.from_scale(Vector3(rad * 0.9, 0.36, rad * 0.9)), Vector3(0.0, y_off, 0.0))
+		shock_tool.append_from(diamond, 0, xf)
+	shock.mesh = shock_tool.commit()
+	var shock_mat := StandardMaterial3D.new()
+	shock_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shock_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shock_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	shock_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shock_mat.albedo_color = Color(1.0, 0.88, 0.64, 0.9)
+	shock.material_override = shock_mat
+	shock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shock.visible = false
+	body.add_child(shock)
+
 	var jets := CPUParticles3D.new()
 	jets.name = "RCSJets"
 	jets.amount = 8
@@ -100,6 +152,7 @@ static func build(body: RigidBody3D) -> void:
 			bell.mesh = mesh
 			bell.material_override = bell_mat
 			bell.position = Vector3(cos(i*TAU/6)*2.7,0.5,sin(i*TAU/6)*2.7) if i < 6 else Vector3(0,0.5,0)
+			bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			_add_gimbal_pivot(visuals, bell, 1.8)
 	# Separated stages: wrap the scene's engine bells in top-mounted gimbal pivots.
 	if visuals and body.vehicle_name != "Stack":

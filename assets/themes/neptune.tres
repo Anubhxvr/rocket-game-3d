@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="PlanetTheme" format=3]
+
+[ext_resource type="Script" path="res://scripts/planet_theme.gd" id="1_2avbo"]
+
+[resource]
+script = ExtResource("1_2avbo")
+planet_id = "neptune"
+display_name = "Neptune"
+radius_m = 24622000.0
+surface_gravity = 11.15
+surface_density = 0.45
+scale_height = 20000.0
+surface_pressure = 100000.0
+atmosphere_top = 60000.0
+is_gas_giant = true
+has_clouds = true
+sun_energy = 0.35
+sun_elevation_deg = 29.0
+cloud_height_m = 3500.0
+cloud_amount = 1.0
+sea_deep = Color(0.08, 0.18, 0.48, 1)
+sea_shallow = Color(0.2, 0.36, 0.72, 1)
+land_green = Color(0.24, 0.42, 0.8, 1)
+land_brown = Color(0.08, 0.18, 0.5, 1)
+sand = Color(0.38, 0.55, 0.9, 1)
+rock = Color(0.06, 0.12, 0.34, 1)
+foam = Color(0.75, 0.84, 0.98, 1)
+sky_zenith = Color(0.07, 0.15, 0.44, 1)
+sky_horizon = Color(0.26, 0.44, 0.84, 1)
+sky_haze = Color(0.38, 0.56, 0.92, 1)
+sky_deep_blue = Color(0.03, 0.07, 0.24, 1)
+sky_space_zenith = Color(0.001, 0.001, 0.004, 1)
+sky_space_horizon = Color(0.006, 0.01, 0.03, 1)
+sky_rim = Color(0.35, 0.55, 1, 1)
+sun_color = Color(0.95, 0.96, 1, 1)
+sunset_color = Color(0.65, 0.65, 0.95, 1)
+cloud_color = Color(0.72, 0.82, 0.97, 1)
+ambient_color = Color(0.45, 0.55, 0.85, 1)
+light_color = Color(0.8, 0.88, 1, 1)
+platform_a = Color(0.35, 0.52, 1, 1)
+platform_b = Color(0.62, 0.72, 0.86, 1)

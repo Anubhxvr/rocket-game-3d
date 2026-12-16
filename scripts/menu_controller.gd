@@ -75,9 +75,12 @@ var _lbl_launch_blocked: Label = null
 var _lbl_launch_blocked_mc: Label = null
 var _launch_block_message: String = ""
 
-# Pause-menu FPS counter state (updated only when the integer changes).
+# Pause-menu FPS counter and render-stats label (updated only on change).
 var _last_fps: int = -1
 var fps_label_updates: int = 0
+var _lbl_render_stats: Label = null
+var _last_render_stats: String = ""
+var render_stats_updates: int = 0
 
 func _ready() -> void:
 	_add_options()
@@ -154,15 +157,29 @@ func show_pause(visible_state: bool) -> void:
 	$PauseMenu.visible = visible_state
 	if visible_state:
 		_last_fps = -1
+		_last_render_stats = ""
 		_update_fps_label(int(round(Engine.get_frames_per_second())))
+		_update_render_stats()
 
 func _process(_delta: float) -> void:
 	if $PauseMenu.visible:
 		_update_fps_label(int(round(Engine.get_frames_per_second())))
+		_update_render_stats()
 
-## 0 = Low (phone default), 1 = Balanced (laptop/desktop default).
+## Platform default: 0 = Low, 1 = higher tier (Balanced on web, High on desktop, Mobile on phone).
 static func default_quality_index(is_phone: bool) -> int:
-	return 0 if is_phone else 1
+	return QualityTier.default_option_index(is_phone)
+
+func _update_render_stats() -> void:
+	if _lbl_render_stats == null:
+		return
+	var draws := int(round(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	var text := "Graphics: %s (%s) | Draws: %d" % [QualityTier.tier_label(QualityTier.current_tier), QualityTier.renderer_label(), draws]
+	if text == _last_render_stats:
+		return
+	_last_render_stats = text
+	render_stats_updates += 1
+	_lbl_render_stats.text = text
 
 func _update_fps_label(fps: int) -> void:
 	var value := maxi(fps, 0)
@@ -972,12 +989,16 @@ func _add_options() -> void:
 	var quality := OptionButton.new()
 	quality.name = "OptQuality"
 	quality.focus_mode = Control.FOCUS_NONE
-	quality.add_item("Graphics: Low (fast)")
-	quality.add_item("Graphics: Balanced")
+	for label_text in QualityTier.option_labels():
+		quality.add_item(label_text)
 	var default_index := default_quality_index(TouchControlsScript.is_phone_device())
 	quality.select(default_index)
 	quality.item_selected.connect(_set_quality)
 	options.add_child(quality)
+	_lbl_render_stats = _make_label("Graphics: -- | Draws: --", 11, Color(0.70, 0.82, 0.92))
+	_lbl_render_stats.name = "LblRenderStats"
+	_lbl_render_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	options.add_child(_lbl_render_stats)
 	_set_quality(default_index)
 	var mute := CheckBox.new()
 	mute.name = "CheckMute"
@@ -989,35 +1010,16 @@ func _add_options() -> void:
 	options.add_child(mute)
 
 func _set_quality(index: int) -> void:
+	_set_tier(QualityTier.tier_for_option(index))
+
+## Public for the pause-menu OptionButton and for headless tier checks.
+func _set_tier(tier: int) -> void:
 	if not is_instance_valid(game_manager):
 		return
-	var balanced := index >= 1
-	# Shadows and MSAA are the largest GPU costs on laptop and web GPUs. Both
-	# presets keep them off: Balanced uses a higher render scale, clouds and the
-	# full sky/sea shaders; Low uses 0.70 scale and the cheap sky/sea.
-	if game_manager.directional_sun:
-		game_manager.directional_sun.shadow_enabled = false
-	var vp := get_viewport()
-	if vp != null:
-		vp.msaa_3d = Viewport.MSAA_DISABLED
-		# 3D is drawn at 0.70/0.75 of the window and stretched to fill; UI text
-		# stays at native resolution because CanvasItems ignore scaling_3d_scale.
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		vp.scaling_3d_scale = RENDER_SCALE_BALANCED if balanced else RENDER_SCALE_LOW
-	var low_detail := 0.0 if balanced else 1.0
-	if game_manager.environment_world and game_manager.environment_world.environment and game_manager.environment_world.environment.sky:
-		var sky_mat = game_manager.environment_world.environment.sky.sky_material
-		if sky_mat is ShaderMaterial:
-			(sky_mat as ShaderMaterial).set_shader_parameter("low_detail", low_detail)
-	if game_manager.world_node:
-		var ocean_node = game_manager.world_node.get_node_or_null("LaunchSite/Terrain/Ocean") as MeshInstance3D
-		if ocean_node:
-			var ocean_mat = ocean_node.get_surface_override_material(0)
-			if ocean_mat == null:
-				ocean_mat = ocean_node.material_override
-			if ocean_mat is ShaderMaterial:
-				(ocean_mat as ShaderMaterial).set_shader_parameter("low_detail", low_detail)
-		var scenery: Node3D = game_manager.world_node.get_node_or_null("Scenery")
-		if scenery:
-			for cloud in scenery.get_children():
-				cloud.visible = balanced
+	var main_node := game_manager.get_parent()
+	QualityTier.apply(tier, main_node, self)
+	var quality := get_node_or_null("PauseMenu/Panel/VBox/OptQuality") as OptionButton
+	if quality != null:
+		quality.select(QualityTier.option_index_for_tier(tier))
+	_last_render_stats = ""
+	_update_render_stats()

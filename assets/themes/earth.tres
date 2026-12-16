@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="PlanetTheme" format=3]
+
+[ext_resource type="Script" path="res://scripts/planet_theme.gd" id="1_5vtys"]
+
+[resource]
+script = ExtResource("1_5vtys")
+radius_m = 6371000.0
+surface_gravity = 9.80665
+surface_density = 1.225
+surface_pressure = 101325.0
+has_ocean = true
+has_clouds = true
+sun_energy = 1.3
+sun_azimuth_deg = 140.0
+cloud_height_m = 2500.0
+cloud_amount = 1.0
+sea_deep = Color(0.03, 0.16, 0.4, 1)
+sea_shallow = Color(0.07, 0.4, 0.5, 1)
+land_green = Color(0.3, 0.42, 0.23, 1)
+land_brown = Color(0.47, 0.38, 0.26, 1)
+sand = Color(0.82, 0.75, 0.58, 1)
+rock = Color(0.45, 0.43, 0.4, 1)
+sky_zenith = Color(0.14, 0.4, 0.8, 1)
+sky_horizon = Color(0.62, 0.8, 0.95, 1)
+sky_haze = Color(0.86, 0.92, 0.97, 1)
+sky_deep_blue = Color(0.05, 0.16, 0.45, 1)
+sky_rim = Color(0.3, 0.6, 1, 1)
+sun_color = Color(1, 0.93, 0.82, 1)
+light_color = Color(1, 0.94, 0.82, 1)

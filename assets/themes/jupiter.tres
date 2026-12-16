@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="PlanetTheme" format=3]
+
+[ext_resource type="Script" path="res://scripts/planet_theme.gd" id="1_drt7w"]
+
+[resource]
+script = ExtResource("1_drt7w")
+planet_id = "jupiter"
+display_name = "Jupiter"
+radius_m = 69911000.0
+surface_gravity = 24.79
+surface_density = 0.16
+scale_height = 27000.0
+surface_pressure = 100000.0
+atmosphere_top = 80000.0
+is_gas_giant = true
+has_clouds = true
+sun_energy = 0.7
+sun_elevation_deg = 26.0
+sun_azimuth_deg = 95.0
+cloud_height_m = 3500.0
+cloud_amount = 1.0
+sea_deep = Color(0.5, 0.34, 0.22, 1)
+sea_shallow = Color(0.72, 0.58, 0.42, 1)
+land_green = Color(0.86, 0.78, 0.64, 1)
+land_brown = Color(0.56, 0.38, 0.24, 1)
+sand = Color(0.92, 0.84, 0.7, 1)
+rock = Color(0.42, 0.28, 0.18, 1)
+foam = Color(0.95, 0.9, 0.8, 1)
+sky_zenith = Color(0.46, 0.35, 0.25, 1)
+sky_horizon = Color(0.9, 0.8, 0.64, 1)
+sky_haze = Color(0.95, 0.86, 0.7, 1)
+sky_deep_blue = Color(0.22, 0.16, 0.11, 1)
+sky_space_zenith = Color(0.003, 0.003, 0.004, 1)
+sky_space_horizon = Color(0.02, 0.02, 0.02, 1)
+sky_rim = Color(0.9, 0.75, 0.55, 1)
+sun_color = Color(1, 0.93, 0.82, 1)
+sunset_color = Color(0.95, 0.6, 0.35, 1)
+cloud_color = Color(0.96, 0.9, 0.78, 1)
+ambient_color = Color(0.8, 0.72, 0.58, 1)
+light_color = Color(1, 0.92, 0.8, 1)
+platform_a = Color(1, 0.62, 0.38, 1)
+platform_b = Color(0.96, 0.76, 0.46, 1)

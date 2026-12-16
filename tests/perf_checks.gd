@@ -1,7 +1,7 @@
 extends SceneTree
-## Headless performance-contract checks: render scale, quality defaults, pause
-## FPS counter, merged scenery, cheap Low shaders, HUD text caching and the
-## dynamic minimap bounds.
+## Headless performance-contract checks: merged scenery, curved ground grid,
+## two launch emitters, quality tiers (Low / Balanced / Mobile / High), pause FPS
+## and render-stats labels, HUD text caching and dynamic minimap bounds.
 const MenuControllerScript = preload("res://scripts/menu_controller.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 
@@ -35,16 +35,6 @@ func count_omni(node: Node) -> int:
 		total += count_omni(child)
 	return total
 
-func count_sphere_meshes(node: Node) -> int:
-	if node == null:
-		return 0
-	var total := 0
-	for child in node.get_children():
-		if child is MeshInstance3D and (child as MeshInstance3D).mesh is SphereMesh:
-			total += 1
-		total += count_sphere_meshes(child)
-	return total
-
 func shader_param(mat: Material, param: String) -> float:
 	if mat is ShaderMaterial:
 		var v = (mat as ShaderMaterial).get_shader_parameter(param)
@@ -68,69 +58,98 @@ func run() -> void:
 	var plat_b: Node3D = world.get_node_or_null("PlatformB")
 	check(scenery != null and site != null and plat_a != null and plat_b != null, "World nodes missing")
 
-	# --- Merged scenery: few meshes, no cloud spheres, no dynamic beacons ---
+	# --- Merged scenery and site draw budget ---
 	var scenery_meshes := count_meshes(scenery)
 	var site_meshes := count_meshes(site)
 	var plat_a_meshes := count_meshes(plat_a)
 	var plat_b_meshes := count_meshes(plat_b)
 	print("PERF_COUNTS scenery_meshes=%d site_meshes=%d platform_a_meshes=%d platform_b_meshes=%d" % [scenery_meshes, site_meshes, plat_a_meshes, plat_b_meshes])
-	check(scenery_meshes >= 1 and scenery_meshes <= 4, "Scenery should be a few cloud meshes, found %d" % scenery_meshes)
+	check(scenery_meshes >= 1 and scenery_meshes <= 4, "Scenery should be a few merged hill meshes, found %d" % scenery_meshes)
 	check(site_meshes <= 32, "Launch site has too many meshes: %d" % site_meshes)
 	check(plat_a_meshes <= 16 and plat_b_meshes <= 16, "Platforms have too many meshes: %d / %d" % [plat_a_meshes, plat_b_meshes])
-	check(count_sphere_meshes(scenery) == 0, "Cloud layer still uses SphereMesh")
 	check(count_omni(site) == 0 and count_omni(plat_a) == 0 and count_omni(plat_b) == 0, "Dynamic OmniLight3D beacons still present")
-	var mats: Dictionary = scenery.get_meta("theme_materials", {}) if scenery else {}
-	var cloud_mat = mats.get("cloud")
-	check(cloud_mat is StandardMaterial3D, "Cloud material is not StandardMaterial3D")
-	var cloud_layer: MeshInstance3D = null
-	if scenery:
-		for child in scenery.get_children():
-			if child is MeshInstance3D and (child as MeshInstance3D).material_override == cloud_mat:
-				cloud_layer = child as MeshInstance3D
-				break
-	check(cloud_layer != null, "Cloud layer mesh missing")
-	check(cloud_layer != null and not (cloud_layer.mesh is SphereMesh), "Cloud layer must be flat shapes, not spheres")
 
-	# --- Ocean plane covers the larger map ---
-	var ocean := site.get_node_or_null("Terrain/Ocean") as MeshInstance3D if site else null
-	var ocean_mesh := ocean.mesh as PlaneMesh if ocean else null
-	check(ocean_mesh != null and ocean_mesh.size.x >= 600000.0 and ocean_mesh.size.y >= 600000.0, "Ocean plane smaller than 600 km")
+	# --- Curved ground ring grid replaces the flat ocean plane ---
+	var ground := site.get_node_or_null("Terrain/Ocean") as CurvedGround if site else null
+	check(ground != null, "Terrain/Ocean must be CurvedGround")
+	if ground:
+		check(ground.mesh is ArrayMesh, "Curved ground must use the ring-grid ArrayMesh")
+		check(ground.material_override is ShaderMaterial, "Curved ground shader material missing")
+		ground.update_grid(Vector3(0, 80000, 0), 80000.0)
+		var horizon80 := CurvedGround.horizon_distance(ground.planet_radius, 80000.0)
+		check(ground.grid_radius >= 1.2 * horizon80, "Grid radius %.0f below 1.2x horizon %.0f at 80 km" % [ground.grid_radius, 1.2 * horizon80])
+		check(ground.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Curved ground must not cast shadows")
+		check(ground.is_queued_for_deletion() == false, "Ground grid state invalid")
+	# --- Two launch emitters, capped CPU particle counts ---
 	var deluge := site.get_node_or_null("Mount/DelugeSteam") as CPUParticles3D if site else null
-	check(deluge != null and deluge.amount <= 64, "Deluge steam particle count not reduced")
+	var dust := site.get_node_or_null("Mount/ExhaustDust") as CPUParticles3D if site else null
+	check(deluge != null and deluge.amount <= 64, "Pad steam particle count not bounded")
+	check(dust != null and dust.amount <= 64, "Exhaust dust particle count not bounded")
+	if site != null and site.has_method("get_active_emitters"):
+		check(site.get_active_emitters().size() == 2, "Launch site must expose two active emitters")
 
-	# --- Quality presets, render scale and cheap Low shaders ---
-	check(MenuControllerScript.default_quality_index(true) == 0, "Phone default quality should be Low (0)")
-	check(MenuControllerScript.default_quality_index(false) == 1, "Laptop default quality should be Balanced (1)")
+	# --- Platform defaults and pause options ---
+	check(MenuControllerScript.default_quality_index(true) == 0, "Phone default quality should be Low (option 0)")
+	check(MenuControllerScript.default_quality_index(false) == 1, "Laptop default quality should be the higher option (1)")
 	check(not TouchControlsScript.is_phone_device(), "Headless desktop detected as a phone")
 	var opt_quality := menu.get_node_or_null("PauseMenu/Panel/VBox/OptQuality") as OptionButton
 	check(opt_quality != null, "OptQuality missing")
 	if opt_quality != null:
-		check(opt_quality.item_count == 2, "OptQuality should have 2 presets")
-		check(opt_quality.get_item_text(0).contains("Low"), "Low preset label missing: " + opt_quality.get_item_text(0))
-		check(opt_quality.get_item_text(1).contains("Balanced"), "Balanced preset label missing: " + opt_quality.get_item_text(1))
-		check(opt_quality.selected == 1, "Laptop default should select Balanced, got %d" % opt_quality.selected)
-	var sky_mat: Material = null
-	if gm.environment_world and gm.environment_world.environment and gm.environment_world.environment.sky:
-		sky_mat = gm.environment_world.environment.sky.sky_material
-	var ocean_mat: Material = null
-	if ocean:
-		ocean_mat = ocean.get_surface_override_material(0)
-		if ocean_mat == null:
-			ocean_mat = ocean.material_override
-	menu._set_quality(0)
-	check(absf(root.scaling_3d_scale - 0.70) < 0.001, "Low render scale should be 0.70, got %.3f" % root.scaling_3d_scale)
-	check(not gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_DISABLED, "Low must keep shadows and MSAA off")
-	check(is_equal_approx(shader_param(sky_mat, "low_detail"), 1.0), "Low sky shader low_detail not 1.0")
-	check(is_equal_approx(shader_param(ocean_mat, "low_detail"), 1.0), "Low ocean shader low_detail not 1.0")
-	check(cloud_layer != null and not cloud_layer.visible, "Cloud layer should be hidden on Low")
-	menu._set_quality(1)
-	check(absf(root.scaling_3d_scale - 0.75) < 0.001, "Balanced render scale should be 0.75, got %.3f" % root.scaling_3d_scale)
-	check(not gm.directional_sun.shadow_enabled and root.msaa_3d == Viewport.MSAA_DISABLED, "Balanced must keep shadows and MSAA off")
-	check(is_equal_approx(shader_param(sky_mat, "low_detail"), 0.0), "Balanced sky shader low_detail not 0.0")
-	check(is_equal_approx(shader_param(ocean_mat, "low_detail"), 0.0), "Balanced ocean shader low_detail not 0.0")
-	check(cloud_layer != null and cloud_layer.visible, "Cloud layer should be visible on Balanced")
+		check(opt_quality.item_count == 2, "OptQuality should have 2 options")
+		var labels := QualityTier.option_labels()
+		check(opt_quality.get_item_text(0).contains("Low"), "Low option label missing: " + opt_quality.get_item_text(0))
+		check(opt_quality.get_item_text(1) == labels[1], "Second option label wrong: " + opt_quality.get_item_text(1))
+		check(opt_quality.selected == 1, "Default option should be 1, got %d" % opt_quality.selected)
 
-	# --- Pause menu FPS counter ---
+	var sky_mat: ShaderMaterial = null
+	if gm.environment_world and gm.environment_world.environment and gm.environment_world.environment.sky:
+		sky_mat = gm.environment_world.environment.sky.sky_material as ShaderMaterial
+	check(sky_mat != null, "Sky shader material missing")
+	var ground_mat: ShaderMaterial = ground.get_ground_material() if ground else null
+	check(ground_mat != null, "Ground shader material missing")
+	var env: Environment = gm.environment_world.environment
+	var sun: DirectionalLight3D = gm.directional_sun
+	var stack: FlightController = gm.current_stack
+	var site_node := site as LaunchSite
+
+	# --- Tier contracts -------------------------------------------------------
+	var expect := {
+		QualityTier.Tier.LOW: {"scale": 0.70, "mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_FILMIC, "glow": false, "rad": Sky.RADIANCE_SIZE_64, "ambient": Environment.AMBIENT_SOURCE_COLOR, "reflect": Environment.REFLECTION_SOURCE_DISABLED, "rings": 32, "segs": 64, "oct": 2.0, "cirrus": 0.0, "detail": 0.0, "low": 1.0, "gpu": false, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
+		QualityTier.Tier.BALANCED: {"scale": 0.75, "mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_FILMIC, "glow": false, "rad": Sky.RADIANCE_SIZE_128, "ambient": Environment.AMBIENT_SOURCE_COLOR, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 32, "segs": 64, "oct": 2.0, "cirrus": 0.0, "detail": 1.0, "low": 0.0, "gpu": false, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
+		QualityTier.Tier.MOBILE: {"scale": 1.0, "mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_AGX, "glow": true, "rad": Sky.RADIANCE_SIZE_128, "ambient": Environment.AMBIENT_SOURCE_SKY, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 48, "segs": 96, "oct": 3.0, "cirrus": 0.0, "detail": 2.0, "low": 0.0, "gpu": true, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
+		QualityTier.Tier.HIGH: {"scale": 1.0, "mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "atlas": 2048, "tonemap": Environment.TONE_MAPPER_AGX, "glow": true, "rad": Sky.RADIANCE_SIZE_256, "ambient": Environment.AMBIENT_SOURCE_SKY, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 64, "segs": 128, "oct": 4.0, "cirrus": 1.0, "detail": 3.0, "low": 0.0, "gpu": true, "msaa": Viewport.MSAA_2X, "highfx": true},
+	}
+	for tier in [QualityTier.Tier.LOW, QualityTier.Tier.BALANCED, QualityTier.Tier.MOBILE, QualityTier.Tier.HIGH]:
+		var e: Dictionary = expect[tier]
+		menu._set_tier(tier)
+		var tag := QualityTier.tier_label(tier)
+		check(QualityTier.current_tier == tier, tag + ": current tier not set")
+		check(absf(root.scaling_3d_scale - float(e.scale)) < 0.001, "%s render scale %.3f expected %.3f" % [tag, root.scaling_3d_scale, e.scale])
+		check(root.msaa_3d == int(e.msaa), tag + ": MSAA wrong")
+		check(sun.shadow_enabled, tag + ": sun shadows must be on for rocket/pad/tower")
+		check(sun.directional_shadow_mode == int(e.mode), tag + ": shadow mode wrong")
+		check(QualityTier.last_shadow_atlas_size == int(e.atlas), tag + ": shadow atlas wrong")
+		check(env.tonemap_mode == int(e.tonemap), tag + ": tonemap wrong")
+		check(env.glow_enabled == bool(e.glow), tag + ": glow wrong")
+		check(env.ssr_enabled == false and env.volumetric_fog_enabled == false and env.fog_enabled == false, tag + ": SSR/volumetric fog/fog must be off")
+		check(env.ambient_light_source == int(e.ambient), tag + ": ambient source wrong")
+		check(env.reflected_light_source == int(e.reflect), tag + ": reflection source wrong")
+		check(env.sky.radiance_size == int(e.rad), tag + ": radiance size wrong")
+		check(is_equal_approx(shader_param(sky_mat, "low_detail"), float(e.low)), tag + ": sky low_detail wrong")
+		check(is_equal_approx(shader_param(sky_mat, "cloud_octaves"), float(e.oct)), tag + ": sky cloud_octaves wrong")
+		check(is_equal_approx(shader_param(sky_mat, "cloud_cirrus"), float(e.cirrus)), tag + ": sky cloud_cirrus wrong")
+		check(ground != null and ground.ring_count == int(e.rings) and ground.segment_count == int(e.segs), tag + ": ground grid rings wrong")
+		check(is_equal_approx(shader_param(ground_mat, "low_detail"), float(e.low)), tag + ": ground low_detail wrong")
+		check(is_equal_approx(shader_param(ground_mat, "detail_level"), float(e.detail)), tag + ": ground detail_level wrong")
+		check(site_node != null and site_node.using_gpu_particles == bool(e.gpu), tag + ": particle backend wrong")
+		check(stack != null and stack.plume_high_detail == bool(e.highfx), tag + ": plume high detail wrong")
+		check(gm.camera_controller.far >= 600000.0, tag + ": camera far too small")
+		if opt_quality != null:
+			check(opt_quality.selected == QualityTier.option_index_for_tier(tier), tag + ": option button selection not synced")
+	# Leave the default (higher) tier selected.
+	menu._set_tier(QualityTier.resolve_default_tier(false))
+
+	# --- Pause menu FPS counter and render-stats label ---
 	var lbl_fps := menu.get_node_or_null("PauseMenu/Panel/VBox/LblFPS") as Label
 	check(lbl_fps != null, "Pause menu FPS label missing")
 	if lbl_fps != null:
@@ -141,6 +160,16 @@ func run() -> void:
 		check(menu.fps_label_updates == updates_before, "FPS label updated for an unchanged value")
 		menu._update_fps_label(61)
 		check(lbl_fps.text == "FPS: 61" and menu.fps_label_updates == updates_before + 1, "FPS label did not update on change")
+	var lbl_stats := menu.get_node_or_null("PauseMenu/Panel/VBox/LblRenderStats") as Label
+	check(lbl_stats != null, "Pause menu render-stats label missing")
+	if lbl_stats != null:
+		menu._last_render_stats = ""
+		menu._update_render_stats()
+		var stats_text := lbl_stats.text
+		check(stats_text.contains("Graphics:") and stats_text.contains("Draws:"), "Render stats label format wrong: " + stats_text)
+		var stats_updates := menu.render_stats_updates
+		menu._update_render_stats()
+		check(menu.render_stats_updates == stats_updates, "Render stats label updated with no change")
 
 	# --- HUD: no work while hidden, no text writes when values are unchanged ---
 	check(not hud.visible, "HUD should be hidden on the title screen")

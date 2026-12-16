@@ -1,4 +1,48 @@
-# Working checkpoint — 16 December 2026 (round 3: make the game feel right)
+# Working checkpoint — 16 December 2026 (round 2 brief: Aether Space Project, make it look like a place)
+
+## Verified state (Linux headless VM, Godot 4.7.2)
+
+**Public play link (preview site, live, redeployed 16 December 2026 20:13 UTC):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
+Production site not deployed; local commit only, nothing pushed to GitHub. Repo folder and preview URL keep the old `starship-flight-simulation` name; the game title is **Aether Space Project**.
+
+### What changed this round
+
+Helpers used `docs/AGENT_BOARD.md` (main was the only board writer): Ground, Sky, Themes, SiteFX and PlumeFX ran in parallel; main integrated, built the tiers/photo mode, exported and deployed the web build, ran browser checks and wrote docs.
+
+- **Rename:** window title, title-screen header (`scenes/menu.tscn`), HTML `<title>`, `project.godot` name and README now say **Aether Space Project**. Vehicle stage name "Starship" in results/parts is unchanged; repo paths and URLs are unchanged.
+- **Curved ground (`assets/ground.gdshader`, `scripts/curved_ground.gd`):** one mesh/shader for sea, coast, land, foam and cloud overlay. Vertex bend uses raw local `VERTEX.xz` only (no `world_vertex_coords`), exact sphere drop `d2/(R+sqrt(max(R*R-d2,0)))`; node follows the camera xz snapped to 16 m; ring grid 32×64 (Low/Balanced), 48×96 (Mobile), 64×128 (High). At 80 km Earth: horizon 1,012,798 m, grid radius 1,265,998 m (ratio 1.25), drop at 500 km 19,650.5 m. Sea on +X, coast shaped near the pad with macro bays/headlands farther out; analytic ocean sky reflection (Fresnel F0 0.02, sun glint, thin shore foam, aerial haze); ground/sea cast no shadows.
+- **Sky (`assets/atmosphere.gdshader`):** keyed by altitude and sun angle; density `exp(-h/H)`, stars fade as density drops (always visible on airless worlds), 0.5° sun disc with glow and sunset colour, thin bright limb and pale haze band; analytic sphere-intersected cloud layer (2–4 octaves by tier, fade at horizon, cirrus High only). Compiles on Compatibility and Forward+.
+- **Themes (`scripts/planet_theme.gd`, `assets/themes/*.tres`, `scripts/planet_catalog.gd`):** one `PlanetTheme` resource per world (9) holding radius, gravity, atmosphere top, scale height, sun angle, cloud and colour data; physics reads the same values (constants unchanged). Earth sun 30° up, sea on +X. Airless worlds: black starry sky, no clouds. Gas giants: banded cloud tops, no solid surface.
+- **Tiers (`scripts/quality_tier.gd`, `project.godot`):** High (Forward+, Mac): PSSM 2×2048, AgX, glow, radiance 256, 64×128 rings, 4-octave clouds + cirrus, GPU particles, inner plume cone + shock diamonds. Mobile (Mobile, iPhone): PSSM 2×1024, AgX, glow, radiance 128, 48×96, 3 octaves, GPU particles. Balanced (web laptop, Compatibility): Orthogonal 1024, Filmic, radiance 128, 0.75 scale, 32×64, 3 octaves, CPU particles. Low (web phone): Orthogonal 1024, Filmic, radiance 64 + colour ambient, reflection off, 0.70 scale, 32×64, 2 octaves, CPU particles. Only rocket, pad mount and tower cast shadows (30 casters, 0 bad); no SSR or volumetric fog on any tier. Pause menu options: Low/High (desktop), Low/Mobile (phone), Low/Balanced (web). `max_physics_steps_per_frame=16` keeps web sim real-time at low fps.
+- **Launch effects (`scripts/launch_site.gd`, `scripts/world_detail.gd`, `scripts/vehicle_visuals.gd`, `scripts/flight_controller.gd`, `assets/exhaust.gdshader`):** two emitters (pad deluge steam + exhaust dust), CPU particles on Low/Balanced and GPU particles on Mobile/High; one additive plume cone following throttle and gimbal; High adds inner cone and shock diamonds; one warm nozzle light; tower/pad materials and warm ground light.
+- **Photo/debug hooks:** `?photo=1&alt=<m>&tier=<low|balanced|mobile|high>` (web) or `--photo=1 --alt=...` (native) places a fixed camera (yaw −16°, pitch −6°, x=26, z=190) on Earth and hides UI; `?stats=1` prints `AETHER_STATS tier=... renderer=... fps=... draws=... alt=... active=... photo=...` in the window title. Other query params (`noshadow`, `noclouds`, `noground`, `noworld`, `rings`, `nocast`, `nolights`, `noparticles`, `norocket`, `nosite`, `noplats`, `nohills`, `noui`, `nobg`, `skymode`) are profiling helpers.
+
+### Full headless run (logs `/tmp/r2_final/`)
+
+All 20 runs exit 0 with 0 `SCRIPT ERROR` / `SHADER ERROR` / `Parse Error` lines: contracts `CONTRACTS PASS[]`, regression `REGRESSION PASS failures=[]`, edge_contracts `EDGE_CONTRACTS PASS failures=[]`, world_checks `WORLD_CHECKS PASS checks=84 failures=[]`, worlds_checks `WORLDS_CHECKS PASS checks=1058 failures=[]`, camera_checks `CAMERA_CHECKS PASS`, staging_checks `STAGING_CHECKS PASS failures=[]`, visual_checks `VISUAL_CHECKS PASS failures=[]`, planet_theme_checks `PLANET_THEME_CHECKS PASS failures=[]`, touch_checks `TOUCH_CHECKS PASS failures=[]`, builder_checks `BUILDER_CHECKS PASS failures=[]`, rocket_design_checks `ROCKET_DESIGN_CHECKS PASS checks=601 failures=[]`, profile_checks `PROFILE_CHECKS PASS failures=[]`, menu_checks `MENU_CHECKS PASS failures=[]`, scenario_sweep `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=6111`, test_inertia `TEST_INERTIA PASS failures=[]`, perf_checks `PERF_CHECKS PASS failures=[]`, planet_missions_checks `PLANET_MISSIONS PASS passed=12/12 failures=[]`, round2_checks (Compatibility) `ROUND2_CHECKS PASS failures=[]`, round2_checks (Forward+) `ROUND2_CHECKS PASS failures=[]`.
+
+Round-2 check output: `ROUND2_HORIZON horizon_80km=1012798 grid_radius_80km=1265998 ratio=1.25 drop_500km=19650.5`; `ROUND2_COUNTS casters=30 bad_casters=0 ground_rings=64x128`.
+
+Earth regression unchanged: booster error 1.69 m, fuel 61,214 kg; ship error 0.83 / 0.44 m, fuel 218,754–219,342 kg; mission 387.9 s; both `SAFE_TOUCHDOWN` in all three trials. All 12 planet missions unchanged from the round-3 table below (both stages `SAFE_TOUCHDOWN`; Jupiter ship fuel 137,587 kg).
+
+### Browser verification and FPS (cloud Chromium, 1024 × 693, 16 December 2026)
+
+- Final preview deploy `r2-aether-preview-20261216-e`: `index.pck` 385,824 bytes (md5 `f23d4fd1442a2c379fa8edb9ad89306d`), `index.wasm.gz` 10,084,297 bytes, HTML title `Aether Space Project`, "Rotate your phone" head include present.
+- **FPS before (round-1 final build, same method):** 8.08 fps Balanced (41 frames / 5,073.2 ms) at the title screen.
+- **FPS after (final build, fresh URL, wait 10.5 s + 2 s, 5 s rAF):** **Balanced 4.22 fps** (22 frames / 5,212 ms), **Low 4.63 fps** (24 frames / 5,181.1 ms). Title draw calls: 85 Balanced, 64 Low. In flight: 146 at ignition, 114 at liftoff, 97–99 in ascent, 114 on results. Renderer `ANGLE (AMD, AMD Radeon RX 9060 XT (0x00007590) Direct3D11 vs_5_0 ps_5_0, D3D11)`. 0 console errors.
+- The drop from round 1 is the cost of the richer curved ground, sky, clouds and shadows on the cloud browser's software-like WebGL fragment path. The 50–60 fps laptop target and 30+ fps phone target are NOT verified on real hardware.
+- **Browser flight to touchdown (default Balanced):** Enter started Earth Coastal Flight / 01; ignition/liftoff screenshots show the pad, tower, plume and HUD; the mission ran to the results screen: **FULL MISSION SUCCESS**, Coastal Flight / 01 · Earth, XP +100, Mission Duration 387.9 s, Booster `SAFE_TOUCHDOWN` error 1.69 m / 61,214 kg, Ship `SAFE_TOUCHDOWN` error 0.59 m / 219,081 kg (Vv −1.72 m/s, Vh 0.86 m/s), best landing error Booster 1.69 m · Ship 0.59 m. No console errors.
+- Screenshots: `docs/screenshots/round2/earth_100m_balanced_gl_compatibility.png`, `earth_5km_...`, `earth_30km_...`, `earth_80km_...` (photo mode, Balanced, Compatibility, 1024 × 693, fixed sun/pitch); `docs/web-r4-title.png`, `docs/web-r4-title-low.png`, `docs/web-r4-launch.png`, `docs/web-r4-liftoff.png`, `docs/web-r4-flight-1.png`, `docs/web-r4-flight-2.png`, `docs/web-r4-flight-3.png`, `docs/web-r4-results.png`.
+
+### Remaining gaps and unverified items
+
+- High (Forward+ Metal) and Mobile (Mobile Metal) tiers could not be rendered in this VM (no display, no Mac/iPhone); only headless protocol/table checks ran. Real laptop 50–60 fps and phone 30+ fps are unverified; phone touch/audio/mouse feel remain unverified.
+- Production site not deployed (needs Anubhav's OK). Nothing is pushed to GitHub.
+- Still out of scope: interplanetary transfer flights, true orbital mechanics, wind, moving decks, articulated fin/flap or leg physics, multiplayer.
+
+---
+
+# Previous round — 16 December 2026 (round 3: make the game feel right)
 
 ## Verified state (Linux headless VM, Godot 4.7.2)
 
