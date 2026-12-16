@@ -1,4 +1,89 @@
-# Working checkpoint — 16 December 2026
+# Working checkpoint — 16 December 2026 (dream round)
+
+## Current verified state (Linux headless VM, Godot 4.7.2)
+
+**Public play link (preview site, live and public):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
+The production site (`https://starship-flight-simulation-zgstmn.freebuff.site`) is not deployed yet. Local git commits only; nothing is pushed to GitHub.
+
+### What shipped this round
+
+- **Playable in a browser:** Godot 4.7.2 web export (single-threaded, Compatibility). `build/web` is packed into `build/site`: `index.wasm` (39,514,754 bytes) is stored gzipped as `index.wasm.gz` (10,084,297 bytes) because the host rejects files over 25 MiB; `site/worker.js` decompresses it with `DecompressionStream("gzip")`. Preview site redeployed on 16 December 2026 after all features landed. Steps in `docs/WEB_BUILD.md`.
+- **Worlds:** `scripts/planet_catalog.gd` with 9 worlds (Mercury, Venus, Earth, Moon, Mars, Jupiter, Saturn, Uranus, Neptune); multi-world `scripts/atmosphere.gd` with Earth parity; `scripts/planet_theme.gd` tints launch site, platforms, ocean, sky and light. Each mission launches from the selected world's local launch site — this is not an interplanetary transfer flight.
+- **Missions:** `scripts/mission_catalog.gd` with 12 missions (Earth 3, Moon 2, one each for the other 7 worlds), XP rewards 100–600, recommended preset rockets. Mission Control in `scripts/menu_controller.gd` (solar-system map, mission cards, planet facts, TWR compatibility warning, Build Rocket, Launch Selected Mission).
+- **Rocket Builder:** `scripts/part_catalog.gd` (30 parts, 7 categories), `scripts/rocket_design.gd` (5 presets: Coastal Standard, Lunar Scout, Interplanetary Heavy, Cargo Hauler, Titan Ultra; save/load in `user://rockets.cfg`), `scripts/rocket_builder.gd` + `scenes/rocket_builder.tscn` (live stats, TWR/TWR-warning, 2D preview, Save Design, Use Rocket).
+- **Profile:** `scripts/profile.gd` stores XP, rank, mission records/stamps, selected mission and selected rocket in `user://pilot_profile.cfg` (IndexedDB in web builds). Reload restores the selection.
+- **Touch controls:** `scripts/touch_controls.gd` adds 15 on-screen buttons during flight in web builds; same game logic as the keyboard.
+- **Graphics pass:** `assets/exhaust.gdshader`, `assets/ocean.gdshader`, `assets/atmosphere.gdshader`, `scripts/world_detail.gd`, `scripts/vehicle_visuals.gd`, `scripts/ocean_platform.gd`, `scripts/launch_site.gd`, `assets/vehicle_surface.gdshader`; planet-themed title scene.
+- **Core integration:** `game_manager.gd`, `staging_manager.gd`, `flight_controller.gd`, `recovery_guidance.gd`, `hud_controller.gd`, `interface_style.gd`, `scenes/menu.tscn` use the selected mission, planet and rocket; per-mission guidance parameters.
+- **Web page:** `export_presets.cfg` Web preset with mobile viewport meta and portrait "Rotate your phone" hint; `site/`, `site-manifest.json`, `site/local_test_server.py`.
+
+### Headless verification (final run, logs in `/tmp/final2/`)
+
+All 17 checks exit 0 with 0 `SCRIPT ERROR` lines:
+
+| Check | Final line |
+|---|---|
+| `contracts.gd` | `CONTRACTS PASS[]` |
+| `regression.gd` | `REGRESSION PASS failures=[]` |
+| `edge_contracts.gd` | `EDGE_CONTRACTS PASS failures=[]` |
+| `world_checks.gd` | `WORLD_CHECKS PASS checks=76 failures=[]` |
+| `worlds_checks.gd` | `WORLDS_CHECKS PASS checks=1007 failures=[]` |
+| `camera_checks.gd` | `CAMERA_CHECKS PASS` |
+| `staging_checks.gd` | `STAGING_CHECKS PASS failures=[]` |
+| `visual_checks.gd` | `VISUAL_CHECKS PASS failures=[]` |
+| `planet_theme_checks.gd` | `PLANET_THEME_CHECKS PASS failures=[]` |
+| `touch_checks.gd` | `TOUCH_CHECKS PASS failures=[]` |
+| `builder_checks.gd` | `BUILDER_CHECKS PASS failures=[]` |
+| `rocket_design_checks.gd` | `ROCKET_DESIGN_CHECKS PASS checks=586 failures=[]` |
+| `profile_checks.gd` | `PROFILE_CHECKS PASS failures=[]` |
+| `scenario_sweep.gd` | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=5006` |
+| `menu_checks.gd` | `MENU_CHECKS PASS failures=[]` |
+| `test_inertia.gd` | `TEST_INERTIA PASS failures=[]` |
+| `planet_missions_checks.gd` | `PLANET_MISSIONS PASS passed=12/12 failures=[]` (run separately, about 70 s) |
+
+Earth regression now: booster error about 0.49–0.51 m with about 432.2–432.3 t fuel left, ship error 0.335 m with 189.2 t left, vertical impact about −2.97 m/s, mission 234.3 s; both stages `SAFE_TOUCHDOWN` in all three trials. This is a small change from the earlier round (booster 0.023–0.254 m, ship 0.424 m) and is still well inside the safe contact limits. `docs/regression_results.json` holds this run. Older independent-recovery and failure-case checks live in `tests/regression.gd` and still pass.
+
+### Planet missions (automatic flight, recommended rockets)
+
+| Mission | Rocket | Booster | Ship | Time (s) |
+|---|---|---|---|---|
+| earth_coastal_01 | Coastal Standard | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 234.3 |
+| earth_express | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 326.7 |
+| earth_heavy_haul | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 209.0 |
+| moon_touchdown | Lunar Scout | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 674.1 |
+| moon_high_hop | Lunar Scout | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 879.6 |
+| mercury_dash | Lunar Scout | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 430.0 |
+| venus_descent | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 338.9 |
+| mars_landing | Lunar Scout | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 411.7 |
+| saturn_rings | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 240.2 |
+| uranus_ice | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 237.0 |
+| neptune_deep | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 245.3 |
+| jupiter_clouds | Titan Ultra | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 223.2 |
+
+Margins: Jupiter Cloud Deck leaves about 11 t of ship fuel (thin); Moon High Hop uses about 880 s of its 1000 s timeout; the other ten are comfortable. `tests/planet_missions_checks.gd` leaves a profile file; run it from a clean user profile.
+
+### Browser verification on the live public URL (cloud Chromium, 16 December 2026)
+
+- Page loaded fresh (`?v=5`); no console errors at load; title shows mission, world, rocket, TWR, XP, rank and completed count.
+- Mission Control opened (M) with the 9-world map, mission cards and planet facts. Selecting Jupiter shows the red warning `TWR 0.63 — this rocket cannot lift off here. Build a stronger rocket.`
+- Rocket Builder opened (button) with parts list, stats, warnings, presets, 2D preview and Save/Use/Close.
+- Selecting the Jupiter Cloud Deck mission and reloading the page restored mission, world Jupiter, rocket and planet theme on the title (profile persistence through IndexedDB).
+- Launching ran the mission with the touch-control overlay visible on the HUD.
+- An 844 × 390 phone-landscape viewport rendered the title and results screens cleanly.
+- Screenshots: `docs/web-dream-title.png`, `docs/web-dream-mc.png`, `docs/web-dream-builder.png`, `docs/web-dream-jupiter.png`, `docs/web-dream-restored.png`, `docs/web-dream-launch.png`, `docs/web-dream-phone-title.png`, `docs/web-dream-phone-results.png`.
+- Edge case seen: launching with TWR below 1 (Jupiter Cloud Deck with Coastal Standard) is not blocked; the rocket fails quickly and the results screen only says `MISSION CONCLUDED` with `RECOVERY FAILED`.
+
+### Remaining gaps and unverified items
+
+- Not verified on real hardware: touch input on a physical phone, phone frame rate/performance, the portrait rotation hint on a real device, audio balance, mouse camera feel, native rendering/screenshots after the graphics pass, Mac performance. `docs/native_results.json` remains historical (30 October 2026).
+- Weak-rocket launches (TWR < 1) should be blocked with a clear message or explained on the results screen.
+- Titan Ultra has a thin ship-fuel margin on Jupiter; Moon High Hop is long (about 880 s).
+- Production site is not deployed (needs Anubhav's OK). Nothing is pushed to GitHub.
+- Still out of scope: interplanetary transfer flights, orbital mechanics, curved Earth, wind, moving decks, articulated fin/flap or leg physics, multiplayer.
+
+---
+
+# Previous round — 16 December 2026 (guidance, physics and verification pass)
 
 ## Current verified state (Linux headless VM, Godot 4.7.2)
 

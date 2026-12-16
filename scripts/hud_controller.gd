@@ -4,6 +4,7 @@ extends Control
 const FlightControllerScript = preload("res://scripts/flight_controller.gd")
 const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
+const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 
 # Telemetry Labels
 @onready var lbl_vehicle_name: Label = $TopBar/HBox/LblVehicle
@@ -52,9 +53,11 @@ var platform_a_pos := Vector3(900.0, 2.0, 60.0)
 var platform_b_pos := Vector3(3500.0, 2.0, -60.0)
 var mission_elapsed: float = 0.0
 var camera_mode_text: String = "CHASE"
+var touch_controls = null
 
 func _ready() -> void:
 	_add_controls()
+	_add_touch_controls()
 	lbl_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if banner_panel:
 		banner_panel.modulate.a = 0.0
@@ -284,3 +287,17 @@ func _add_controls() -> void:
 	objectives.position = Vector2(16, 600)
 	objectives.text = "OBJECTIVE / Recover both stages\nV switch vehicle · C camera · Esc pause"
 	add_child(objectives)
+
+func _add_touch_controls() -> void:
+	touch_controls = TouchControlsScript.new()
+	touch_controls.name = "TouchControls"
+	add_child(touch_controls)
+	var game_manager := get_node_or_null("../../GameManager")
+	if touch_controls.has_method("setup"):
+		touch_controls.setup(game_manager)
+	# Keep the objective caption to one short line when the touch pad is shown,
+	# so it stays clear of the steering buttons in the lower-left corner.
+	if TouchControlsScript.is_touch_device() or bool(touch_controls.get("force_visible")):
+		var objectives := get_node_or_null("Objectives")
+		if objectives is Label:
+			(objectives as Label).text = "OBJECTIVE / Recover both stages"

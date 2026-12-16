@@ -1,65 +1,104 @@
-# Coastal Flight / 01
+# Starship Flight Simulator (Coastal Flight / 01)
 
-Native Godot 4.7.2 / GDScript, Compatibility renderer, 1280 × 720. Open `project.godot` in Godot and press **F6 on scenes/main.tscn** or **F5**, then **Enter / Start Automatic Mission**. From this folder: `godot --path .`.
+A KSP-style two-stage rocket game in Godot 4.7.2 / GDScript (Compatibility renderer, 1280 × 720). Build a rocket, pick a world and mission, launch, separate, and land the booster and the ship on their platforms.
 
-The default mission launches, separates, recovers the booster on A, and returns the ship from the stratosphere to B. Both stages keep simulating when offscreen. A mission takes about four minutes. Success requires both assigned decks, safe impact speeds and attitude, and 0.75 seconds of stable physical contact. Confirmed vehicles are secured in place without repositioning.
+## Play in a browser
+
+**Public link (phone or laptop):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
+
+- Rotate your phone to landscape. The page shows a "Rotate your phone" hint in portrait.
+- On a phone, large touch buttons appear during flight. On a laptop, use the keyboard (see Controls).
+- Progress (XP, rank, completed missions, selected mission and rocket, saved designs) stays in the browser storage on that device.
+- The production URL (`https://starship-flight-simulation-zgstmn.freebuff.site`) is not deployed yet.
+
+**Run from source:** open `project.godot` in Godot and press **F6 on `scenes/main.tscn`** or **F5**, or run `godot --path .` from this folder. On macOS, `Start Game.command` launches the source project with the installed Godot.
+
+## What is in the game
+
+- **9 worlds** — Mercury, Venus, Earth, Moon, Mars, Jupiter, Saturn, Uranus and Neptune. Each has its own gravity, atmosphere (or vacuum), sky, ground, ocean, lighting and launch site.
+- **12 missions** — Earth: Coastal Flight / 01 (default), Orbital Express, Heavy Haul. Moon: Lunar Touchdown, Lunar High Hop. One each for Mercury, Venus, Mars, Jupiter, Saturn, Uranus and Neptune. Rewards are 100–600 XP.
+- **Mission Control** — a solar-system map with mission cards, planet facts, a rocket compatibility line (TWR at that world) and buttons to build a rocket or launch the selected mission.
+- **Rocket Builder** — 30 parts in 7 categories (booster engine, booster tank, ship engine, ship tank, nose, fins, livery). Live stats: wet/dry mass, thrust, TWR at the selected world, delta-v and height. Warnings show when a rocket cannot lift off or is weak for that world. Designs save to `user://rockets.cfg`.
+- **5 presets** — Coastal Standard, Lunar Scout, Interplanetary Heavy, Cargo Hauler and Titan Ultra.
+- **Profile** — XP, rank (starts at Cadet), completed missions and stamps, best results, selected mission and rocket. Stored in `user://pilot_profile.cfg` (IndexedDB in web builds). A page reload restores the selection.
+- **Touch controls** — 15 on-screen buttons during flight in web builds.
+- **Graphics pass** — new exhaust, ocean and atmosphere shaders, planet-themed launch sites and platforms, world detail and vehicle visuals. Economy mode still disables sun shadows, MSAA and cloud meshes; Balanced enables them.
+
+**Scope note:** "Fly to every planet" means you pick a world and mission in Mission Control and launch from that world's local launch site with your rocket. Each mission ends with two platform recoveries on that world. There is no orbital transfer flight between planets and no orbital mechanics; worlds are game-scale local scenes, not a full solar-system simulation.
 
 ## Controls
+
+### Menus
+
+| Input | Action |
+|---|---|
+| Enter | Start the selected mission (title screen) |
+| M / B | Open Mission Control / Rocket Builder (title screen) |
+| Click / tap | Buttons, planet map, mission cards, parts list and presets |
+| Escape | Back out of Mission Control, builder, controls or pause menu |
+
+### Flight
 
 | Input | Action |
 |---|---|
 | Enter | Launch automatic mission |
-| V / C | Select stage / cycle chase, orbit, tower, platform A/B, cinematic |
-| G | Toggle automatic/manual control of selected stage |
+| V / C | Switch viewed vehicle after separation / cycle camera: Chase, Orbit, Tower, Platform A, Platform B, Cinematic |
+| G | Toggle automatic / manual control of the selected stage |
 | Space / X | Manual engine toggle / cut |
-| Up / Down | Manual throttle in 5% increments |
-| W/S, A/D, Q/E | Pitch, perpendicular tilt, axial rotation |
-| T | Manual attitude assistance |
-| R / Escape | Full reset and launch / pause |
+| Up / Down | Manual throttle in 5% steps |
+| W/S, A/D, Q/E | Pitch, yaw, roll |
+| T | Toggle SAS manual attitude assist |
+| R / Escape | Restart mission / pause menu |
 | Drag / wheel | Orbit / zoom in orbit camera |
 
-Controls and telemetry-collapse buttons are on the HUD. Pause offers master/SFX volume, mute, camera shake, and Economy/Balanced graphics. Economy disables sun shadows, MSAA and cloud meshes; Balanced enables them. No volumetric lighting or real-time GI. Focus loss releases steering inputs. Camera selection never changes either vehicle's control mode.
+Title screen: "Start Mission", "Mission Control", "Rocket Builder", "Controls & Keybindings", and an optional "Start with cinematic camera" checkbox. Results screen: "Fly Again [R]", "Mission Control", "Title".
 
-## Configuration and physics
+### Touch buttons (web builds, during flight)
 
-`assets/default_mission.tres` is an editable MissionConfig resource. Defaults: A **(900, 0, 60)**, B **(3500, 0, -60)**; deck tops **Y=2 m**. Targets use the deck method, including deck height. Positions are fixed for the entire flight. The launch mount top is Y=5 m. Separation is at 220 m/s upward speed (or configured altitude/fuel safety condition); ship cutoff targets an 18 km vacuum-predicted apogee, so drag reduces the actual peak.
+| Group | Buttons |
+|---|---|
+| Steering | ROLL L / ROLL R, PITCH UP / PITCH DN, YAW L / YAW R |
+| Engine | THR + / THR −, ENGINE |
+| Actions | CAMERA, VEHICLE, AUTOPILOT, SAS, PAUSE, RESTART |
 
-Stage dry mass, engine thrust, Isp, drag areas and propellant settings are exported in vehicle scenes and `flight_controller.gd`. Stack fuel is 1,150,000 kg, of which 300,000 kg belongs to the upper stage. Only remaining booster fuel transfers at separation. Booster recovery uses an 18 MN cluster configured by staging; ship uses 13 MN. Guidance tuning is in `recovery_guidance.gd`; per-stage wrappers preserve independent phase, target, timer, fuel and result. The ship protects 100,000 kg during ascent. Physical fuel consumption is thrust/(Isp × standard gravity), plus metered attitude-control consumption; mass follows remaining propellant. Engines have finite throttle slew.
+Touch buttons call the same game logic as the keyboard. HUD "Controls" and "Telemetry" collapse buttons still work. Pause offers master/SFX volume, mute, camera shake, and Economy/Balanced graphics. Focus loss releases steering inputs.
 
-Godot integrates rigid bodies with altitude-dependent gravity and orientation-dependent drag. Engine thrust acts through the engine offset with a bounded 8° gimbal for pitch/yaw control (no roll torque, no extra fuel). Aerodynamic surfaces (budget 60 MNm at 10 kPa, scaled by dynamic pressure) and RCS (10 MNm, at most 15 kg/s propellant) have separate bounded torque budgets. Vehicle mass distribution is modelled as a dry cylinder plus aft-filled propellant columns, so rigid-body inertia follows that distribution and updates as fuel drains. Default engine gravity and damping are disabled to avoid duplicate forces. Staging inherits rigid-body point velocities about the current stack centre of mass, applies equal/opposite separation momentum, and suppresses collisions only between the separating pair for three seconds. Guidance requests bounded torque and throttle, never flight transforms or destination teleports. Belly descent is broadside drag followed by an upright flip and powered interception. Landing guidance uses current mass, velocity and thrust; contact classification retains pre-impact velocity.
+## Mission rules and physics
 
-These are **fictional game adaptations**: deep cluster throttling, strong bounded attitude assistance, game-scale gimbal/aero/RCS torque budgets, deployable visual landing supports, generous fixed offshore decks and securing a safely landed vehicle. Not an engineering-grade Starship simulator. Surface geometry is low-poly; panel seams and heat-shield detail use one shader rather than tile objects. Procedural sounds require no external licenses.
+The default Earth mission is `earth_coastal_01` from `scripts/mission_catalog.gd`; `assets/default_mission.tres` still holds the MissionConfig resource. Earth defaults: Platform A **(900, 0, 60)**, Platform B **(3500, 0, -60)**, deck tops **Y = 2 m**, launch mount top Y = 5 m, separation at 220 m/s upward speed, ship cutoff targets an 18 km vacuum-predicted apogee, mission time about 234 s. Success requires both assigned decks, safe impact speeds and attitude, and 0.75 s of stable physical contact. Confirmed vehicles are secured in place without repositioning. Each planet and mission overrides apogee, separation speed, platforms, fuel and timeouts (see `scripts/planet_catalog.gd` and `scripts/mission_catalog.gd`).
 
-## Coordinates and atmosphere
+Stage dry mass, thrust, Isp, drag areas and propellant come from the selected rocket design when a mission starts; with no design selected, the Coastal Standard preset matches the original Earth baseline (stack dry 300,000 kg = booster 200,000 + ship 100,000; booster propellant 850,000 kg; ship propellant 300,000 kg; booster thrust 18 MN; ship thrust 13 MN; stack thrust 22.5 MN; Isp 330 s; stack height 120 m; booster 70 m; ship 50 m). Only remaining booster fuel transfers at separation. Mass distribution is a dry cylinder plus aft-filled propellant columns; rigid-body inertia follows that distribution and updates as fuel drains. Guidance is in `recovery_guidance.gd`, tuned per mission; per-stage wrappers keep independent phase, target, timer, fuel and result. The ship protects 100,000 kg of fuel for ascent cutoff while that reserve fits the current mission. Physical fuel use is thrust/(Isp × standard gravity) plus metered attitude-control consumption. Engines have finite throttle slew and a bounded 8° gimbal (no roll torque, no extra fuel). Aero torque budget is 60 MNm at 10 kPa scaled by dynamic pressure; RCS budget is 10 MNm with at most 15 kg/s metered burn. Default gravity and damping are disabled on the rigid bodies to avoid duplicate forces.
 
-One metre per unit; +Y is altitude above sea level, +X points offshore. Both vehicles, platforms, cameras and telemetry share a single local frame. The nominal trajectory stays within about 20 km altitude and a few km horizontally; standard single-precision Godot is adequate at this scale. **No origin shifts or distant-stage freezing are used.** Guidance rejects targets beyond 20 km error. Before extending to orbital distances, introduce a shared double-precision mission datum and coordinated origin shifting for *both* vehicles and fixed targets, with regression tests. A distant sky is separate from local collision geometry.
+These are **fictional game adaptations**: deep cluster throttling, strong bounded attitude assistance, game-scale torque budgets, deployable visual landing supports, generous fixed offshore decks and securing a safely landed vehicle. Not an engineering-grade simulator.
 
-Density/pressure decay exponentially with a 7.5 km scale height; gravity follows inverse-square distance from a 6,371 km Earth radius. Troposphere/stratosphere boundaries are approximately 12/50 km. Sky shading changes continuously, with stars in distant direction coordinates and a fixed Sun. Lower-atmosphere cloud meshes are optional. The default mission reaches the stratosphere, not space. Heating telemetry uses density and speed; slow flight does not trigger a forced plasma show.
+## Worlds, rocket builder, profile
+
+- **Worlds:** `scripts/planet_catalog.gd` holds 9 worlds (surface gravity, radius, density, scale height, pressure, sky/ambient/sun colours, ground/ocean colours, gas-giant flag, difficulty, platforms, apogee, separation speed, fuel, timeout, recommended TWR, XP). `scripts/atmosphere.gd` applies the active world's density, pressure, gravity, sky and heating; Earth behaviour is unchanged from the earlier verification round. Airless worlds have a near-black sky with stars at all altitudes. `scripts/planet_theme.gd` tints the title scene, launch site, platforms, ocean and light.
+- **Missions:** `scripts/mission_catalog.gd` holds 12 missions and recommended preset rockets. Recommended rockets passed every mission in automatic flight (see Verification).
+- **Rocket Builder:** `scripts/part_catalog.gd` (30 parts, 7 categories), `scripts/rocket_design.gd` (Resource + presets + save/load/delete in `user://rockets.cfg`), `scripts/rocket_builder.gd` + `scenes/rocket_builder.tscn` (UI, 2D preview, live stats and warnings, Save Design, Use Rocket). "Use Rocket" applies and selects the design.
+- **Profile:** `scripts/profile.gd` stores XP, rank, mission records, stamps, selected mission and selected rocket in `user://pilot_profile.cfg`.
+- **GameManager API:** `select_mission`, `get_selected_mission`, `get_selected_planet`, `set_rocket_design`, `get_rocket_design`, `return_to_menu`, `restore_saved_selection`; existing `start_mission`, `restart_mission`, `toggle_pause` use the selected mission and rocket.
 
 ## Verification
 
-- `godot --headless --path . --fixed-fps 60 --disable-render-loop --script tests/regression.gd`: three complete missions from reset, independent stage recoveries, fuel conservation, stable contact, engine shutdown, pause, camera switching/offscreen guidance, brief manual handback, focus clearing, fuel-starved and unreachable targets. Writes `docs/regression_results.json`.
-- `godot --headless --path . --fixed-fps 60 --script tests/contracts.gd`: actual wrong-platform/crash/ocean contacts, atmosphere boundary continuity, named keys and graphics workload switches.
-- `godot --headless --path . --fixed-fps 60 --script tests/edge_contracts.gd`: attitude error at inversion and near-inversion, small-angle accuracy, mass/inertia sanity per vehicle, touchdown threshold flags.
-- `godot --headless --path . --fixed-fps 60 --script tests/camera_checks.gd`: camera mode cycling, above-ground orbit clamp, smooth roll near vertical, frame-rate-independent smoothing, view switching.
-- `godot --headless --path . --fixed-fps 60 --script tests/world_checks.gd`: atmosphere density/pressure/sky continuity at 12/50 km, heating ramp continuity, gravity, platform deck targets, config defaults, launch-site reset.
-- `godot --headless --path . --fixed-fps 60 --script tests/staging_checks.gd`: fuel split, point-velocity inheritance, separation momentum, 3 s collision-suppression restore, once-only staging, reset.
-- `godot --headless --path . --fixed-fps 60 --script tests/visual_checks.gd`: visual node attachment, particle caps and emitter state, leg visuals follow physical extension, scenery node counts stable.
-- `godot --headless --path . --fixed-fps 60 --disable-render-loop --script tests/scenario_sweep.gd`: 21 bounded recovery scenarios (tilt ±10°, angular rates ±0.2 rad/s, inverted ship flips, low fuel and starvation, thrust ±10%, 45° saturation, 60 vs 120 Hz).
-- `godot --headless --path . --script test_inertia.gd`: prints and checks inverse inertia for the stack.
-- `godot --path . --disable-render-loop --script tests/native_mission.gd`: rendered complete mission, native screenshots and `docs/native_results.json`. This explicitly draws the native OpenGL viewport so an obscured macOS window cannot suppress capture. It measures forced viewport draw rate, not interactive desktop responsiveness or a hardware-independent guarantee.
-- `godot --path . --script tests/visual_capture.gd`: short title/launch visual capture.
+Headless checks (Linux, official Godot 4.7.2 binary, 16 December 2026). Run with `--headless --path . --fixed-fps 60 --script tests/<name>.gd`; `regression` and `scenario_sweep` add `--disable-render-loop`; `test_inertia.gd` is at the repo root.
 
-The headless checks above were run on Linux with the official Godot 4.7.2 headless binary (16 December 2026). See `docs/FINAL_VERIFICATION.md` and `docs/WORK_STATUS.md` for the recorded results.
+Final dream-round run — all 17 checks exit 0, no `SCRIPT ERROR` lines:
 
-Historical native measurement (30 October 2026; not rerun after the December physics changes): forced viewport rendering on Intel UHD 617 reached **69.49 FPS average**, 43.48 FPS at the 10th percentile of per-frame FPS, Economy at 1280 × 720 over 245.8 seconds; includes screenshot stalls and brief concurrent validation. Both native recoveries passed then. Headless successes alone do not prove native presentation. A human playthrough remains useful to check the current build: audio balance, prolonged manual maneuvers, mouse-camera feel and comfort at larger window sizes.
+- Existing checks still pass: `tests/contracts.gd`, `tests/regression.gd` (three reset missions; both stages `SAFE_TOUCHDOWN`), `tests/edge_contracts.gd`, `tests/camera_checks.gd`, `tests/world_checks.gd` (76 checks), `tests/staging_checks.gd`, `tests/visual_checks.gd`, `tests/scenario_sweep.gd` (21 scenarios), `test_inertia.gd`.
+- New checks: `tests/worlds_checks.gd` (1007 checks: 9 worlds, 12 missions, atmosphere profiles, catalogs), `tests/rocket_design_checks.gd` (586 checks: parts, presets, stats, validation, save/load), `tests/profile_checks.gd`, `tests/planet_theme_checks.gd`, `tests/touch_checks.gd` (touch buttons drive the same logic, visibility, focus loss), `tests/builder_checks.gd`, `tests/menu_checks.gd` (Mission Control, planet map, TWR warnings, builder flow, results), `tests/planet_missions_checks.gd` (all 12 missions complete in automatic flight with both stages `SAFE_TOUCHDOWN`; about 70 s, run separately from a clean profile).
+- `tests/native_mission.gd` (rendered complete native mission, `docs/native_results.json`) and `tests/visual_capture.gd` (native title/launch capture) need a display and were not rerun; `docs/native_results.json` remains historical data from 30 October 2026.
 
-## Export and limitations
+See `docs/FINAL_VERIFICATION.md` and `docs/WORK_STATUS.md` for the full result tables and logs. Browser checks on the live public URL (Chromium, 16 December 2026) covered the title, Mission Control, Rocket Builder, Jupiter TWR warning, reload restore, launch with touch controls, and a 844 × 390 phone-landscape title and results screen; screenshots are `docs/web-dream-*.png`. A human playthrough on a real phone and laptop is still useful for audio balance, touch feel, prolonged manual flight and performance.
 
-Matching export templates were not present during inspection. In Godot, choose **Editor → Manage Export Templates**, install the templates matching 4.7.2, then **Project → Export → Add macOS**, choose the Intel/x86_64-compatible architecture and export locally. Signing/notarization is needed for normal distribution; this project does not contain signing credentials. The source project runs without export templates.
+## Web export and hosting
 
-The terrain and clouds are stylized, not photorealistic; ground collision is deliberately simple around the launch complex. No Earth curvature, orbital mechanics, wind, moving decks, collision-accurate articulated landing legs, multiplayer or solar-system simulation. Automatic handback cannot rescue every manually created trajectory; failures are explicit. Current craft use a bounded 8° engine gimbal model and game-scale aero/RCS torque budgets rather than articulated fin/flap actuation or an engineering-grade TVC model.
+The Godot Web preset in `export_presets.cfg` builds a single-threaded Compatibility export into `build/web` (excludes tests, docs, build and site). Because the host rejects files over 25 MiB, `build/site` stores `index.wasm` gzipped as `index.wasm.gz`; `site/worker.js` decompresses it with `DecompressionStream("gzip")` when `/index.wasm` is requested. Exact export, pack and deploy steps are in `docs/WEB_BUILD.md`. The preview site is deployed and public; the production environment is not deployed yet. No native macOS export has been produced (no signing credentials; native export templates are not set up). Web builds use the single-threaded template and work without SharedArrayBuffer headers.
 
-Later milestones: tune aerodynamic forces and articulated gear; add a curved Earth and orbital frames; validate orbital insertion/deorbit; then a Moon transfer with multiple gravity fields and, finally, broader solar-system navigation. Keep the dual-recovery regression suite throughout.
+## Limitations and next steps
 
-For a Finder launch, double-click `Start Game.command`; it uses the installed Godot executable. Native captures in `docs/` are generated from the game's viewport, not artwork mockups. No separate macOS export has been produced.
+- No orbital mechanics, interplanetary transfer, curved Earth, wind, moving decks, multiplayer or engineering-grade aerodynamics/actuation. Each planet mission is a local launch-and-recover flight in that world's environment.
+- Launching with TWR below 1 on a high-gravity world is not blocked: the menu shows a red warning, but if you launch, the rocket fails quickly and the results screen only says "Mission Concluded". Blocking the launch or showing a clear reason is a next step.
+- Jupiter Cloud Deck with Titan Ultra passes with about 11 t of ship fuel left (a thin margin). Moon High Hop takes about 880 s of its 1000 s timeout.
+- Not verified on real hardware: touch input and performance on a phone, portrait rotation hint, audio balance, mouse camera feel, native rendering after the graphics pass, and Mac performance.
+- Later milestones: tune margins and feedback for weak rockets, add real touch and phone testing, deploy production with Anubhav's OK, then consider orbital transfers (needs a shared double-precision datum and origin shifting for both vehicles and targets) and more content.

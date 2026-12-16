@@ -19,6 +19,10 @@ static func build(body: RigidBody3D) -> void:
 		var leg_mat := StandardMaterial3D.new()
 		leg_mat.albedo_color = Color(0.28,0.32,0.34)
 		leg_mat.metallic = 0.65
+		var piston_mat := StandardMaterial3D.new()
+		piston_mat.albedo_color = Color(0.62, 0.66, 0.70)
+		piston_mat.metallic = 0.85
+		piston_mat.roughness = 0.3
 		for i in 4:
 			var pivot := Node3D.new()
 			pivot.rotation.y = i * PI * 0.5
@@ -31,6 +35,14 @@ static func build(body: RigidBody3D) -> void:
 			strut.position = Vector3(6,1.5,0)
 			strut.rotation.z = PI * 0.25
 			pivot.add_child(strut)
+			var piston := MeshInstance3D.new()
+			var piston_mesh := BoxMesh.new()
+			piston_mesh.size = Vector3(0.28, 2.4, 0.28)
+			piston.mesh = piston_mesh
+			piston.material_override = piston_mat
+			piston.position = Vector3(7.0, 2.7, 0.0)
+			piston.rotation.z = PI * 0.25
+			pivot.add_child(piston)
 			var foot := MeshInstance3D.new()
 			var plate := BoxMesh.new()
 			plate.size = Vector3(2.2,0.3,2.2)
@@ -47,31 +59,36 @@ static func build(body: RigidBody3D) -> void:
 	cone.top_radius = 2.0
 	cone.bottom_radius = 0.2
 	cone.height = 14.0
-	cone.radial_segments = 12
+	cone.radial_segments = 16
+	cone.rings = 1
 	core.mesh = cone
-	var core_mat := StandardMaterial3D.new()
-	core_mat.albedo_color = Color(1.0,0.86,0.55)
-	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core.material_override = core_mat
+	var exhaust_mat := ShaderMaterial.new()
+	exhaust_mat.shader = preload("res://assets/exhaust.gdshader")
+	core.material_override = exhaust_mat
 	core.position.y = -7.0
 	core.visible = false
 	body.add_child(core)
 	var jets := CPUParticles3D.new()
 	jets.name = "RCSJets"
 	jets.amount = 8
-	jets.lifetime = 0.12
+	jets.lifetime = 0.14
 	jets.emitting = false
-	jets.mesh = particle_mesh(Color(0.6,0.8,1.0), true)
+	jets.mesh = particle_mesh(Color(0.62,0.82,1.0), true)
 	jets.position = Vector3(4.5,40,0)
 	jets.direction = Vector3.RIGHT
+	jets.spread = 22.0
 	jets.gravity = Vector3.ZERO
 	jets.initial_velocity_min = 8.0
-	jets.initial_velocity_max = 12.0
+	jets.initial_velocity_max = 13.0
+	jets.scale_amount_min = 0.8
+	jets.scale_amount_max = 1.8
 	body.add_child(jets)
 	# Engine nozzles remain visible on the assembled stack too.
 	if body.vehicle_name == "Stack" and visuals:
 		var bell_mat := StandardMaterial3D.new()
 		bell_mat.albedo_color = Color(0.08,0.10,0.12)
+		bell_mat.metallic = 0.85
+		bell_mat.roughness = 0.35
 		for i in 7:
 			var bell := MeshInstance3D.new()
 			var mesh := CylinderMesh.new()
@@ -95,7 +112,8 @@ static func particle_mesh(color: Color, glowing: bool = false) -> PrimitiveMesh:
 	mat.no_depth_test = false
 	mat.vertex_color_use_as_albedo = true
 	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color.WHITE, Color(1,1,1,0)])
+	gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	gradient.colors = PackedColorArray([Color(1,1,1,1), Color(1,1,1,0.7), Color(1,1,1,0)])
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.width = 32

@@ -1,4 +1,86 @@
-# Final verification — 16 December 2026
+# Dream-round verification — 16 December 2026
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/final2/*.log`, summary `/tmp/final2/summary.txt`, planet mission log `/tmp/final2/planet_missions_checks.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root.
+
+## Headless checks
+
+All 17 checks exit 0 and print no `SCRIPT ERROR` line.
+
+| # | Check | Script | Exit | Final line |
+|---|---|---|---|---|
+| 1 | Contracts | `tests/contracts.gd` | 0 | `CONTRACTS PASS[]` |
+| 2 | Regression | `tests/regression.gd` | 0 | `REGRESSION PASS failures=[]` |
+| 3 | Edge contracts | `tests/edge_contracts.gd` | 0 | `EDGE_CONTRACTS PASS failures=[]` |
+| 4 | World checks | `tests/world_checks.gd` | 0 | `WORLD_CHECKS PASS checks=76 failures=[]` |
+| 5 | Worlds and missions | `tests/worlds_checks.gd` | 0 | `WORLDS_CHECKS PASS checks=1007 failures=[]` |
+| 6 | Camera checks | `tests/camera_checks.gd` | 0 | `CAMERA_CHECKS PASS` |
+| 7 | Staging checks | `tests/staging_checks.gd` | 0 | `STAGING_CHECKS PASS failures=[]` |
+| 8 | Visual checks | `tests/visual_checks.gd` | 0 | `VISUAL_CHECKS PASS failures=[]` |
+| 9 | Planet theme | `tests/planet_theme_checks.gd` | 0 | `PLANET_THEME_CHECKS PASS failures=[]` |
+| 10 | Touch controls | `tests/touch_checks.gd` | 0 | `TOUCH_CHECKS PASS failures=[]` |
+| 11 | Rocket builder | `tests/builder_checks.gd` | 0 | `BUILDER_CHECKS PASS failures=[]` |
+| 12 | Rocket design and parts | `tests/rocket_design_checks.gd` | 0 | `ROCKET_DESIGN_CHECKS PASS checks=586 failures=[]` |
+| 13 | Profile | `tests/profile_checks.gd` | 0 | `PROFILE_CHECKS PASS failures=[]` |
+| 14 | Scenario sweep | `tests/scenario_sweep.gd` | 0 | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=5006` |
+| 15 | Menu and Mission Control | `tests/menu_checks.gd` | 0 | `MENU_CHECKS PASS failures=[]` |
+| 16 | Inertia | `test_inertia.gd` | 0 | `TEST_INERTIA PASS failures=[]` |
+| 17 | Planet missions | `tests/planet_missions_checks.gd` | 0 | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+
+`tests/planet_missions_checks.gd` was run separately (about 70 s) after clearing the user profile (`pilot_profile.cfg`, `rockets.cfg`). Checks 1–16 ran in one loop.
+
+## Earth regression (`docs/regression_results.json`)
+
+All 3 reset trials pass with both stages `SAFE_TOUCHDOWN` (`failures: []`). New baseline after the guidance retune:
+
+| Vehicle | Error from centre (m) | Fuel left (kg) | Vertical (m/s) | Horizontal (m/s) | Mission time (s) |
+|---|---|---|---|---|---|
+| Booster (trials 1, 3) | 0.506 | 432,312.2 | −2.969 | 0.112 | 234.3 |
+| Booster (trial 2) | 0.485 | 432,187.7 | −2.982 | 0.137 | 234.3 |
+| Ship (all trials) | 0.335 | 189,247.1 | −2.966 | 0.068 | 234.3 |
+
+This differs slightly from the earlier round (booster 0.023–0.254 m, ship 0.424 m, vertical about −0.91 m/s) and stays inside the safe contact limits. Independent-recovery, pause, camera, manual handback, fuel-starved and unreachable-target cases are still part of `tests/regression.gd` and pass.
+
+## Planet missions (automatic flight, recommended rockets)
+
+| Mission | World | Rocket | Booster | Ship | Time (s) |
+|---|---|---|---|---|---|
+| earth_coastal_01 | Earth | Coastal Standard | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 234.3 |
+| earth_express | Earth | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 326.7 |
+| earth_heavy_haul | Earth | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 209.0 |
+| moon_touchdown | Moon | Lunar Scout | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 674.1 |
+| moon_high_hop | Moon | Lunar Scout | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 879.6 |
+| mercury_dash | Mercury | Lunar Scout | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 430.0 |
+| venus_descent | Venus | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 338.9 |
+| mars_landing | Mars | Lunar Scout | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 411.7 |
+| saturn_rings | Saturn | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 240.2 |
+| uranus_ice | Uranus | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 237.0 |
+| neptune_deep | Neptune | Interplanetary Heavy | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 245.3 |
+| jupiter_clouds | Jupiter | Titan Ultra | SAFE_TOUCHDOWN | SAFE_TOUCHDOWN | 223.2 |
+
+Margins: Jupiter Cloud Deck with Titan Ultra leaves about 11 t of ship fuel (thin). Moon High Hop uses about 880 s of its 1000 s timeout. The other ten have comfortable margins.
+
+## Web build and public browser verification
+
+- Export: Godot 4.7.2 Web preset, single-threaded, Compatibility; `build/web/index.wasm` 39,514,754 bytes, `build/web/index.pck` 296,468 bytes; `build/site/index.wasm.gz` 10,084,297 bytes; `site/worker.js` decompresses the wasm. The preview site was redeployed on 16 December 2026 and the new game was loaded fresh in Chromium.
+- Public URL: https://starship-flight-simulation-zgstmn-preview.freebuff.site (production URL not deployed).
+- Title screen (new UI: mission, world, rocket, TWR, XP, rank, completed count), Mission Control (9-world map, mission cards, planet facts, build/launch buttons), Rocket Builder (parts, stats, presets, preview, save/use/close) rendered correctly.
+- Jupiter selection shows the red compatibility warning: `TWR 0.63 — this rocket cannot lift off here. Build a stronger rocket.`
+- Selecting Jupiter Cloud Deck, then reloading the page, restored mission, world Jupiter, rocket and planet theme (profile persistence).
+- Launching ran the mission; the HUD showed the touch-control overlay. An 844 × 390 phone-landscape viewport rendered the title and results screens cleanly.
+- No console errors at load. Screenshots: `docs/web-dream-title.png`, `docs/web-dream-mc.png`, `docs/web-dream-builder.png`, `docs/web-dream-jupiter.png`, `docs/web-dream-restored.png`, `docs/web-dream-launch.png`, `docs/web-dream-phone-title.png`, `docs/web-dream-phone-results.png`.
+- Edge case: launching with TWR < 1 is not blocked. The rocket fails quickly and the results screen only says `MISSION CONCLUDED` / `RECOVERY FAILED`.
+
+## Not verified in this VM
+
+- Touch input on a physical phone, phone frame rate/performance, and the portrait rotation hint on a real device.
+- Audio balance and sound output; mouse orbit feel; prolonged manual flight.
+- Native OpenGL rendering/screenshots after the graphics and planet-theme pass; `docs/native_results.json` remains historical data from 30 October 2026.
+- Mac performance; native macOS export (not produced).
+- Production deployment (not done; needs Anubhav's OK).
+
+---
+
+# Previous round verification — 16 December 2026 (guidance, physics and verification pass)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display.
 Binary: `/tmp/godot/Godot_v4.7.2-stable_linux.x86_64` (SHA-512 checked against the official SHA512-SUMS.txt).

@@ -5,6 +5,8 @@ const FlightControllerScript = preload("res://scripts/flight_controller.gd")
 const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const AudioManagerScript = preload("res://scripts/audio_manager.gd")
+const PartCatalogScript = preload("res://scripts/part_catalog.gd")
+const AtmosphereScript = preload("res://scripts/atmosphere.gd")
 
 signal countdown_tick(seconds_left: int)
 signal liftoff_occurred()
@@ -48,6 +50,77 @@ var platform_b_pos: Vector3 = Vector3(6500.0, 2.0, -100.0)
 
 # Launch site animation hook
 var launch_site_node: Node3D = null
+
+# Mission and rocket configuration. Empty params + null design keep the baseline
+# Earth mission numbers used by existing checks.
+var mission_params: Dictionary = {}
+var rocket_design = null # RocketDesign resource or null for baseline defaults
+
+## Called by GameManager before a mission starts: mission flight profile and rocket.
+func configure_mission(mission: Dictionary, design) -> void:
+	mission_params = {
+		"ship_apogee": float(mission.get("ship_apogee", 18000.0)),
+		"ship_ascent_reserve": float(mission.get("ship_ascent_reserve", 100000.0)),
+		"recovery_timeout": float(mission.get("recovery_timeout", 650.0)),
+		"ship_propellant": float(mission.get("ship_propellant", 300000.0)),
+	}
+	rocket_design = design
+
+func _has_design() -> bool:
+	return rocket_design != null and rocket_design.has_method("stack_dry_mass_kg")
+
+func _ship_tank_capacity() -> float:
+	if _has_design():
+		return maxf(0.0, float(rocket_design.ship_propellant_kg()))
+	return maxf(0.0, float(mission_params.get("ship_propellant", 300000.0)))
+
+func _booster_tank_capacity() -> float:
+	if _has_design():
+		return maxf(1.0, float(rocket_design.booster_propellant_kg()))
+	return 850000.0
+
+func _booster_height() -> float:
+	if _has_design():
+		return maxf(1.0, float(rocket_design.booster_height_m()))
+	return 70.0
+
+func _ship_height() -> float:
+	if _has_design():
+		return maxf(1.0, float(rocket_design.ship_height_m()))
+	return 50.0
+
+func _booster_engine_isp() -> float:
+	if _has_design():
+		var part: Dictionary = PartCatalogScript.get_part("booster_engine", str(rocket_design.booster_engine_id))
+		if part.has("isp_s"):
+			return float(part["isp_s"])
+	return 330.0
+
+func _ship_engine_isp() -> float:
+	if _has_design():
+		var part: Dictionary = PartCatalogScript.get_part("ship_engine", str(rocket_design.ship_engine_id))
+		if part.has("isp_s"):
+			return float(part["isp_s"])
+	return 330.0
+
+# Original staging trigger: remaining stack propellant < 500 t of 1150 t. Scale the
+# same fraction for custom rocket tank sizes so small rockets do not stage instantly.
+func _ascent_fuel_threshold() -> float:
+	var cap := 1150000.0
+	if is_instance_valid(rocket_stack) and rocket_stack.max_propellant > 0.0:
+		cap = rocket_stack.max_propellant
+	if absf(cap - 1150000.0) < 1.0:
+		return 500000.0
+	return cap * (500000.0 / 1150000.0)
+
+func _recovery_error(body) -> float:
+	if is_instance_valid(body):
+		var details: Dictionary = body.recovery_details
+		if details.has("dist_from_center"):
+			var value = details["dist_from_center"]
+			if value is float or value is int:
+				return float(value)
+	return -1.0
 
 func setup_manager(stack: FlightControllerScript, booster_scn: PackedScene, ship_scn: PackedScene, plat_a: Vector3, plat_b: Vector3, launch_site: Node3D = null) -> void:
 	mission_elapsed_time = 0.0
@@ -113,7 +186,8 @@ func _process_countdown(delta: float) -> void:
 				current_state = MissionState.MISSION_COMPLETE
 				mission_concluded.emit(false, {})
 				return
-			if rocket_stack.current_throttle * rocket_stack.max_thrust < rocket_stack.mass * 9.80665 * 1.05:
+			var local_g := AtmosphereScript.get_gravity(maxf(0.0, rocket_stack.altitude_asl))
+			if rocket_stack.current_throttle * rocket_stack.max_thrust < rocket_stack.mass * local_g * 1.05:
 				return
 			current_state = MissionState.ASCENT
 			# Release pad hold-down clamps after measured thrust exceeds weight.
@@ -139,7 +213,7 @@ func _process_stack_ascent(_delta: float) -> void:
 	if rocket_stack.is_autopilot:
 		_steer_stack((Vector3.UP + Vector3.RIGHT * clampf(alt / 80000.0, 0.0, 0.06)).normalized())
 		rocket_stack.set_engine(true, 1.0)
-	if alt >= staging_altitude or rocket_stack.vertical_speed >= staging_speed or rocket_stack.propellant_mass < 500000.0:
+	if alt >= staging_altitude or rocket_stack.vertical_speed >= staging_speed or rocket_stack.propellant_mass < _ascent_fuel_threshold():
 		perform_stage_separation()
 
 func _steer_stack(desired_up_world: Vector3) -> void:
@@ -164,6 +238,24 @@ func perform_stage_separation() -> void:
 	var remaining_fuel := rocket_stack.propellant_mass
 	var stack_com := rocket_stack.center_of_mass.y
 
+	# Design-driven stage properties (defaults reproduce the original baseline).
+	var ship_cap := _ship_tank_capacity()
+	var booster_cap := _booster_tank_capacity()
+	var booster_dry := 200000.0
+	var ship_dry := 100000.0
+	var booster_thrust := 18000000.0
+	var ship_thrust := 13000000.0
+	if _has_design():
+		booster_dry = float(rocket_design.booster_dry_mass_kg())
+		ship_dry = float(rocket_design.ship_dry_mass_kg())
+		booster_thrust = float(rocket_design.booster_thrust_n())
+		ship_thrust = float(rocket_design.ship_thrust_n())
+	var booster_height := _booster_height()
+	var ship_height := _ship_height()
+	# Inherited point velocities use the scaled stage centres (baseline 30 m / 90 m).
+	var booster_pivot := booster_height * (30.0 / 70.0)
+	var ship_pivot := booster_height + ship_height * (20.0 / 50.0)
+
 	# Cut stack engines
 	rocket_stack.set_engine(false, 0.0)
 
@@ -171,13 +263,17 @@ func perform_stage_separation() -> void:
 	booster_vehicle = booster_scene.instantiate() as FlightControllerScript
 	booster_vehicle.name = "Booster"
 	booster_vehicle.vehicle_name = "Booster"
-	booster_vehicle.propellant_mass = maxf(0.0, remaining_fuel - 300000.0)
-	booster_vehicle.max_propellant = 850000.0
-	booster_vehicle.max_thrust = 18000000.0
+	booster_vehicle.dry_mass = booster_dry
+	booster_vehicle.propellant_mass = maxf(0.0, remaining_fuel - ship_cap)
+	booster_vehicle.max_propellant = booster_cap
+	booster_vehicle.max_thrust = booster_thrust
+	booster_vehicle.specific_impulse = _booster_engine_isp()
+	booster_vehicle.drag_cross_section_side = 450.0 * (booster_height / 70.0)
+	booster_vehicle.configure_mass_model(booster_height)
 	rocket_parent.add_child(booster_vehicle)
 	booster_vehicle.global_position = stack_pos
 	booster_vehicle.global_transform.basis = stack_basis
-	booster_vehicle.linear_velocity = stack_lin_vel + stack_ang_vel.cross(stack_basis.y * (30.0 - stack_com))
+	booster_vehicle.linear_velocity = stack_lin_vel + stack_ang_vel.cross(stack_basis.y * (booster_pivot - stack_com))
 	booster_vehicle.angular_velocity = stack_ang_vel
 
 	# Attach Booster Guidance
@@ -185,18 +281,25 @@ func perform_stage_separation() -> void:
 	guidance_booster.name = "GuidanceBooster"
 	booster_vehicle.add_child(guidance_booster)
 	guidance_booster.setup(booster_vehicle, platform_a_pos)
+	guidance_booster.apply_mission_params(mission_params)
 
 	# 2. Spawn Upper Ship
 	ship_vehicle = ship_scene.instantiate() as FlightControllerScript
 	ship_vehicle.name = "Ship"
 	ship_vehicle.vehicle_name = "Ship"
-	ship_vehicle.propellant_mass = minf(300000.0, remaining_fuel)
+	ship_vehicle.dry_mass = ship_dry
+	ship_vehicle.propellant_mass = minf(ship_cap, remaining_fuel)
+	ship_vehicle.max_propellant = maxf(1.0, ship_cap)
+	ship_vehicle.max_thrust = ship_thrust
+	ship_vehicle.specific_impulse = _ship_engine_isp()
+	ship_vehicle.drag_cross_section_side = 450.0 * (ship_height / 50.0)
+	ship_vehicle.configure_mass_model(70.0, ship_height)
 	rocket_parent.add_child(ship_vehicle)
-	ship_vehicle.global_position = stack_pos + stack_basis.y * 70.0
+	ship_vehicle.global_position = stack_pos + stack_basis.y * booster_height
 	ship_vehicle.global_transform.basis = stack_basis
 	# Separation impulse (+6 m/s along vehicle axis)
 	var sep_impulse := stack_basis.y * 6.0
-	ship_vehicle.linear_velocity = stack_lin_vel + stack_ang_vel.cross(stack_basis.y * (90.0 - stack_com)) + sep_impulse
+	ship_vehicle.linear_velocity = stack_lin_vel + stack_ang_vel.cross(stack_basis.y * (ship_pivot - stack_com)) + sep_impulse
 	booster_vehicle.linear_velocity -= sep_impulse * ship_vehicle.mass / booster_vehicle.mass
 	booster_vehicle.add_collision_exception_with(ship_vehicle)
 	ship_vehicle.add_collision_exception_with(booster_vehicle)
@@ -213,6 +316,7 @@ func perform_stage_separation() -> void:
 	guidance_ship.name = "GuidanceShip"
 	ship_vehicle.add_child(guidance_ship)
 	guidance_ship.setup(ship_vehicle, platform_b_pos)
+	guidance_ship.apply_mission_params(mission_params)
 
 	# Remove stack
 	rocket_stack.freeze = true
@@ -243,7 +347,9 @@ func _check_mission_conclusion() -> void:
 			"ship_success": s_success,
 			"elapsed_time": mission_elapsed_time,
 			"booster_fuel": booster_vehicle.propellant_mass if is_instance_valid(booster_vehicle) else 0.0,
-			"ship_fuel": ship_vehicle.propellant_mass if is_instance_valid(ship_vehicle) else 0.0
+			"ship_fuel": ship_vehicle.propellant_mass if is_instance_valid(ship_vehicle) else 0.0,
+			"booster_error": _recovery_error(booster_vehicle),
+			"ship_error": _recovery_error(ship_vehicle),
 		}
 
 		if full_success:

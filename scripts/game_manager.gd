@@ -9,6 +9,15 @@ const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 const OceanPlatformScript = preload("res://scripts/ocean_platform.gd")
 const LaunchSiteScript = preload("res://scripts/launch_site.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
+const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
+const RocketDesignScript = preload("res://scripts/rocket_design.gd")
+const ProfileScript = preload("res://scripts/profile.gd")
+const PlanetThemeScript = preload("res://scripts/planet_theme.gd")
+
+signal mission_changed(mission_id: String)
+signal rocket_changed(design)
+signal menu_entered()
 
 # Node References in Scene
 @export var camera_controller: CameraControllerScript
@@ -37,15 +46,193 @@ var is_paused: bool = false
 var is_game_active: bool = false
 var manual_throttle_target: float = 0.0
 
+# Selected mission and rocket. Defaults are the Earth baseline; the menu calls
+# restore_saved_selection() to load the pilot profile on the title screen.
+var selected_mission_id: String = ""
+var rocket_design = null # RocketDesign resource (never null after _current_design())
+
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS # Allows running while paused
-	var config = preload("res://assets/default_mission.tres")
-	platform_a.position = config.platform_a
-	platform_b.position = config.platform_b
-	staging_manager.staging_speed = config.separation_speed
+	selected_mission_id = MissionCatalogScript.get_default_id()
+	rocket_design = RocketDesignScript.default_design()
 	_setup_default_inputs()
 	_connect_platform_signals()
+	_apply_preview_environment()
 	_setup_initial_game()
+
+# --- Mission / rocket / environment API -------------------------------------
+
+func _current_mission() -> Dictionary:
+	var id := selected_mission_id
+	if id == "":
+		id = MissionCatalogScript.get_default_id()
+	return MissionCatalogScript.get_mission(id)
+
+func _current_design() -> RocketDesign:
+	if rocket_design == null:
+		rocket_design = RocketDesignScript.default_design()
+	return rocket_design
+
+func get_selected_mission_id() -> String:
+	return str(_current_mission().get("id", MissionCatalogScript.get_default_id()))
+
+func get_selected_mission() -> Dictionary:
+	var mission := _current_mission()
+	mission["planet"] = PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
+	return mission
+
+func get_selected_planet() -> Dictionary:
+	return PlanetCatalogScript.get_planet(str(_current_mission().get("planet_id", "earth")))
+
+func get_rocket_design() -> RocketDesign:
+	return _current_design()
+
+func select_mission(mission_id: String) -> bool:
+	if not MissionCatalogScript.get_ids().has(mission_id):
+		return false
+	selected_mission_id = mission_id
+	ProfileScript.set_selected_mission_id(mission_id)
+	mission_changed.emit(mission_id)
+	if not is_game_active:
+		_apply_preview_environment()
+		if stack_scene:
+			_spawn_initial_stack()
+	return true
+
+func set_rocket_design(design) -> void:
+	if design == null:
+		rocket_design = RocketDesignScript.default_design()
+	else:
+		rocket_design = design
+	ProfileScript.set_selected_rocket_name(str(_current_design().design_name))
+	rocket_changed.emit(_current_design())
+	if not is_game_active and stack_scene:
+		_spawn_initial_stack()
+
+## Load the saved mission and rocket selection from the pilot profile.
+func restore_saved_selection() -> void:
+	var saved_mission := ProfileScript.get_selected_mission_id()
+	if MissionCatalogScript.get_ids().has(saved_mission):
+		selected_mission_id = saved_mission
+	else:
+		selected_mission_id = MissionCatalogScript.get_default_id()
+	var saved_name := ProfileScript.get_selected_rocket_name()
+	var resolved: RocketDesign = null
+	for design in RocketDesignScript.load_saved_designs():
+		if str(design.design_name) == saved_name:
+			resolved = design
+			break
+	if resolved == null:
+		for preset in RocketDesignScript.presets():
+			if str(preset.design_name) == saved_name:
+				resolved = preset
+				break
+	rocket_design = resolved if resolved != null else RocketDesignScript.default_design()
+	mission_changed.emit(get_selected_mission_id())
+	rocket_changed.emit(_current_design())
+	if not is_game_active:
+		_apply_preview_environment()
+		if stack_scene:
+			_spawn_initial_stack()
+
+## End the current flight and show the title screen with a fresh stack on the pad.
+func return_to_menu() -> void:
+	get_tree().paused = false
+	is_paused = false
+	is_game_active = false
+	if camera_controller:
+		camera_controller.current_mode = camera_controller.CameraMode.CHASE
+		camera_controller.is_mouse_dragging = false
+		camera_controller.shake_intensity = 0.0
+	if hud_controller:
+		hud_controller.camera_mode_text = "CHASE"
+		hud_controller.banner_timer = 0.0
+		hud_controller.mission_elapsed = 0.0
+	if menu_controller:
+		if menu_controller.has_method("show_pause"):
+			menu_controller.show_pause(false)
+		if menu_controller.has_method("show_controls"):
+			menu_controller.show_controls(false)
+		var res_node: Control = menu_controller.get_node_or_null("ResultsScreen")
+		if res_node:
+			res_node.visible = false
+	_apply_preview_environment()
+	if stack_scene:
+		_spawn_initial_stack()
+	if menu_controller and menu_controller.has_method("show_title"):
+		menu_controller.show_title(true)
+	menu_entered.emit()
+
+func _set_sky_altitude(altitude: float) -> void:
+	if not environment_world or not environment_world.environment:
+		return
+	var sky: Sky = environment_world.environment.sky
+	if sky == null:
+		return
+	if sky.sky_material is ShaderMaterial:
+		sky.sky_material.set_shader_parameter("altitude", altitude)
+	elif sky.sky_material is ProceduralSkyMaterial:
+		var params := AtmosphereScript.get_sky_parameters(altitude)
+		var mat := sky.sky_material as ProceduralSkyMaterial
+		mat.sky_top_color = params.sky_top
+		mat.sky_horizon_color = params.sky_horizon
+		mat.ground_bottom_color = params.ground_bottom
+
+func _set_platforms_from_mission(mission: Dictionary) -> void:
+	if platform_a:
+		var target_a: Vector3 = mission.get("platform_a", Vector3(900.0, 2.0, 60.0))
+		platform_a.position = Vector3(target_a.x, target_a.y - platform_a.deck_height_asl, target_a.z)
+	if platform_b:
+		var target_b: Vector3 = mission.get("platform_b", Vector3(3500.0, 2.0, -60.0))
+		platform_b.position = Vector3(target_b.x, target_b.y - platform_b.deck_height_asl, target_b.z)
+
+func _update_camera_platform_views() -> void:
+	if camera_controller:
+		if platform_a:
+			camera_controller.platform_a_cam_pos = platform_a.global_position + Vector3(-100, 50, 70)
+		if platform_b:
+			camera_controller.platform_b_cam_pos = platform_b.global_position + Vector3(-100, 50, 70)
+
+func _atmosphere_planet_setup(mission: Dictionary, planet: Dictionary) -> void:
+	AtmosphereScript.set_active_planet(str(planet.get("id", "earth")))
+	_set_platforms_from_mission(mission)
+	PlanetThemeScript.apply(planet, world_node, environment_world, directional_sun)
+	_set_sky_altitude(0.0)
+	_update_camera_platform_views()
+	if hud_controller:
+		hud_controller.platform_a_pos = platform_a.get_deck_target_position() if platform_a else mission.get("platform_a", Vector3(900.0, 2.0, 60.0))
+		hud_controller.platform_b_pos = platform_b.get_deck_target_position() if platform_b else mission.get("platform_b", Vector3(3500.0, 2.0, -60.0))
+
+## Title-screen preview: selected planet palette, platforms and sky at datum.
+func _apply_preview_environment() -> void:
+	var mission := _current_mission()
+	var planet := PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
+	_atmosphere_planet_setup(mission, planet)
+
+## Apply the selected RocketDesign to a Stack FlightController.
+func _configure_stack_design(stack) -> void:
+	if not is_instance_valid(stack):
+		return
+	var design := _current_design()
+	stack.dry_mass = design.stack_dry_mass_kg()
+	stack.propellant_mass = design.stack_propellant_kg()
+	stack.max_propellant = design.stack_propellant_kg()
+	stack.max_thrust = design.stack_thrust_n()
+	stack.specific_impulse = design.specific_impulse_s()
+	stack.drag_cross_section_side = 450.0 * (design.stack_height_m() / 120.0)
+	stack.configure_mass_model(design.booster_height_m(), design.ship_height_m(),
+		design.ship_dry_mass_kg(), design.ship_propellant_kg(), design.booster_propellant_kg())
+
+## Apply mission world, platforms, staging profile and rocket before flight/restart.
+func _apply_selected_mission_for_flight() -> void:
+	var mission := _current_mission()
+	var planet := PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
+	_atmosphere_planet_setup(mission, planet)
+	var design := _current_design()
+	if staging_manager:
+		staging_manager.staging_speed = float(mission.get("separation_speed", 220.0))
+		staging_manager.configure_mission(mission, design)
+	_configure_stack_design(current_stack)
 
 func _setup_default_inputs() -> void:
 	var mappings := {
@@ -116,8 +303,13 @@ func _spawn_initial_stack() -> void:
 	current_booster = null
 	current_ship = null
 
-	platform_a.reset_recovery()
-	platform_b.reset_recovery()
+	var mission := _current_mission()
+	var design := _current_design()
+	_set_platforms_from_mission(mission)
+	if platform_a:
+		platform_a.reset_recovery()
+	if platform_b:
+		platform_b.reset_recovery()
 	# Reset Launch Site
 	if launch_site:
 		launch_site.reset_launch_site()
@@ -126,6 +318,7 @@ func _spawn_initial_stack() -> void:
 	current_stack = stack_scene.instantiate() as FlightControllerScript
 	current_stack.name = "RocketStack"
 	current_stack.vehicle_name = "Stack"
+	_configure_stack_design(current_stack)
 	# Mount deck height is Y = 5.0m, rocket base is at local Y = 0.0m
 	current_stack.position = Vector3(0.0, 5.0, 0.0)
 	current_stack.freeze = true # Hold down until countdown T-0
@@ -140,8 +333,7 @@ func _spawn_initial_stack() -> void:
 	if camera_controller:
 		camera_controller.shake_intensity = 0.0
 		camera_controller.set_target_vehicle(current_stack, "Stack")
-		camera_controller.platform_a_cam_pos = platform_a.global_position + Vector3(-100,50,70)
-		camera_controller.platform_b_cam_pos = platform_b.global_position + Vector3(-100,50,70)
+		_update_camera_platform_views()
 	if hud_controller:
 		hud_controller.active_vehicle = current_stack
 		hud_controller.booster_vehicle = null
@@ -150,15 +342,18 @@ func _spawn_initial_stack() -> void:
 		hud_controller.guidance_ship = null
 		hud_controller.mission_elapsed = 0.0
 		hud_controller.banner_timer = 0.0
-		hud_controller.platform_a_pos = platform_a.get_deck_target_position()
-		hud_controller.platform_b_pos = platform_b.get_deck_target_position()
+		hud_controller.platform_a_pos = platform_a.get_deck_target_position() if platform_a else mission.platform_a
+		hud_controller.platform_b_pos = platform_b.get_deck_target_position() if platform_b else mission.platform_b
 
-	var plat_a_pos := platform_a.get_deck_target_position() if platform_a else Vector3(900.0, 2.0, 60.0)
-	var plat_b_pos := platform_b.get_deck_target_position() if platform_b else Vector3(3500.0, 2.0, -60.0)
+	var plat_a_pos: Vector3 = platform_a.get_deck_target_position() if platform_a else mission.platform_a
+	var plat_b_pos: Vector3 = platform_b.get_deck_target_position() if platform_b else mission.platform_b
 	if staging_manager:
+		staging_manager.staging_speed = float(mission.get("separation_speed", 220.0))
+		staging_manager.configure_mission(mission, design)
 		staging_manager.setup_manager(current_stack, booster_scene, ship_scene, plat_a_pos, plat_b_pos, launch_site)
 
 func start_mission() -> void:
+	_apply_selected_mission_for_flight()
 	if menu_controller and menu_controller.has_method("show_title"):
 		menu_controller.show_title(false)
 	is_game_active = true
@@ -183,6 +378,7 @@ func restart_mission() -> void:
 		if res_node:
 			res_node.visible = false
 	if menu_controller: menu_controller.show_controls(false)
+	_apply_selected_mission_for_flight()
 	_spawn_initial_stack()
 	is_game_active = true
 	if staging_manager:
@@ -352,6 +548,34 @@ func _on_stage_notification(msg: String) -> void:
 	if camera_controller: camera_controller.add_camera_shake(0.2)
 
 func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
+	var mission := _current_mission()
+	var planet := PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
+	var xp_before := ProfileScript.get_total_xp()
+	var record := ProfileScript.record_mission(
+		str(mission.get("id", get_selected_mission_id())),
+		str(mission.get("planet_id", "earth")),
+		full_success,
+		bool(results.get("booster_success", false)),
+		bool(results.get("ship_success", false)),
+		float(results.get("elapsed_time", 0.0)),
+		float(results.get("booster_error", -1.0)),
+		float(results.get("ship_error", -1.0)),
+		int(mission.get("reward_xp", 0))
+	)
+	var xp_after := ProfileScript.get_total_xp()
+	var context := {
+		"mission_id": str(mission.get("id", "")),
+		"mission_name": str(mission.get("name", "")),
+		"planet_id": str(planet.get("id", "earth")),
+		"planet_name": str(planet.get("name", "")),
+		"xp_before": xp_before,
+		"xp_after": xp_after,
+		"xp_gained": xp_after - xp_before,
+		"record": record,
+		"rank": ProfileScript.get_rank(),
+	}
+	if menu_controller and menu_controller.has_method("set_result_context"):
+		menu_controller.set_result_context(context)
 	if menu_controller and menu_controller.has_method("show_results"):
 		menu_controller.show_results(
 			full_success,

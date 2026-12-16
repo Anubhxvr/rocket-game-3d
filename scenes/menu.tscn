@@ -28,52 +28,88 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -280.0
-offset_top = -180.0
-offset_right = 280.0
-offset_bottom = 180.0
+offset_left = -350.0
+offset_top = -288.0
+offset_right = 350.0
+offset_bottom = 288.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="TitleScreen/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="Title" type="Label" parent="TitleScreen/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
 theme_override_font_sizes/font_size = 26
-text = "COASTAL FLIGHT / 01"
+text = "STARSHIP FLIGHT SIMULATOR"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="TitleScreen/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 14
-text = "Two-Stage Suborbital Flight & Autonomous Dual Recovery"
+text = "Build rockets. Visit every planet. Land both stages."
+horizontal_alignment = 1
+
+[node name="LblMissionInfo" type="Label" parent="TitleScreen/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.62, 1)
+theme_override_font_sizes/font_size = 15
+text = "MISSION: Coastal Flight / 01  ·  WORLD: Earth"
+horizontal_alignment = 1
+
+[node name="LblRocketInfo" type="Label" parent="TitleScreen/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "ROCKET: Coastal Standard"
+horizontal_alignment = 1
+
+[node name="LblProgress" type="Label" parent="TitleScreen/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 12
+text = "XP 0  ·  Cadet  ·  0/12 missions stamped"
 horizontal_alignment = 1
 
 [node name="Brief" type="Label" parent="TitleScreen/Panel/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "1. Launch from Coastal Complex
-2. Ascent & safe separation at 220 m/s
-3. Booster autonomous boostback & landing on Platform A
-4. Starship suborbital apogee, belly-flop re-entry & landing on Platform B"
+theme_override_font_sizes/font_size = 12
+text = "1. Pick a world and mission in Mission Control
+2. Build your rocket in the Rocket Builder
+3. Launch, separate and land both stages"
 horizontal_alignment = 1
 
 [node name="BtnLaunch" type="Button" parent="TitleScreen/Panel/VBox"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
+focus_mode = 0
 theme_override_colors/font_color = Color(0.2, 1, 0.4, 1)
 theme_override_font_sizes/font_size = 18
-text = "START AUTOMATIC MISSION [ENTER]"
+text = "START MISSION [ENTER]"
+
+[node name="BtnMissionControl" type="Button" parent="TitleScreen/Panel/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 15
+text = "MISSION CONTROL [M]"
+
+[node name="BtnRocketBuilder" type="Button" parent="TitleScreen/Panel/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 15
+text = "ROCKET BUILDER [B]"
 
 [node name="BtnControls" type="Button" parent="TitleScreen/Panel/VBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
 text = "CONTROLS & KEYBINDINGS"
 
 [node name="PauseMenu" type="Control" parent="."]
@@ -92,16 +128,16 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -180.0
-offset_right = 220.0
-offset_bottom = 180.0
+offset_left = -250.0
+offset_top = -280.0
+offset_right = 250.0
+offset_bottom = 280.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="PauseMenu/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="Title" type="Label" parent="PauseMenu/Panel/VBox"]
@@ -112,19 +148,29 @@ text = "MISSION PAUSED"
 horizontal_alignment = 1
 
 [node name="BtnResume" type="Button" parent="PauseMenu/Panel/VBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
+focus_mode = 0
 text = "RESUME MISSION [ESC]"
 
 [node name="BtnRestart" type="Button" parent="PauseMenu/Panel/VBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
+focus_mode = 0
 text = "RESTART MISSION [R]"
 
 [node name="BtnControls" type="Button" parent="PauseMenu/Panel/VBox"]
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
+focus_mode = 0
 text = "VIEW CONTROLS"
+
+[node name="BtnMissionControlPause" type="Button" parent="PauseMenu/Panel/VBox"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(1, 0.8, 0.45, 1)
+text = "MISSION CONTROL / QUIT TO TITLE"
 
 [node name="MasterVol" type="HBoxContainer" parent="PauseMenu/Panel/VBox"]
 layout_mode = 2
@@ -154,6 +200,7 @@ value = 80.0
 
 [node name="CheckShake" type="CheckBox" parent="PauseMenu/Panel/VBox"]
 layout_mode = 2
+focus_mode = 0
 button_pressed = true
 text = "Camera Shake Feedback"
 
@@ -173,16 +220,16 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -300.0
-offset_top = -220.0
-offset_right = 300.0
-offset_bottom = 220.0
+offset_left = -335.0
+offset_top = -280.0
+offset_right = 335.0
+offset_bottom = 280.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="ControlsPanel/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="ControlsPanel/Panel/VBox"]
 layout_mode = 2
@@ -193,8 +240,9 @@ horizontal_alignment = 1
 
 [node name="Text" type="Label" parent="ControlsPanel/Panel/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Enter / Launch Button: Start Automatic Mission
+theme_override_font_sizes/font_size = 12
+text = "Enter / Launch Button: Start the selected mission
+M / B (title screen): Mission Control / Rocket Builder
 V: Switch viewed vehicle after separation (Booster / Ship)
 C: Cycle camera mode (Chase, Orbit, Tower, Plat A, Plat B, Cinematic)
 G: Toggle Autopilot (Auto / Manual control)
@@ -207,11 +255,13 @@ X: Cut engine in manual mode
 T: Toggle SAS manual attitude assist
 R: Restart entire mission
 Escape: Pause / Menu
-Mouse Drag & Wheel: Orbit and Zoom in Orbit Camera"
+Mouse Drag & Wheel: Orbit and Zoom in Orbit Camera
+Phone / web: big touch buttons appear during flight"
 
 [node name="BtnClose" type="Button" parent="ControlsPanel/Panel/VBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
+focus_mode = 0
 text = "CLOSE"
 
 [node name="ResultsScreen" type="Control" parent="."]
@@ -230,16 +280,16 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -260.0
-offset_top = -160.0
-offset_right = 260.0
-offset_bottom = 160.0
+offset_left = -340.0
+offset_top = -288.0
+offset_right = 340.0
+offset_bottom = 288.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="ResultsScreen/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="LblResultTitle" type="Label" parent="ResultsScreen/Panel/VBox"]
@@ -249,15 +299,49 @@ theme_override_font_sizes/font_size = 24
 text = "FULL MISSION SUCCESS!"
 horizontal_alignment = 1
 
-[node name="LblResultDetails" type="Label" parent="ResultsScreen/Panel/VBox"]
+[node name="LblResultMission" type="Label" parent="ResultsScreen/Panel/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.88, 0.58, 1)
+theme_override_font_sizes/font_size = 16
+text = "Coastal Flight / 01  ·  Earth"
+horizontal_alignment = 1
+
+[node name="LblResultXP" type="Label" parent="ResultsScreen/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "XP +0  ·  Total 0 XP  ·  Cadet"
+horizontal_alignment = 1
+
+[node name="LblResultDetails" type="Label" parent="ResultsScreen/Panel/VBox"]
+custom_minimum_size = Vector2(620, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
 text = "Booster landed safely on Platform A.
 Ship landed safely on Platform B."
 horizontal_alignment = 1
+autowrap_mode = 2
 
 [node name="BtnRestart" type="Button" parent="ResultsScreen/Panel/VBox"]
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
+focus_mode = 0
 theme_override_font_sizes/font_size = 16
 text = "FLY AGAIN [R]"
+
+[node name="ResultNav" type="HBoxContainer" parent="ResultsScreen/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="BtnMissionControl" type="Button" parent="ResultsScreen/Panel/VBox/ResultNav"]
+custom_minimum_size = Vector2(240, 40)
+layout_mode = 2
+focus_mode = 0
+text = "MISSION CONTROL"
+
+[node name="BtnTitle" type="Button" parent="ResultsScreen/Panel/VBox/ResultNav"]
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+focus_mode = 0
+text = "TITLE"

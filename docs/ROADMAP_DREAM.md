@@ -1,0 +1,146 @@
+# Dream round roadmap — 16 December 2026
+
+Goal: KSP-style rocket game. Fly to every planet, build your own rocket, more missions and content, better graphics, playable in a browser.
+
+## Outcome — waves A, B and C complete
+
+**Public play link (preview site):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
+The production site is not deployed yet. Local commits only; nothing pushed to GitHub.
+
+- **Wave A — done:** `scripts/planet_catalog.gd` (9 worlds), `scripts/mission_catalog.gd` (12 missions), multi-world `scripts/atmosphere.gd` (Earth parity kept), `scripts/part_catalog.gd` (30 parts, 7 categories), `scripts/rocket_design.gd` (5 presets, save/load), `scripts/profile.gd`, `scripts/planet_theme.gd`, `scripts/touch_controls.gd`, graphics pass (`world_detail.gd`, `vehicle_visuals.gd`, `exhaust.gdshader`, `ocean.gdshader`, `atmosphere.gdshader`, `ocean_platform.gd`, `launch_site.gd`, `vehicle_surface.gdshader`), new tests `worlds_checks`, `rocket_design_checks`, `profile_checks`, `planet_theme_checks`, `touch_checks`.
+- **Wave B — done:** core integration in `game_manager.gd`, `staging_manager.gd`, `flight_controller.gd`, `recovery_guidance.gd`, `hud_controller.gd` (mission/planet/rocket selection, per-mission guidance parameters, configurable mass/inertia/heights, profile records); `scripts/rocket_builder.gd` + `scenes/rocket_builder.tscn` + `tests/builder_checks.gd`; Mission Control and results flow in `scripts/menu_controller.gd` + `scenes/menu.tscn` + `tests/menu_checks.gd`.
+- **Wave C — done:** `tests/planet_missions_checks.gd` passes 12/12 missions in automatic flight with recommended rockets, all `SAFE_TOUCHDOWN` for both stages; full headless suite passes (17 checks, exit 0, no script errors); web build re-exported and preview site redeployed; browser checks on the live public URL passed (title, Mission Control, builder, Jupiter TWR warning, reload restore, launch with touch controls, 844 × 390 phone-landscape title/results); docs updated. Screenshots: `docs/web-dream-*.png`.
+
+### Remaining next steps
+
+1. Anubhav plays the public link on a phone and laptop and gives feedback (touch feel, audio, performance, camera).
+2. Block launches with TWR below 1 (or show a clear reason on the results screen). The menu warns already, but the mission still starts and fails quickly.
+3. Widen the thin margins: Titan Ultra on Jupiter leaves about 11 t ship fuel; Moon High Hop takes about 880 s of its 1000 s timeout.
+4. Deploy the production site when Anubhav says OK; push the local commits to GitHub when he says so.
+5. Later: more parts and missions, then real orbital transfer (needs shared double-precision datum and origin shifting for both vehicles and fixed targets) if wanted.
+
+The contracts below are kept as reference; every one is implemented in the files named above.
+
+## Status at round start
+
+- Web export works. Site: https://starship-flight-simulation-zgstmn-preview.freebuff.site (Sites preview environment, public).
+- Existing checks: contracts, regression, edge_contracts, test_inertia, world_checks, camera_checks, staging_checks, visual_checks, scenario_sweep all pass.
+- Baseline Earth mission must keep working exactly (or within existing tolerances) after every change.
+
+## Shared contracts (do not change key names or signatures without telling the parent)
+
+### 1. PlanetCatalog — `scripts/planet_catalog.gd` (class_name PlanetCatalog)
+
+- `static func get_ids() -> Array` — order: `["mercury","venus","earth","moon","mars","jupiter","saturn","uranus","neptune"]`.
+- `static func get_planet(id: String) -> Dictionary` — returns a copy. Unknown id returns Earth.
+- `static func has_planet(id: String) -> bool`.
+
+Planet dictionary keys (all required):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id`, `name`, `subtitle`, `description` | String | display text |
+| `facts` | Array[String] | 3 short facts |
+| `surface_gravity` | float | m/s^2 at datum |
+| `radius_m` | float | body radius for inverse-square gravity |
+| `surface_density` | float | kg/m^3 at datum (0.0 for airless) |
+| `scale_height` | float | m (exponential atmosphere) |
+| `surface_pressure` | float | Pa at datum (0.0 for airless) |
+| `atmosphere_top` | float | m, altitude where sky palette reaches space |
+| `sky_top`, `sky_horizon`, `sky_ground` | Color | datum sky palette |
+| `ambient_color` | Color | environment ambient tint |
+| `sun_energy` | float | directional light energy |
+| `ground_color`, `ocean_color` | Color | scenery/sea tint |
+| `is_gas_giant` | bool | cloud-deck world |
+| `difficulty` | String | Easy / Moderate / Hard / Extreme / Legendary |
+| `accent` | Color | UI accent |
+| `platform_a`, `platform_b` | Vector3 | deck target positions (Y includes 2 m deck) |
+| `apogee` | float | target ship apogee, m |
+| `separation_speed` | float | m/s staging trigger |
+| `ship_ascent_reserve` | float | kg fuel kept for ship ascent cutoff |
+| `recovery_timeout` | float | s |
+| `ship_propellant` | float | kg capacity of the upper-stage tank |
+| `recommended_twr` | float | minimum launch TWR (local gravity) |
+| `xp_reward` | int | XP for first completion |
+
+Earth values must equal the current baseline: gravity 9.80665, radius 6371000, density 1.225, scale height 7500, pressure 101325, atmosphere_top 50000, platforms (900,2,60) and (3500,2,-60), apogee 18000, separation_speed 220, ship_ascent_reserve 100000, recovery_timeout 650, ship_propellant 300000.
+
+### 2. MissionCatalog — `scripts/mission_catalog.gd` (class_name MissionCatalog)
+
+- `static func get_ids() -> Array`
+- `static func get_default_id() -> String` ("earth_coastal_01")
+- `static func get_mission(id: String) -> Dictionary`
+- `static func get_missions_for_planet(planet_id: String) -> Array`
+
+Mission dictionary keys: `id`, `name`, `planet_id`, `description`, `brief`, `difficulty`, `reward_xp`, `ship_apogee`, `separation_speed`, `ship_ascent_reserve`, `recovery_timeout`, `ship_propellant`, `platform_a`, `platform_b` (Vector3). One primary mission per planet plus at least two extra Earth/Moon variants.
+
+### 3. Atmosphere — `scripts/atmosphere.gd`
+
+Keep all existing static functions and Earth behaviour. Add:
+
+- `static var active_planet_id: String = "earth"`
+- `static func set_active_planet(id: String) -> void`
+- `static func get_active_planet() -> Dictionary`
+- `static func reset_to_earth() -> void`
+
+Density, pressure, gravity, sky parameters and heating use the active planet. Airless worlds use near-black sky with stars at all altitudes.
+
+### 4. PartCatalog — `scripts/part_catalog.gd` (class_name PartCatalog)
+
+Categories: `booster_engine`, `booster_tank`, `ship_engine`, `ship_tank`, `nose`, `fins`, `livery`.
+
+- `static func get_categories() -> Array`
+- `static func get_parts(category: String) -> Array`
+- `static func get_part(category: String, id: String) -> Dictionary`
+- `static func get_part_ids(category: String) -> Array`
+- `static func get_default_id(category: String) -> String`
+
+Part keys: `id`, `name`, `category`, `description`, `mass_kg`, `color`. Engines add `thrust_n`, `isp_s`. Tanks add `propellant_kg`, `length_m`. Nose/fins add `length_m` / `mass_kg`. Livery adds `primary_color`, `secondary_color`. At least 4 choices for engines and tanks, 3+ for nose, fins and livery.
+
+### 5. RocketDesign — `scripts/rocket_design.gd` (class_name RocketDesign, extends Resource)
+
+Exported part-id fields: `design_name`, `booster_engine_id`, `booster_tank_id`, `ship_engine_id`, `ship_tank_id`, `nose_id`, `fins_id`, `livery_id`.
+
+Methods: `booster_propellant_kg()`, `ship_propellant_kg()`, `stack_propellant_kg()`, `booster_dry_mass_kg()`, `ship_dry_mass_kg()`, `stack_dry_mass_kg()`, `booster_thrust_n()`, `ship_thrust_n()`, `stack_thrust_n()`, `specific_impulse_s()`, `booster_height_m()`, `ship_height_m()`, `stack_height_m()`, `stack_wet_mass_kg()`, `twr(gravity: float) -> float`, `stack_delta_v() -> float`, `booster_delta_v() -> float`, `ship_delta_v() -> float`, `validate(gravity: float) -> Array[String]`.
+
+Static: `default_design() -> RocketDesign`, `presets() -> Array[RocketDesign]` (Coastal Standard, Lunar Scout, Interplanetary Heavy, Titan Ultra and more), `from_dict(d) -> RocketDesign`, `to_dict()`, `save_design(design) -> bool`, `load_saved_designs() -> Array`, `delete_saved_design(name: String) -> bool`. Saved file: `user://rockets.cfg`.
+
+Baseline defaults must match: booster dry 200000 kg, ship dry 100000 kg, stack dry 300000 kg, booster propellant 850000 kg, ship propellant 300000 kg, stack propellant 1150000 kg, booster thrust 18 MN, ship thrust 13 MN, stack thrust 22.5 MN, Isp 330 s, stack height 120 m, booster height 70 m, ship height 50 m.
+
+### 6. Profile — `scripts/profile.gd` (class_name Profile)
+
+Static persistence in `user://pilot_profile.cfg`: `get_data()`, `save_data(d)`, `record_mission(mission_id, planet_id, success, booster_success, ship_success, elapsed, booster_error, ship_error, xp_reward) -> Dictionary`, `get_mission_record(mission_id) -> Dictionary`, `is_completed(mission_id) -> bool`, `get_completed_count() -> int`, `get_total_xp() -> int`, `get_rank() -> String`, `reset_profile() -> void`, `get_selected_mission_id() -> String`, `set_selected_mission_id(id) -> void`, `get_selected_rocket_name() -> String`, `set_selected_rocket_name(name) -> void`.
+
+### 7. PlanetTheme — `scripts/planet_theme.gd` (class_name PlanetTheme)
+
+`static func apply(planet: Dictionary, world_node: Node3D, environment_world: WorldEnvironment, directional_sun: DirectionalLight3D) -> void` — tints scenery, ocean, platforms, ambient light and sun from the planet dictionary. Safe on the title screen and inside tests.
+
+### 8. GameManager API (added by core integration)
+
+- `select_mission(mission_id: String) -> bool`
+- `get_selected_mission_id() -> String`, `get_selected_mission() -> Dictionary`, `get_selected_planet() -> Dictionary`
+- `set_rocket_design(design) -> void` (RocketDesign or null for default), `get_rocket_design() -> RocketDesign`
+- `return_to_menu() -> void`
+- Existing `start_mission()`, `restart_mission()`, `toggle_pause()` keep working and use the selected mission and rocket.
+- Signals: `mission_changed(mission_id)`, `rocket_changed(design)`, `menu_entered()`.
+
+### 9. RocketBuilder — `scripts/rocket_builder.gd`, `scenes/rocket_builder.tscn`
+
+`class_name RocketBuilder extends Control`, `signal closed`, `func setup(game_manager: Node) -> void`, `func open_builder() -> void`, `func close_builder() -> void`. On "Use Rocket" it calls `game_manager.set_rocket_design(design)` when available, saves to `user://rockets.cfg`, and emits `closed`.
+
+### 10. MenuController
+
+Keeps all existing node paths and methods. Adds: Mission Control screen (planet list / solar map, mission cards, planet facts, build rocket and launch buttons), Rocket Builder button and overlay, results screen with planet/mission name, XP and stamps. Uses GameManager and Profile APIs through `has_method` guards so headless checks never crash.
+
+## Waves
+
+- Wave A: worlds (planet/mission catalog + atmosphere), parts model, profile, graphics theme, touch controls.
+- Wave B: core integration (game_manager, staging, flight, guidance), then builder UI + menu flow in parallel.
+- Wave C: planet mission verification and tuning, final checks, docs, web re-export and redeploy.
+
+## Rules for every agent
+
+- Edit only your owned files. Other agents work in parallel.
+- Do not commit or push. Do not touch `build/`, `site/`, `site-manifest.json` or `export_presets.cfg` (parent owns web export).
+- Run the listed checks, with exact commands and exit codes. Never claim an unverified result.
+- Godot 4.7.2 headless: `/tmp/godot/Godot_v4.7.2-stable_linux.x86_64`.

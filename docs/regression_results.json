@@ -2,64 +2,64 @@
 	"failures": [],
 	"missions": [
 		{
-			"dist_from_center": 0.022686343640089,
-			"fuel_remaining": 428045.292075447,
-			"horiz_speed": 0.265810787677765,
-			"mission_seconds": 236.133333333413,
+			"dist_from_center": 0.505889415740967,
+			"fuel_remaining": 432312.248063952,
+			"horiz_speed": 0.112433478236198,
+			"mission_seconds": 234.316666666745,
 			"result": "SAFE_TOUCHDOWN",
 			"trial": 1,
 			"vehicle": "Booster",
-			"vert_speed": -0.915183782577515
+			"vert_speed": -2.96946740150452
 		},
 		{
-			"dist_from_center": 0.423726141452789,
-			"fuel_remaining": 187579.986435416,
-			"horiz_speed": 0.00129491672851145,
-			"mission_seconds": 236.133333333413,
+			"dist_from_center": 0.335483431816101,
+			"fuel_remaining": 189247.090022812,
+			"horiz_speed": 0.0684269145131111,
+			"mission_seconds": 234.316666666745,
 			"result": "SAFE_TOUCHDOWN",
 			"trial": 1,
 			"vehicle": "Ship",
-			"vert_speed": -0.902264654636383
+			"vert_speed": -2.96613430976868
 		},
 		{
-			"dist_from_center": 0.254364222288132,
-			"fuel_remaining": 427933.688353712,
-			"horiz_speed": 0.260167807340622,
-			"mission_seconds": 236.133333333413,
+			"dist_from_center": 0.485149174928665,
+			"fuel_remaining": 432187.676527972,
+			"horiz_speed": 0.137173712253571,
+			"mission_seconds": 234.316666666745,
 			"result": "SAFE_TOUCHDOWN",
 			"trial": 2,
 			"vehicle": "Booster",
-			"vert_speed": -0.917099297046661
+			"vert_speed": -2.98240232467651
 		},
 		{
-			"dist_from_center": 0.423726141452789,
-			"fuel_remaining": 187579.986435416,
-			"horiz_speed": 0.00129491672851145,
-			"mission_seconds": 236.133333333413,
+			"dist_from_center": 0.335483431816101,
+			"fuel_remaining": 189247.090022812,
+			"horiz_speed": 0.0684269145131111,
+			"mission_seconds": 234.316666666745,
 			"result": "SAFE_TOUCHDOWN",
 			"trial": 2,
 			"vehicle": "Ship",
-			"vert_speed": -0.902264654636383
+			"vert_speed": -2.96613430976868
 		},
 		{
-			"dist_from_center": 0.022686343640089,
-			"fuel_remaining": 428045.292075447,
-			"horiz_speed": 0.265810787677765,
-			"mission_seconds": 236.133333333413,
+			"dist_from_center": 0.505889415740967,
+			"fuel_remaining": 432312.248063952,
+			"horiz_speed": 0.112433478236198,
+			"mission_seconds": 234.316666666745,
 			"result": "SAFE_TOUCHDOWN",
 			"trial": 3,
 			"vehicle": "Booster",
-			"vert_speed": -0.915183782577515
+			"vert_speed": -2.96946740150452
 		},
 		{
-			"dist_from_center": 0.423726141452789,
-			"fuel_remaining": 187579.986435416,
-			"horiz_speed": 0.00129491672851145,
-			"mission_seconds": 236.133333333413,
+			"dist_from_center": 0.335483431816101,
+			"fuel_remaining": 189247.090022812,
+			"horiz_speed": 0.0684269145131111,
+			"mission_seconds": 234.316666666745,
 			"result": "SAFE_TOUCHDOWN",
 			"trial": 3,
 			"vehicle": "Ship",
-			"vert_speed": -0.902264654636383
+			"vert_speed": -2.96613430976868
 		}
 	]
 }

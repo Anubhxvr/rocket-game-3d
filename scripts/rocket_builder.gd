@@ -1,0 +1,820 @@
+class_name RocketBuilder
+extends Control
+## In-game Rocket Builder (hangar).
+##
+## Full-screen overlay that lets the player pick parts for a two-stage rocket,
+## inspect mass / thrust / TWR / delta-v for the selected world, load presets
+## and saved designs, save new designs and hand the finished rocket to the
+## GameManager. The whole UI is built in code so the scene file stays minimal.
+
+signal closed
+
+const PartCatalogScript = preload("res://scripts/part_catalog.gd")
+const RocketDesignScript = preload("res://scripts/rocket_design.gd")
+const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const InterfaceStyle = preload("res://scripts/interface_style.gd")
+
+const CATEGORY_TITLES := {
+	"booster_engine": "BOOSTER ENGINE",
+	"booster_tank": "BOOSTER TANK",
+	"ship_engine": "SHIP ENGINE",
+	"ship_tank": "SHIP TANK",
+	"nose": "NOSE CONE",
+	"fins": "FINS & FLAPS",
+	"livery": "LIVERY",
+}
+
+const PART_FIELD := {
+	"booster_engine": "booster_engine_id",
+	"booster_tank": "booster_tank_id",
+	"ship_engine": "ship_engine_id",
+	"ship_tank": "ship_tank_id",
+	"nose": "nose_id",
+	"fins": "fins_id",
+	"livery": "livery_id",
+}
+
+const ACCENT_CYAN := Color(0.55, 0.9, 1.0)
+const ACCENT_GOLD := Color(1.0, 0.84, 0.36)
+const TEXT_MAIN := Color(0.9, 0.95, 1.0)
+const TEXT_DIM := Color(0.66, 0.82, 0.92)
+
+var game_manager: Node = null
+
+var _design: RocketDesign = null
+var _dirty: bool = false
+var _part_groups: Dictionary = {}
+var _part_buttons: Dictionary = {}
+var _preview: RocketPreviewControl = null
+var _line_name: LineEdit = null
+var _lbl_planet: Label = null
+var _lbl_wet: Label = null
+var _lbl_dry: Label = null
+var _lbl_propellant: Label = null
+var _lbl_thrust: Label = null
+var _lbl_twr: Label = null
+var _lbl_delta_v: Label = null
+var _lbl_height: Label = null
+var _lbl_warnings: Label = null
+var _lbl_preview_info: Label = null
+var _lbl_status: Label = null
+var _preset_list: VBoxContainer = null
+
+# ---------------------------------------------------------------- preview art
+
+## Lightweight 2D side silhouette of the stack. Scales with the design heights
+## and uses the selected livery colours. Safe to instantiate headless.
+class RocketPreviewControl extends Control:
+	const Catalog = preload("res://scripts/part_catalog.gd")
+
+	var design: RocketDesign = null
+
+	func set_design(next_design: RocketDesign) -> void:
+		design = next_design
+		queue_redraw()
+
+	func _draw() -> void:
+		if design == null or size.x < 24.0 or size.y < 24.0:
+			return
+		_draw_backdrop()
+		var total_h: float = maxf(1.0, design.stack_height_m())
+		var scale_y: float = (size.y - 46.0) / total_h
+		var scale_x: float = (size.x - 120.0) / 10.0
+		var s: float = maxf(0.5, minf(scale_y, scale_x))
+		var cx: float = size.x * 0.5
+		var base_y: float = size.y - 18.0
+		# Slightly thicker than true scale so the silhouette reads well.
+		var radius: float = maxf(6.0, 4.5 * s * 1.35)
+		var body_w: float = radius * 2.0
+
+		var livery: Dictionary = Catalog.get_part("livery", str(design.livery_id))
+		var primary: Color = livery.get("primary_color", Color(0.86, 0.88, 0.9))
+		var secondary: Color = livery.get("secondary_color", Color(0.1, 0.1, 0.12))
+		var label_col := Color(0.55, 0.8, 0.95, 0.8)
+
+		var booster_tank: Dictionary = Catalog.get_part("booster_tank", str(design.booster_tank_id))
+		var booster_engine: Dictionary = Catalog.get_part("booster_engine", str(design.booster_engine_id))
+		var ship_tank: Dictionary = Catalog.get_part("ship_tank", str(design.ship_tank_id))
+		var ship_engine: Dictionary = Catalog.get_part("ship_engine", str(design.ship_engine_id))
+		var nose: Dictionary = Catalog.get_part("nose", str(design.nose_id))
+		var fins: Dictionary = Catalog.get_part("fins", str(design.fins_id))
+		var bt_h: float = float(booster_tank.get("length_m", 66.0)) * s
+		var be_h: float = maxf(4.0, float(booster_engine.get("length_m", 2.0)) * s)
+		var st_h: float = float(ship_tank.get("length_m", 30.0)) * s
+		var se_h: float = maxf(4.0, float(ship_engine.get("length_m", 2.0)) * s)
+		var nose_h: float = float(nose.get("length_m", 18.0)) * s
+		var fins_h: float = float(fins.get("length_m", 4.0)) * s
+
+		# Booster engine section and tank.
+		draw_rect(Rect2(cx - radius * 0.85, base_y - be_h, body_w * 0.85, be_h), secondary.darkened(0.35), true)
+		draw_rect(Rect2(cx - radius, base_y - be_h - bt_h, body_w, bt_h), primary, true)
+		draw_rect(Rect2(cx + radius * 0.45, base_y - be_h - bt_h, radius * 0.55, bt_h), secondary, true)
+		# Booster grid fins near the top.
+		var fin_col: Color = fins.get("color", Color(0.18, 0.2, 0.22))
+		var fin_w: float = maxf(6.0, radius * 0.9)
+		var fin_hh: float = maxf(8.0, minf(fins_h, bt_h * 0.25))
+		var fin_y: float = base_y - be_h - bt_h + fin_hh * 0.25
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx - radius, fin_y),
+			Vector2(cx - radius - fin_w, fin_y + fin_hh * 0.5),
+			Vector2(cx - radius, fin_y + fin_hh),
+		]), fin_col)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx + radius, fin_y),
+			Vector2(cx + radius + fin_w, fin_y + fin_hh * 0.5),
+			Vector2(cx + radius, fin_y + fin_hh),
+		]), fin_col)
+		# Landing legs.
+		var leg_col := secondary.lightened(0.25)
+		draw_line(Vector2(cx - radius * 0.9, base_y - be_h * 0.2), Vector2(cx - radius * 1.7, base_y), leg_col, 2.0)
+		draw_line(Vector2(cx + radius * 0.9, base_y - be_h * 0.2), Vector2(cx + radius * 1.7, base_y), leg_col, 2.0)
+
+		# Ship engine section, tank, flaps and nose cone.
+		var ship_base: float = base_y - be_h - bt_h - maxf(2.0, 0.6 * s)
+		draw_rect(Rect2(cx - radius * 0.8, ship_base - se_h, body_w * 0.8, se_h), secondary.darkened(0.35), true)
+		draw_rect(Rect2(cx - radius, ship_base - se_h - st_h, body_w, st_h), primary, true)
+		draw_rect(Rect2(cx + radius * 0.45, ship_base - se_h - st_h, radius * 0.55, st_h), secondary, true)
+		var flap_w: float = maxf(5.0, radius * 0.7)
+		var flap_h: float = maxf(8.0, st_h * 0.16)
+		var aft_y: float = ship_base - se_h - flap_h * 0.4
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx - radius, aft_y),
+			Vector2(cx - radius - flap_w, aft_y + flap_h),
+			Vector2(cx - radius, aft_y + flap_h * 0.82),
+		]), secondary)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx + radius, aft_y),
+			Vector2(cx + radius + flap_w, aft_y + flap_h),
+			Vector2(cx + radius, aft_y + flap_h * 0.82),
+		]), secondary)
+		var nose_base: float = ship_base - se_h - st_h
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx - radius, nose_base),
+			Vector2(cx + radius, nose_base),
+			Vector2(cx, nose_base - nose_h),
+		]), primary)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx + radius * 0.35, nose_base),
+			Vector2(cx + radius, nose_base),
+			Vector2(cx, nose_base - nose_h),
+		]), secondary)
+		var fwd_y: float = nose_base + nose_h * 0.08
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx - radius, fwd_y),
+			Vector2(cx - radius - flap_w * 0.8, fwd_y + flap_h * 0.7),
+			Vector2(cx - radius, fwd_y + flap_h * 0.62),
+		]), secondary)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(cx + radius, fwd_y),
+			Vector2(cx + radius + flap_w * 0.8, fwd_y + flap_h * 0.7),
+			Vector2(cx + radius, fwd_y + flap_h * 0.62),
+		]), secondary)
+
+		# Stage labels on the left of the silhouette.
+		var font := ThemeDB.fallback_font
+		draw_string(font, Vector2(8.0, ship_base - se_h - st_h * 0.5), "SHIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
+		draw_string(font, Vector2(8.0, base_y - be_h - bt_h * 0.45), "BOOSTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
+
+	func _draw_backdrop() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.035, 0.06, 0.72), true)
+		var ground_y: float = size.y - 14.0
+		draw_line(Vector2(12.0, ground_y), Vector2(size.x - 12.0, ground_y), Color(0.25, 0.5, 0.6, 0.45), 1.0)
+		# Faint altitude guide lines.
+		for i in range(1, 5):
+			var y: float = ground_y - (size.y - 40.0) * float(i) / 5.0
+			draw_line(Vector2(12.0, y), Vector2(size.x - 12.0, y), Color(0.2, 0.4, 0.5, 0.16), 1.0)
+
+# ---------------------------------------------------------------- lifecycle
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	if not is_inside_tree():
+		return
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	if _design == null:
+		_design = RocketDesignScript.new()
+	InterfaceStyle.apply(self)
+	_build_ui()
+	_refresh_presets()
+	refresh_stats()
+
+func setup(gm: Node) -> void:
+	game_manager = gm
+	if is_node_ready():
+		_refresh_presets()
+		refresh_stats()
+
+func open_builder() -> void:
+	if _design == null:
+		_design = RocketDesignScript.new()
+	# Seed from the current game rocket only while the player has not edited.
+	if not _dirty and is_instance_valid(game_manager) and game_manager.has_method("get_rocket_design"):
+		var current = game_manager.get_rocket_design()
+		if current != null:
+			_design = RocketDesignScript.from_dict(current.to_dict())
+	_dirty = false
+	if _line_name != null:
+		_line_name.text = _design.design_name
+	if _lbl_status != null:
+		_lbl_status.text = ""
+	_refresh_presets()
+	refresh_stats()
+	visible = true
+
+func close_builder() -> void:
+	visible = false
+	_release_input_focus()
+	closed.emit()
+
+func get_current_design() -> RocketDesign:
+	if _design == null:
+		_design = RocketDesignScript.new()
+	return _design
+
+func select_part(category: String, id: String) -> void:
+	if _design == null:
+		_design = RocketDesignScript.new()
+	if not PART_FIELD.has(category):
+		return
+	if PartCatalogScript.get_part(category, id).is_empty():
+		return
+	_design.set(PART_FIELD[category], id)
+	_dirty = true
+	_sync_part_buttons()
+	refresh_stats()
+
+# ---------------------------------------------------------------- UI building
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.name = "Background"
+	bg.color = Color(0.01, 0.025, 0.045, 0.94)
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var margin := MarginContainer.new()
+	margin.name = "Layout"
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var main_panel := PanelContainer.new()
+	main_panel.name = "MainPanel"
+	margin.add_child(main_panel)
+
+	var main_vbox := VBoxContainer.new()
+	main_vbox.name = "MainVBox"
+	main_vbox.add_theme_constant_override("separation", 8)
+	main_panel.add_child(main_vbox)
+	main_vbox.add_child(_build_header())
+	main_vbox.add_child(_build_body())
+
+func _build_header() -> HBoxContainer:
+	var header := HBoxContainer.new()
+	header.name = "Header"
+	header.add_theme_constant_override("separation", 10)
+
+	var title := _make_label("ROCKET BUILDER / HANGAR", 21, ACCENT_GOLD)
+	title.name = "LblTitle"
+	header.add_child(title)
+
+	var name_lbl := _make_label("NAME", 11, ACCENT_CYAN)
+	header.add_child(name_lbl)
+
+	_line_name = LineEdit.new()
+	_line_name.name = "LineEditDesignName"
+	_line_name.custom_minimum_size = Vector2(200.0, 40.0)
+	_line_name.max_length = 32
+	_line_name.placeholder_text = "Custom Rocket"
+	_line_name.text = _design.design_name
+	_line_name.add_theme_font_size_override("font_size", 14)
+	_line_name.add_theme_color_override("font_color", TEXT_MAIN)
+	_line_name.add_theme_color_override("font_placeholder_color", Color(0.55, 0.68, 0.78))
+	_line_name.add_theme_color_override("caret_color", ACCENT_CYAN)
+	_line_name.add_theme_stylebox_override("normal", _line_style(Color(0.22, 0.48, 0.55, 0.9)))
+	_line_name.add_theme_stylebox_override("focus", _line_style(ACCENT_CYAN))
+	_line_name.text_changed.connect(_on_name_changed)
+	_line_name.text_submitted.connect(func(_text: String) -> void:
+		_on_name_changed(_line_name.text)
+	)
+	header.add_child(_line_name)
+
+	_lbl_planet = _make_label("", 12, TEXT_DIM)
+	_lbl_planet.name = "LblPlanetContext"
+	_lbl_planet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_planet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_lbl_planet.clip_text = true
+	header.add_child(_lbl_planet)
+
+	var btn_back := _make_button("BtnCloseTop", "BACK", 90.0, 44.0)
+	btn_back.pressed.connect(close_builder)
+	header.add_child(btn_back)
+	return header
+
+func _build_body() -> HBoxContainer:
+	var body := HBoxContainer.new()
+	body.name = "Body"
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	body.add_child(_build_parts_panel())
+	body.add_child(_build_stats_panel())
+	body.add_child(_build_preview_panel())
+	return body
+
+func _build_parts_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "PartsPanel"
+	panel.custom_minimum_size = Vector2(408.0, 0.0)
+
+	var vbox := VBoxContainer.new()
+	vbox.name = "PartsVBox"
+	vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(vbox)
+
+	vbox.add_child(_named_label("LblPartsHeader", "PARTS — pick one per category", 13, ACCENT_CYAN))
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "PartsScroll"
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(scroll)
+
+	var list := VBoxContainer.new()
+	list.name = "PartsList"
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 5)
+	scroll.add_child(list)
+
+	for category in PartCatalogScript.get_categories():
+		var cat_label := _make_label(str(CATEGORY_TITLES.get(category, str(category).to_upper())), 11, ACCENT_GOLD)
+		cat_label.name = "CategoryHeader_%s" % category
+		list.add_child(cat_label)
+		var group := ButtonGroup.new()
+		group.allow_unpress = false
+		_part_groups[category] = group
+		for part in PartCatalogScript.get_parts(category):
+			list.add_child(_make_part_button(category, part, group))
+	return panel
+
+func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -> Button:
+	var pid := str(part.get("id", ""))
+	var button := Button.new()
+	button.name = "PartButton_%s_%s" % [category, pid]
+	button.toggle_mode = true
+	button.button_group = group
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	button.custom_minimum_size = Vector2(0.0, 64.0)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.tooltip_text = str(part.get("description", ""))
+
+	var pad := MarginContainer.new()
+	pad.name = "TextPad"
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_left", 10)
+	pad.add_theme_constant_override("margin_right", 10)
+	pad.add_theme_constant_override("margin_top", 4)
+	pad.add_theme_constant_override("margin_bottom", 4)
+	button.add_child(pad)
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var box := VBoxContainer.new()
+	box.name = "TextBox"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 0)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	pad.add_child(box)
+
+	var name_label := Label.new()
+	name_label.name = "Name"
+	name_label.text = str(part.get("name", pid))
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_label.clip_text = true
+	name_label.add_theme_font_size_override("font_size", 13)
+	name_label.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	box.add_child(name_label)
+
+	var stats_label := Label.new()
+	stats_label.name = "Stats"
+	stats_label.text = _part_stats_text(category, part)
+	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats_label.clip_text = true
+	stats_label.add_theme_font_size_override("font_size", 11)
+	stats_label.add_theme_color_override("font_color", Color(0.68, 0.86, 0.95))
+	box.add_child(stats_label)
+
+	button.pressed.connect(_on_part_button_pressed.bind(category, pid))
+	_part_buttons["%s/%s" % [category, pid]] = button
+	return button
+
+func _build_stats_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "StatsPanel"
+	panel.custom_minimum_size = Vector2(318.0, 0.0)
+
+	var vbox := VBoxContainer.new()
+	vbox.name = "StatsVBox"
+	vbox.add_theme_constant_override("separation", 4)
+	panel.add_child(vbox)
+
+	vbox.add_child(_named_label("LblStatsHeader", "ROCKET STATS", 13, ACCENT_CYAN))
+
+	_lbl_wet = _make_stat_label("LblWetMass", 13)
+	vbox.add_child(_lbl_wet)
+	_lbl_dry = _make_stat_label("LblDryMass", 12)
+	vbox.add_child(_lbl_dry)
+	_lbl_propellant = _make_stat_label("LblPropellant", 12)
+	vbox.add_child(_lbl_propellant)
+	_lbl_thrust = _make_stat_label("LblThrust", 12)
+	vbox.add_child(_lbl_thrust)
+	_lbl_twr = _make_stat_label("LblTWR", 15)
+	vbox.add_child(_lbl_twr)
+	_lbl_delta_v = _make_stat_label("LblDeltaV", 12)
+	vbox.add_child(_lbl_delta_v)
+	_lbl_height = _make_stat_label("LblHeight", 12)
+	vbox.add_child(_lbl_height)
+
+	_lbl_warnings = Label.new()
+	_lbl_warnings.name = "LblWarnings"
+	_lbl_warnings.text = ""
+	_lbl_warnings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_warnings.custom_minimum_size = Vector2(0.0, 58.0)
+	_lbl_warnings.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lbl_warnings.add_theme_font_size_override("font_size", 12)
+	_lbl_warnings.add_theme_color_override("font_color", Color(0.6, 0.75, 0.85))
+	vbox.add_child(_lbl_warnings)
+
+	var preset_header := _named_label("LblPresetsHeader", "PRESETS & SAVED", 13, ACCENT_CYAN)
+	vbox.add_child(preset_header)
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "PresetsScroll"
+	scroll.custom_minimum_size = Vector2(0.0, 150.0)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(scroll)
+
+	_preset_list = VBoxContainer.new()
+	_preset_list.name = "PresetList"
+	_preset_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preset_list.add_theme_constant_override("separation", 4)
+	scroll.add_child(_preset_list)
+
+	_lbl_status = _make_label("", 12, Color(0.45, 0.95, 0.6))
+	_lbl_status.name = "LblSavedStatus"
+	_lbl_status.clip_text = true
+	vbox.add_child(_lbl_status)
+	return panel
+
+func _build_preview_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "PreviewPanel"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size = Vector2(320.0, 0.0)
+
+	var vbox := VBoxContainer.new()
+	vbox.name = "PreviewVBox"
+	vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(vbox)
+
+	vbox.add_child(_named_label("LblPreviewHeader", "PREVIEW", 13, ACCENT_CYAN))
+
+	_preview = RocketPreviewControl.new()
+	_preview.name = "Preview"
+	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_preview.custom_minimum_size = Vector2(240.0, 280.0)
+	vbox.add_child(_preview)
+
+	_lbl_preview_info = _make_label("", 12, Color(0.78, 0.88, 0.96))
+	_lbl_preview_info.name = "LblPreviewInfo"
+	_lbl_preview_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_preview_info.clip_text = true
+	vbox.add_child(_lbl_preview_info)
+
+	var actions := HBoxContainer.new()
+	actions.name = "Actions"
+	actions.add_theme_constant_override("separation", 8)
+	vbox.add_child(actions)
+
+	var btn_save := _make_button("BtnSave", "SAVE DESIGN", 110.0, 48.0)
+	btn_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_save.add_theme_font_size_override("font_size", 14)
+	btn_save.pressed.connect(_on_save_pressed)
+	actions.add_child(btn_save)
+
+	var btn_use := _make_button("BtnUse", "USE ROCKET", 110.0, 48.0)
+	btn_use.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_use.add_theme_font_size_override("font_size", 14)
+	btn_use.add_theme_color_override("font_color", Color(0.45, 1.0, 0.6))
+	btn_use.add_theme_color_override("font_hover_color", Color(0.7, 1.0, 0.8))
+	btn_use.pressed.connect(_on_use_pressed)
+	actions.add_child(btn_use)
+
+	var btn_close := _make_button("BtnClose", "CLOSE", 96.0, 48.0)
+	btn_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_close.add_theme_font_size_override("font_size", 14)
+	btn_close.pressed.connect(close_builder)
+	actions.add_child(btn_close)
+	return panel
+
+# ---------------------------------------------------------------- helpers
+
+func _make_label(text: String, font_size: int = 13, color: Color = TEXT_MAIN) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func _named_label(node_name: String, text: String, font_size: int = 13, color: Color = TEXT_MAIN) -> Label:
+	var label := _make_label(text, font_size, color)
+	label.name = node_name
+	return label
+
+func _make_stat_label(node_name: String, font_size: int = 13) -> Label:
+	var label := _make_label("", font_size, Color(0.88, 0.95, 1.0))
+	label.name = node_name
+	label.clip_text = false
+	return label
+
+func _make_button(node_name: String, text: String, min_width: float = 0.0, min_height: float = 44.0) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = text
+	button.custom_minimum_size = Vector2(min_width, min_height)
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	button.add_theme_font_size_override("font_size", 13)
+	return button
+
+func _line_style(border: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.04, 0.09, 0.13, 0.96)
+	box.border_color = border
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(6)
+	box.content_margin_left = 10.0
+	box.content_margin_right = 10.0
+	box.content_margin_top = 4.0
+	box.content_margin_bottom = 4.0
+	return box
+
+func _part_stats_text(category: String, part: Dictionary) -> String:
+	match category:
+		"booster_engine", "ship_engine":
+			return "Thrust %.1f MN · Isp %.0f s · Dry %.0f t" % [
+				float(part.get("thrust_n", 0.0)) / 1.0e6,
+				float(part.get("isp_s", 0.0)),
+				float(part.get("mass_kg", 0.0)) / 1000.0,
+			]
+		"booster_tank", "ship_tank":
+			return "Fuel %.0f t · Dry %.0f t · %.0f m" % [
+				float(part.get("propellant_kg", 0.0)) / 1000.0,
+				float(part.get("mass_kg", 0.0)) / 1000.0,
+				float(part.get("length_m", 0.0)),
+			]
+		"nose":
+			return "Dry %.1f t · %.0f m" % [
+				float(part.get("mass_kg", 0.0)) / 1000.0,
+				float(part.get("length_m", 0.0)),
+			]
+		"fins":
+			return "Dry %.1f t · %.0f m span" % [
+				float(part.get("mass_kg", 0.0)) / 1000.0,
+				float(part.get("length_m", 0.0)),
+			]
+		"livery":
+			var primary: Color = part.get("primary_color", Color(0.86, 0.88, 0.9))
+			var secondary: Color = part.get("secondary_color", Color(0.1, 0.1, 0.12))
+			return "Paint #%s / #%s" % [primary.to_html(false), secondary.to_html(false)]
+	return ""
+
+func _slug(value: String) -> String:
+	var out := ""
+	var pending_sep := false
+	for ch in value.to_lower():
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
+			if pending_sep and out != "":
+				out += "_"
+			out += ch
+			pending_sep = false
+		else:
+			pending_sep = true
+	return out
+
+func _release_input_focus() -> void:
+	if _line_name != null:
+		_line_name.release_focus()
+
+# ---------------------------------------------------------------- state sync
+
+func _selected_planet() -> Dictionary:
+	if is_instance_valid(game_manager) and game_manager.has_method("get_selected_planet"):
+		var planet = game_manager.get_selected_planet()
+		if planet is Dictionary and not (planet as Dictionary).is_empty():
+			return planet
+	return PlanetCatalogScript.get_planet("earth")
+
+func _planet_gravity() -> float:
+	var planet := _selected_planet()
+	return maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
+
+func _sync_part_buttons() -> void:
+	if _design == null:
+		return
+	for category in PART_FIELD.keys():
+		var current := str(_design.get(PART_FIELD[category]))
+		for pid in PartCatalogScript.get_part_ids(category):
+			var btn: Button = _part_buttons.get("%s/%s" % [category, pid])
+			if btn != null:
+				btn.set_pressed_no_signal(current == pid)
+
+func _refresh_presets() -> void:
+	if _preset_list == null:
+		return
+	for child in _preset_list.get_children():
+		_preset_list.remove_child(child)
+		child.queue_free()
+
+	var entries: Array = []
+	var seen: Dictionary = {}
+	for preset in RocketDesignScript.presets():
+		seen[preset.design_name] = entries.size()
+		entries.append({"design": preset, "saved": false})
+	for saved in RocketDesignScript.load_saved_designs():
+		if seen.has(saved.design_name):
+			entries[int(seen[saved.design_name])] = {"design": saved, "saved": true}
+		else:
+			seen[saved.design_name] = entries.size()
+			entries.append({"design": saved, "saved": true})
+
+	var gravity := _planet_gravity()
+	for entry in entries:
+		var d: RocketDesign = entry["design"]
+		var button := _make_button("PresetItem", "", 0.0, 40.0)
+		button.name = ("SavedButton_" if entry["saved"] else "PresetButton_") + _slug(d.design_name)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.text = "%s%s  ·  TWR %.2f" % [("SAVED  " if entry["saved"] else ""), d.design_name, d.twr(gravity)]
+		button.tooltip_text = "%s · %.0f t wet · %.0f m/s delta-v" % [
+			d.design_name,
+			d.stack_wet_mass_kg() / 1000.0,
+			d.stack_delta_v(),
+		]
+		button.pressed.connect(_on_preset_pressed.bind(d))
+		_preset_list.add_child(button)
+
+## Updates every label, warning row, preset button and the silhouette preview.
+func refresh_stats() -> void:
+	if _design == null:
+		_design = RocketDesignScript.new()
+	var planet := _selected_planet()
+	var gravity: float = maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
+	var planet_name: String = str(planet.get("name", "Earth"))
+	var recommended: float = float(planet.get("recommended_twr", 1.2))
+
+	if _lbl_planet != null:
+		_lbl_planet.text = "World: %s · gravity %.2f m/s² · recommended TWR %.2f" % [planet_name, gravity, recommended]
+
+	var wet := _design.stack_wet_mass_kg()
+	var dry := _design.stack_dry_mass_kg()
+	var prop := _design.stack_propellant_kg()
+	var thrust := _design.stack_thrust_n()
+	var twr := _design.twr(gravity)
+	var dv := _design.stack_delta_v()
+	var total_h := _design.stack_height_m()
+	var booster_h := _design.booster_height_m()
+	var ship_h := _design.ship_height_m()
+
+	if _lbl_wet != null:
+		_lbl_wet.text = "Wet mass: %.0f kg (%.0f t)" % [wet, wet / 1000.0]
+	if _lbl_dry != null:
+		_lbl_dry.text = "Dry mass: %.0f kg (%.0f t)" % [dry, dry / 1000.0]
+	if _lbl_propellant != null:
+		_lbl_propellant.text = "Propellant: %.0f kg (%.0f t)" % [prop, prop / 1000.0]
+	if _lbl_thrust != null:
+		_lbl_thrust.text = "Launch thrust: %.2f MN" % [thrust / 1.0e6]
+	if _lbl_twr != null:
+		_lbl_twr.text = "TWR at %s: %.2f" % [planet_name, twr]
+		if twr < 1.0:
+			_lbl_twr.modulate = Color(1.0, 0.4, 0.36)
+		elif twr < recommended:
+			_lbl_twr.modulate = Color(1.0, 0.8, 0.36)
+		else:
+			_lbl_twr.modulate = Color(0.38, 1.0, 0.52)
+	if _lbl_delta_v != null:
+		_lbl_delta_v.text = "Stack delta-v: %.0f m/s" % dv
+	if _lbl_height != null:
+		_lbl_height.text = "Height: %.0f m (booster %.0f m + ship %.0f m)" % [total_h, booster_h, ship_h]
+	if _lbl_preview_info != null:
+		var shown_name := _design.design_name if _design.design_name != "" else "Custom Rocket"
+		_lbl_preview_info.text = "%s · %.0f m tall · booster %.0f m / ship %.0f m" % [shown_name, total_h, booster_h, ship_h]
+
+	if _lbl_warnings != null:
+		var warnings: Array = _design.validate(gravity)
+		var lines: Array[String] = []
+		var lift_warning_shown := false
+		if twr < 1.0:
+			lines.append("TWR %.2f is too low — this rocket cannot lift off on %s." % [twr, planet_name])
+			lift_warning_shown = true
+		elif twr < recommended:
+			lines.append("TWR %.2f is below the recommended %.2f for %s." % [twr, recommended, planet_name])
+		for w in warnings:
+			var text := str(w)
+			if lift_warning_shown and (text.contains("cannot lift off") or text.contains("Low thrust-to-weight")):
+				continue
+			lines.append(text)
+		if lines.is_empty():
+			_lbl_warnings.text = "All checks passed for %s." % planet_name
+			_lbl_warnings.modulate = Color(0.42, 0.95, 0.56)
+		else:
+			var warn_text := ""
+			for i in lines.size():
+				if i > 0:
+					warn_text += "\n"
+				warn_text += lines[i]
+			_lbl_warnings.text = warn_text
+			_lbl_warnings.modulate = Color(1.0, 0.4, 0.36) if twr < 1.0 else Color(1.0, 0.72, 0.4)
+
+	if _preview != null:
+		_preview.set_design(_design)
+	_sync_part_buttons()
+	if _line_name != null and _line_name.text != _design.design_name:
+		_line_name.text = _design.design_name
+
+# ---------------------------------------------------------------- handlers
+
+func _on_name_changed(new_text: String) -> void:
+	if _design == null:
+		return
+	_design.design_name = new_text.strip_edges()
+	_dirty = true
+	if _lbl_preview_info != null:
+		var shown_name := _design.design_name if _design.design_name != "" else "Custom Rocket"
+		_lbl_preview_info.text = "%s · %.0f m tall · booster %.0f m / ship %.0f m" % [
+			shown_name,
+			_design.stack_height_m(),
+			_design.booster_height_m(),
+			_design.ship_height_m(),
+		]
+
+func _on_part_button_pressed(category: String, id: String) -> void:
+	select_part(category, id)
+
+func _on_preset_pressed(source_design: RocketDesign) -> void:
+	if source_design == null:
+		return
+	_design = RocketDesignScript.from_dict(source_design.to_dict())
+	if _line_name != null:
+		_line_name.text = _design.design_name
+	_dirty = true
+	if _lbl_status != null:
+		_lbl_status.text = "Loaded '%s'" % _design.design_name
+	refresh_stats()
+
+func _sync_name_from_field() -> void:
+	if _line_name == null or _design == null:
+		return
+	var clean := _line_name.text.strip_edges()
+	if clean.is_empty():
+		clean = "Custom Rocket"
+	_line_name.text = clean
+	_design.design_name = clean
+
+func _on_save_pressed() -> void:
+	if _design == null:
+		_design = RocketDesignScript.new()
+	_sync_name_from_field()
+	var ok := RocketDesignScript.save_design(_design)
+	if _lbl_status != null:
+		_lbl_status.text = ("Saved '%s'" if ok else "Could not save '%s'") % _design.design_name
+		_lbl_status.modulate = Color(0.45, 0.95, 0.6) if ok else Color(1.0, 0.45, 0.4)
+	_refresh_presets()
+	refresh_stats()
+
+func _on_use_pressed() -> void:
+	if _design == null:
+		_design = RocketDesignScript.new()
+	_sync_name_from_field()
+	RocketDesignScript.save_design(_design)
+	if is_instance_valid(game_manager) and game_manager.has_method("set_rocket_design"):
+		game_manager.set_rocket_design(RocketDesignScript.from_dict(_design.to_dict()))
+	_dirty = false
+	if _lbl_status != null:
+		_lbl_status.text = "Using '%s'" % _design.design_name
+	visible = false
+	_release_input_focus()
+	closed.emit()

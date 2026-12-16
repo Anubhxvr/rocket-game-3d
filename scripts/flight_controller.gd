@@ -15,16 +15,21 @@ const AtmosphereScript = preload("res://scripts/atmosphere.gd")
 @export var landing_fuel_reserve: float = 35000.0 # kg
 
 # Mass-distribution geometry (metres; local +Y is the vehicle axis, base at y=0).
-# Spans match the collision cylinders and visual tank sections in scenes/*.tscn.
+# Baseline defaults describe the Stock Stack (70 m booster + 50 m ship), Booster
+# and Ship scenes. GameManager/staging overwrite them from the selected
+# RocketDesign before the node enters the tree.
 const BODY_RADIUS := 4.5 # m, common tank radius
-const STACK_SHIP_DRY_MASS := 100000.0 # kg, upper-stage dry mass inside the stack
-const STACK_SHIP_TANK_MAX := 300000.0 # kg, protected upper-stage propellant
-const BOOSTER_TANK_MAX := 850000.0 # kg, booster tank capacity set at staging
-const STACK_SHIP_OFFSET := 70.0 # m, ship origin above booster base in the stack
-const BOOSTER_DRY_SPAN := Vector2(0.0, 70.0) # m, dry structure base..top
-const BOOSTER_TANK_SPAN := Vector2(2.0, 68.0) # m, propellant tank base..top
-const SHIP_DRY_SPAN := Vector2(0.0, 50.0)
-const SHIP_TANK_SPAN := Vector2(1.0, 33.0)
+const DEFAULT_BOOSTER_HEIGHT := 70.0
+const DEFAULT_SHIP_HEIGHT := 50.0
+const DEFAULT_STACK_HEIGHT := 120.0
+# Propellant tank spans as fractions of stage height (baseline: 2..68 of 70, 1..33 of 50).
+const TANK_FRACTIONS_BOOSTER := Vector2(2.0 / 70.0, 68.0 / 70.0)
+const TANK_FRACTIONS_SHIP := Vector2(1.0 / 50.0, 33.0 / 50.0)
+var geometry_booster_height: float = DEFAULT_BOOSTER_HEIGHT
+var geometry_ship_height: float = DEFAULT_SHIP_HEIGHT
+var geometry_ship_dry_mass: float = 100000.0 # kg, upper-stage dry mass inside the stack
+var geometry_ship_tank_max: float = 300000.0 # kg, protected upper-stage propellant
+var geometry_booster_tank_max: float = 850000.0 # kg, booster tank capacity inside the stack
 # Propulsion
 @export var max_thrust: float = 13000000.0 # Newtons
 @export var min_throttle: float = 0.03 # Minimum throttle when ignited
@@ -111,6 +116,7 @@ func _ready() -> void:
 	collision_mask = 3
 	mass = dry_mass + propellant_mass
 	_update_mass_properties()
+	_apply_geometry_scaling()
 	_setup_internal_sensors()
 	preload("res://scripts/vehicle_visuals.gd").build(self)
 	# Resolve plume/core/jet/light/leg nodes after build() has created its meshes.
@@ -188,8 +194,11 @@ func _update_fuel_and_mass(delta: float) -> void:
 	# Stack COM follows the fuel still owned by its booster tank.
 	mass = dry_mass + propellant_mass
 	if vehicle_name == "Stack":
-		var upper_mass := STACK_SHIP_DRY_MASS + minf(STACK_SHIP_TANK_MAX, propellant_mass)
-		center_of_mass.y = ((mass - upper_mass) * 30.0 + upper_mass * 90.0) / mass
+		var upper_mass := geometry_ship_dry_mass + minf(geometry_ship_tank_max, propellant_mass)
+		# Baseline 30 m / 90 m centres scale with the design stage heights.
+		var booster_com := geometry_booster_height * (30.0 / DEFAULT_BOOSTER_HEIGHT)
+		var ship_com := geometry_booster_height + geometry_ship_height * (20.0 / DEFAULT_SHIP_HEIGHT)
+		center_of_mass.y = ((mass - upper_mass) * booster_com + upper_mass * ship_com) / mass
 	_update_mass_properties()
 
 # Transverse moment of inertia contribution of one uniform solid-cylinder segment
@@ -216,29 +225,90 @@ func _add_propellant_column(segments: Array, fluid_mass: float, tank_capacity: f
 # Transverse inertia of the current dry-body + propellant distribution.
 # Referenced to the existing center_of_mass so the solver tensor and the torque
 # scaling in steer_towards describe the same rotation point.
+func _booster_dry_span() -> Vector2:
+	return Vector2(0.0, geometry_booster_height)
+
+
+func _booster_tank_span() -> Vector2:
+	return Vector2(geometry_booster_height * TANK_FRACTIONS_BOOSTER.x, geometry_booster_height * TANK_FRACTIONS_BOOSTER.y)
+
+
+func _ship_dry_span() -> Vector2:
+	return Vector2(0.0, geometry_ship_height)
+
+
+func _ship_tank_span() -> Vector2:
+	return Vector2(geometry_ship_height * TANK_FRACTIONS_SHIP.x, geometry_ship_height * TANK_FRACTIONS_SHIP.y)
+
+
 func _compute_transverse_inertia() -> float:
 	var reference_y := center_of_mass.y
 	var segments: Array = []
 	match vehicle_name:
 		"Stack":
 			# Booster tank feeds ascent; upper-stage propellant is protected until it drains.
-			var ship_prop := minf(STACK_SHIP_TANK_MAX, propellant_mass)
-			var booster_prop := maxf(0.0, propellant_mass - STACK_SHIP_TANK_MAX)
-			var ship_shift := Vector2(STACK_SHIP_OFFSET, STACK_SHIP_OFFSET)
-			_add_segment(segments, dry_mass - STACK_SHIP_DRY_MASS, BOOSTER_DRY_SPAN, reference_y)
-			_add_segment(segments, STACK_SHIP_DRY_MASS, SHIP_DRY_SPAN + ship_shift, reference_y)
-			_add_propellant_column(segments, booster_prop, BOOSTER_TANK_MAX, BOOSTER_TANK_SPAN, reference_y)
-			_add_propellant_column(segments, ship_prop, STACK_SHIP_TANK_MAX, SHIP_TANK_SPAN + ship_shift, reference_y)
+			var ship_prop := minf(geometry_ship_tank_max, propellant_mass)
+			var booster_prop := maxf(0.0, propellant_mass - geometry_ship_tank_max)
+			var ship_shift := Vector2(geometry_booster_height, geometry_booster_height)
+			_add_segment(segments, dry_mass - geometry_ship_dry_mass, _booster_dry_span(), reference_y)
+			_add_segment(segments, geometry_ship_dry_mass, _ship_dry_span() + ship_shift, reference_y)
+			_add_propellant_column(segments, booster_prop, geometry_booster_tank_max, _booster_tank_span(), reference_y)
+			_add_propellant_column(segments, ship_prop, geometry_ship_tank_max, _ship_tank_span() + ship_shift, reference_y)
 		"Booster":
-			_add_segment(segments, dry_mass, BOOSTER_DRY_SPAN, reference_y)
-			_add_propellant_column(segments, propellant_mass, max_propellant, BOOSTER_TANK_SPAN, reference_y)
+			_add_segment(segments, dry_mass, _booster_dry_span(), reference_y)
+			_add_propellant_column(segments, propellant_mass, max_propellant, _booster_tank_span(), reference_y)
 		_:
-			_add_segment(segments, dry_mass, SHIP_DRY_SPAN, reference_y)
-			_add_propellant_column(segments, propellant_mass, max_propellant, SHIP_TANK_SPAN, reference_y)
+			_add_segment(segments, dry_mass, _ship_dry_span(), reference_y)
+			_add_propellant_column(segments, propellant_mass, max_propellant, _ship_tank_span(), reference_y)
 	var total := 0.0
 	for contribution in segments:
 		total += float(contribution)
 	return total
+
+
+## Apply the selected RocketDesign's stage heights, upper-stage dry mass and tank
+## capacities to the mass/inertia model. Baseline defaults stay exact; call before
+## add_child() so _ready() also scales the collision cylinder and visuals. Safe to
+## call again at runtime (no-op for the baseline dimensions).
+func configure_mass_model(booster_height: float = DEFAULT_BOOSTER_HEIGHT, ship_height: float = DEFAULT_SHIP_HEIGHT,
+		ship_dry_mass: float = 100000.0, ship_tank_max: float = 300000.0, booster_tank_max: float = 850000.0) -> void:
+	geometry_booster_height = maxf(1.0, booster_height)
+	geometry_ship_height = maxf(1.0, ship_height)
+	geometry_ship_dry_mass = maxf(0.0, ship_dry_mass)
+	geometry_ship_tank_max = maxf(0.0, ship_tank_max)
+	geometry_booster_tank_max = maxf(1.0, booster_tank_max)
+	if is_inside_tree():
+		_update_mass_properties()
+
+
+# Scale the collision cylinder and visual body for non-baseline stage heights while
+# keeping the rocket base at local y=0. Baseline vehicles are left untouched.
+func _apply_geometry_scaling() -> void:
+	var default_height := DEFAULT_STACK_HEIGHT
+	var height := geometry_booster_height + geometry_ship_height
+	if vehicle_name == "Booster":
+		default_height = DEFAULT_BOOSTER_HEIGHT
+		height = geometry_booster_height
+	elif vehicle_name == "Ship":
+		default_height = DEFAULT_SHIP_HEIGHT
+		height = geometry_ship_height
+	if absf(height - default_height) < 0.01 or height <= 0.0:
+		return
+	var scale_y := height / default_height
+	var shape_node := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if shape_node and shape_node.shape is CylinderShape3D:
+		# Duplicate so separate instances never share one mutable shape resource.
+		var cylinder := shape_node.shape.duplicate() as CylinderShape3D
+		cylinder.height = height
+		shape_node.shape = cylinder
+		shape_node.position.y = height * 0.5
+	var visuals := get_node_or_null("Visuals") as Node3D
+	if visuals:
+		visuals.scale.y = scale_y
+		if vehicle_name == "Booster":
+			visuals.position.y = 35.0 * scale_y
+		elif vehicle_name == "Ship":
+			visuals.position.y = 25.0 * scale_y
 
 # Writes the distribution-based tensor to the rigid body. Godot/Jolt treats a non-zero
 # RigidBody3D.inertia as the local-space principal inertia about center_of_mass instead of
