@@ -1,6 +1,10 @@
 class_name GameManager
 extends Node
 
+static func _b(v) -> bool:
+	return true if v else false
+
+
 const FlightControllerScript = preload("res://scripts/flight_controller.gd")
 const StagingManagerScript = preload("res://scripts/staging_manager.gd")
 const CameraControllerScript = preload("res://scripts/camera_controller.gd")
@@ -56,11 +60,17 @@ var _last_sky_altitude: float = -1.0e9
 var photo_mode_active: bool = false
 var _debug_stats: bool = false
 var _stats_timer: float = 0.0
+var _warp_index: int = 0
+var _lights_enabled: bool = true
+const TIME_WARP_MULTIPLIERS := [1.0, 2.0, 4.0]
 
 func _ready() -> void:
 	# Jolt clamps body speeds to 500 m/s by default; orbital-class ascents need more.
 	ProjectSettings.set_setting("physics/jolt_physics_3d/limits/max_linear_velocity", 3000.0)
 	process_mode = PROCESS_MODE_ALWAYS # Allows running while paused
+	SettingsStore.load_settings()
+	SettingsStore.apply_audio()
+	QualityTier.log_renderer_once()
 	if DisplayServer.get_name() != "headless":
 		get_window().title = str(ProjectSettings.get_setting("application/config/name", "Aether Space Program"))
 	selected_mission_id = MissionCatalogScript.get_default_id()
@@ -176,6 +186,8 @@ func return_to_menu() -> void:
 	get_tree().paused = false
 	is_paused = false
 	is_game_active = false
+	_warp_index = 0
+	Engine.time_scale = 1.0
 	if camera_controller:
 		camera_controller.current_mode = camera_controller.CameraMode.CHASE
 		camera_controller.is_mouse_dragging = false
@@ -413,6 +425,8 @@ func start_mission() -> bool:
 	if block_reason != "":
 		if menu_controller and menu_controller.has_method("show_launch_blocked"):
 			menu_controller.show_launch_blocked(block_reason)
+		if hud_controller and hud_controller.has_method("play_beat"):
+			hud_controller.play_beat("blocked")
 		return false
 	if menu_controller and menu_controller.has_method("clear_launch_blocked"):
 		menu_controller.clear_launch_blocked()
@@ -425,6 +439,7 @@ func start_mission() -> bool:
 	is_game_active = true
 	get_tree().paused = false
 	is_paused = false
+	set_time_warp_index(0)
 	if staging_manager:
 		staging_manager.start_mission_countdown()
 	return true
@@ -456,6 +471,7 @@ func restart_mission() -> bool:
 	_apply_selected_mission_for_flight()
 	_spawn_initial_stack()
 	is_game_active = true
+	set_time_warp_index(0)
 	if staging_manager:
 		staging_manager.start_mission_countdown()
 	return true
@@ -601,6 +617,8 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	current_stack = null
 	current_booster = booster_node as FlightControllerScript
 	current_ship = ship_node as FlightControllerScript
+	if hud_controller and hud_controller.has_method("play_beat"):
+		hud_controller.play_beat("staging")
 	QualityTier.configure_vehicle(current_booster)
 	QualityTier.configure_vehicle(current_ship)
 	QualityTier.apply_shadow_casters(get_parent())
@@ -620,14 +638,68 @@ func _on_platform_touchdown(v_name: String, result: String, details: Dictionary)
 	var msg := "%s TOUCHDOWN: %s (Vv: %+.1f m/s, Dist: %.1f m)" % [v_name, result, details.get("vert_speed", 0.0), details.get("dist_from_center", 0.0)]
 	if hud_controller:
 		hud_controller.show_notification(msg, 6.0)
+		if hud_controller.has_method("play_beat"):
+			hud_controller.play_beat("touchdown")
 	if camera_controller: camera_controller.add_camera_shake(0.4)
 
 func _on_stage_notification(msg: String) -> void:
 	if hud_controller:
 		hud_controller.show_notification(msg, 5.0)
+		if hud_controller.has_method("play_beat") and msg.to_lower().contains("liftoff"):
+			hud_controller.play_beat("launch")
 	if camera_controller: camera_controller.add_camera_shake(0.2)
 
+## Stage button (0.35 s hold): separate only when the ascent targets are met.
+func request_stage() -> bool:
+	if not is_game_active or is_paused or staging_manager == null:
+		return false
+	if not is_instance_valid(selected_vehicle) or selected_vehicle != current_stack:
+		if hud_controller:
+			hud_controller.show_notification("Already separated", 2.0)
+		return false
+	if staging_manager.current_state != StagingManagerScript.MissionState.ASCENT:
+		return false
+	var alt := selected_vehicle.altitude_asl
+	var spd := selected_vehicle.total_speed
+	if alt < staging_manager.staging_altitude or spd < staging_manager.staging_speed or not selected_vehicle.engine_ignited:
+		if hud_controller:
+			hud_controller.show_notification("Stage locked: reach %.0f km and %.0f m/s" % [staging_manager.staging_altitude / 1000.0, staging_manager.staging_speed], 2.5)
+		return false
+	if staging_manager.has_method("perform_stage_separation"):
+		staging_manager.perform_stage_separation()
+		return true
+	return false
+
+## Touch More drawer: cycle simulation speed 1x -> 2x -> 4x -> 1x.
+func cycle_time_warp() -> int:
+	return set_time_warp_index((_warp_index + 1) % TIME_WARP_MULTIPLIERS.size())
+
+func set_time_warp_index(index: int) -> int:
+	_warp_index = clampi(index, 0, TIME_WARP_MULTIPLIERS.size() - 1)
+	var mult: float = float(TIME_WARP_MULTIPLIERS[_warp_index])
+	Engine.time_scale = mult if is_game_active and not is_paused else 1.0
+	if hud_controller:
+		hud_controller.show_notification("Time warp: %.0fx" % mult, 1.8)
+	return _warp_index
+
+func get_time_warp_multiplier() -> float:
+	return float(TIME_WARP_MULTIPLIERS[_warp_index])
+
+## Touch More drawer: toggle every scene light except the sun.
+func toggle_lights() -> bool:
+	_lights_enabled = not _lights_enabled
+	for node in find_children("*", "Light3D", true, false):
+		if node == directional_sun:
+			continue
+		if node is Light3D:
+			(node as Light3D).visible = _lights_enabled
+	if hud_controller:
+		hud_controller.show_notification("Lights: %s" % ("ON" if _lights_enabled else "OFF"), 1.8)
+	return _lights_enabled
+
 func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
+	_warp_index = 0
+	Engine.time_scale = 1.0
 	var mission := _current_mission()
 	var planet := PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
 	var xp_before := ProfileScript.get_total_xp()
@@ -635,14 +707,29 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		str(mission.get("id", get_selected_mission_id())),
 		str(mission.get("planet_id", "earth")),
 		full_success,
-		bool(results.get("booster_success", false)),
-		bool(results.get("ship_success", false)),
+		_b(results.get("booster_success", false)),
+		_b(results.get("ship_success", false)),
 		float(results.get("elapsed_time", 0.0)),
 		float(results.get("booster_error", -1.0)),
 		float(results.get("ship_error", -1.0)),
 		int(mission.get("reward_xp", 0))
 	)
 	var xp_after := ProfileScript.get_total_xp()
+	var b_ok := _b(results.get("booster_success", false))
+	var s_ok := _b(results.get("ship_success", false))
+	var failure_reason := ""
+	if not full_success:
+		var parts: Array[String] = []
+		for body in [current_booster, current_ship]:
+			if is_instance_valid(body):
+				var d: Dictionary = body.recovery_details
+				var res := str(body.recovery_result)
+				var ok := res == "SAFE_TOUCHDOWN"
+				if not ok:
+					parts.append("%s %s (error %.1f m, Vv %.1f m/s)" % [body.vehicle_name, res, float(d.get("dist_from_center", 0.0)), float(d.get("vert_speed", 0.0))])
+		failure_reason = "; ".join(PackedStringArray(parts))
+	var bb: Dictionary = current_booster.recovery_details if is_instance_valid(current_booster) else {}
+	var sb: Dictionary = current_ship.recovery_details if is_instance_valid(current_ship) else {}
 	var context := {
 		"mission_id": str(mission.get("id", "")),
 		"mission_name": str(mission.get("name", "")),
@@ -653,6 +740,14 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		"xp_gained": xp_after - xp_before,
 		"record": record,
 		"rank": ProfileScript.get_rank(),
+		"failure_reason": failure_reason,
+		"booster_success": b_ok,
+		"ship_success": s_ok,
+		"elapsed": float(results.get("elapsed_time", 0.0)),
+		"booster_error": float(bb.get("dist_from_center", -1.0)),
+		"ship_error": float(sb.get("dist_from_center", -1.0)),
+		"booster_vert_speed": float(bb.get("vert_speed", 0.0)),
+		"ship_vert_speed": float(sb.get("vert_speed", 0.0)),
 	}
 	if menu_controller and menu_controller.has_method("set_result_context"):
 		menu_controller.set_result_context(context)
@@ -668,10 +763,17 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 
 func toggle_pause() -> void:
 	if not is_game_active: return
+	if not is_paused and menu_controller and menu_controller.has_method("save_settings"):
+		menu_controller.save_settings()
 	is_paused = not is_paused
 	get_tree().paused = is_paused
+	if staging_manager != null:
+		pass
+	Engine.time_scale = 1.0 if is_paused else float(TIME_WARP_MULTIPLIERS[_warp_index])
 	if menu_controller and menu_controller.has_method("show_pause"):
 		menu_controller.show_pause(is_paused)
+	if not is_paused:
+		SettingsStore.save_settings()
 
 func toggle_controls_panel() -> void:
 	if menu_controller and menu_controller.has_method("show_controls"):
@@ -705,7 +807,7 @@ func _apply_query_tier() -> void:
 		match tier_s:
 			"low": menu_controller._set_tier(QualityTier.Tier.LOW)
 			"balanced": menu_controller._set_tier(QualityTier.Tier.BALANCED)
-			"mobile": menu_controller._set_tier(QualityTier.Tier.MOBILE)
+			"mobile": menu_controller._set_tier(QualityTier.Tier.HIGH)
 			"high": menu_controller._set_tier(QualityTier.Tier.HIGH)
 			_: pass
 	if _query_param("noshadow") != "" and directional_sun != null:
@@ -783,7 +885,7 @@ func _maybe_start_photo_mode() -> void:
 		match tier_s:
 			"low": menu_controller._set_tier(QualityTier.Tier.LOW)
 			"balanced": menu_controller._set_tier(QualityTier.Tier.BALANCED)
-			"mobile": menu_controller._set_tier(QualityTier.Tier.MOBILE)
+			"mobile": menu_controller._set_tier(QualityTier.Tier.HIGH)
 			"high": menu_controller._set_tier(QualityTier.Tier.HIGH)
 			_: pass
 	is_game_active = false

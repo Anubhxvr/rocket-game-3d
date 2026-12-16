@@ -1,4 +1,58 @@
-# Working checkpoint — 16 December 2026 (round 2 brief: Aether Space Program, make it look like a place)
+# Working checkpoint — 16 December 2026 (round 3: UI refresh, identity, Mac renderer, export, saves)
+
+## Verified state (Linux headless VM, Godot 4.7.2)
+
+**Public play link (preview site, live):** https://starship-flight-simulation-zgstmn-preview.freebuff.site
+Production site not deployed. The live preview serves the round-3 UI build deployed at 21:39 UTC (`index.pck` 707,968 bytes, md5 `3d186326345fde12bb26852ec227e893`). A later rebuild with the final Low ground path and small HUD/menu fixes is in `build/site` (`index.pck` 710,064 bytes, md5 `1c9b1344a77102245464990ea0d9dfdb`), but the Sites deploy tool returned `environment_not_found` for every attempt from 21:40 UTC onward, so that rebuild is not live yet.
+
+### What changed this round
+
+Helpers used `docs/AGENT_BOARD.md` (main was the only board writer): HUD, Touch, Menu and Identity/Export ran in parallel; main integrated, profiled Low, rebuilt the web export, ran browser checks and wrote docs.
+
+- **HUD (`scripts/hud_controller.gd`, `scenes/hud.tscn`, `tests/hud_checks.gd`):** Simple mode (objective, big altitude/speed, throttle, stage) and Pro mode (Flight / Vehicle / Orbit groups, values written only on change), chosen in Pause → Settings and saved. One warning at a time in priority order (crash imminent, out of fuel, off course, low TWR, low fuel), amber then red, 2 Hz blink for 3 cycles then steady, icon plus text. First-flight hints (steer, throttle, stage) show one at a time from game state, fade after ~3 s, never pause, are stored in `hints_seen` and replay from Settings. Short accent beats for launch, stage separation, touchdown and blocked launch.
+- **Touch (`scripts/touch_controls.gd`, `tests/touch_checks.gd`):** 6 large thumb buttons (lower-left Throttle Up, Throttle Down, Stage with 0.35 s hold ring; lower-right steering pad, Autopilot, Camera above it; Pause top-right) plus More drawer (Map, Warp 1x/2x/4x, RCS/SAS, Lights, Help, Menu). Main buttons 112×112 units, minimum 88×88 units (44 pt), text ≥ 24 units; custom Controls read touch index for two-thumb multi-touch. Safe area comes from `DisplayServer.get_display_safe_area()` in device pixels converted to units, recomputed on resize/rotation, with a debug overlay. Layout checks pass at 1565×720 and 1280×720 (inside safe area, no overlap).
+- **Title, Mission Control, results (`scripts/menu_controller.gd`, `scenes/menu.tscn`, `tests/menu_checks.gd`):** one star per screen (START MISSION is the only bright button on the title; active planet and mission are the largest text; active marks in Mission Control); planet facts collapsed to one short line plus FACTS button; results screen shows success/fail, cause with numbers and one exact next step (next mission, stronger rocket on low TWR, retry otherwise); Pause → Settings & More has Graphics rows (platform tiers only, one line each, active mark, live apply), Audio Master/Music/Effects/Mute, HUD Simple/Pro, Camera shake, Replay first-flight hints; saves on change and when Pause closes.
+- **Identity and export:** `project.godot` name `Aether Space Program`, `use_custom_user_dir=true`, `custom_user_dir_name="AetherSpaceProgram"`, `icon=res://icon.png`, `macos_native_icon=res://icon.icns`, `rendering_method="mobile"`, `.web="gl_compatibility"`, no `.mobile` override, features `["4.7", "Mobile"]`. New `icon.png` 1024×1024 (50,133 bytes) and `icon.icns` 188,226 bytes (icp4/icp5/icp6/ic07–ic14). `export_presets.cfg` macOS universal preset: bundle `com.aetherspaceprogram.game`, version 0.3.0, `icon.icns`, Import ETC2 ASTC on, unsigned. Exported `build/macos/AetherSpaceProgram.zip` 60,385,518 bytes, sha256 `0f744d5feb09f0a44bb71716fd473db1f73ad405cfc44e25598c4141ba1ca3e3`; Info.plist inside the zip checked (bundle id, version, icon).
+- **Renderer map (`scripts/quality_tier.gd`):** exactly 3 presets Low/Balanced/High. Web lists Low/Balanced and defaults Low; native (iPhone and Mac) lists Low/Balanced/High and defaults High. High = full look (64×128 grid, 4-octave clouds + cirrus, PSSM 2×2048, AgX, glow, MSAA 2x, GPU particles, inner cone + shock diamonds, 256 radiance, 1.0 scale); Balanced = 0.75 scale, 32×64, 2-octave clouds, Orthogonal 1024, Filmic, no glow, CPU particles, 128 radiance, sky reflection; Low = 0.70 scale, 64 radiance, colour ambient, reflection off, plus cheaper Low-only ground pass. `renderer_label()` = GL Compatibility on web, Mobile on native. Startup log line: `AETHER_RENDERER platform=<tag> renderer=<GL Compatibility|Mobile> driver=<OpenGL|Metal|Vulkan>`; `web_ios` is checked before `mobile`.
+- **Settings (`scripts/settings_store.gd`):** one `user://settings.cfg` (ConfigFile, `version=1`): quality, hud_mode, master 80, music 70, sfx 80, mute false, camera_shake true, hints_seen []. Missing/bad keys and corrupt files fall back to defaults; values clamp; saved on change and when Pause closes. `tests/settings_checks.gd` covers change-all → restart → restored, delete → defaults, corrupt → defaults, partial file without future keys.
+- **GameManager integration:** settings load and audio apply, renderer log once, beats for launch/staging/touchdown/blocked, `request_stage()`, `cycle_time_warp()` / `set_time_warp_index()` (1x/2x/4x), `toggle_lights()`, extended result context, time scale reset on results/menu; `AudioManager.music_volume`.
+- **Low profiling and Low path (`assets/ground.gdshader`):** cloud-browser Low pass toggles at 1280×720, one at a time (6 s rAF each, wait 10.5 s + 2 s): baseline 279.84 ms/frame (3.57 fps); sky off (`nobg=1`) 192.77 ms (−87.07); ground off (`noground=1`) 155.96 ms (−123.88, dominant); clouds off (`noclouds=1`) 266.19 ms (−13.65); shadows off (`noshadow=1`) 269.47 ms (−10.37). Low now takes an analytic ground/sea/glint path (triangle waves, no noise, no `pow`) and keeps the same 2-octave cloud shell; Balanced and High keep the full ground shader. The Low path compiles in headless checks, but its browser re-measure and screenshots could not be taken because the preview deploy backend failed (see above).
+
+### Full headless run (logs `/tmp/r3_final/`)
+
+All 23 runs exit 0 with 0 `SCRIPT ERROR` / `SHADER ERROR` / `Parse Error` lines: contracts `CONTRACTS PASS[]`, regression `REGRESSION PASS failures=[]`, edge_contracts `EDGE_CONTRACTS PASS failures=[]`, world_checks `WORLD_CHECKS PASS checks=84 failures=[]`, worlds_checks `WORLDS_CHECKS PASS checks=1058 failures=[]`, camera_checks `CAMERA_CHECKS PASS`, staging_checks `STAGING_CHECKS PASS failures=[]`, visual_checks `VISUAL_CHECKS PASS failures=[]`, planet_theme_checks `PLANET_THEME_CHECKS PASS failures=[]`, touch_checks `TOUCH_CHECKS PASS failures=[]`, hud_checks `HUD_CHECKS PASS failures=[]`, builder_checks `BUILDER_CHECKS PASS failures=[]`, rocket_design_checks `ROCKET_DESIGN_CHECKS PASS checks=601 failures=[]`, profile_checks `PROFILE_CHECKS PASS failures=[]`, menu_checks `MENU_CHECKS PASS failures=[]`, settings_checks `SETTINGS_CHECKS PASS failures=[]`, round3_checks `ROUND3_CHECKS PASS failures=[]`, scenario_sweep `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=5335`, test_inertia `TEST_INERTIA PASS failures=[]`, perf_checks `PERF_CHECKS PASS failures=[]`, planet_missions_checks `PLANET_MISSIONS PASS passed=12/12 failures=[]`, round2_checks (Compatibility) `ROUND2_CHECKS PASS failures=[]`, round2_checks (Mobile) `ROUND2_CHECKS PASS failures=[]`. After the final Low cloud-shell edit, `round2_checks` (Compatibility) was rerun and passed.
+
+### FPS per device and preset (cloud Chromium, 1280×720 unless noted)
+
+| Device / preset | Title | In flight | Pause open | Source |
+|---|---|---|---|---|
+| Web Low (cloud browser) | 3.77 fps / 265.44 ms/frame, 66 draws | 8–9 fps at 844×390 phone viewport (87 draws ascent, 70 pause) | 8 fps at 844×390; 3–4 fps at 1280×720 | measured on live build (before wrapped Low path) |
+| Web Balanced (cloud browser) | 3.27 fps / 305.80 ms/frame, 90 draws | not measured this round | not measured this round | measured on live build |
+| iPhone 17 High | not measured | not measured | not measured | no iPhone hardware in VM |
+| Intel MacBook Air High | not measured | not measured | not measured | no Mac hardware/display in VM |
+| Intel MacBook Air Balanced | not measured | not measured | not measured | no Mac hardware/display in VM |
+| Intel MacBook Air Low | not measured | not measured | not measured | no Mac hardware/display in VM |
+
+Cloud-browser WebGL fragment throughput is software-like; these numbers are not a laptop or phone prediction. The 50–60 fps laptop target and 30+ fps phone target remain unverified on real hardware.
+
+### Browser checks and screenshots (live preview build)
+
+- Title at 1280×720 and 844×390: AETHER SPACE PROGRAM header, active mission COASTAL FLIGHT / 01 and EARTH, one bright START MISSION button, collapsed planet line, secondary Mission Control / Rocket Builder / Controls buttons; no console errors.
+- Flight at 1280×720: Simple HUD cluster (objective, 447 m, 75.1 m/s, THROTTLE 100%, STAGE: STACK), status strip, 6 thumb buttons + More, hint `Hold STAGE to separate`; Pro HUD shows FLIGHT / VEHICLE / ORBIT groups; Pause and Settings & More open; Graphics rows show Low/Balanced with active mark; Audio sliders and mute; HUD Simple/Pro; Camera shake; Replay hints.
+- Flight at 844×390: same 6 thumb buttons and HUD cluster fit; Pause and Settings & More fit; no overlap.
+- Screenshots in `docs/screenshots/round3/`: `r3-title-1280x720-low.png`, `r3-title-844x390.png`, `r3-countdown-1280x720.png`, `r3-flight-simple-hint-1280x720.png`, `r3-flight-simple-1280x720.png`, `r3-flight-pro-1280x720.png`, `r3-pause-1280x720.png`, `r3-settings-1280x720.png`, `r3-settings-pro-selected-1280x720.png`, `title_844x390.png`, `flight_simple_844x390.png`, `pause_844x390.png`, `settings_844x390.png`, `earth_100km_low_web.png`, `earth_200km_low_web.png`.
+
+### Remaining gaps and unverified items
+
+- No Mac or iPhone hardware/display in this VM: High (Mobile/Metal) rendering, High screenshots at 100 km and 200 km, real High/Balanced/Low FPS on the Intel Air and iPhone 17, the Mac/iPhone startup log line on real hardware, and a Finder/Dock icon screenshot are unverified. Only the log-line strings and tier tables are checked headlessly.
+- Preview deploy backend returned `environment_not_found` from 21:40 UTC; the final web rebuild (wrapped Low ground path, cloud shell kept, Pro label width, render stats label, quality row descriptions) is not live. The live preview still serves the round-3 UI build (md5 `3d186326345fde12bb26852ec227e893`).
+- Low ground path browser re-measure and 100/200 km Low screenshots after that path are pending the preview deploy; existing 100/200 km Low screenshots are from the live build before the wrapped path.
+- Real phone touch/audio/mouse feel and the 50–60 fps laptop / 30+ fps phone targets remain unverified.
+- Production site not deployed (waits for round 7).
+
+---
+
+# Previous round — 16 December 2026 (round 2 brief: Aether Space Program, make it look like a place)
 
 ## Verified state (Linux headless VM, Godot 4.7.2)
 

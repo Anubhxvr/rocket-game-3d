@@ -1,20 +1,187 @@
 class_name TouchControls
 extends Control
-## On-screen touch controls for phone and browser play.
-## Lives under the HUD. Buttons call the same GameManager / camera logic as the
-## keyboard bindings, so keyboard, mouse and touch stay consistent.
+
+static func _b(v) -> bool:
+	return true if v else false
+
+## Round 3 phone touch controls.
+## Six big thumb controls at the screen edges plus a More drawer:
+##   lower-left:  Throttle Up, Throttle Down, Stage (112x112 units, hold 0.35 s)
+##   lower-right: steering pad (200x200), Autopilot and Camera above it (112x112)
+##   top-right:   Pause (96x96), More (96x96) -> 6-item drawer (Map, Warp, RCS/SAS,
+##                Lights, Help, Menu), each item 104x88 units.
+## Every target is at least 88x88 units (44 pt at 1280x720 base, iPhone 17
+## landscape 874x402 pt = 1565x720 units), text is at least 24 units, and all
+## controls sit inside the display safe area. Custom touch handling reads the
+## touch index so steering and throttle work with two thumbs at the same time.
 
 const DESIGN_SIZE := Vector2(1280.0, 720.0)
-const STEER_ACTIONS := ["pitch_up", "pitch_down", "yaw_left", "yaw_right", "roll_left", "roll_right"]
-const MANUAL_ACTION_BUTTONS := ["BtnEngine", "BtnThrottleUp", "BtnThrottleDown"]
+const STEER_ACTIONS := ["pitch_up", "pitch_down", "yaw_left", "yaw_right"]
+const MANUAL_ACTION_BUTTONS := ["BtnThrottleUp", "BtnThrottleDown", "BtnStage"]
+const MAIN_BUTTON_SIZE := 112.0
+const SMALL_BUTTON_SIZE := 96.0
+const PAD_SIZE := 200.0
+const DRAWER_ITEM_SIZE := Vector2(104.0, 88.0)
+const SAFE_MARGIN := 16.0
+const BOTTOM_MARGIN := 8.0
+const GAP := 12.0
+const MIN_TARGET := 88.0
+const STAGE_HOLD_TIME := 0.35
+const MOUSE_TOUCH_INDEX := 100000
+const TOUCH_RELEASE := Color(0.92, 0.96, 1.0, 1.0)
+const TOUCH_MUTED := Color(0.66, 0.74, 0.82, 1.0)
+
+## Touch button drawn as a Control so it can track its own touch index.
+class TouchButton extends Control:
+	var label_text: String = ""
+	var font_size: int = 24
+	var hold_time: float = 0.0
+	var hold_progress: float = 0.0
+	var hold_fired: bool = false
+	var pressed_now: bool = false
+	var dimmed: bool = false
+	var highlighted: bool = false
+	var accent: Color = Color(0.32, 0.78, 0.92, 1.0)
+	var touch_index: int = -1
+	var min_target: float = 88.0
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(min_target, min_target)
+
+	func _style() -> StyleBoxFlat:
+		var sb := StyleBoxFlat.new()
+		var bg := Color(0.045, 0.075, 0.105, 0.92)
+		var border := Color(0.24, 0.48, 0.56, 0.85)
+		if dimmed:
+			bg = Color(0.04, 0.055, 0.075, 0.80)
+			border = Color(0.20, 0.26, 0.32, 0.70)
+		if highlighted:
+			bg = Color(0.06, 0.15, 0.18, 0.95)
+			border = accent
+		if pressed_now:
+			bg = Color(0.10, 0.26, 0.32, 0.98)
+			border = accent.lightened(0.35)
+		sb.bg_color = bg
+		sb.border_color = border
+		sb.set_border_width_all(4 if (pressed_now or highlighted) else 2)
+		sb.set_corner_radius_all(16)
+		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(0, 2)
+		return sb
+
+	func _draw() -> void:
+		var rect := Rect2(Vector2.ZERO, size)
+		draw_style_box(_style(), rect)
+		var font: Font = ThemeDB.fallback_font
+		if font == null:
+			return
+		# Hold ring (Stage): track + progress arc.
+		if hold_time > 0.0:
+			var center := size * 0.5
+			var radius := minf(size.x, size.y) * 0.40
+			draw_arc(center, radius, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.14), 6.0, true)
+			if hold_progress > 0.0:
+				var end_angle := -PI * 0.5 + TAU * clampf(hold_progress, 0.0, 1.0)
+				draw_arc(center, radius, -PI * 0.5, end_angle, 48, accent, 7.0, true)
+			if hold_fired:
+				draw_circle(center, radius * 0.42, Color(accent.r, accent.g, accent.b, 0.22))
+		# Label (multi-line, centred).
+		var lines: PackedStringArray = label_text.split("\n")
+		var line_h := float(font_size) * 1.06
+		var total_h := line_h * float(lines.size())
+		var top := (size.y - total_h) * 0.5 + float(font_size) * 0.82
+		var color := Color(0.60, 0.68, 0.76, 1.0) if dimmed else Color(0.94, 0.97, 1.0, 1.0)
+		if pressed_now or highlighted or hold_fired:
+			color = Color(1.0, 0.99, 0.92, 1.0)
+		var y := top
+		for line in lines:
+			draw_string(font, Vector2(0.0, y), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, color)
+			y += line_h
+		# Pressed state pip so feedback is clear within one frame.
+		if pressed_now:
+			draw_circle(Vector2(size.x * 0.5, size.y - 14.0), 5.0, accent.lightened(0.4))
+
+
+## Dynamic steering pad. Reads one touch index and maps the drag vector to the
+## four steering actions, so a second thumb can press throttle/stage at once.
+class SteerPad extends Control:
+	signal vector_changed(v: Vector2)
+	var active_index: int = -1
+	var stick: Vector2 = Vector2.ZERO
+	var accent: Color = Color(0.32, 0.78, 0.92, 1.0)
+	var font_size: int = 24
+	var min_target: float = 88.0
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(200.0, 200.0)
+
+	func _draw() -> void:
+		var center := size * 0.5
+		var radius := minf(size.x, size.y) * 0.5 - 6.0
+		draw_circle(center, radius, Color(0.04, 0.07, 0.10, 0.88))
+		draw_arc(center, radius, 0.0, TAU, 64, Color(0.24, 0.48, 0.56, 0.9), 3.0, true)
+		# Axis guides.
+		draw_line(Vector2(center.x - radius * 0.55, center.y), Vector2(center.x + radius * 0.55, center.y), Color(0.5, 0.7, 0.8, 0.22), 2.0)
+		draw_line(Vector2(center.x, center.y - radius * 0.55), Vector2(center.x, center.y + radius * 0.55), Color(0.5, 0.7, 0.8, 0.22), 2.0)
+		var font: Font = ThemeDB.fallback_font
+		if font != null:
+			draw_string(font, Vector2(0.0, 30.0), "STEER", HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, Color(0.78, 0.88, 0.96, 0.9))
+		# Thumb knob.
+		var knob_center := center + stick * (radius * 0.50)
+		var knob_r := radius * 0.30
+		var knob_col := accent if active_index >= 0 else Color(0.22, 0.44, 0.52, 0.95)
+		draw_circle(knob_center, knob_r, knob_col)
+		draw_arc(knob_center, knob_r, 0.0, TAU, 40, Color(0.86, 0.97, 1.0, 0.95), 3.0, true)
+		if active_index >= 0:
+			draw_arc(center, radius - 10.0, 0.0, TAU, 64, Color(accent.r, accent.g, accent.b, 0.35), 3.0, true)
+
+	func begin(index: int, local_pos: Vector2) -> void:
+		active_index = index
+		_set_from_local(local_pos)
+
+	func move(index: int, local_pos: Vector2) -> void:
+		if index == active_index:
+			_set_from_local(local_pos)
+
+	func end(index: int) -> void:
+		if index == active_index or index < 0:
+			active_index = -1
+			stick = Vector2.ZERO
+			vector_changed.emit(stick)
+			queue_redraw()
+
+	func _set_from_local(local_pos: Vector2) -> void:
+		var center := size * 0.5
+		var max_r := maxf(minf(size.x, size.y) * 0.5 * 0.62, 1.0)
+		var v := (local_pos - center) / max_r
+		if v.length() > 1.0:
+			v = v.normalized()
+		if v.length() < 0.12:
+			v = Vector2.ZERO
+		stick = v
+		vector_changed.emit(stick)
+		queue_redraw()
+
 
 var game_manager = null
+var _touch_owner: Dictionary = {}
 var _held_actions: Dictionary = {}
 var _manual_dim_state: int = -1
+var _auto_state: int = -1
 var _vis_sig: Array = []
-var _normal_box: StyleBoxFlat = null
-var _hover_box: StyleBoxFlat = null
-var _pressed_box: StyleBoxFlat = null
+var _buttons: Dictionary = {}
+var _drawer_items: Array = []
+var _last_touch_msec: int = -1000
+var _built: bool = false
+
+var pad: SteerPad = null
+var drawer: Control = null
+var drawer_open: bool = false
 
 ## Tests and desktop debug can force the overlay on. Touch devices and the web
 ## build show it automatically while a mission is active.
@@ -23,12 +190,30 @@ var force_visible := false:
 		force_visible = value
 		_update_visibility()
 
+## Test/debug override for the display safe area, in local viewport units.
+## When it is empty (size 0), the real display safe area is used.
+var safe_area_override := Rect2():
+	set(value):
+		safe_area_override = value
+		_layout()
+
+var show_safe_area_debug := false:
+	set(value):
+		show_safe_area_debug = value
+		queue_redraw()
+
+var last_safe_rect := Rect2()
+var layout_count: int = 0
+var debug_draw_count: int = 0
+var action_counts: Dictionary = {}
+
 static func is_touch_device() -> bool:
 	return OS.has_feature("web") or DisplayServer.is_touchscreen_available()
 
-## True only for phones/tablets, so laptops and desktops default to Balanced.
+## True only for phones/tablets. Used for touch wording and legacy checks; the
+## new quality defaults are web -> Low and native -> High for every device.
 static func is_phone_device() -> bool:
-	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+	if OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_feature("mobile"):
 		return true
 	var os_name := OS.get_name()
 	if os_name == "Android" or os_name == "iOS":
@@ -39,7 +224,7 @@ static func is_phone_device() -> bool:
 			var code := "(function(){try{var ua=navigator.userAgent||'';if(/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua))return 1;if(navigator.userAgentData&&navigator.userAgentData.mobile)return 1;if(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)return 1;return 0;}catch(e){return 0;}})()"
 			var result = bridge.call("eval", code)
 			if result is bool:
-				return bool(result)
+				return _b(result)
 			if result is int or result is float:
 				return int(result) == 1
 			if result is String:
@@ -62,148 +247,269 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if not is_instance_valid(game_manager):
 		game_manager = get_node_or_null("../../../GameManager")
-	_build_styles()
 	_build_ui()
+	_built = true
+	resized.connect(_layout)
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_on_viewport_resized):
+		vp.size_changed.connect(_on_viewport_resized)
+	_layout()
 	_update_visibility()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_release_all_steering()
+		_release_all_touches()
 	elif what == NOTIFICATION_EXIT_TREE:
 		_release_all_steering()
+		_release_all_touches()
+	elif what == NOTIFICATION_RESIZED:
+		if _built:
+			_layout.call_deferred()
+
+func _on_viewport_resized() -> void:
+	if _built:
+		_layout.call_deferred()
 
 # ---------------------------------------------------------------- building UI
 
-func _build_styles() -> void:
-	_normal_box = StyleBoxFlat.new()
-	_normal_box.bg_color = Color(0.07, 0.17, 0.22, 0.92)
-	_normal_box.border_color = Color(0.25, 0.55, 0.65, 0.9)
-	_normal_box.set_border_width_all(2)
-	_normal_box.set_corner_radius_all(8)
-	_normal_box.content_margin_left = 3.0
-	_normal_box.content_margin_right = 3.0
-	_normal_box.content_margin_top = 3.0
-	_normal_box.content_margin_bottom = 3.0
-	_hover_box = _normal_box.duplicate() as StyleBoxFlat
-	_hover_box.bg_color = Color(0.12, 0.28, 0.33, 0.95)
-	_pressed_box = _normal_box.duplicate() as StyleBoxFlat
-	_pressed_box.bg_color = Color(0.24, 0.5, 0.6, 0.98)
-	_pressed_box.border_color = Color(0.55, 0.9, 1.0, 1.0)
+func _make_button(node_name: String, text: String, px: float, accent: Color, hold: float = 0.0, font_size: int = 24) -> TouchButton:
+	var b := TouchButton.new()
+	b.name = node_name
+	b.label_text = text
+	b.font_size = font_size
+	b.accent = accent
+	b.hold_time = hold
+	b.min_target = MIN_TARGET
+	b.custom_minimum_size = Vector2(MIN_TARGET, MIN_TARGET)
+	b.size = Vector2(px, px)
+	add_child(b)
+	_buttons[node_name] = b
+	return b
 
 func _build_ui() -> void:
-	# Left cluster sits in the free band between the telemetry panel (ends
-	# x=260) and the navball (starts x=575). Right cluster sits between the
-	# navball (ends x=705) and the radar map (starts x=1000).
-	var pad_x := [280.0, 346.0, 412.0]
-	var pad_y := [538.0, 592.0, 646.0]
-	var cell := Vector2(62.0, 50.0)
+	var cyan := Color(0.32, 0.78, 0.92, 1.0)
+	var amber := Color(1.0, 0.74, 0.30, 1.0)
+	var green := Color(0.38, 0.88, 0.58, 1.0)
 
-	_add_steer_button("BtnRollLeft", "ROLL L", Rect2(Vector2(pad_x[0], pad_y[0]), cell), "roll_left", "Roll left (Q)")
-	_add_steer_button("BtnPitchUp", "PITCH UP", Rect2(Vector2(pad_x[1], pad_y[0]), cell), "pitch_up", "Pitch up (W)")
-	_add_steer_button("BtnRollRight", "ROLL R", Rect2(Vector2(pad_x[2], pad_y[0]), cell), "roll_right", "Roll right (E)")
-	_add_steer_button("BtnYawLeft", "YAW L", Rect2(Vector2(pad_x[0], pad_y[1]), cell), "yaw_left", "Yaw left (A)")
-	_add_steer_button("BtnYawRight", "YAW R", Rect2(Vector2(pad_x[2], pad_y[1]), cell), "yaw_right", "Yaw right (D)")
-	_add_steer_button("BtnPitchDown", "PITCH DN", Rect2(Vector2(pad_x[1], pad_y[2]), cell), "pitch_down", "Pitch down (S)")
+	# Main thumb controls (edges).
+	_make_button("BtnThrottleUp", "THR\n+", MAIN_BUTTON_SIZE, cyan)
+	_make_button("BtnThrottleDown", "THR\n-", MAIN_BUTTON_SIZE, cyan)
+	_make_button("BtnStage", "STAGE\nHOLD", MAIN_BUTTON_SIZE, amber, STAGE_HOLD_TIME)
+	_make_button("BtnAutopilot", "AUTO\nPILOT", MAIN_BUTTON_SIZE, green)
+	_make_button("BtnCamera", "CAMERA", MAIN_BUTTON_SIZE, cyan, 0.0, 24)
+	_make_button("BtnPause", "PAUSE", SMALL_BUTTON_SIZE, amber, 0.0, 26)
+	_make_button("BtnMore", "MORE", SMALL_BUTTON_SIZE, cyan, 0.0, 26)
 
-	_add_label("SteerLabel", "STEER", Rect2(Vector2(pad_x[1], pad_y[1]), cell), 10, Color(0.75, 0.9, 1.0, 0.6))
+	# Steering pad.
+	pad = SteerPad.new()
+	pad.name = "SteerPad"
+	pad.accent = cyan
+	pad.min_target = MIN_TARGET
+	pad.custom_minimum_size = Vector2(PAD_SIZE, PAD_SIZE)
+	pad.size = Vector2(PAD_SIZE, PAD_SIZE)
+	pad.vector_changed.connect(_on_pad_vector_changed)
+	add_child(pad)
 
-	var col_x := 482.0
-	var col_w := 88.0
-	var btn_throttle_up := _add_button("BtnThrottleUp", "THR +", Rect2(col_x, pad_y[0], col_w, 50.0), 13, false)
-	btn_throttle_up.tooltip_text = "Throttle up (manual mode)"
-	btn_throttle_up.pressed.connect(_on_throttle_up_pressed)
-	var btn_throttle_down := _add_button("BtnThrottleDown", "THR -", Rect2(col_x, pad_y[1], col_w, 50.0), 13, false)
-	btn_throttle_down.tooltip_text = "Throttle down (manual mode)"
-	btn_throttle_down.pressed.connect(_on_throttle_down_pressed)
-	var btn_engine := _add_button("BtnEngine", "ENGINE", Rect2(col_x, pad_y[2], col_w, 50.0), 13, false)
-	btn_engine.tooltip_text = "Engine on/off (manual mode)"
-	btn_engine.pressed.connect(_on_engine_pressed)
+	# More drawer: 6 items (Map, Warp, RCS/SAS, Lights, Help, Menu).
+	drawer = Control.new()
+	drawer.name = "Drawer"
+	drawer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drawer.visible = false
+	drawer.size = Vector2(DRAWER_ITEM_SIZE.x * 3.0 + 8.0 * 2.0, DRAWER_ITEM_SIZE.y * 2.0 + 8.0)
+	add_child(drawer)
+	var defs := [
+		["BtnMap", "MAP", cyan],
+		["BtnWarp", "WARP", cyan],
+		["BtnSAS", "RCS/\nSAS", green],
+		["BtnLights", "LIGHTS", amber],
+		["BtnHelp", "HELP", cyan],
+		["BtnMenu", "MENU", amber],
+	]
+	for i in defs.size():
+		var d: Array = defs[i]
+		var b := TouchButton.new()
+		b.name = str(d[0])
+		b.label_text = str(d[1])
+		b.font_size = 24
+		b.accent = d[2] as Color
+		b.min_target = MIN_TARGET
+		b.custom_minimum_size = Vector2(MIN_TARGET, MIN_TARGET)
+		b.size = DRAWER_ITEM_SIZE
+		b.position = Vector2(float(i % 3) * (DRAWER_ITEM_SIZE.x + 8.0), float(i / 3) * (DRAWER_ITEM_SIZE.y + 8.0))
+		drawer.add_child(b)
+		_buttons[b.name] = b
+		_drawer_items.append(b)
 
-	# Right action cluster.
-	var act_x := [720.0, 812.0, 904.0]
-	var act_y := [584.0, 638.0]
-	var act_size := Vector2(88.0, 50.0)
-	var btn_camera := _add_button("BtnCamera", "CAMERA", Rect2(Vector2(act_x[0], act_y[0]), act_size), 12, true)
-	btn_camera.tooltip_text = "Cycle camera mode (C)"
-	btn_camera.pressed.connect(_on_camera_pressed)
-	var btn_vehicle := _add_button("BtnVehicle", "VEHICLE", Rect2(Vector2(act_x[1], act_y[0]), act_size), 12, true)
-	btn_vehicle.tooltip_text = "Switch viewed vehicle (V)"
-	btn_vehicle.pressed.connect(_on_vehicle_pressed)
-	var btn_autopilot := _add_button("BtnAutopilot", "AUTOPILOT", Rect2(Vector2(act_x[2], act_y[0]), act_size), 11, true)
-	btn_autopilot.tooltip_text = "Toggle automatic / manual control (G)"
-	btn_autopilot.pressed.connect(_on_autopilot_pressed)
-	var btn_sas := _add_button("BtnSAS", "SAS", Rect2(Vector2(act_x[0], act_y[1]), act_size), 13, true)
-	btn_sas.tooltip_text = "Toggle manual attitude assist (T)"
-	btn_sas.pressed.connect(_on_sas_pressed)
-	var btn_pause := _add_button("BtnPause", "PAUSE", Rect2(Vector2(act_x[1], act_y[1]), act_size), 13, true)
-	btn_pause.tooltip_text = "Pause / menu (Esc)"
-	btn_pause.pressed.connect(_on_pause_pressed)
-	var btn_restart := _add_button("BtnRestart", "RESTART", Rect2(Vector2(act_x[2], act_y[1]), act_size), 12, true)
-	btn_restart.tooltip_text = "Restart mission (R)"
-	btn_restart.pressed.connect(_on_restart_pressed)
+func get_control(node_name: String) -> Control:
+	if _buttons.has(node_name):
+		return _buttons[node_name] as Control
+	if node_name == "SteerPad":
+		return pad
+	if node_name == "Drawer":
+		return drawer
+	return get_node_or_null(node_name) as Control
 
-	_add_label("TouchHint", "TOUCH CONTROLS", Rect2(280.0, 514.0, 290.0, 18.0), 11, Color(0.75, 0.9, 1.0, 0.7))
+# ---------------------------------------------------------------- layout
 
-func _add_button(node_name: String, text: String, rect: Rect2, font_size: int, right_anchored: bool) -> Button:
-	var button := Button.new()
-	button.name = node_name
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
-	button.custom_minimum_size = rect.size
-	button.add_theme_font_size_override("font_size", font_size)
-	button.add_theme_color_override("font_color", Color(0.92, 0.97, 1.0))
-	button.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
-	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.95, 0.55))
-	button.add_theme_stylebox_override("normal", _normal_box)
-	button.add_theme_stylebox_override("hover", _hover_box)
-	button.add_theme_stylebox_override("pressed", _pressed_box)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	add_child(button)
-	_anchor_rect(button, rect, right_anchored)
-	return button
+func _compute_safe_area() -> Rect2:
+	var full := Rect2(Vector2.ZERO, size)
+	if size.x <= 1.0 or size.y <= 1.0:
+		return full
+	if safe_area_override.size.x > 1.0 and safe_area_override.size.y > 1.0:
+		var ov := safe_area_override
+		ov.position = ov.position.clamp(Vector2.ZERO, size)
+		ov.size = ov.size.clamp(Vector2.ZERO, size - ov.position)
+		return ov
+	var ds := DisplayServer.get_display_safe_area()
+	if ds.size.x <= 0 or ds.size.y <= 0:
+		return full
+	var win := DisplayServer.window_get_size()
+	if win.x <= 0 or win.y <= 0:
+		return full
+	if ds.position.x == 0 and ds.position.y == 0 and ds.size == win:
+		return full
+	var sx := size.x / float(win.x)
+	var sy := size.y / float(win.y)
+	var r := Rect2(Vector2(ds.position.x * sx, ds.position.y * sy), Vector2(ds.size.x * sx, ds.size.y * sy))
+	r.position = r.position.clamp(Vector2.ZERO, size)
+	r.size = r.size.clamp(Vector2.ZERO, size - r.position)
+	if r.size.x <= 1.0 or r.size.y <= 1.0:
+		return full
+	return r
 
-func _add_label(node_name: String, text: String, rect: Rect2, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.name = node_name
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	add_child(label)
-	_anchor_rect(label, rect, false)
-	return label
-
-## Places a control relative to the bottom-left (left cluster) or bottom-right
-## (right cluster) of the 1280x720 design area, so it stays on-screen when the
-## window or phone viewport expands.
-func _anchor_rect(control: Control, rect: Rect2, right_anchored: bool) -> void:
-	if right_anchored:
-		control.anchor_left = 1.0
-		control.anchor_right = 1.0
-		control.anchor_top = 1.0
-		control.anchor_bottom = 1.0
-		control.offset_left = rect.position.x - DESIGN_SIZE.x
-		control.offset_right = rect.end.x - DESIGN_SIZE.x
+## Places a control relative to the safe-area edges. Anchors keep the control
+## pinned to its edge if the window changes size before _layout runs.
+func _place(c: Control, rect: Rect2, mode: String) -> void:
+	if c == null:
+		return
+	c.anchor_left = 0.0
+	c.anchor_top = 0.0
+	c.anchor_right = 0.0
+	c.anchor_bottom = 0.0
+	if mode == "tr":
+		c.anchor_left = 1.0
+		c.anchor_right = 1.0
+		c.offset_left = rect.position.x - size.x
+		c.offset_right = rect.end.x - size.x
+		c.offset_top = rect.position.y
+		c.offset_bottom = rect.end.y
+	elif mode == "br":
+		c.anchor_left = 1.0
+		c.anchor_right = 1.0
+		c.anchor_top = 1.0
+		c.anchor_bottom = 1.0
+		c.offset_left = rect.position.x - size.x
+		c.offset_right = rect.end.x - size.x
+		c.offset_top = rect.position.y - size.y
+		c.offset_bottom = rect.end.y - size.y
+	elif mode == "bl":
+		c.anchor_top = 1.0
+		c.anchor_bottom = 1.0
+		c.offset_left = rect.position.x
+		c.offset_right = rect.end.x
+		c.offset_top = rect.position.y - size.y
+		c.offset_bottom = rect.end.y - size.y
 	else:
-		control.anchor_left = 0.0
-		control.anchor_right = 0.0
-		control.anchor_top = 1.0
-		control.anchor_bottom = 1.0
-		control.offset_left = rect.position.x
-		control.offset_right = rect.end.x
-	control.offset_top = rect.position.y - DESIGN_SIZE.y
-	control.offset_bottom = rect.end.y - DESIGN_SIZE.y
+		c.offset_left = rect.position.x
+		c.offset_right = rect.end.x
+		c.offset_top = rect.position.y
+		c.offset_bottom = rect.end.y
+	c.size = rect.size
 
-func _add_steer_button(node_name: String, text: String, rect: Rect2, action: String, tooltip: String) -> void:
-	var button := _add_button(node_name, text, rect, 11, false)
-	button.tooltip_text = tooltip
-	button.keep_pressed_outside = true
-	button.button_down.connect(_on_steer_down.bind(action))
-	button.button_up.connect(_on_steer_up.bind(action))
+func _layout() -> void:
+	if not _built or not is_inside_tree():
+		return
+	if size.x <= 1.0 or size.y <= 1.0:
+		return
+	var safe := _compute_safe_area()
+	last_safe_rect = safe
+	var left := safe.position.x + SAFE_MARGIN
+	var right := safe.end.x - SAFE_MARGIN
+	var top := safe.position.y + SAFE_MARGIN
+	var bottom := safe.end.y - BOTTOM_MARGIN
+	var b := MAIN_BUTTON_SIZE
+	var s := SMALL_BUTTON_SIZE
+
+	# Lower-left: Throttle Up, Throttle Down, Stage.
+	var y_left := bottom - b
+	_place(_buttons["BtnThrottleUp"], Rect2(left, y_left, b, b), "bl")
+	_place(_buttons["BtnThrottleDown"], Rect2(left + (b + GAP), y_left, b, b), "bl")
+	_place(_buttons["BtnStage"], Rect2(left + 2.0 * (b + GAP), y_left, b, b), "bl")
+
+	# Lower-right: steering pad, with Autopilot and Camera above it.
+	var pad_rect := Rect2(right - PAD_SIZE, bottom - PAD_SIZE, PAD_SIZE, PAD_SIZE)
+	_place(pad, pad_rect, "br")
+	var cam_rect := Rect2(right - b, pad_rect.position.y - GAP - b, b, b)
+	var auto_rect := Rect2(cam_rect.position.x - GAP - b, cam_rect.position.y, b, b)
+	_place(_buttons["BtnCamera"], cam_rect, "br")
+	_place(_buttons["BtnAutopilot"], auto_rect, "br")
+
+	# Top-right: Pause, with More below it.
+	var pause_rect := Rect2(right - s, top, s, s)
+	_place(_buttons["BtnPause"], pause_rect, "tr")
+	_place(_buttons["BtnMore"], Rect2(right - s, top + s + 8.0, s, s), "tr")
+
+	# More drawer: 3 x 2 items, opened under the top-right buttons.
+	if drawer != null:
+		var dw := DRAWER_ITEM_SIZE.x * 3.0 + 8.0 * 2.0
+		var dh := DRAWER_ITEM_SIZE.y * 2.0 + 8.0
+		var dx := clampf(right - dw, safe.position.x + 8.0, maxf(safe.position.x + 8.0, safe.end.x - dw - 8.0))
+		var dy := clampf(top + s + 8.0, safe.position.y + 8.0, maxf(safe.position.y + 8.0, safe.end.y - dh - 8.0))
+		dx = safe.end.x - dw - 0.0 if dx + dw > safe.end.x else dx
+		drawer.anchor_left = 1.0
+		drawer.anchor_right = 1.0
+		drawer.anchor_top = 0.0
+		drawer.anchor_bottom = 0.0
+		drawer.offset_left = dx - size.x
+		drawer.offset_right = dx + dw - size.x
+		drawer.offset_top = dy
+		drawer.offset_bottom = dy + dh
+		drawer.size = Vector2(dw, dh)
+		for i in _drawer_items.size():
+			var item := _drawer_items[i] as Control
+			item.position = Vector2(float(i % 3) * (DRAWER_ITEM_SIZE.x + 8.0), float(i / 3) * (DRAWER_ITEM_SIZE.y + 8.0))
+			item.size = DRAWER_ITEM_SIZE
+
+	layout_count += 1
+	queue_redraw()
+
+func _draw() -> void:
+	if show_safe_area_debug and last_safe_rect.size.x > 1.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.35, 0.35, 0.85), false, 2.0)
+		draw_rect(last_safe_rect, Color(0.30, 1.0, 0.50, 0.95), false, 4.0)
+		var font: Font = ThemeDB.fallback_font
+		if font != null:
+			draw_string(font, last_safe_rect.position + Vector2(12.0, 32.0), "SAFE AREA", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.45, 1.0, 0.60, 0.95))
+		debug_draw_count += 1
+
+# ---------------------------------------------------------------- geometry helpers
+
+## Global rects of the six main thumb controls plus Pause. Used by HUD layout checks.
+func get_main_button_rects() -> Array:
+	var out: Array = []
+	for node_name in ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause"]:
+		var c := get_control(node_name)
+		if c != null:
+			out.append(c.get_global_rect())
+	return out
+
+## Global rects of every touch target (main controls, More, and the 6 drawer items).
+func get_all_target_rects() -> Array:
+	var out: Array = []
+	for node_name in ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]:
+		var c := get_control(node_name)
+		if c != null:
+			out.append(c.get_global_rect())
+	return out
+
+func get_target_controls() -> Array:
+	var out: Array = []
+	for node_name in ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]:
+		var c := get_control(node_name)
+		if c != null:
+			out.append(c)
+	return out
 
 # ---------------------------------------------------------------- visibility
 
@@ -220,27 +526,31 @@ func _visibility_signature() -> Array:
 		var controls = menu.get_node_or_null("ControlsPanel")
 		if controls is CanvasItem:
 			controls_visible = (controls as CanvasItem).visible
-	return [bool(game_manager.get("is_game_active")), bool(game_manager.get("is_paused")), results_visible, controls_visible, force_visible]
+	return [_b(game_manager.get("is_game_active")), _b(game_manager.get("is_paused")), results_visible, controls_visible, force_visible]
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var sig := _visibility_signature()
 	if sig != _vis_sig:
 		_vis_sig = sig
 		_update_visibility()
 	if not visible:
+		if not _touch_owner.is_empty():
+			_release_all_touches()
 		if not _held_actions.is_empty():
 			_release_held_actions()
-	else:
-		_update_manual_dimming()
+		return
+	_update_holds(delta)
+	_update_manual_dimming()
+	_update_autopilot_state()
 
 func _should_show() -> bool:
 	if not (force_visible or is_touch_device()):
 		return false
 	if not is_instance_valid(game_manager):
 		return false
-	if not bool(game_manager.get("is_game_active")):
+	if not _b(game_manager.get("is_game_active")):
 		return false
-	if bool(game_manager.get("is_paused")):
+	if _b(game_manager.get("is_paused")):
 		return false
 	var menu = game_manager.get("menu_controller")
 	if menu != null and is_instance_valid(menu):
@@ -253,14 +563,48 @@ func _should_show() -> bool:
 	return true
 
 func _update_visibility() -> void:
-	if not is_inside_tree():
+	if not _built or not is_inside_tree():
 		return
 	var should_show := _should_show()
 	if visible != should_show:
 		visible = should_show
 		if not should_show:
+			close_drawer()
+			_release_all_touches()
 			_release_held_actions()
 			_manual_dim_state = -1
+			_auto_state = -1
+		else:
+			_layout()
+
+func close_drawer() -> void:
+	drawer_open = false
+	if drawer != null:
+		drawer.visible = false
+	_release_touches_in_drawer()
+
+func _release_touches_in_drawer() -> void:
+	var to_release: Array = []
+	for index in _touch_owner.keys():
+		var c = _touch_owner[index]
+		if c != null and drawer != null and drawer.is_ancestor_of(c):
+			to_release.append(index)
+	for index in to_release:
+		_end_touch(int(index))
+
+func _update_holds(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	for index in _touch_owner.keys():
+		var c = _touch_owner[index]
+		if c is TouchButton:
+			var b := c as TouchButton
+			if b.pressed_now and b.hold_time > 0.0 and not b.hold_fired:
+				b.hold_progress = clampf(b.hold_progress + delta / b.hold_time, 0.0, 1.0)
+				if b.hold_progress >= 1.0:
+					b.hold_fired = true
+					_activate_hold(b)
+				b.queue_redraw()
 
 func _update_manual_dimming() -> void:
 	var vehicle = _manual_vehicle()
@@ -269,16 +613,236 @@ func _update_manual_dimming() -> void:
 		return
 	_manual_dim_state = state
 	for node_name in MANUAL_ACTION_BUTTONS:
-		var button := get_node_or_null(node_name) as Button
-		if button != null:
-			button.modulate = Color(1.0, 1.0, 1.0, 1.0 if state == 1 else 0.55)
+		var b := _buttons.get(node_name) as TouchButton
+		if b != null:
+			b.dimmed = state != 1
+			b.queue_redraw()
 
-# ---------------------------------------------------------------- helpers
+func _update_autopilot_state() -> void:
+	var vehicle = _selected_vehicle()
+	var on := 1 if (vehicle != null and _b(vehicle.is_autopilot)) else 0
+	if on == _auto_state:
+		return
+	_auto_state = on
+	var auto_btn := _buttons.get("BtnAutopilot") as TouchButton
+	if auto_btn != null:
+		auto_btn.highlighted = on == 1
+		auto_btn.queue_redraw()
+
+func is_in_manual_mode() -> bool:
+	return _manual_vehicle() != null
+
+# ---------------------------------------------------------------- touch dispatch
+
+func _find_control_at(global_pos: Vector2) -> Control:
+	if drawer_open and drawer != null and drawer.visible:
+		for i in range(_drawer_items.size() - 1, -1, -1):
+			var item := _drawer_items[i] as Control
+			if item != null and item.is_visible_in_tree() and item.get_global_rect().has_point(global_pos):
+				return item
+	for node_name in ["BtnPause", "BtnMore", "BtnAutopilot", "BtnCamera", "BtnThrottleDown", "BtnThrottleUp", "BtnStage"]:
+		var c := _buttons.get(node_name) as Control
+		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(global_pos):
+			return c
+	if pad != null and pad.is_visible_in_tree() and pad.get_global_rect().has_point(global_pos):
+		return pad
+	return null
+
+func _input(event: InputEvent) -> void:
+	if not visible or not _built:
+		return
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		_last_touch_msec = Time.get_ticks_msec()
+		if st.pressed:
+			var c := _find_control_at(st.position)
+			if c != null:
+				_begin_touch(c, st.index, st.position)
+				get_viewport().set_input_as_handled()
+		else:
+			if _touch_owner.has(st.index):
+				_end_touch(st.index)
+				get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		_last_touch_msec = Time.get_ticks_msec()
+		if _touch_owner.has(sd.index):
+			_move_touch(sd.index, sd.position)
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		# Touch devices synthesize mouse events after a touch: ignore those.
+		if Time.get_ticks_msec() - _last_touch_msec < 600:
+			return
+		if mb.pressed:
+			var c := _find_control_at(mb.position)
+			if c != null:
+				_begin_touch(c, MOUSE_TOUCH_INDEX, mb.position)
+				get_viewport().set_input_as_handled()
+		else:
+			if _touch_owner.has(MOUSE_TOUCH_INDEX):
+				_end_touch(MOUSE_TOUCH_INDEX)
+				get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion:
+		if _touch_owner.has(MOUSE_TOUCH_INDEX):
+			var mm := event as InputEventMouseMotion
+			_move_touch(MOUSE_TOUCH_INDEX, mm.position)
+			get_viewport().set_input_as_handled()
+
+func _begin_touch(control: Control, index: int, global_pos: Vector2) -> void:
+	if control == null:
+		return
+	if _touch_owner.has(index):
+		_end_touch(index)
+	_touch_owner[index] = control
+	if control == pad:
+		pad.begin(index, global_pos - pad.global_position)
+		_apply_steer_actions()
+	elif control is TouchButton:
+		var b := control as TouchButton
+		b.touch_index = index
+		b.pressed_now = true
+		b.hold_progress = 0.0
+		b.hold_fired = false
+		b.queue_redraw()
+
+func _move_touch(index: int, global_pos: Vector2) -> void:
+	var control = _touch_owner.get(index)
+	if control == pad:
+		pad.move(index, global_pos - pad.global_position)
+		_apply_steer_actions()
+
+func _end_touch(index: int) -> void:
+	if not _touch_owner.has(index):
+		return
+	var control = _touch_owner[index]
+	_touch_owner.erase(index)
+	if control == pad:
+		pad.end(index)
+		_apply_steer_actions()
+	elif control is TouchButton:
+		var b := control as TouchButton
+		var was_pressed := b.pressed_now
+		var hold_fired := b.hold_fired
+		b.pressed_now = false
+		b.touch_index = -1
+		b.hold_progress = 0.0
+		b.hold_fired = false
+		b.queue_redraw()
+		if was_pressed and not hold_fired and b.hold_time <= 0.0:
+			_activate_tap(b)
+
+func _release_all_touches() -> void:
+	var indices: Array = _touch_owner.keys()
+	for index in indices:
+		var control = _touch_owner[index]
+		_touch_owner.erase(index)
+		if control == pad:
+			pad.end(int(index))
+		elif control is TouchButton:
+			var b := control as TouchButton
+			b.pressed_now = false
+			b.touch_index = -1
+			b.hold_progress = 0.0
+			b.hold_fired = false
+			b.queue_redraw()
+	_release_all_steering()
+
+## Test helpers: press/release a named control with a touch index.
+func simulate_press(node_name: String, index: int = 0) -> bool:
+	var c := get_control(node_name)
+	if c == null or not c.is_visible_in_tree():
+		return false
+	_begin_touch(c, index, c.get_global_rect().get_center())
+	return true
+
+func simulate_release(node_name: String, index: int = 0) -> bool:
+	if not _touch_owner.has(index):
+		return false
+	var c = _touch_owner[index]
+	if c == null or (c != null and c.name != node_name):
+		return false
+	_end_touch(index)
+	return true
+
+func simulate_tap(node_name: String, index: int = 0) -> bool:
+	if not simulate_press(node_name, index):
+		return false
+	return simulate_release(node_name, index)
+
+func simulate_pad_drag(index: int, normalized: Vector2) -> void:
+	if pad == null:
+		return
+	var max_r := minf(pad.size.x, pad.size.y) * 0.5 * 0.62
+	var local := pad.size * 0.5 + normalized.clamp(Vector2(-1, -1), Vector2(1, 1)) * max_r
+	var global_pos := pad.global_position + local
+	if not _touch_owner.has(index):
+		_begin_touch(pad, index, global_pos)
+	else:
+		_move_touch(index, global_pos)
+
+func simulate_release_all() -> void:
+	_release_all_touches()
+
+# ---------------------------------------------------------------- actions
+
+func get_action_count(node_name: String) -> int:
+	return int(action_counts.get(node_name, 0))
+
+func _record_action(node_name: String) -> void:
+	action_counts[node_name] = int(action_counts.get(node_name, 0)) + 1
+
+func _activate_tap(control: Control) -> void:
+	if control == null:
+		return
+	var node_name := str(control.name)
+	_record_action(node_name)
+	match node_name:
+		"BtnThrottleUp":
+			_on_throttle_up_pressed()
+		"BtnThrottleDown":
+			_on_throttle_down_pressed()
+		"BtnAutopilot":
+			_on_autopilot_pressed()
+		"BtnCamera":
+			_on_camera_pressed()
+		"BtnPause":
+			_on_pause_pressed()
+		"BtnMore":
+			_on_more_pressed()
+		"BtnMap":
+			close_drawer()
+			_on_map_pressed()
+		"BtnWarp":
+			close_drawer()
+			_on_warp_pressed()
+		"BtnSAS":
+			close_drawer()
+			_on_sas_pressed()
+		"BtnLights":
+			close_drawer()
+			_on_lights_pressed()
+		"BtnHelp":
+			close_drawer()
+			_on_help_pressed()
+		"BtnMenu":
+			close_drawer()
+			_on_menu_pressed()
+
+func _activate_hold(control: Control) -> void:
+	if control == null:
+		return
+	var node_name := str(control.name)
+	_record_action(node_name)
+	if node_name == "BtnStage":
+		_on_stage_pressed()
 
 func _can_act() -> bool:
 	if not is_instance_valid(game_manager):
 		return false
-	return bool(game_manager.get("is_game_active")) and not bool(game_manager.get("is_paused"))
+	return _b(game_manager.get("is_game_active")) and not _b(game_manager.get("is_paused"))
 
 func _selected_vehicle():
 	if not is_instance_valid(game_manager):
@@ -290,12 +854,19 @@ func _selected_vehicle():
 
 func _manual_vehicle():
 	var vehicle = _selected_vehicle()
-	if vehicle == null or bool(vehicle.is_autopilot):
+	if vehicle == null or _b(vehicle.is_autopilot):
 		return null
 	return vehicle
 
+func _notify(text: String) -> void:
+	if not is_instance_valid(game_manager):
+		return
+	var hud = game_manager.get("hud_controller")
+	if hud != null and is_instance_valid(hud) and hud.has_method("show_notification"):
+		hud.show_notification(text, 2.5)
+
 func _release_held_actions() -> void:
-	for action in _held_actions.keys():
+	for action in STEER_ACTIONS:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 	_held_actions.clear()
@@ -305,70 +876,30 @@ func _release_all_steering() -> void:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 	_held_actions.clear()
+	if pad != null:
+		pad.active_index = -1
+		pad.stick = Vector2.ZERO
+		pad.queue_redraw()
 
-# ---------------------------------------------------------------- handlers
-
-func _on_steer_down(action: String) -> void:
-	if not _can_act():
+func _set_action(action: String, active: bool) -> void:
+	if not InputMap.has_action(action):
 		return
-	_held_actions[action] = true
-	if InputMap.has_action(action):
-		Input.action_press(action)
-
-func _on_steer_up(action: String) -> void:
-	_held_actions.erase(action)
-	if InputMap.has_action(action):
+	if active:
+		if not _held_actions.has(action):
+			_held_actions[action] = true
+			Input.action_press(action)
+	elif _held_actions.has(action):
+		_held_actions.erase(action)
 		Input.action_release(action)
 
-func _on_camera_pressed() -> void:
-	if not _can_act():
-		return
-	var cam = game_manager.get("camera_controller")
-	if cam != null and is_instance_valid(cam):
-		cam.cycle_camera_mode()
-		var hud = game_manager.get("hud_controller")
-		if hud != null and is_instance_valid(hud):
-			hud.camera_mode_text = cam.get_mode_name()
+func _on_pad_vector_changed(v: Vector2) -> void:
+	_set_action("pitch_up", v.y < -0.28)
+	_set_action("pitch_down", v.y > 0.28)
+	_set_action("yaw_left", v.x < -0.28)
+	_set_action("yaw_right", v.x > 0.28)
 
-func _on_vehicle_pressed() -> void:
-	if not _can_act():
-		return
-	if game_manager.has_method("_toggle_viewed_vehicle"):
-		game_manager._toggle_viewed_vehicle()
-
-func _on_autopilot_pressed() -> void:
-	if not _can_act():
-		return
-	var vehicle = _selected_vehicle()
-	if vehicle == null:
-		return
-	vehicle.cmd_pitch = 0.0
-	vehicle.cmd_yaw = 0.0
-	vehicle.cmd_roll = 0.0
-	vehicle.is_autopilot = not vehicle.is_autopilot
-	var hud = game_manager.get("hud_controller")
-	if hud != null and is_instance_valid(hud):
-		hud.show_notification("%s Autopilot: %s" % [vehicle.vehicle_name, "ON" if vehicle.is_autopilot else "MANUAL"])
-
-func _on_sas_pressed() -> void:
-	if not _can_act():
-		return
-	var vehicle = _selected_vehicle()
-	if vehicle == null:
-		return
-	vehicle.is_manual_attitude_assist = not vehicle.is_manual_attitude_assist
-	var hud = game_manager.get("hud_controller")
-	if hud != null and is_instance_valid(hud):
-		hud.show_notification("Attitude Assist (SAS): %s" % ("ON" if vehicle.is_manual_attitude_assist else "OFF"))
-
-func _on_engine_pressed() -> void:
-	if not _can_act():
-		return
-	var vehicle = _manual_vehicle()
-	if vehicle == null:
-		return
-	var next_state: bool = not vehicle.engine_ignited
-	vehicle.set_engine(next_state, 0.75 if next_state else 0.0)
+func _apply_steer_actions() -> void:
+	_on_pad_vector_changed(pad.stick if pad != null else Vector2.ZERO)
 
 func _on_throttle_up_pressed() -> void:
 	if not _can_act():
@@ -388,20 +919,103 @@ func _on_throttle_down_pressed() -> void:
 	var new_t: float = clampf(vehicle.target_throttle - 0.05, 0.0, 1.0)
 	vehicle.set_engine(new_t > 0.01, new_t)
 
+func _on_stage_pressed() -> void:
+	if not _can_act():
+		return
+	if game_manager.has_method("request_stage"):
+		var result = game_manager.request_stage()
+		if result is bool and not _b(result):
+			var msg = game_manager.get("last_stage_message")
+			_notify(str(msg) if msg != null and str(msg) != "" else "Stage is automatic until separation")
+	elif game_manager.has_method("_on_stage_notification"):
+		_notify("Stage separation is automatic at target altitude and speed")
+
+func _on_camera_pressed() -> void:
+	if not _can_act():
+		return
+	var cam = game_manager.get("camera_controller")
+	if cam != null and is_instance_valid(cam):
+		cam.cycle_camera_mode()
+		var hud = game_manager.get("hud_controller")
+		if hud != null and is_instance_valid(hud):
+			hud.camera_mode_text = cam.get_mode_name()
+
+func _on_autopilot_pressed() -> void:
+	if not _can_act():
+		return
+	var vehicle = _selected_vehicle()
+	if vehicle == null:
+		return
+	vehicle.cmd_pitch = 0.0
+	vehicle.cmd_yaw = 0.0
+	vehicle.cmd_roll = 0.0
+	vehicle.is_autopilot = not vehicle.is_autopilot
+	_auto_state = -1
+	_manual_dim_state = -1
+	_notify("%s Autopilot: %s" % [vehicle.vehicle_name, "ON" if vehicle.is_autopilot else "MANUAL"])
+
+func _on_sas_pressed() -> void:
+	if not _can_act():
+		return
+	var vehicle = _selected_vehicle()
+	if vehicle == null:
+		return
+	vehicle.is_manual_attitude_assist = not vehicle.is_manual_attitude_assist
+	_notify("Attitude Assist (SAS): %s" % ("ON" if vehicle.is_manual_attitude_assist else "OFF"))
+
 func _on_pause_pressed() -> void:
 	if not is_instance_valid(game_manager):
 		return
-	if not bool(game_manager.get("is_game_active")):
+	if not _b(game_manager.get("is_game_active")):
 		return
-	_release_held_actions()
+	_release_all_touches()
+	close_drawer()
 	if game_manager.has_method("toggle_pause"):
 		game_manager.toggle_pause()
 
-func _on_restart_pressed() -> void:
+func _on_more_pressed() -> void:
+	if not _can_act():
+		return
+	drawer_open = not drawer_open
+	if drawer != null:
+		drawer.visible = drawer_open
+	if not drawer_open:
+		_release_touches_in_drawer()
+	_layout()
+
+func _on_map_pressed() -> void:
+	var hud = game_manager.get("hud_controller") if is_instance_valid(game_manager) else null
+	if hud != null and is_instance_valid(hud) and hud.has_method("toggle_map"):
+		var shown = hud.toggle_map()
+		_notify("Map shown" if shown else "Map hidden")
+
+func _on_warp_pressed() -> void:
+	if not _can_act():
+		return
+	if game_manager.has_method("cycle_time_warp"):
+		game_manager.cycle_time_warp()
+	else:
+		_notify("Warp is not available")
+
+func _on_lights_pressed() -> void:
+	if not _can_act():
+		return
+	if game_manager.has_method("toggle_lights"):
+		var on = game_manager.toggle_lights()
+		_notify("Lights on" if on else "Lights off")
+	else:
+		_notify("Lights toggled")
+
+func _on_help_pressed() -> void:
 	if not is_instance_valid(game_manager):
 		return
-	if not bool(game_manager.get("is_game_active")):
+	var menu = game_manager.get("menu_controller")
+	if menu != null and is_instance_valid(menu) and menu.has_method("show_controls"):
+		menu.show_controls(true)
+
+func _on_menu_pressed() -> void:
+	if not _can_act():
 		return
-	_release_all_steering()
-	if game_manager.has_method("restart_mission"):
-		game_manager.restart_mission()
+	close_drawer()
+	if game_manager.has_method("toggle_pause"):
+		game_manager.toggle_pause()

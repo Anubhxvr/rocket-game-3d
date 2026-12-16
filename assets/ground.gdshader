@@ -77,6 +77,11 @@ float noise3(vec3 p) {
 	return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
 }
 
+float tri(float x) {
+	// Triangle wave with the same period as sin(), cheap on software-like GPUs.
+	return abs(fract(x * 0.15915494) * 2.0 - 1.0) * 2.0 - 1.0;
+}
+
 float terrain_fbm(vec2 p, float detail) {
 	float f;
 	if (detail > 1.5) {
@@ -142,7 +147,100 @@ void fragment() {
 	float specular = 0.0;
 	bool gas = is_gas_giant > 0.5;
 	bool ocean_world = has_ocean > 0.5 && !gas && airless < 0.5;
-
+	// Low-only workload path: analytic land/sea/glint (triangle waves, no noise,
+	// no pow) plus the same 2-octave cloud shell. Balanced and High keep the full
+	// ground shader.
+	if (low_detail > 0.5) {
+		vec3 a_low = land_green;
+		vec3 e_low = vec3(0.0);
+		if (gas) {
+			float b = 0.5 + 0.5 * tri(w.y * 0.000085 + tri(w.x * 0.00003) * 1.3);
+			vec3 c = mix(land_brown, sand_color, b);
+			c = mix(c, sea_shallow, smoothstep(0.72, 1.0, b) * 0.55);
+			a_low = c * (0.9 + 0.12 * tri(w.y * 0.00006 + w.x * 0.00012));
+		} else if (airless > 0.5) {
+			float m = 0.5 + 0.35 * tri(w.x * 0.00035 + 1.1) * tri(w.y * 0.00042 + 0.4);
+			a_low = mix(land_brown, rock_color, smoothstep(0.32, 0.66, m));
+			a_low *= 0.94 + 0.06 * tri(w.x * 0.0022 + w.y * 0.0018);
+		} else {
+			float n_mix = 0.5 + 0.24 * tri(w.x * 0.0007 + 0.5) * tri(w.y * 0.0009 + 1.3) + 0.14 * tri(w.y * 0.00035 + w.x * 0.0002 + 2.0);
+			a_low = mix(land_green, land_brown, smoothstep(0.26, 0.78, n_mix) * 0.70);
+			a_low = mix(a_low, rock_color, smoothstep(0.78, 0.96, n_mix) * 0.30);
+			if (ocean_world) {
+				float shore = 10.0 * tri(w.y * 0.021 + 1.7) + 3.0 * tri(w.y * 0.057 + 0.3);
+				float far_w = smoothstep(2500.0, 20000.0, abs(w.y));
+				float macro_coast = tri(w.y * 0.000055 + 0.6) * 7500.0 + tri(w.y * 0.00021 + 2.0) * 2200.0 + tri(w.y * 0.00063 + 4.0) * 600.0;
+				float sd_low = w.x - (coast_x(w.y) + shore + far_w * macro_coast);
+				float sand_w = smoothstep(14.0, 0.0, -sd_low) * 0.85;
+				a_low = mix(a_low, sand_color, sand_w);
+				if (sd_low > 0.0) {
+					vec3 sea = mix(sea_deep, sea_shallow, smoothstep(220.0, 0.0, sd_low) * 0.75);
+					float ndv = max(dot(N, V), 0.0);
+					float f1 = 1.0 - ndv;
+					float f2 = f1 * f1;
+					float fresnel = 0.02 + 0.98 * f2 * f2 * f1;
+					vec3 Rv = reflect(-V, N);
+					vec3 sky_ref = mix(mix(sky_horizon_color, haze_color, 0.40), sky_zenith_color, sqrt(max(Rv.y, 0.0)));
+					float rs = max(dot(normalize(Rv), sun_d), 0.0);
+					float rs4 = rs * rs;
+					rs4 *= rs4;
+					float rs16 = rs4 * rs4;
+					rs16 *= rs16;
+					float glint = rs16 * 0.85 + rs4 * 0.10;
+					float sun_up = clamp(sun_d.y * 2.2 + 0.15, 0.0, 1.0);
+					e_low = sky_ref * fresnel * 0.85 * sun_up + sun_color * glint * (0.35 + 0.65 * fresnel) * sun_up;
+					sea = mix(sea, mix(sky_horizon_color, haze_color, 0.5), smoothstep(12000.0, 180000.0, dist_to_cam) * 0.45);
+					float swash = smoothstep(3.2, 0.0, abs(sd_low - 1.4 - 1.1 * tri(t * 0.9 + w.y * 0.03)));
+					float foam = swash + 0.16 * smoothstep(0.74, 0.94, tri(sd_low * 0.16 - t * 1.2 + tri(w.y * 0.045) * 2.5)) * smoothstep(34.0, 4.0, sd_low);
+					foam = clamp(foam, 0.0, 1.0);
+					a_low = mix(sea * (1.0 - fresnel * 0.35), foam_color, foam);
+					e_low = e_low * (1.0 - foam) + foam_color * foam * 0.20;
+				}
+			} else {
+				float streaks = 0.5 + 0.5 * tri(w.x * 0.0016 + t * 0.0006 + tri(w.y * 0.00045) * 2.0);
+				a_low = mix(a_low, mix(land_brown, sand_color, streaks), 0.40);
+			}
+		}
+		// Low keeps the 2-octave cloud shell (same look as the web clouds) on top of
+		// the analytic ground; only the land/sea shading below it is cheaper.
+		if (planet_radius > 0.0 && cloud_amount > 0.01) {
+			vec3 centre = MODEL_MATRIX[3].xyz + vec3(0.0, -planet_radius, 0.0);
+			vec3 P = cam_pos - centre;
+			vec3 d = normalize(v_world_pos - cam_pos);
+			float ground_dist = length(v_world_pos - cam_pos);
+			float Rc = planet_radius + cloud_height;
+			float b = dot(P, d);
+			float c = dot(P, P) - Rc * Rc;
+			float disc = b * b - c;
+			if (disc > 0.0) {
+				float t_hit = -b - sqrt(disc);
+				if (t_hit > 0.0 && t_hit < ground_dist) {
+					vec3 Q = P + d * t_hit;
+					vec3 nQ = normalize(Q);
+					float grazing = abs(dot(nQ, d));
+					float cloud_cell = max(planet_radius * 0.0024, 1000.0);
+					vec2 p2 = Q.xz / cloud_cell;
+					float f = noise2(p2) * 0.62 + noise2(p2 * 2.03 + vec2(7.1, 3.3)) * 0.38;
+					float cov = clamp(cloud_amount, 0.0, 1.0);
+					float thresh = mix(0.79, 0.54, cov);
+					float fade = smoothstep(0.012, 0.09, grazing);
+					float alpha = clamp(smoothstep(thresh, thresh + 0.19, f) * fade * cov * 0.90, 0.0, 0.88);
+					float lit = clamp(dot(nQ, sun_d) * 0.5 + 0.55, 0.0, 1.0);
+					vec3 cloud_col = mix(cloud_color * vec3(0.64, 0.70, 0.80), cloud_color * sun_color * 0.88, lit);
+					cloud_col = mix(cloud_col, haze_color, smoothstep(0.30, 0.03, grazing) * 0.55);
+					a_low = mix(a_low, cloud_col, alpha);
+					e_low = mix(e_low, cloud_col * 0.20, alpha);
+				}
+			}
+		}
+		float limb_low = smoothstep(0.09, 0.004, max(dot(N, V), 0.0));
+		e_low += rim_color * limb_low * (1.0 - airless) * 0.38;
+		float ndl_low = max(dot(N, sun_d), 0.0);
+		vec3 light_low = ambient_color + sun_color * (0.25 + 0.75 * ndl_low);
+		ALBEDO = a_low * light_low + e_low;
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+	} else {
 	if (gas) {
 		// Gas giants have no solid surface: banded cloud tops in the theme palette.
 		float warp = noise2(w * 0.00004 + vec2(t * 0.002, 0.0)) * 4.2;
@@ -330,4 +428,5 @@ void fragment() {
 	float ndl = max(dot(N, sun_d), 0.0);
 	vec3 light = ambient_color + sun_color * (0.25 + 0.75 * ndl);
 	ALBEDO = albedo * light + emission;
+	}
 }

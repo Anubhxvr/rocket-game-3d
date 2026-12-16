@@ -7,6 +7,7 @@ static var instance: AudioManager = null
 
 # Volume settings
 var master_volume: float = 0.8
+var music_volume: float = 0.7
 var sfx_volume: float = 0.8
 var is_muted: bool = false
 

@@ -1,4 +1,8 @@
 extends SceneTree
+
+static func _b(v) -> bool:
+	return true if v else false
+
 ## Headless checks for scripts/profile.gd. Cleans the profile before and after.
 
 var failures: Array[String] = []
@@ -29,7 +33,7 @@ func run() -> void:
 	# --- failed attempt
 	var rec := Profile.record_mission("mars_landing", "mars", false, false, true, 100.0, 2.0, 1.0, 200)
 	check(int(rec.get("attempts", 0)) == 1, "failure increments attempts")
-	check(not bool(rec.get("completed", true)), "failure does not complete mission")
+	check(not _b(rec.get("completed", true)), "failure does not complete mission")
 	check(not Profile.is_completed("mars_landing"), "is_completed false after failure")
 	check(Profile.get_total_xp() == 0, "failure grants no XP")
 	check(Profile.get_completed_count() == 0, "completed count 0 after failure")
@@ -37,7 +41,7 @@ func run() -> void:
 
 	# --- first success
 	rec = Profile.record_mission("mars_landing", "mars", true, true, true, 236.1, 0.25, 0.42, 200)
-	check(bool(rec.get("completed", false)), "success completes mission")
+	check(_b(rec.get("completed", false)), "success completes mission")
 	check(int(rec.get("attempts", 0)) == 2, "attempts counted across records")
 	check(approx(float(rec.get("best_booster_error", -1.0)), 0.25), "best booster error set")
 	check(approx(float(rec.get("best_ship_error", -1.0)), 0.42), "best ship error set")
@@ -57,7 +61,7 @@ func run() -> void:
 
 	# --- second mission adds XP and count
 	rec = Profile.record_mission("moon_touchdown", "moon", true, true, true, 180.0, 0.30, 0.35, 300)
-	check(bool(rec.get("completed", false)), "second mission completes")
+	check(_b(rec.get("completed", false)), "second mission completes")
 	check(Profile.get_total_xp() == 500, "XP adds across missions")
 	check(Profile.get_completed_count() == 2, "completed count 2")
 	check(Profile.is_completed("moon_touchdown"), "second mission stamp stored")

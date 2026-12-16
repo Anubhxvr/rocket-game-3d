@@ -1,12 +1,34 @@
 class_name HUDController
 extends Control
 
+static func _b(v) -> bool:
+	return true if v else false
+
+## Round 3 flight HUD: Simple and Pro views, one-at-a-time warnings, first-flight
+## hints, short visual beats, map toggle and the legacy telemetry nodes used by
+## the flight code and checks. Text is cached: labels are written only on change.
+
 const FlightControllerScript = preload("res://scripts/flight_controller.gd")
 const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 
-# Telemetry Labels
+const AMBER := Color(1.0, 0.72, 0.2)
+const RED := Color(1.0, 0.35, 0.3)
+const TEXT_MAIN := Color(0.97, 0.98, 1.0)
+const TEXT_DIM := Color(0.62, 0.78, 0.9)
+const WARNING_PRIORITY := ["crash_imminent", "out_of_fuel", "off_course", "low_twr", "low_fuel"]
+const HINT_IDS := ["steer", "throttle", "stage"]
+const HINT_DURATION := 3.5
+const HINT_FADE := 0.6
+const BEAT_COLORS := {
+	"launch": Color(1.0, 0.78, 0.3),
+	"staging": Color(0.45, 0.88, 1.0),
+	"touchdown": Color(0.35, 1.0, 0.55),
+	"blocked": Color(1.0, 0.35, 0.3),
+}
+
+# Legacy telemetry labels (kept for flight code and checks).
 @onready var lbl_vehicle_name: Label = $TopBar/HBox/LblVehicle
 @onready var lbl_flight_phase: Label = $TopBar/HBox/LblPhase
 @onready var lbl_mission_time: Label = $TopBar/HBox/LblTime
@@ -23,22 +45,32 @@ const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 @onready var bar_fuel: ProgressBar = $TelemetryPanel/VBox/FuelBar
 @onready var lbl_fuel: Label = $TelemetryPanel/VBox/LblFuel
 
-# Dual Recovery Panel
 @onready var lbl_booster_phase: Label = $RecoveryPanel/VBox/BoosterBox/LblBPhase
 @onready var lbl_booster_dist: Label = $RecoveryPanel/VBox/BoosterBox/LblBDist
 @onready var lbl_booster_status: Label = $RecoveryPanel/VBox/BoosterBox/LblBStatus
-
 @onready var lbl_ship_phase: Label = $RecoveryPanel/VBox/ShipBox/LblSPhase
 @onready var lbl_ship_dist: Label = $RecoveryPanel/VBox/ShipBox/LblSDist
 @onready var lbl_ship_status: Label = $RecoveryPanel/VBox/ShipBox/LblSStatus
 
-# Notification Banner
 @onready var banner_panel: PanelContainer = $NotificationBanner
 @onready var lbl_banner: Label = $NotificationBanner/LblNotification
-
-# Navball and Radar Mini-map
+@onready var warning_panel: PanelContainer = $WarningBanner
+@onready var lbl_warning_icon: Label = $WarningBanner/HBox/LblWarningIcon
+@onready var lbl_warning_text: Label = $WarningBanner/HBox/LblWarningText
+@onready var hint_panel: PanelContainer = $HintPanel
+@onready var lbl_hint: Label = $HintPanel/LblHint
 @onready var navball_control: Control = $NavballContainer/Navball
 @onready var map_control: Control = $MapContainer/RadarMap
+@onready var map_container: PanelContainer = $MapContainer
+@onready var navball_container: PanelContainer = $NavballContainer
+@onready var simple_cluster: PanelContainer = $SimpleCluster
+@onready var pro_panel: PanelContainer = $TelemetryPanel
+@onready var recovery_panel: PanelContainer = $RecoveryPanel
+@onready var lbl_objective: Label = $SimpleCluster/VBox/LblObjective
+@onready var lbl_alt_big: Label = $SimpleCluster/VBox/BigRow/AltBox/LblAltBig
+@onready var lbl_speed_big: Label = $SimpleCluster/VBox/BigRow/SpeedBox/LblSpeedBig
+@onready var lbl_throttle_big: Label = $SimpleCluster/VBox/BottomRow/LblThrottleBig
+@onready var lbl_stage_big: Label = $SimpleCluster/VBox/BottomRow/LblStageBig
 
 var banner_timer: float = 0.0
 var _banner_alpha: float = 0.0
@@ -47,36 +79,350 @@ var _banner_alpha: float = 0.0
 var active_vehicle: FlightControllerScript = null
 var booster_vehicle: FlightControllerScript = null
 var ship_vehicle: FlightControllerScript = null
-var guidance_booster: GuidanceBoosterScript = null
-var guidance_ship: GuidanceShipScript = null
+var guidance_booster = null
+var guidance_ship = null
+var game_manager = null
+var touch_controls = null
 
 var platform_a_pos := Vector3(900.0, 2.0, 60.0)
 var platform_b_pos := Vector3(3500.0, 2.0, -60.0)
 var mission_elapsed: float = 0.0
 var camera_mode_text: String = "CHASE"
-var touch_controls = null
+
+# HUD mode (simple/pro), persisted in SettingsStore.
+var hud_mode: String = "simple"
 
 # Caching: labels/bars are written only when their value changes.
 var text_updates: int = 0
 var _navball_sig: Array = []
 var _map_sig: Array = []
 
+# Pro grid labels (created in _build_pro_grid).
+var pro_header_flight: Label = null
+var pro_header_vehicle: Label = null
+var pro_header_orbit: Label = null
+var pro_alt: Label = null
+var pro_vs: Label = null
+var pro_hs: Label = null
+var pro_speed: Label = null
+var pro_q: Label = null
+var pro_clear: Label = null
+var pro_fuel: Label = null
+var pro_phase: Label = null
+var pro_control: Label = null
+var pro_time: Label = null
+var pro_orbit: Label = null
+var pro_sep: Label = null
+var pro_booster: Label = null
+var pro_ship: Label = null
+
+# Warnings.
+var _active_warning: Dictionary = {}
+var _warning_id: String = ""
+var _warning_time: float = 0.0
+var _warning_border_color: Color = AMBER
+
+# Hints.
+var active_hint: String = ""
+var hint_history: Array[String] = []
+var _hint_timer: float = 0.0
+
+# Beats.
+var last_beat: String = ""
+var beat_time: float = 0.0
+var beat_duration: float = 0.45
+var _beat_color: Color = Color(1.0, 0.78, 0.3)
+var _beat_drawing: bool = false
+
+# Map and desktop controls.
+var _map_user_visible: bool = true
+var _controls_bar: HBoxContainer = null
+var _btn_telemetry_toggle: Button = null
+
 func _ready() -> void:
+	game_manager = get_node_or_null("../../GameManager")
 	_add_controls()
 	_add_touch_controls()
+	_build_pro_grid()
+	_style_panels()
 	lbl_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if banner_panel:
 		banner_panel.modulate.a = 0.0
+	if warning_panel:
+		warning_panel.visible = false
+	if hint_panel:
+		hint_panel.visible = false
 	if navball_control:
 		navball_control.draw.connect(_on_navball_draw)
 	if map_control:
 		map_control.draw.connect(_on_map_draw)
+	hud_mode = SettingsStore.hud_mode()
+	_apply_hud_mode()
+	_map_user_visible = not TouchControlsScript.is_touch_device()
+	map_container.visible = _map_user_visible
+	_update_controls_visibility()
+
+# ---------------------------------------------------------------- public API
+
+func set_hud_mode(mode: String) -> void:
+	hud_mode = "pro" if str(mode).to_lower() == "pro" else "simple"
+	SettingsStore.set_hud_mode(hud_mode)
+	_apply_hud_mode()
+
+func get_hud_mode() -> String:
+	return hud_mode
+
+func _apply_hud_mode() -> void:
+	if simple_cluster != null:
+		simple_cluster.visible = true
+	if pro_panel != null:
+		pro_panel.visible = hud_mode == "pro"
+	if recovery_panel != null:
+		recovery_panel.visible = false
+	if navball_container != null:
+		navball_container.visible = hud_mode == "pro"
+	if _btn_telemetry_toggle != null:
+		_btn_telemetry_toggle.text = "HUD: Pro" if hud_mode == "pro" else "HUD: Simple"
+
+func toggle_map() -> bool:
+	_map_user_visible = not _map_user_visible
+	if map_container != null:
+		map_container.visible = _map_user_visible
+	return _map_user_visible
 
 func show_notification(text: String, duration: float = 4.0) -> void:
 	if lbl_banner and banner_panel:
 		_set_text(lbl_banner, text)
 		_set_banner_alpha(1.0)
 		banner_timer = duration
+
+func play_beat(kind: String) -> void:
+	if not BEAT_COLORS.has(kind):
+		return
+	last_beat = kind
+	_beat_color = BEAT_COLORS[kind]
+	beat_time = beat_duration
+	_beat_drawing = true
+	queue_redraw()
+
+func replay_hints() -> void:
+	SettingsStore.clear_hints()
+	hint_history.clear()
+	active_hint = ""
+	_hint_timer = 0.0
+	if hint_panel != null:
+		hint_panel.visible = false
+		hint_panel.modulate.a = 1.0
+
+# ---------------------------------------------------------------- warnings
+
+func get_active_warning() -> Dictionary:
+	if not is_instance_valid(active_vehicle):
+		return {}
+	if _is_landed(active_vehicle):
+		return {}
+	var v = active_vehicle
+	var alt := float(v.altitude_asl)
+	var clearance := float(v.ground_clearance)
+	var vy := float(v.vertical_speed)
+	var fuel_ratio := _fuel_ratio(v)
+
+	# 1. Crash imminent (red).
+	if (clearance < 250.0 and vy < -8.0) or (alt < 600.0 and vy < -12.0):
+		return _make_warning("crash_imminent", "red", "CRASH IMMINENT · PULL UP", 1)
+
+	# 2. Out of fuel (red).
+	if fuel_ratio <= 0.01 and (alt > 50.0 or vy < -1.0 or _b(v.engine_ignited)):
+		return _make_warning("out_of_fuel", "red", "OUT OF FUEL", 2)
+
+	# 3. Off course (amber, red when far).
+	var guide = _active_guidance()
+	if guide != null:
+		var err_v = guide.get("target_error_dist")
+		if err_v != null:
+			var err := float(err_v)
+			if err > 4000.0:
+				var sev := "red" if err > 15000.0 else "amber"
+				return _make_warning("off_course", sev, "OFF COURSE · %.1f km FROM TARGET" % (err / 1000.0), 3)
+
+	# 4. Low TWR (amber, red below 0.9).
+	var mass := float(v.mass) if "mass" in v and float(v.mass) > 0.0 else float(v.dry_mass) + float(v.propellant_mass)
+	var thrust := float(v.max_thrust) if "max_thrust" in v else 0.0
+	if thrust > 0.0 and mass > 0.0 and alt < 5000.0 and vy < 80.0:
+		var gravity := 9.80665
+		if is_instance_valid(game_manager) and game_manager.has_method("get_selected_planet"):
+			var planet: Dictionary = game_manager.get_selected_planet()
+			gravity = maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
+		var twr := thrust / maxf(mass * gravity, 1.0)
+		if twr < 1.0:
+			var sev := "red" if twr < 0.9 else "amber"
+			return _make_warning("low_twr", sev, "LOW TWR · %.2f" % twr, 4)
+
+	# 5. Low fuel (amber below 20%, red below 8%).
+	if fuel_ratio < 0.20:
+		var pct := fuel_ratio * 100.0
+		var sev := "red" if pct < 8.0 else "amber"
+		return _make_warning("low_fuel", sev, "LOW FUEL · %.0f%%" % pct, 5)
+	return {}
+
+func _make_warning(id: String, severity: String, text: String, priority: int) -> Dictionary:
+	return {
+		"id": id,
+		"severity": severity,
+		"text": text,
+		"priority": priority,
+		"color": RED if severity == "red" else AMBER,
+	}
+
+func _active_guidance():
+	if is_instance_valid(booster_vehicle) and active_vehicle == booster_vehicle and is_instance_valid(guidance_booster):
+		return guidance_booster
+	if is_instance_valid(ship_vehicle) and active_vehicle == ship_vehicle and is_instance_valid(guidance_ship):
+		return guidance_ship
+	return null
+
+func _is_landed(v) -> bool:
+	if v == null or not is_instance_valid(v):
+		return false
+	if _b(v.is_touchdown):
+		return true
+	return str(v.recovery_result) != ""
+
+func _fuel_ratio(v) -> float:
+	if v == null or not is_instance_valid(v):
+		return 1.0
+	if v.has_method("get_fuel_ratio"):
+		return clampf(float(v.get_fuel_ratio()), 0.0, 1.0)
+	var max_p := float(v.max_propellant)
+	return clampf(float(v.propellant_mass) / maxf(max_p, 1.0), 0.0, 1.0)
+
+func _update_warnings(delta: float) -> void:
+	var w := get_active_warning()
+	if w.is_empty():
+		_active_warning = {}
+		_warning_id = ""
+		if warning_panel != null and warning_panel.visible:
+			warning_panel.visible = false
+		return
+	var id := str(w.get("id", ""))
+	if id != _warning_id:
+		_warning_id = id
+		_warning_time = 0.0
+	_active_warning = w
+	if warning_panel != null:
+		warning_panel.visible = true
+	_set_text(lbl_warning_text, str(w.get("text", "")))
+	_set_text(lbl_warning_icon, "!")
+	var col: Color = w.get("color", AMBER)
+	if lbl_warning_icon != null:
+		lbl_warning_icon.add_theme_color_override("font_color", col)
+	if col != _warning_border_color:
+		_warning_border_color = col
+		_style_warning_panel(col)
+	_warning_time += delta
+	var alpha := 1.0
+	if _warning_time < 1.5:
+		# 2 Hz blink for 3 cycles (1.5 s), then steady.
+		alpha = 0.35 + 0.65 * (0.5 + 0.5 * cos(TAU * 2.0 * _warning_time))
+	if warning_panel != null:
+		warning_panel.modulate.a = alpha
+
+# ---------------------------------------------------------------- hints
+
+func trigger_hint(id: String) -> bool:
+	if not HINT_IDS.has(id):
+		return false
+	if active_hint != "":
+		return false
+	if SettingsStore.has_seen_hint(id):
+		return false
+	active_hint = id
+	_hint_timer = HINT_DURATION
+	SettingsStore.mark_hint_seen(id)
+	hint_history.append(id)
+	_set_text(lbl_hint, _hint_text(id))
+	_position_hint(id)
+	if hint_panel != null:
+		hint_panel.visible = true
+		hint_panel.modulate.a = 1.0
+	return true
+
+func _hint_text(id: String) -> String:
+	var touch := TouchControlsScript.is_touch_device()
+	if touch_controls != null and is_instance_valid(touch_controls):
+		if "force_visible" in touch_controls and _b(touch_controls.get("force_visible")):
+			touch = true
+	match id:
+		"steer":
+			return "Drag the right pad to steer" if touch else "W A S D to steer"
+		"throttle":
+			return "Hold THR + / - in manual mode" if touch else "Up / Down throttle in manual mode"
+		"stage":
+			return "Hold STAGE to separate" if touch else "Separates at target altitude"
+	return ""
+
+func _position_hint(id: String) -> void:
+	if hint_panel == null:
+		return
+	var s := size
+	if s.x < 100.0 or s.y < 100.0:
+		s = Vector2(1280.0, 720.0)
+	# Keep the hint in the clear band between the left button row and the right
+	# steering cluster, just above the bottom edge. Short single line only.
+	if lbl_hint != null:
+		lbl_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lbl_hint.custom_minimum_size = Vector2(0.0, 0.0)
+	var sz := Vector2(440.0, 52.0)
+	var pos := Vector2((s.x - sz.x) * 0.5, s.y - 128.0)
+	if id == "steer":
+		pos.y = s.y - 252.0
+	pos.x = clampf(pos.x, 16.0, maxf(16.0, s.x - sz.x - 16.0))
+	pos.y = clampf(pos.y, 16.0, maxf(16.0, s.y - sz.y - 16.0))
+	hint_panel.custom_minimum_size = sz
+	hint_panel.position = pos
+	hint_panel.size = sz
+
+func _update_hints(delta: float) -> void:
+	if active_hint != "":
+		_hint_timer -= delta
+		if _hint_timer <= HINT_FADE and hint_panel != null:
+			hint_panel.modulate.a = clampf(_hint_timer / HINT_FADE, 0.0, 1.0)
+		if _hint_timer <= 0.0:
+			active_hint = ""
+			_hint_timer = 0.0
+			if hint_panel != null:
+				hint_panel.visible = false
+				hint_panel.modulate.a = 1.0
+		return
+	if not is_instance_valid(game_manager):
+		return
+	if not _b(game_manager.get("is_game_active")) or _b(game_manager.get("is_paused")):
+		return
+	var elapsed := mission_elapsed
+	if elapsed > 1.5 and not SettingsStore.has_seen_hint("steer"):
+		trigger_hint("steer")
+		return
+	if elapsed > 4.0 and not SettingsStore.has_seen_hint("throttle"):
+		trigger_hint("throttle")
+		return
+	var sep_alt := 32000.0
+	var sm = game_manager.get("staging_manager")
+	if sm != null and is_instance_valid(sm):
+		sep_alt = float(sm.staging_altitude)
+	var alt := float(active_vehicle.altitude_asl) if is_instance_valid(active_vehicle) else 0.0
+	if (alt >= sep_alt * 0.6 or elapsed > 20.0) and not SettingsStore.has_seen_hint("stage"):
+		trigger_hint("stage")
+
+# ---------------------------------------------------------------- drawing / beats
+
+func _draw() -> void:
+	if beat_time > 0.0 and beat_duration > 0.0:
+		var p := 1.0 - beat_time / beat_duration
+		var a := (1.0 - p) * (1.0 - p)
+		var col := Color(_beat_color.r, _beat_color.g, _beat_color.b, a * 0.85)
+		draw_rect(Rect2(Vector2(2.0, 2.0), size - Vector2(4.0, 4.0)), col, false, 4.0)
+		var w := 240.0 * (1.0 - p * 0.5)
+		draw_rect(Rect2(Vector2((size.x - w) * 0.5, 0.0), Vector2(w, 5.0)), col, true)
 
 func _set_banner_alpha(alpha: float) -> void:
 	if not banner_panel:
@@ -119,18 +465,31 @@ func _process(delta: float) -> void:
 	elif _banner_alpha != 0.0:
 		_set_banner_alpha(0.0)
 
+	# Beat timer
+	if beat_time > 0.0:
+		beat_time = maxf(0.0, beat_time - delta)
+		queue_redraw()
+		if beat_time <= 0.0:
+			_beat_drawing = false
+	elif _beat_drawing:
+		_beat_drawing = false
+		queue_redraw()
+
+	_update_warnings(delta)
+	_update_hints(delta)
 	_update_header()
 	_update_telemetry()
 	_update_recovery_status()
 	_update_draws()
+	_update_controls_visibility()
 
 func _update_draws() -> void:
-	if navball_control:
+	if navball_control and navball_control.is_visible_in_tree():
 		var nsig := _navball_signature()
 		if nsig != _navball_sig:
 			_navball_sig = nsig
 			navball_control.queue_redraw()
-	if map_control:
+	if map_control and map_control.is_visible_in_tree():
 		var msig := _map_signature()
 		if msig != _map_sig:
 			_map_sig = msig
@@ -153,56 +512,91 @@ func _map_signature() -> Array:
 			sig.append(0)
 	return sig
 
+# ---------------------------------------------------------------- legacy updates
+
 func _update_header() -> void:
-	# Mission time formatted T+MM:SS
 	var mins := int(mission_elapsed / 60.0)
 	var secs := int(mission_elapsed) % 60
-	_set_text(lbl_mission_time, "T+%02d:%02d" % [mins, secs])
+	var time_txt := "T+%02d:%02d" % [mins, secs]
+	_set_text(lbl_mission_time, time_txt)
 	_set_text(lbl_camera_mode, "CAM: %s" % camera_mode_text)
-
 	if active_vehicle and is_instance_valid(active_vehicle):
 		_set_text(lbl_vehicle_name, "TRACKING: %s" % active_vehicle.vehicle_name.to_upper())
 		_set_text(lbl_control_mode, "AUTOPILOT: ON" if active_vehicle.is_autopilot else "MANUAL [G]")
 		_set_modulate(lbl_control_mode, Color(0.2, 0.9, 0.4) if active_vehicle.is_autopilot else Color(1.0, 0.7, 0.2))
+		_set_text(pro_control, "%s · CAM %s" % ["AUTO" if active_vehicle.is_autopilot else "MANUAL", camera_mode_text])
 	else:
 		_set_text(lbl_vehicle_name, "NO VEHICLE")
+		_set_text(pro_control, "NO VEHICLE")
+	_set_text(pro_time, time_txt)
 
 func _update_telemetry() -> void:
 	if not active_vehicle or not is_instance_valid(active_vehicle):
 		return
+	var alt := float(active_vehicle.altitude_asl)
+	var alt_txt := "%.2f km" % (alt / 1000.0) if alt > 1000.0 else "%.0f m" % alt
+	_set_text(lbl_alt, "ALT: %s" % alt_txt)
+	_set_text(lbl_alt_big, alt_txt)
 
-	var alt := active_vehicle.altitude_asl
-	if alt > 1000.0:
-		_set_text(lbl_alt, "ALT: %.2f km" % (alt / 1000.0))
-	else:
-		_set_text(lbl_alt, "ALT: %.0f m" % alt)
+	var clearance := float(active_vehicle.ground_clearance)
+	_set_text(lbl_clearance, "CLEARANCE: %.1f m" % clearance)
 
-	_set_text(lbl_clearance, "CLEARANCE: %.1f m" % active_vehicle.ground_clearance)
-
-	var vy := active_vehicle.vertical_speed
+	var vy := float(active_vehicle.vertical_speed)
 	_set_text(lbl_v_speed, "VERT V: %+.1f m/s" % vy)
 	if vy < -10.0:
-		_set_modulate(lbl_v_speed, Color(1.0, 0.35, 0.35))
+		_set_modulate(lbl_v_speed, RED)
 	elif vy < -4.5:
-		_set_modulate(lbl_v_speed, Color(1.0, 0.85, 0.35))
+		_set_modulate(lbl_v_speed, AMBER)
 	else:
 		_set_modulate(lbl_v_speed, Color(0.35, 1.0, 0.45))
 
-	_set_text(lbl_h_speed, "HORIZ V: %.1f m/s" % active_vehicle.horizontal_speed)
-	_set_text(lbl_total_speed, "SPEED: %.1f m/s (Mach %.2f)" % [active_vehicle.total_speed, active_vehicle.total_speed / 340.0])
-	_set_text(lbl_q_pressure, "Q: %.1f kPa" % (active_vehicle.dynamic_pressure / 1000.0))
+	var vh := float(active_vehicle.horizontal_speed)
+	_set_text(lbl_h_speed, "HORIZ V: %.1f m/s" % vh)
+	var total := float(active_vehicle.total_speed)
+	_set_text(lbl_total_speed, "SPEED: %.1f m/s (Mach %.2f)" % [total, total / 340.0])
+	_set_text(lbl_speed_big, "%.0f m/s" % total if total >= 100.0 else "%.1f m/s" % total)
+	var q := float(active_vehicle.dynamic_pressure)
+	_set_text(lbl_q_pressure, "Q: %.1f kPa" % (q / 1000.0))
 
-	_set_bar(bar_throttle, active_vehicle.current_throttle * 100.0, "Throttle: %.0f%%" % (active_vehicle.current_throttle * 100.0))
+	var throttle := float(active_vehicle.current_throttle)
+	_set_bar(bar_throttle, throttle * 100.0, "Throttle: %.0f%%" % (throttle * 100.0))
+	_set_text(lbl_throttle_big, "THROTTLE %d%%" % int(round(throttle * 100.0)))
+	_set_text(lbl_stage_big, "STAGE: %s" % active_vehicle.vehicle_name.to_upper())
 
-	var fuel_pct := active_vehicle.get_fuel_ratio() * 100.0
+	var fuel_pct := _fuel_ratio(active_vehicle) * 100.0
 	_set_bar(bar_fuel, fuel_pct, "")
-	_set_text(lbl_fuel, "FUEL: %.0f kg (%.1f%%)" % [active_vehicle.propellant_mass, fuel_pct])
+	_set_text(lbl_fuel, "FUEL: %.0f kg (%.1f%%)" % [float(active_vehicle.propellant_mass), fuel_pct])
 	if fuel_pct < 15.0:
 		_set_modulate(bar_fuel, Color(1.0, 0.2, 0.2))
 	elif fuel_pct < 30.0:
 		_set_modulate(bar_fuel, Color(1.0, 0.8, 0.2))
 	else:
 		_set_modulate(bar_fuel, Color(0.2, 0.8, 1.0))
+
+	# Pro grid (grouped Flight / Vehicle / Orbit rows).
+	_set_text(pro_alt, "ALT %s" % alt_txt)
+	_set_text(pro_vs, "V/S %+.0f m/s" % vy)
+	_set_text(pro_hs, "H/S %.0f m/s" % vh)
+	_set_text(pro_speed, "SPEED %.0f m/s" % total)
+	_set_text(pro_q, "Q %.1f kPa" % (q / 1000.0))
+	_set_text(pro_clear, "CLEAR %.0f m" % clearance)
+	_set_text(pro_fuel, "FUEL %.0f kg" % float(active_vehicle.propellant_mass))
+	var phase_txt := lbl_flight_phase.text if lbl_flight_phase != null else "PRE-LAUNCH"
+	_set_text(pro_phase, "%.0f%% · %s" % [fuel_pct, _short_phase(phase_txt)])
+
+func _short_phase(phase_txt: String) -> String:
+	var p := phase_txt.to_upper()
+	if p.contains("ASCENT"):
+		return "ASCENT"
+	if p.contains("COAST"):
+		return "COAST"
+	if p.contains("LAND"):
+		return "LANDED"
+	if p.contains("SEP"):
+		return "SEP"
+	if p.contains("PRE"):
+		return "PRE"
+	return p.substr(0, 8)
 
 func _update_recovery_status() -> void:
 	_set_modulate(lbl_booster_status, Color.WHITE)
@@ -215,12 +609,18 @@ func _update_recovery_status() -> void:
 		_set_text(lbl_booster_status, "Status: %s" % guidance_booster.landing_result_text)
 		if guidance_booster.landing_result_text == "LANDED_SUCCESS":
 			_set_modulate(lbl_booster_status, Color(0.2, 1.0, 0.4))
+			_set_text(pro_booster, "BOOSTER LANDED")
 		elif guidance_booster.current_phase == guidance_booster.Phase.LANDING_FAILED:
 			_set_modulate(lbl_booster_status, Color(1.0, 0.2, 0.2))
+			_set_text(pro_booster, "BOOSTER FAILED")
+		else:
+			var berr := float(guidance_booster.target_error_dist)
+			_set_text(pro_booster, "BOOSTER %.1f km" % (berr / 1000.0) if berr >= 1000.0 else "BOOSTER %.0f m" % berr)
 	else:
 		_set_text(lbl_booster_phase, "Phase: STACK ASCENT")
 		_set_text(lbl_booster_dist, "Target: Platform A")
 		_set_text(lbl_booster_status, "Status: ATTACHED")
+		_set_text(pro_booster, "BOOSTER ATTACHED")
 
 	# Ship
 	if guidance_ship and is_instance_valid(guidance_ship):
@@ -230,47 +630,69 @@ func _update_recovery_status() -> void:
 		_set_text(lbl_ship_status, "Status: %s" % guidance_ship.landing_result_text)
 		if guidance_ship.landing_result_text == "LANDED_SUCCESS":
 			_set_modulate(lbl_ship_status, Color(0.2, 1.0, 0.4))
+			_set_text(pro_ship, "SHIP LANDED")
 		elif guidance_ship.current_phase == guidance_ship.Phase.LANDING_FAILED:
 			_set_modulate(lbl_ship_status, Color(1.0, 0.2, 0.2))
+			_set_text(pro_ship, "SHIP FAILED")
+		else:
+			var serr := float(guidance_ship.target_error_dist)
+			_set_text(pro_ship, "SHIP %.1f km" % (serr / 1000.0) if serr >= 1000.0 else "SHIP %.0f m" % serr)
 	else:
 		_set_text(lbl_ship_phase, "Phase: STACK ASCENT")
 		_set_text(lbl_ship_dist, "Target: Platform B")
 		_set_text(lbl_ship_status, "Status: ATTACHED")
+		_set_text(pro_ship, "SHIP ATTACHED")
 
-# ----------------- Custom 2D Canvas Drawing -----------------
+	_update_objective()
+	_update_orbit_info()
+
+func _update_objective() -> void:
+	var b_ok: bool = is_instance_valid(guidance_booster) and str(guidance_booster.landing_result_text) == "LANDED_SUCCESS"
+	var s_ok: bool = is_instance_valid(guidance_ship) and str(guidance_ship.landing_result_text) == "LANDED_SUCCESS"
+	if b_ok and s_ok:
+		_set_text(lbl_objective, "Both stages recovered")
+	elif b_ok:
+		_set_text(lbl_objective, "Recover the ship")
+	elif s_ok:
+		_set_text(lbl_objective, "Recover the booster")
+	else:
+		_set_text(lbl_objective, "Recover both stages")
+
+func _update_orbit_info() -> void:
+	var sep_alt := 32000.0
+	var sep_spd := 900.0
+	var apo := 65000.0
+	if is_instance_valid(game_manager):
+		var sm = game_manager.get("staging_manager")
+		if sm != null and is_instance_valid(sm):
+			sep_alt = float(sm.staging_altitude)
+			sep_spd = float(sm.staging_speed)
+		if game_manager.has_method("get_selected_mission"):
+			var mission: Dictionary = game_manager.get_selected_mission()
+			apo = float(mission.get("apogee", 65000.0))
+	_set_text(pro_orbit, "APO %.0f km" % (apo / 1000.0))
+	_set_text(pro_sep, "SEP %.1f km" % (sep_alt / 1000.0))
+
+# ---------------------------------------------------------------- custom 2D drawing
 
 func _on_navball_draw() -> void:
 	if not active_vehicle or not is_instance_valid(active_vehicle):
 		return
-
 	var rect_size := navball_control.size
 	var center := rect_size * 0.5
 	var radius := minf(center.x, center.y) - 4.0
-
-	# Background sphere circle
 	navball_control.draw_circle(center, radius, Color(0.12, 0.14, 0.18, 0.85))
-
-	# Compute pitch & roll
 	var basis := active_vehicle.global_transform.basis
 	var up := basis.y.normalized()
 	var pitch_deg := rad_to_deg(asin(clampf(up.y, -1.0, 1.0)))
-
-	# Pitch horizon offset
 	var pitch_pixel_offset := clampf((pitch_deg / 90.0) * radius, -radius, radius)
-
-	# Draw artificial horizon dividing sky and ground
 	var p1 := Vector2(center.x - radius, center.y + pitch_pixel_offset)
 	var p2 := Vector2(center.x + radius, center.y + pitch_pixel_offset)
 	navball_control.draw_line(p1, p2, Color(0.3, 0.7, 1.0), 2.0)
-
-	# Crosshair aircraft reticle in center
 	navball_control.draw_line(Vector2(center.x - 12, center.y), Vector2(center.x + 12, center.y), Color.YELLOW, 2.0)
 	navball_control.draw_line(Vector2(center.x, center.y - 12), Vector2(center.x, center.y + 12), Color.YELLOW, 2.0)
 	navball_control.draw_arc(center, radius, 0.0, TAU, 32, Color(0.6, 0.7, 0.8), 2.0)
 
-## World-space X/Z bounds (Rect2.position = min X/Z, size = span) that cover the
-## pad, both platforms and every active vehicle with a margin. Platforms can be
-## far downrange, so the minimap scales to fit them.
 func get_map_bounds() -> Rect2:
 	var min_x := 0.0
 	var max_x := 0.0
@@ -297,45 +719,29 @@ func get_map_bounds() -> Rect2:
 func _on_map_draw() -> void:
 	var rect_size := map_control.size
 	var bg_rect := Rect2(Vector2.ZERO, rect_size)
-	# Radar background
 	map_control.draw_rect(bg_rect, Color(0.05, 0.08, 0.12, 0.88))
 	map_control.draw_rect(bg_rect, Color(0.2, 0.4, 0.6), false, 1.5)
-
 	var bounds := get_map_bounds()
 	var map_min_x := bounds.position.x
 	var map_max_x := bounds.end.x
 	var map_min_z := bounds.position.y
 	var map_max_z := bounds.end.y
 	var px_per_m := (rect_size.x - 20.0) / maxf(bounds.size.x, 1.0)
-
 	var to_screen := func(world_x: float, world_z: float) -> Vector2:
 		var tx: float = (world_x - map_min_x) / (map_max_x - map_min_x)
 		var tz: float = (world_z - map_min_z) / (map_max_z - map_min_z)
-		return Vector2(
-			lerpf(10.0, rect_size.x - 10.0, tx),
-			lerpf(rect_size.y - 10.0, 10.0, tz)
-		)
-
-	# Draw Coastline
+		return Vector2(lerpf(10.0, rect_size.x - 10.0, tx), lerpf(rect_size.y - 10.0, 10.0, tz))
 	var coast_p1: Vector2 = to_screen.call(0.0, map_min_z)
 	var coast_p2: Vector2 = to_screen.call(0.0, map_max_z)
 	map_control.draw_line(coast_p1, coast_p2, Color(0.4, 0.6, 0.3, 0.6), 2.0)
-
-	# Draw Launch Site
 	var pad_screen: Vector2 = to_screen.call(0.0, 0.0)
 	map_control.draw_circle(pad_screen, 4.0, Color.WHITE)
-
-	# Draw Platform A
 	var plat_a_screen: Vector2 = to_screen.call(platform_a_pos.x, platform_a_pos.z)
 	map_control.draw_circle(plat_a_screen, 5.0, Color(0.2, 0.8, 1.0))
-	map_control.draw_string(ThemeDB.fallback_font, plat_a_screen + Vector2(-15, -8), "Plat A", HORIZONTAL_ALIGNMENT_CENTER, -1, 10, Color(0.2, 0.8, 1.0))
-
-	# Draw Platform B
+	map_control.draw_string(ThemeDB.fallback_font, plat_a_screen + Vector2(-15, -8), "Plat A", HORIZONTAL_ALIGNMENT_CENTER, -1, 12, Color(0.2, 0.8, 1.0))
 	var plat_b_screen: Vector2 = to_screen.call(platform_b_pos.x, platform_b_pos.z)
 	map_control.draw_circle(plat_b_screen, 5.0, Color(1.0, 0.6, 0.2))
-	map_control.draw_string(ThemeDB.fallback_font, plat_b_screen + Vector2(-15, -8), "Plat B", HORIZONTAL_ALIGNMENT_CENTER, -1, 10, Color(1.0, 0.6, 0.2))
-
-	# Draw Booster if active
+	map_control.draw_string(ThemeDB.fallback_font, plat_b_screen + Vector2(-15, -8), "Plat B", HORIZONTAL_ALIGNMENT_CENTER, -1, 12, Color(1.0, 0.6, 0.2))
 	if booster_vehicle and is_instance_valid(booster_vehicle):
 		var b_screen: Vector2 = to_screen.call(booster_vehicle.global_position.x, booster_vehicle.global_position.z)
 		map_control.draw_circle(b_screen, 4.0, Color(0.3, 1.0, 0.3))
@@ -343,8 +749,6 @@ func _on_map_draw() -> void:
 		if b_vel.length() > 28.0:
 			b_vel = b_vel.normalized() * 28.0
 		map_control.draw_line(b_screen, b_screen + b_vel, Color(0.3, 1.0, 0.3), 1.5)
-
-	# Draw Ship if active
 	if ship_vehicle and is_instance_valid(ship_vehicle):
 		var s_screen: Vector2 = to_screen.call(ship_vehicle.global_position.x, ship_vehicle.global_position.z)
 		map_control.draw_circle(s_screen, 4.0, Color(1.0, 0.9, 0.2))
@@ -352,41 +756,186 @@ func _on_map_draw() -> void:
 		if s_vel.length() > 28.0:
 			s_vel = s_vel.normalized() * 28.0
 		map_control.draw_line(s_screen, s_screen + s_vel, Color(1.0, 0.9, 0.2), 1.5)
-
-	# Draw Stack if pre-staging
 	if active_vehicle and is_instance_valid(active_vehicle) and active_vehicle.vehicle_name == "Stack":
 		var st_screen: Vector2 = to_screen.call(active_vehicle.global_position.x, active_vehicle.global_position.z)
 		map_control.draw_circle(st_screen, 4.5, Color.WHITE)
 
+# ---------------------------------------------------------------- UI construction
+
+func _style_panels() -> void:
+	# Compact content margins so the HUD cluster and Pro panel stay clear of
+	# the lower-left touch buttons at 1280x720 and 1565x720.
+	var compact := StyleBoxFlat.new()
+	compact.bg_color = Color(0.03, 0.055, 0.085, 0.92)
+	compact.border_color = Color(0.16, 0.38, 0.46, 0.95)
+	compact.set_border_width_all(1)
+	compact.set_corner_radius_all(8)
+	compact.shadow_color = Color(0.0, 0.0, 0.0, 0.32)
+	compact.shadow_size = 5
+	compact.shadow_offset = Vector2(0, 2)
+	compact.content_margin_left = 10.0
+	compact.content_margin_right = 10.0
+	compact.content_margin_top = 4.0
+	compact.content_margin_bottom = 4.0
+	if simple_cluster != null:
+		simple_cluster.add_theme_stylebox_override("panel", compact)
+	if pro_panel != null:
+		pro_panel.add_theme_stylebox_override("panel", compact)
+	# Compact top bar so it fits above the HUD cluster and clear of touch pause.
+	var top_bar := get_node_or_null("TopBar") as PanelContainer
+	if top_bar != null:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.03, 0.055, 0.085, 0.88)
+		sb.border_color = Color(0.16, 0.38, 0.46, 0.85)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 12.0
+		sb.content_margin_right = 12.0
+		sb.content_margin_top = 4.0
+		sb.content_margin_bottom = 4.0
+		top_bar.add_theme_stylebox_override("panel", sb)
+	if warning_panel != null:
+		_style_warning_panel(AMBER)
+	if hint_panel != null:
+		var hb := StyleBoxFlat.new()
+		hb.bg_color = Color(0.04, 0.08, 0.11, 0.94)
+		hb.border_color = Color(0.45, 0.88, 1.0, 0.95)
+		hb.set_border_width_all(2)
+		hb.set_corner_radius_all(8)
+		hb.content_margin_left = 10.0
+		hb.content_margin_right = 10.0
+		hb.content_margin_top = 4.0
+		hb.content_margin_bottom = 4.0
+		hint_panel.add_theme_stylebox_override("panel", hb)
+
+func _style_warning_panel(color: Color) -> void:
+	if warning_panel == null:
+		return
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.045, 0.055, 0.07, 0.96)
+	sb.border_color = color
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	warning_panel.add_theme_stylebox_override("panel", sb)
+
+func _build_pro_grid() -> void:
+	var vbox := get_node_or_null("TelemetryPanel/VBox") as VBoxContainer
+	if vbox == null:
+		return
+	pro_header_flight = _make_pro_header("ProHeaderFlight", "FLIGHT")
+	vbox.add_child(pro_header_flight)
+	var grid := GridContainer.new()
+	grid.name = "ProGrid"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 0)
+	vbox.add_child(grid)
+	pro_alt = _make_pro_label("ProAlt", "ALT 0 m")
+	pro_vs = _make_pro_label("ProVS", "V/S +0 m/s")
+	pro_hs = _make_pro_label("ProHS", "H/S 0 m/s")
+	pro_speed = _make_pro_label("ProSpeed", "SPEED 0 m/s")
+	pro_q = _make_pro_label("ProQ", "Q 0.0 kPa")
+	pro_clear = _make_pro_label("ProClear", "CLEAR 0 m")
+	for lbl in [pro_alt, pro_vs, pro_hs, pro_speed, pro_q, pro_clear]:
+		grid.add_child(lbl)
+	pro_header_vehicle = _make_pro_header("ProHeaderVehicle", "VEHICLE")
+	vbox.add_child(pro_header_vehicle)
+	var grid2 := GridContainer.new()
+	grid2.name = "ProGridVehicle"
+	grid2.columns = 2
+	grid2.add_theme_constant_override("h_separation", 10)
+	grid2.add_theme_constant_override("v_separation", 0)
+	vbox.add_child(grid2)
+	pro_fuel = _make_pro_label("ProFuel", "FUEL 0 kg")
+	pro_phase = _make_pro_label("ProPhase", "0% · PRE-LAUNCH")
+	pro_control = _make_pro_label("ProControl", "AUTO · CAM CHASE")
+	pro_time = _make_pro_label("ProTime", "T+00:00")
+	for lbl in [pro_fuel, pro_phase, pro_control, pro_time]:
+		grid2.add_child(lbl)
+	pro_header_orbit = _make_pro_header("ProHeaderOrbit", "ORBIT")
+	vbox.add_child(pro_header_orbit)
+	var grid3 := GridContainer.new()
+	grid3.name = "ProGridOrbit"
+	grid3.columns = 2
+	grid3.add_theme_constant_override("h_separation", 10)
+	grid3.add_theme_constant_override("v_separation", 0)
+	vbox.add_child(grid3)
+	pro_orbit = _make_pro_label("ProOrbit", "APO 65 km")
+	pro_sep = _make_pro_label("ProSep", "SEP 31.4 km")
+	pro_booster = _make_pro_label("ProBooster", "BOOSTER ATTACHED")
+	pro_ship = _make_pro_label("ProShip", "SHIP ATTACHED")
+	for lbl in [pro_orbit, pro_sep, pro_booster, pro_ship]:
+		grid3.add_child(lbl)
+
+func _make_pro_header(node_name: String, text: String) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_color_override("font_color", Color(0.45, 0.88, 1.0))
+	return label
+
+func _make_pro_label(node_name: String, text: String) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_color_override("font_color", TEXT_MAIN)
+	label.custom_minimum_size = Vector2(280.0, 0.0)
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return label
+
 func _add_controls() -> void:
 	preload("res://scripts/interface_style.gd").apply(self)
-	var buttons := HBoxContainer.new()
-	buttons.position = Vector2(16, 650)
-	add_child(buttons)
+	_controls_bar = HBoxContainer.new()
+	_controls_bar.name = "ControlsBar"
+	_controls_bar.position = Vector2(16, 650)
+	_controls_bar.add_theme_constant_override("separation", 8)
+	add_child(_controls_bar)
 	var controls := Button.new()
+	controls.name = "BtnControls"
 	controls.text = "Controls"
-	controls.pressed.connect(func(): get_node("../Menu").show_controls(true))
-	buttons.add_child(controls)
-	var collapse := Button.new()
-	collapse.text = "Telemetry ▾"
-	collapse.pressed.connect(func(): $TelemetryPanel.visible = not $TelemetryPanel.visible)
-	buttons.add_child(collapse)
-	var objectives := Label.new()
-	objectives.name = "Objectives"
-	objectives.position = Vector2(16, 600)
-	objectives.text = "OBJECTIVE / Recover both stages\nV switch vehicle · C camera · Esc pause"
-	add_child(objectives)
+	controls.focus_mode = Control.FOCUS_NONE
+	controls.custom_minimum_size = Vector2(0, 40)
+	controls.add_theme_font_size_override("font_size", 24)
+	controls.pressed.connect(func() -> void:
+		var menu := get_node_or_null("../Menu")
+		if menu != null and menu.has_method("show_controls"):
+			menu.show_controls(true))
+	_controls_bar.add_child(controls)
+	_btn_telemetry_toggle = Button.new()
+	_btn_telemetry_toggle.name = "BtnTelemetryToggle"
+	_btn_telemetry_toggle.text = "HUD: Simple"
+	_btn_telemetry_toggle.focus_mode = Control.FOCUS_NONE
+	_btn_telemetry_toggle.custom_minimum_size = Vector2(0, 40)
+	_btn_telemetry_toggle.add_theme_font_size_override("font_size", 24)
+	_btn_telemetry_toggle.pressed.connect(func() -> void:
+		set_hud_mode("pro" if hud_mode == "simple" else "simple"))
+	_controls_bar.add_child(_btn_telemetry_toggle)
 
 func _add_touch_controls() -> void:
 	touch_controls = TouchControlsScript.new()
 	touch_controls.name = "TouchControls"
 	add_child(touch_controls)
-	var game_manager := get_node_or_null("../../GameManager")
 	if touch_controls.has_method("setup"):
 		touch_controls.setup(game_manager)
-	# Keep the objective caption to one short line when the touch pad is shown,
-	# so it stays clear of the steering buttons in the lower-left corner.
-	if TouchControlsScript.is_touch_device() or bool(touch_controls.get("force_visible")):
-		var objectives := get_node_or_null("Objectives")
-		if objectives is Label:
-			(objectives as Label).text = "OBJECTIVE / Recover both stages"
+
+func _update_controls_visibility() -> void:
+	if _controls_bar == null:
+		return
+	var touch_visible := TouchControlsScript.is_touch_device()
+	if touch_controls != null and is_instance_valid(touch_controls):
+		if "force_visible" in touch_controls and _b(touch_controls.get("force_visible")):
+			touch_visible = true
+	_controls_bar.visible = not touch_visible
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and active_hint != "":
+		_position_hint(active_hint)

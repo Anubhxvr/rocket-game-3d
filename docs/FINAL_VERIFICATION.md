@@ -1,3 +1,94 @@
+# Round 3 verification — 16 December 2026 (UI refresh, identity, Mac renderer, export, saves)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no Mac/iPhone. Full logs: `/tmp/r3_final/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran with `--rendering-method gl_compatibility` and with the default Mobile renderer. User files in `~/.local/share/AetherSpaceProgram` (`settings.cfg`, `pilot_profile.cfg`, `rockets.cfg`) were cleared before each check.
+
+## Headless checks
+
+All 23 runs exit 0 and print no `SCRIPT ERROR`, `SHADER ERROR` or `Parse Error` line.
+
+| # | Check | Script | Exit | Final line |
+|---|---|---|---|---|
+| 1 | Contracts | `tests/contracts.gd` | 0 | `CONTRACTS PASS[]` |
+| 2 | Regression | `tests/regression.gd` | 0 | `REGRESSION PASS failures=[]` |
+| 3 | Edge contracts | `tests/edge_contracts.gd` | 0 | `EDGE_CONTRACTS PASS failures=[]` |
+| 4 | World checks | `tests/world_checks.gd` | 0 | `WORLD_CHECKS PASS checks=84 failures=[]` |
+| 5 | Worlds and missions | `tests/worlds_checks.gd` | 0 | `WORLDS_CHECKS PASS checks=1058 failures=[]` |
+| 6 | Camera checks | `tests/camera_checks.gd` | 0 | `CAMERA_CHECKS PASS` |
+| 7 | Staging checks | `tests/staging_checks.gd` | 0 | `STAGING_CHECKS PASS failures=[]` |
+| 8 | Visual checks | `tests/visual_checks.gd` | 0 | `VISUAL_CHECKS PASS failures=[]` |
+| 9 | Planet theme | `tests/planet_theme_checks.gd` | 0 | `PLANET_THEME_CHECKS PASS failures=[]` |
+| 10 | Touch controls | `tests/touch_checks.gd` | 0 | `TOUCH_CHECKS PASS failures=[]` |
+| 11 | HUD | `tests/hud_checks.gd` | 0 | `HUD_CHECKS PASS failures=[]` |
+| 12 | Rocket builder | `tests/builder_checks.gd` | 0 | `BUILDER_CHECKS PASS failures=[]` |
+| 13 | Rocket design and parts | `tests/rocket_design_checks.gd` | 0 | `ROCKET_DESIGN_CHECKS PASS checks=601 failures=[]` |
+| 14 | Profile | `tests/profile_checks.gd` | 0 | `PROFILE_CHECKS PASS failures=[]` |
+| 15 | Menu and Mission Control | `tests/menu_checks.gd` | 0 | `MENU_CHECKS PASS failures=[]` |
+| 16 | Settings persistence | `tests/settings_checks.gd` | 0 | `SETTINGS_CHECKS PASS failures=[]` |
+| 17 | Round 3 identity/export | `tests/round3_checks.gd` | 0 | `ROUND3_CHECKS PASS failures=[]` |
+| 18 | Scenario sweep | `tests/scenario_sweep.gd` | 0 | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=5335` |
+| 19 | Inertia | `test_inertia.gd` | 0 | `TEST_INERTIA PASS failures=[]` |
+| 20 | Performance contracts | `tests/perf_checks.gd` | 0 | `PERF_CHECKS PASS failures=[]` |
+| 21 | Planet missions | `tests/planet_missions_checks.gd` | 0 | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+| 22 | Round 2 checks (Compatibility) | `tests/round2_checks.gd` | 0 | `ROUND2_CHECKS PASS failures=[]` |
+| 23 | Round 2 checks (Mobile) | `tests/round2_checks.gd` | 0 | `ROUND2_CHECKS PASS failures=[]` |
+
+After the final Low cloud-shell edit, `round2_checks.gd` (Compatibility) was rerun and passed.
+
+## New round-3 checks
+
+- `tests/hud_checks.gd`: Simple/Pro modes and saved choice, grouped Pro rows, one warning at a time with priority (crash imminent > out of fuel > off course > low TWR > low fuel), amber then red, 2 Hz blink for 3 cycles then steady, hints one at a time from state, fade, shown once via `hints_seen`, replay, beats for launch/stage/touchdown/blocked.
+- `tests/touch_checks.gd`: 6 main buttons and More drawer 6 items, main 112×112 units, all targets ≥ 88×88 units, text ≥ 24 units, safe-area rectangle from `DisplayServer.get_display_safe_area()` recomputed on resize/rotation, Stage 0.35 s hold with ring, multi-touch by touch index, layouts at 1565×720 and 1280×720 with no overlap.
+- `tests/settings_checks.gd`: defaults (quality low on web / high native, HUD simple, 80/70/80, unmuted, shake on, hints empty); change all → restart → restored; delete file → defaults; corrupt file → defaults; bad values → defaults; file without future keys still loads; clamping.
+- `tests/round3_checks.gd`: project name, custom user dir, icon PNG 1024×1024, ICNS chunks and sizes, macOS preset universal/bundle ID/version/ETC2 ASTC/unsigned, exactly 3 tiers, web [Low, Balanced], native [Low, Balanced, High], defaults, renderer labels, renderer log lines (`web`, `web_ios`, `macos`, `ios`), settings file path/version.
+
+## FPS per device and preset
+
+| Device / preset | Title | In flight | Pause open |
+|---|---|---|---|
+| Web Low (cloud Chromium, 1280×720) | 3.77 fps / 265.44 ms/frame, 66 draws | 8–9 fps at 844×390 phone viewport (87 draws ascent, 70 pause) | 8 fps at 844×390; 3–4 fps at 1280×720 |
+| Web Balanced (cloud Chromium, 1280×720) | 3.27 fps / 305.80 ms/frame, 90 draws | not measured | not measured |
+| iPhone 17 High | not measured (no hardware) | not measured | not measured |
+| Intel MacBook Air High | not measured (no hardware) | not measured | not measured |
+| Intel MacBook Air Balanced | not measured (no hardware) | not measured | not measured |
+| Intel MacBook Air Low | not measured (no hardware) | not measured | not measured |
+
+Cloud-browser WebGL fragment throughput is software-like; these are not laptop or phone predictions. The 50–60 fps laptop and 30+ fps phone targets are not verified on real hardware.
+
+## Low pass profiling (cloud Chromium, 1280×720, Low, one toggle at a time)
+
+| Build | ms/frame | fps | Delta vs baseline |
+|---|---|---|---|
+| Low baseline | 279.84 | 3.57 | — |
+| Sky off (`nobg=1`) | 192.77 | 5.19 | −87.07 ms |
+| Ground off (`noground=1`) | 155.96 | 6.41 | −123.88 ms (dominant) |
+| Clouds off (`noclouds=1`) | 266.19 | 3.76 | −13.65 ms |
+| Shadows off (`noshadow=1`) | 269.47 | 3.71 | −10.37 ms |
+
+Low now uses an analytic ground/sea/glint path (triangle waves, no noise, no `pow`) and keeps the 2-octave cloud shell; Balanced and High keep the full ground shader. The wrapped Low path was compiled and checked headlessly, but its browser re-measure could not be done because the preview deploy backend failed (below).
+
+## Identity, export, renderer log, saves
+
+- `project.godot`: name `Aether Space Program`; `use_custom_user_dir=true`; `custom_user_dir_name="AetherSpaceProgram"`; `icon=res://icon.png`; `macos_native_icon=res://icon.icns`; `rendering_method="mobile"`; `.web="gl_compatibility"`; no `.mobile` override; features `["4.7", "Mobile"]`.
+- Icons: `icon.png` 1024×1024 (50,133 bytes); `icon.icns` 188,226 bytes with icp4/icp5/icp6/ic07–ic14 chunks.
+- macOS preset: universal, bundle ID `com.aetherspaceprogram.game`, version 0.3.0, `icon.icns`, Import ETC2 ASTC on, unsigned. Exported `build/macos/AetherSpaceProgram.zip`: 60,385,518 bytes, sha256 `0f744d5feb09f0a44bb71716fd473db1f73ad405cfc44e25598c4141ba1ca3e3`; Info.plist checked inside the zip. Finder/Dock icon screenshot not possible without macOS.
+- Renderer log lines (checked by `round3_checks`): web `AETHER_RENDERER platform=web renderer=GL Compatibility driver=OpenGL`; web on iPhone `platform=web_ios renderer=GL Compatibility driver=OpenGL`; Mac `platform=macos renderer=Mobile driver=Metal`; iPhone `platform=ios renderer=Mobile driver=Metal`. Real Mac/iPhone driver lines are unverified (no hardware).
+- Save persistence: `SETTINGS_CHECKS PASS` (all keys restored after restart; delete/corrupt/bad values fall back to defaults; partial file loads).
+
+## Browser checks and screenshots
+
+- Live preview (round-3 UI build, deployed 21:39 UTC, `index.pck` md5 `3d186326345fde12bb26852ec227e893`): title at 1280×720 and 844×390; flight Simple HUD + hint at 1280×720; Pro HUD; Pause; Settings & More at 1280×720 and 844×390; flight and Pause at 844×390; 100 km and 200 km photo shots on web Low. No console errors (only WebGL ReadPixels warnings from screenshots).
+- Screenshots in `docs/screenshots/round3/`: `r3-title-1280x720-low.png`, `r3-title-844x390.png`, `r3-countdown-1280x720.png`, `r3-flight-simple-hint-1280x720.png`, `r3-flight-simple-1280x720.png`, `r3-flight-pro-1280x720.png`, `r3-pause-1280x720.png`, `r3-settings-1280x720.png`, `r3-settings-pro-selected-1280x720.png`, `title_844x390.png`, `flight_simple_844x390.png`, `pause_844x390.png`, `settings_844x390.png`, `earth_100km_low_web.png`, `earth_200km_low_web.png`.
+- Final local web rebuild (`build/site/index.pck` 710,064 bytes, md5 `1c9b1344a77102245464990ea0d9dfdb`) is not live: the Sites deploy tool returned `environment_not_found` for every attempt from 21:40 UTC onward.
+
+## Not verified in this VM
+
+- High (Mobile/Metal) rendering on MacBook Air and iPhone 17; High screenshots at 100 km and 200 km; real High/Balanced/Low FPS on those devices; real startup renderer log lines on Mac/iPhone; Finder/Dock icon screenshot.
+- Browser re-measure and 100/200 km screenshots after the wrapped Low ground path (preview deploy backend unavailable).
+- Real phone touch/audio/mouse feel; 50–60 fps laptop and 30+ fps phone targets.
+- Production deployment (not done; waits for round 7).
+
+---
+
 # Round 2 brief verification — 16 December 2026 (Aether Space Program: curved horizon, sky, themes, launch effects, tiers)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display. Full logs: `/tmp/r2_final/*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran twice, once with `--rendering-method gl_compatibility` and once with the default Forward+ renderer. User profile files were cleared before each check. All 20 runs finished in one loop in about 2.5 minutes.

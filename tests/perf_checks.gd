@@ -1,6 +1,10 @@
 extends SceneTree
+
+static func _b(v) -> bool:
+	return true if v else false
+
 ## Headless performance-contract checks: merged scenery, curved ground grid,
-## two launch emitters, quality tiers (Low / Balanced / Mobile / High), pause FPS
+## two launch emitters, three quality presets (Low / Balanced / High), pause FPS
 ## and render-stats labels, HUD text caching and dynamic minimap bounds.
 const MenuControllerScript = preload("res://scripts/menu_controller.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
@@ -88,18 +92,18 @@ func run() -> void:
 	if site != null and site.has_method("get_active_emitters"):
 		check(site.get_active_emitters().size() == 2, "Launch site must expose two active emitters")
 
-	# --- Platform defaults and pause options ---
-	check(MenuControllerScript.default_quality_index(true) == 0, "Phone default quality should be Low (option 0)")
-	check(MenuControllerScript.default_quality_index(false) == 1, "Laptop default quality should be the higher option (1)")
+	# --- Platform defaults and three presets (web lists 2, native lists 3) ---
+	# Headless is native: both phone and laptop default to High (option 2). Web defaults to Low.
+	check(MenuControllerScript.default_quality_index(true) == 2, "Native phone default option should be High (option 2)")
+	check(MenuControllerScript.default_quality_index(false) == 2, "Native laptop default option should be High (option 2)")
+	check(QualityTier.resolve_default_tier(true) == QualityTier.Tier.HIGH and QualityTier.resolve_default_tier(false) == QualityTier.Tier.HIGH, "Native default tier must be High")
 	check(not TouchControlsScript.is_phone_device(), "Headless desktop detected as a phone")
-	var opt_quality := menu.get_node_or_null("PauseMenu/Panel/VBox/OptQuality") as OptionButton
-	check(opt_quality != null, "OptQuality missing")
-	if opt_quality != null:
-		check(opt_quality.item_count == 2, "OptQuality should have 2 options")
-		var labels := QualityTier.option_labels()
-		check(opt_quality.get_item_text(0).contains("Low"), "Low option label missing: " + opt_quality.get_item_text(0))
-		check(opt_quality.get_item_text(1) == labels[1], "Second option label wrong: " + opt_quality.get_item_text(1))
-		check(opt_quality.selected == 1, "Default option should be 1, got %d" % opt_quality.selected)
+	var labels := QualityTier.option_labels()
+	var want_labels: Array[String] = ["Graphics: Low", "Graphics: Balanced", "Graphics: High"]
+	check(labels == want_labels, "Native preset labels wrong: " + str(labels))
+	check(QualityTier.platform_tiers() == [QualityTier.Tier.LOW, QualityTier.Tier.BALANCED, QualityTier.Tier.HIGH], "Native must list Low/Balanced/High")
+	check(QualityTier.resolve_default_tier(true) == QualityTier.Tier.HIGH and QualityTier.resolve_default_tier(false) == QualityTier.Tier.HIGH, "Native default tier must be High")
+	check(QualityTier.renderer_label() == "Mobile", "Native renderer label must be Mobile")
 
 	var sky_mat: ShaderMaterial = null
 	if gm.environment_world and gm.environment_world.environment and gm.environment_world.environment.sky:
@@ -112,14 +116,13 @@ func run() -> void:
 	var stack: FlightController = gm.current_stack
 	var site_node := site as LaunchSite
 
-	# --- Tier contracts -------------------------------------------------------
+	# --- Preset contracts (Low / Balanced / High) -----------------------------
 	var expect := {
 		QualityTier.Tier.LOW: {"scale": 0.70, "mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_FILMIC, "glow": false, "rad": Sky.RADIANCE_SIZE_64, "ambient": Environment.AMBIENT_SOURCE_COLOR, "reflect": Environment.REFLECTION_SOURCE_DISABLED, "rings": 32, "segs": 64, "oct": 2.0, "cirrus": 0.0, "detail": 0.0, "low": 1.0, "gpu": false, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
 		QualityTier.Tier.BALANCED: {"scale": 0.75, "mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_FILMIC, "glow": false, "rad": Sky.RADIANCE_SIZE_128, "ambient": Environment.AMBIENT_SOURCE_COLOR, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 32, "segs": 64, "oct": 2.0, "cirrus": 0.0, "detail": 1.0, "low": 0.0, "gpu": false, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
-		QualityTier.Tier.MOBILE: {"scale": 1.0, "mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_AGX, "glow": true, "rad": Sky.RADIANCE_SIZE_128, "ambient": Environment.AMBIENT_SOURCE_SKY, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 48, "segs": 96, "oct": 3.0, "cirrus": 0.0, "detail": 2.0, "low": 0.0, "gpu": true, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
 		QualityTier.Tier.HIGH: {"scale": 1.0, "mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "atlas": 2048, "tonemap": Environment.TONE_MAPPER_AGX, "glow": true, "rad": Sky.RADIANCE_SIZE_256, "ambient": Environment.AMBIENT_SOURCE_SKY, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 64, "segs": 128, "oct": 4.0, "cirrus": 1.0, "detail": 3.0, "low": 0.0, "gpu": true, "msaa": Viewport.MSAA_2X, "highfx": true},
 	}
-	for tier in [QualityTier.Tier.LOW, QualityTier.Tier.BALANCED, QualityTier.Tier.MOBILE, QualityTier.Tier.HIGH]:
+	for tier in [QualityTier.Tier.LOW, QualityTier.Tier.BALANCED, QualityTier.Tier.HIGH]:
 		var e: Dictionary = expect[tier]
 		menu._set_tier(tier)
 		var tag := QualityTier.tier_label(tier)
@@ -130,7 +133,7 @@ func run() -> void:
 		check(sun.directional_shadow_mode == int(e.mode), tag + ": shadow mode wrong")
 		check(QualityTier.last_shadow_atlas_size == int(e.atlas), tag + ": shadow atlas wrong")
 		check(env.tonemap_mode == int(e.tonemap), tag + ": tonemap wrong")
-		check(env.glow_enabled == bool(e.glow), tag + ": glow wrong")
+		check(env.glow_enabled == _b(e.glow), tag + ": glow wrong")
 		check(env.ssr_enabled == false and env.volumetric_fog_enabled == false and env.fog_enabled == false, tag + ": SSR/volumetric fog/fog must be off")
 		check(env.ambient_light_source == int(e.ambient), tag + ": ambient source wrong")
 		check(env.reflected_light_source == int(e.reflect), tag + ": reflection source wrong")
@@ -141,12 +144,10 @@ func run() -> void:
 		check(ground != null and ground.ring_count == int(e.rings) and ground.segment_count == int(e.segs), tag + ": ground grid rings wrong")
 		check(is_equal_approx(shader_param(ground_mat, "low_detail"), float(e.low)), tag + ": ground low_detail wrong")
 		check(is_equal_approx(shader_param(ground_mat, "detail_level"), float(e.detail)), tag + ": ground detail_level wrong")
-		check(site_node != null and site_node.using_gpu_particles == bool(e.gpu), tag + ": particle backend wrong")
-		check(stack != null and stack.plume_high_detail == bool(e.highfx), tag + ": plume high detail wrong")
+		check(site_node != null and site_node.using_gpu_particles == _b(e.gpu), tag + ": particle backend wrong")
+		check(stack != null and stack.plume_high_detail == _b(e.highfx), tag + ": plume high detail wrong")
 		check(gm.camera_controller.far >= 600000.0, tag + ": camera far too small")
-		if opt_quality != null:
-			check(opt_quality.selected == QualityTier.option_index_for_tier(tier), tag + ": option button selection not synced")
-	# Leave the default (higher) tier selected.
+	# Leave the native default preset (High) selected.
 	menu._set_tier(QualityTier.resolve_default_tier(false))
 
 	# --- Pause menu FPS counter and render-stats label ---

@@ -1,0 +1,197 @@
+class_name SettingsStore
+extends RefCounted
+
+static func _b(v) -> bool:
+	return true if v else false
+
+## One persistent settings file: user://settings.cfg (ConfigFile, version 1).
+## Round 3 owns the schema; later rounds may add keys under the same file.
+## Missing keys, bad values and corrupt files fall back to defaults without an
+## error screen, so the game always starts.
+
+const PATH := "user://settings.cfg"
+const SECTION := "settings"
+const VERSION := 1
+const QUALITY_VALUES := ["low", "balanced", "high"]
+const HUD_MODES := ["simple", "pro"]
+
+static var _data: Dictionary = {}
+static var _loaded: bool = false
+
+static func default_quality() -> String:
+	# Web preview defaults to Low; native iPhone and Mac default to High.
+	return "low" if OS.has_feature("web") else "high"
+
+static func defaults() -> Dictionary:
+	return {
+		"version": VERSION,
+		"quality": default_quality(),
+		"hud_mode": "simple",
+		"master": 80.0,
+		"music": 70.0,
+		"sfx": 80.0,
+		"mute": false,
+		"camera_shake": true,
+		"hints_seen": [],
+	}
+
+static func _to_float(value, fallback: float) -> float:
+	if value is float or value is int:
+		return float(value)
+	if value is String:
+		var s := str(value).strip_edges()
+		if s.is_valid_float():
+			return s.to_float()
+	return fallback
+
+static func _to_bool(value, fallback: bool) -> bool:
+	if value is bool:
+		return _b(value)
+	if value is int or value is float:
+		return int(value) != 0
+	if value is String:
+		var s := str(value).strip_edges().to_lower()
+		if s in ["true", "1", "yes", "on"]:
+			return true
+		if s in ["false", "0", "no", "off"]:
+			return false
+	return fallback
+
+static func _sanitize_hints(value) -> Array:
+	var out: Array = []
+	var raw: Array = []
+	if value is Array:
+		raw = value
+	elif value is PackedStringArray:
+		raw = Array(value)
+	elif value is String:
+		raw = Array(str(value).split(",", false))
+	for item in raw:
+		var id := str(item).strip_edges()
+		if id != "" and not out.has(id):
+			out.append(id)
+	return out
+
+static func sanitize(raw) -> Dictionary:
+	var d := defaults()
+	if not (raw is Dictionary):
+		return d
+	var src: Dictionary = raw
+	if src.has("quality"):
+		var q := str(src.get("quality", "")).strip_edges().to_lower()
+		if QUALITY_VALUES.has(q):
+			d["quality"] = q
+	if src.has("hud_mode"):
+		var hm := str(src.get("hud_mode", "")).strip_edges().to_lower()
+		if HUD_MODES.has(hm):
+			d["hud_mode"] = hm
+	for key in ["master", "music", "sfx"]:
+		if src.has(key):
+			d[key] = clampf(_to_float(src.get(key), float(d[key])), 0.0, 100.0)
+	if src.has("mute"):
+		d["mute"] = _to_bool(src.get("mute"), _b(d["mute"]))
+	if src.has("camera_shake"):
+		d["camera_shake"] = _to_bool(src.get("camera_shake"), _b(d["camera_shake"]))
+	if src.has("hints_seen"):
+		d["hints_seen"] = _sanitize_hints(src.get("hints_seen"))
+	d["version"] = VERSION
+	return d
+
+static func load_settings(force: bool = false) -> Dictionary:
+	if _loaded and not force:
+		return _data
+	_loaded = true
+	var cfg := ConfigFile.new()
+	var err := cfg.load(PATH)
+	if err != OK:
+		_data = defaults()
+		return _data
+	var raw := {}
+	if cfg.has_section(SECTION):
+		for key in cfg.get_section_keys(SECTION):
+			raw[key] = cfg.get_value(SECTION, key)
+	_data = sanitize(raw)
+	return _data
+
+static func reload() -> Dictionary:
+	return load_settings(true)
+
+static func get_value(key: String, fallback = null):
+	var d := load_settings()
+	if d.has(key):
+		return d[key]
+	return fallback
+
+static func save_settings() -> bool:
+	var cfg := ConfigFile.new()
+	var d := load_settings()
+	for key in d.keys():
+		cfg.set_value(SECTION, key, d[key])
+	var err := cfg.save(PATH)
+	return err == OK
+
+static func set_value(key: String, value) -> void:
+	var d := load_settings()
+	d[key] = value
+	_data = sanitize(d)
+	save_settings()
+
+static func reset_to_defaults() -> void:
+	_data = defaults()
+	save_settings()
+
+static func delete_file() -> void:
+	_data = defaults()
+	_loaded = true
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+static func quality() -> String:
+	return str(get_value("quality", default_quality()))
+
+static func set_quality(value: String) -> void:
+	set_value("quality", str(value).to_lower())
+
+static func quality_tier() -> int:
+	match quality():
+		"low":
+			return QualityTier.Tier.LOW
+		"balanced":
+			return QualityTier.Tier.BALANCED
+		_:
+			return QualityTier.Tier.HIGH
+
+static func hud_mode() -> String:
+	return str(get_value("hud_mode", "simple"))
+
+static func set_hud_mode(mode: String) -> void:
+	set_value("hud_mode", "pro" if str(mode).to_lower() == "pro" else "simple")
+
+static func hints_seen() -> Array:
+	var v = get_value("hints_seen", [])
+	if v is Array:
+		return v
+	return []
+
+static func has_seen_hint(hint_id: String) -> bool:
+	return hints_seen().has(hint_id)
+
+static func mark_hint_seen(hint_id: String) -> void:
+	var seen: Array = hints_seen().duplicate()
+	if not seen.has(hint_id):
+		seen.append(hint_id)
+		set_value("hints_seen", seen)
+
+static func clear_hints() -> void:
+	set_value("hints_seen", [])
+
+static func apply_audio() -> void:
+	var audio = AudioManager.instance
+	if audio == null:
+		return
+	audio.master_volume = clampf(float(get_value("master", 80.0)) / 100.0, 0.0, 1.0)
+	if "music_volume" in audio:
+		audio.music_volume = clampf(float(get_value("music", 70.0)) / 100.0, 0.0, 1.0)
+	audio.sfx_volume = clampf(float(get_value("sfx", 80.0)) / 100.0, 0.0, 1.0)
+	if audio.has_method("set_mute"):
+		audio.set_mute(_b(get_value("mute", false)))

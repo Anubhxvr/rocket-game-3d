@@ -1,8 +1,12 @@
 extends SceneTree
+
+static func _b(v) -> bool:
+	return true if v else false
+
 ## Round 2 checks: Aether Space Program naming, curved-horizon formula and grid
 ## radius, sky shader contracts (Compatibility-safe source, altitude uniform, sun
 ## sign, 0.5 deg disc, density-based stars, airless rules), 9 planet themes, tier
-## contracts (High / Mobile / Low / Balanced), shadow casters, no SSR/fog, and
+## contracts (Low / Balanced / High), shadow casters, no SSR/fog, and
 ## launch smoke backends. Run headless (also run once with
 ## --rendering-method gl_compatibility to prove shader compilation there).
 
@@ -47,9 +51,32 @@ func is_allowed_caster(mi: MeshInstance3D) -> bool:
 func run() -> void:
 	# --- Naming and renderer configuration ---
 	check(str(ProjectSettings.get_setting("application/config/name")) == "Aether Space Program", "Project/window title must be Aether Space Program")
-	check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus", "Native desktop renderer must be Forward+")
-	check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile")) == "mobile", "Native mobile renderer must be Mobile")
+	check(_b(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)), "use_custom_user_dir must be on so saves survive the game name")
+	check(str(ProjectSettings.get_setting("application/config/custom_user_dir_name", "")) == "AetherSpaceProgram", "custom_user_dir_name must be AetherSpaceProgram")
+	check(str(ProjectSettings.get_setting("application/config/icon", "")) == "res://icon.png", "App icon must be the 1024x1024 PNG")
+	check(str(ProjectSettings.get_setting("application/config/macos_native_icon", "")) == "res://icon.icns", "macOS native icon must be res://icon.icns")
+	check(FileAccess.file_exists("res://icon.png") and FileAccess.file_exists("res://icon.icns"), "icon.png / icon.icns missing")
+	var icon_img := Image.new()
+	if icon_img.load("res://icon.png") == OK:
+		check(icon_img.get_width() == 1024 and icon_img.get_height() == 1024, "icon.png must be 1024x1024")
+	var icns_bytes := FileAccess.get_file_as_bytes("res://icon.icns")
+	check(icns_bytes.size() > 8 and icns_bytes.slice(0, 4).get_string_from_ascii() == "icns", "icon.icns header invalid")
+	check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "mobile", "Base renderer must be Mobile (Mac and iPhone High)")
+	var project_text := FileAccess.get_file_as_string("res://project.godot")
+	check(not project_text.contains("rendering_method.mobile"), "rendering_method.mobile override must be deleted")
 	check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method.web")) == "gl_compatibility", "Web renderer must be GL Compatibility")
+	var features = ProjectSettings.get_setting("application/config/features", PackedStringArray())
+	check(str(features).contains("Mobile") and not str(features).contains("GL Compatibility"), "config/features must say Mobile, not GL Compatibility: " + str(features))
+	check(QualityTier.renderer_label() == "Mobile", "Native renderer label must be Mobile, got " + QualityTier.renderer_label())
+	check(QualityTier.platform_tiers() == [QualityTier.Tier.LOW, QualityTier.Tier.BALANCED, QualityTier.Tier.HIGH], "Native platform tiers must be Low/Balanced/High")
+	check(QualityTier.option_labels().size() == 3 and QualityTier.option_labels()[2] == "Graphics: High", "Native option labels wrong: " + str(QualityTier.option_labels()))
+	check(QualityTier.resolve_default_tier(true) == QualityTier.Tier.HIGH and QualityTier.resolve_default_tier(false) == QualityTier.Tier.HIGH, "Native default quality must be High")
+	check(QualityTier.default_option_index(false) == 2, "Native default option must be High (2)")
+	check(QualityTier.renderer_log_line_for("web_ios", "OpenGL") == "AETHER_RENDERER platform=web_ios renderer=GL Compatibility driver=OpenGL", "web_ios renderer log line wrong")
+	check(QualityTier.renderer_log_line_for("macos", "Metal") == "AETHER_RENDERER platform=macos renderer=Mobile driver=Metal", "macOS renderer log line wrong")
+	check(QualityTier.renderer_log_line_for("ios", "Metal") == "AETHER_RENDERER platform=ios renderer=Mobile driver=Metal", "iOS renderer log line wrong")
+	check(QualityTier.renderer_log_line_for("linux", "Vulkan") == "AETHER_RENDERER platform=linux renderer=Mobile driver=Vulkan", "Desktop renderer log line wrong")
+	check(QualityTier.renderer_log_line() == "AETHER_RENDERER platform=%s renderer=Mobile driver=Vulkan" % QualityTier.platform_tag(), "Live renderer log line wrong: " + QualityTier.renderer_log_line())
 
 	# --- Shader source contracts ---
 	var sky_shader: Shader = load("res://assets/atmosphere.gdshader")
@@ -204,8 +231,8 @@ func run() -> void:
 	check(not platform_caster, "Platforms cast shadows")
 	print("ROUND2_COUNTS casters=%d bad_casters=%d ground_rings=%dx%d" % [caster_count, bad_casters.size(), ground.ring_count, ground.segment_count])
 
-	# --- All four tiers on the live scene ---
-	for tier in [QualityTier.Tier.LOW, QualityTier.Tier.BALANCED, QualityTier.Tier.MOBILE, QualityTier.Tier.HIGH]:
+	# --- All three presets on the live scene (Low / Balanced / High) ---
+	for tier in [QualityTier.Tier.LOW, QualityTier.Tier.BALANCED, QualityTier.Tier.HIGH]:
 		menu._set_tier(tier)
 		await process_frame
 		check(QualityTier.current_tier == tier, "Tier not applied: " + str(tier))
@@ -215,12 +242,12 @@ func run() -> void:
 		check(near(float(ground_mat.get_shader_parameter("low_detail")), 1.0 if tier == QualityTier.Tier.LOW else 0.0), "Ground low_detail wrong for tier " + str(tier))
 		check(not env.ssr_enabled and not env.volumetric_fog_enabled, "SSR/volumetric fog must stay off on every tier")
 		var site := gm.launch_site
-		var gpu_expected: bool = tier == QualityTier.Tier.HIGH or tier == QualityTier.Tier.MOBILE
+		var gpu_expected: bool = tier == QualityTier.Tier.HIGH
 		check(site.using_gpu_particles == gpu_expected, "Launch particle backend wrong for tier " + str(tier))
 		var pad_em := site.get_pad_emitter()
 		var dust_em := site.get_dust_emitter()
 		if gpu_expected:
-			check(pad_em is GPUParticles3D and dust_em is GPUParticles3D, "High/Mobile must use GPUParticles3D pad steam + exhaust dust")
+			check(pad_em is GPUParticles3D and dust_em is GPUParticles3D, "High must use GPUParticles3D pad steam + exhaust dust")
 		else:
 			check(pad_em is CPUParticles3D and dust_em is CPUParticles3D, "Low/Balanced must use CPUParticles3D pad steam + exhaust dust")
 		var stack := gm.current_stack
@@ -249,10 +276,6 @@ func run() -> void:
 		elif tier == QualityTier.Tier.BALANCED:
 			check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL, "Balanced shadow mode must be Orthogonal")
 			check(env.tonemap_mode == Environment.TONE_MAPPER_FILMIC and not env.glow_enabled, "Balanced must be Filmic without glow")
-		elif tier == QualityTier.Tier.MOBILE:
-			check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Mobile shadow mode must be PSSM 2 splits")
-			check(env.tonemap_mode == Environment.TONE_MAPPER_AGX and env.glow_enabled, "Mobile must be AgX with glow")
-			check(env.sky.radiance_size == Sky.RADIANCE_SIZE_128, "Mobile radiance must be 128")
 		else:
 			check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "High shadow mode must be PSSM 2 splits")
 			check(QualityTier.last_shadow_atlas_size == 2048, "High shadow atlas must be 2048")

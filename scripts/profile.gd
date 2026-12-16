@@ -1,5 +1,9 @@
 class_name Profile
 extends RefCounted
+
+static func _b(v) -> bool:
+	return true if v else false
+
 ## Pilot profile: mission stamps, best landing results and XP.
 ## Static persistence in user://pilot_profile.cfg (survives web reloads via IndexedDB).
 ## get_data() always reads from disk, so a reload is just a fresh get_data().
@@ -54,7 +58,7 @@ static func _sanitize_record(raw, fallback_planet: String = "") -> Dictionary:
 	if raw is Dictionary:
 		var pid = raw.get("planet_id", fallback_planet)
 		rec["planet_id"] = str(pid) if pid != null else fallback_planet
-		rec["completed"] = bool(raw.get("completed", false))
+		rec["completed"] = _b(raw.get("completed", false))
 		rec["attempts"] = max(0, int(raw.get("attempts", 0)))
 		rec["best_booster_error"] = _to_float(raw.get("best_booster_error", -1.0))
 		rec["best_ship_error"] = _to_float(raw.get("best_ship_error", -1.0))
@@ -166,7 +170,7 @@ static func _update_record(missions: Dictionary, mission_id: String, success: bo
 static func record_mission(mission_id: String, planet_id: String, success: bool, booster_success: bool, ship_success: bool, elapsed: float, booster_error: float, ship_error: float, xp_reward: int) -> Dictionary:
 	var data := get_data()
 	var missions: Dictionary = data["missions"]
-	var was_completed := missions.has(mission_id) and bool(missions[mission_id].get("completed", false))
+	var was_completed := missions.has(mission_id) and _b(missions[mission_id].get("completed", false))
 	var rec := _update_record(missions, mission_id, success, elapsed, booster_error, ship_error)
 	if planet_id != "":
 		rec["planet_id"] = planet_id
@@ -189,14 +193,14 @@ static func get_mission_record(mission_id: String) -> Dictionary:
 
 
 static func is_completed(mission_id: String) -> bool:
-	return bool(get_mission_record(mission_id).get("completed", false))
+	return _b(get_mission_record(mission_id).get("completed", false))
 
 
 static func get_completed_count() -> int:
 	var data := get_data()
 	var count := 0
 	for mission_id in data["missions"].keys():
-		if bool(data["missions"][mission_id].get("completed", false)):
+		if _b(data["missions"][mission_id].get("completed", false)):
 			count += 1
 	return count
 
