@@ -17,12 +17,25 @@ const DESIGN_ID_FIELDS := [
 
 const PATH := "user://save.cfg"
 const TMP_PATH := "user://save.cfg.tmp"
+const PREV_PATH := "user://save.cfg.prev"
+const PREV_TMP_PATH := "user://save.cfg.prev.tmp"
+const SAFE_PATH := "user://save.cfg.safe"
+const SAFE_TMP_PATH := "user://save.cfg.safe.tmp"
 const SECTION := "save"
 ## Round 11B: top-level v2 adds xp, unlocked_nodes, spent_xp (derived from
 ## paid unlocked nodes) and ladder progress keyed by mission id. v1 saves
 ## migrate with completed ladder missions marked done and first-time step XP
 ## granted once.
-const VERSION := 2
+## Round 12: top-level v3 adds an active-flight slot (`flight`) and a persisted
+## failure streak (`failures`). Writes are crash-safe: temp file -> one
+## previous good copy (save.cfg.prev) -> main, plus a progression-only safe
+## copy (save.cfg.safe) used only when both main and prev are unreadable.
+const VERSION := 3
+const SAFE_EXCLUDED_KEYS := ["flight", "failures"]
+## Test hook for crash-safety checks: 0 = normal, 1 = stop after temp write
+## before any rotation, 2 = stop after prev copy before main replace,
+## 3 = stop after main replace before safe copy.
+static var test_fault_stage: int = 0
 ## Round 10 fleet campaign schema version lives beside the top-level v1 save
 ## so R8 v1 checks keep passing while fleet saves migrate independently.
 const FLEET_VERSION := 1
@@ -70,10 +83,19 @@ static func default_data() -> Dictionary:
 		"hints_seen": [],
 		"fleet_version": FLEET_VERSION,
 		"fleet": {},
+		"flight": {},
+		"failures": default_failure_state(),
 		"created_at": 0,
 		"last_played_at": 0,
 	}
 
+
+static func default_failure_state() -> Dictionary:
+	return {"mission_id": "", "phase": "", "count": 0, "offer_shown": false}
+
+
+static func set_test_fault(stage: int) -> void:
+	test_fault_stage = maxi(0, int(stage))
 
 static func _to_float(value, fallback: float = -1.0) -> float:
 	if value is int or value is float:
@@ -366,6 +388,95 @@ static func sanitize_fleet(raw) -> Dictionary:
 	return out
 
 
+static func sanitize_failures(raw) -> Dictionary:
+	var out := default_failure_state()
+	if not (raw is Dictionary):
+		return out
+	var src: Dictionary = raw
+	var mid := str(src.get("mission_id", "")).strip_edges()
+	var phase := str(src.get("phase", "")).strip_edges()
+	var count := maxi(0, _to_int(src.get("count", 0), 0))
+	if mid == "" or phase == "" or count <= 0:
+		return out
+	out["mission_id"] = mid
+	out["phase"] = phase
+	out["count"] = count
+	out["offer_shown"] = true if src.get("offer_shown", false) else false
+	return out
+
+
+## Round 12: active-flight slot. Invalid or empty slots sanitize to {}.
+## Shape: {header: {mission_id, step, phase, t_plus_s, mission_label,
+## mission_name}, snapshot: Dictionary, checkpoints: Dictionary, saved_at: int}.
+static func sanitize_flight_slot(raw) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	var src: Dictionary = raw
+	var snap_raw = src.get("snapshot", {})
+	if not (snap_raw is Dictionary) or (snap_raw as Dictionary).is_empty():
+		return {}
+	var snap: Dictionary = (snap_raw as Dictionary).duplicate(true)
+	var header_raw = src.get("header", {})
+	var header_src: Dictionary = header_raw if header_raw is Dictionary else {}
+	var mid := str(header_src.get("mission_id", snap.get("mission_id", ""))).strip_edges()
+	var phase := str(header_src.get("phase", snap.get("active_phase", ""))).strip_edges()
+	if mid == "" or phase == "":
+		return {}
+	if not (snap.get("mission_id", null) != null):
+		snap["mission_id"] = mid
+	if not snap.has("active_phase"):
+		snap["active_phase"] = phase
+	var t_plus := _to_float(header_src.get("t_plus_s", snap.get("time_s", 0.0)), 0.0)
+	var header := {
+		"mission_id": mid,
+		"step": maxi(0, _to_int(header_src.get("step", snap.get("campaign_step", 0)), 0)),
+		"phase": phase,
+		"t_plus_s": maxf(0.0, t_plus),
+		"mission_label": str(header_src.get("mission_label", "")).strip_edges(),
+		"mission_name": str(header_src.get("mission_name", "")).strip_edges(),
+	}
+	var checkpoints: Dictionary = {}
+	var cp_raw = src.get("checkpoints", {})
+	if cp_raw is Dictionary:
+		for key in (cp_raw as Dictionary).keys():
+			var pname := str(key).strip_edges()
+			var cp = (cp_raw as Dictionary)[key]
+			if pname != "" and cp is Dictionary and not (cp as Dictionary).is_empty():
+				checkpoints[pname] = (cp as Dictionary).duplicate(true)
+	return {
+		"header": header,
+		"snapshot": snap,
+		"checkpoints": checkpoints,
+		"saved_at": maxi(0, _to_int(src.get("saved_at", 0), 0)),
+	}
+
+
+static func format_t_plus(seconds: float) -> String:
+	var total := maxi(0, int(floor(maxf(0.0, seconds))))
+	var h := total / 3600
+	var m := (total % 3600) / 60
+	var s := total % 60
+	if h > 0:
+		return "%d:%02d:%02d" % [h, m, s]
+	return "%d:%02d" % [m, s]
+
+
+static func resume_header_text(slot_or_header = null) -> String:
+	var slot: Dictionary = get_flight_slot() if slot_or_header == null else (slot_or_header if slot_or_header is Dictionary else {})
+	if slot.is_empty():
+		return ""
+	var header: Dictionary = slot.get("header", {}) if slot.get("header", {}) is Dictionary else {}
+	if header.is_empty():
+		return ""
+	var mid := str(header.get("mission_id", "")).strip_edges()
+	if mid.begins_with("I") and mid.length() >= 2 and mid.substr(1).is_valid_int():
+		mid = "M%s" % mid.substr(1)
+	var phase := str(header.get("phase", "")).strip_edges()
+	if mid == "" or phase == "":
+		return ""
+	return "Resume: %s, %s, T+ %s" % [mid, phase.replace("_", " "), format_t_plus(float(header.get("t_plus_s", 0.0)))]
+
+
 static func sanitize_data(raw) -> Dictionary:
 	var d := default_data()
 	var now := _now()
@@ -439,6 +550,8 @@ static func sanitize_data(raw) -> Dictionary:
 		raw_fleet = migrate_fleet(raw_fleet)
 	d["fleet_version"] = FLEET_VERSION
 	d["fleet"] = sanitize_fleet(raw_fleet)
+	d["flight"] = sanitize_flight_slot(src.get("flight", {}))
+	d["failures"] = sanitize_failures(src.get("failures", {}))
 	return d
 
 
@@ -464,8 +577,10 @@ static func migrate(old_version: int, data) -> Dictionary:
 			raw["missions"] = {}
 		if not raw.has("hints_seen"):
 			raw["hints_seen"] = []
-	if old_version < VERSION:
+	if old_version < 2:
 		raw = _migrate_to_v2(raw)
+		raw["version"] = 3
+	if old_version < VERSION:
 		raw["version"] = VERSION
 	# Fleet v0/legacy -> v1 migration path.
 	var fleet_ver := _to_int(raw.get("fleet_version", 0), 0)
@@ -497,11 +612,11 @@ static func _read_legacy() -> Dictionary:
 	return {"has_legacy": imported, "raw": raw}
 
 
-static func _read_disk() -> Dictionary:
-	# Returns {"state": "ok"|"missing"|"corrupt"|"legacy", "raw": Dictionary, "old_version": int}
-	if not FileAccess.file_exists(PATH):
+static func _read_disk_path(path: String) -> Dictionary:
+	# Returns {"state": "ok"|"missing"|"corrupt", "raw": Dictionary, "old_version": int}
+	if not FileAccess.file_exists(path):
 		return {"state": "missing", "raw": {}, "old_version": 0}
-	var file := FileAccess.open(PATH, FileAccess.READ)
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {"state": "corrupt", "raw": {}, "old_version": 0}
 	var text := file.get_as_text()
@@ -509,7 +624,7 @@ static func _read_disk() -> Dictionary:
 	if text.strip_edges() == "" or not text.strip_edges().begins_with("[" + SECTION + "]") or not text.ends_with("\n"):
 		return {"state": "corrupt", "raw": {}, "old_version": 0}
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	if cfg.load(path) != OK:
 		return {"state": "corrupt", "raw": {}, "old_version": 0}
 	if not cfg.has_section(SECTION):
 		return {"state": "corrupt", "raw": {}, "old_version": 0}
@@ -525,24 +640,114 @@ static func _read_disk() -> Dictionary:
 	return {"state": "ok", "raw": raw, "old_version": old_version}
 
 
+static func _read_disk() -> Dictionary:
+	var r := _read_disk_path(PATH)
+	if str(r.state) == "ok":
+		return r
+	# Main missing keeps legacy-import/fresh behavior. Corrupt main falls back
+	# to the previous good copy, then the progression-only safe copy.
+	if str(r.state) == "missing":
+		return r
+	var prev := _read_disk_path(PREV_PATH)
+	if str(prev.state) == "ok":
+		prev["fallback"] = "prev"
+		return prev
+	var safe := _read_disk_path(SAFE_PATH)
+	if str(safe.state) == "ok":
+		safe["fallback"] = "safe"
+		return safe
+	return r
+
+
+static func _copy_bytes(src_path: String, dst_path: String) -> bool:
+	if not FileAccess.file_exists(src_path):
+		return false
+	var src := FileAccess.open(src_path, FileAccess.READ)
+	if src == null:
+		return false
+	var bytes := src.get_buffer(src.get_length())
+	src.close()
+	var tmp := dst_path + ".copy"
+	var dst := FileAccess.open(tmp, FileAccess.WRITE)
+	if dst == null:
+		return false
+	dst.store_buffer(bytes)
+	dst.close()
+	var dir := DirAccess.open("user://")
+	if dir != null:
+		if dir.rename(tmp.get_file(), dst_path.get_file()) == OK:
+			return true
+		dir.remove(tmp.get_file())
+	# Fallback direct write.
+	var dst2 := FileAccess.open(dst_path, FileAccess.WRITE)
+	if dst2 == null:
+		return false
+	dst2.store_buffer(bytes)
+	dst2.close()
+	return true
+
+
+static func _write_progression_safe(data: Dictionary) -> bool:
+	var safe: Dictionary = {}
+	for key in data.keys():
+		if SAFE_EXCLUDED_KEYS.has(str(key)):
+			continue
+		safe[key] = data[key]
+	safe["flight"] = {}
+	safe["failures"] = default_failure_state()
+	var cfg := ConfigFile.new()
+	for key in safe.keys():
+		cfg.set_value(SECTION, key, safe[key])
+	if cfg.save(SAFE_TMP_PATH) != OK:
+		return false
+	var dir := DirAccess.open("user://")
+	if dir != null:
+		if dir.rename(SAFE_TMP_PATH.get_file(), SAFE_PATH.get_file()) == OK:
+			return true
+		dir.remove(SAFE_TMP_PATH.get_file())
+	return cfg.save(SAFE_PATH) == OK
+
+
 static func _write_disk(data: Dictionary) -> bool:
 	var cfg := ConfigFile.new()
 	for key in data.keys():
 		cfg.set_value(SECTION, key, data[key])
 	var err := cfg.save(TMP_PATH)
 	if err != OK:
-		var direct_ok := cfg.save(PATH) == OK
-		_cached_disk_text = _disk_text()
-		return direct_ok
+		return false
+	# Verify the temp write parses before touching main.
+	if str(_read_disk_path(TMP_PATH).state) != "ok":
+		var dir_bad := DirAccess.open("user://")
+		if dir_bad != null:
+			dir_bad.remove(TMP_PATH.get_file())
+		return false
+	if test_fault_stage == 1:
+		# Simulated crash right after temp write: main stays the previous good file.
+		return false
 	var dir := DirAccess.open("user://")
+	# Keep one previous good copy of main before replacing it.
+	if str(_read_disk_path(PATH).state) == "ok":
+		_copy_bytes(PATH, PREV_PATH)
+	if test_fault_stage == 2:
+		# Simulated crash after prev copy, before main replace: main untouched.
+		return false
+	var replaced := false
 	if dir != null:
-		if dir.rename(TMP_PATH.get_file(), PATH.get_file()) == OK:
-			_cached_disk_text = _disk_text()
-			return true
-		dir.remove(TMP_PATH.get_file())
-	var direct_ok := cfg.save(PATH) == OK
+		replaced = dir.rename(TMP_PATH.get_file(), PATH.get_file()) == OK
+	if not replaced:
+		_copy_bytes(TMP_PATH, PATH)
+		if dir != null:
+			dir.remove(TMP_PATH.get_file())
+	if str(_read_disk_path(PATH).state) != "ok":
+		_cached_disk_text = _disk_text()
+		return false
+	if test_fault_stage == 3:
+		# Simulated crash after main replace, before safe copy.
+		_cached_disk_text = _disk_text()
+		return false
+	_write_progression_safe(data)
 	_cached_disk_text = _disk_text()
-	return direct_ok
+	return true
 
 
 static func _backup_corrupt() -> String:
@@ -582,6 +787,7 @@ static func load_data(force: bool = false) -> Dictionary:
 	_loaded = true
 	var read := _read_disk()
 	if str(read.state) == "corrupt":
+		# Main, prev and safe are all unreadable: calm fresh save.
 		_backup_corrupt()
 		_data = migrate(0, {})
 		_write_disk(_data)
@@ -596,6 +802,19 @@ static func load_data(force: bool = false) -> Dictionary:
 		return _data.duplicate(true)
 	var old_version := int(read.get("old_version", VERSION))
 	var raw: Dictionary = read.get("raw", {})
+	var used_fallback := str(read.get("fallback", ""))
+	if used_fallback != "":
+		# Main was corrupt. Back it up once, then recover from prev/safe.
+		_backup_corrupt()
+		if old_version < VERSION:
+			_data = migrate(old_version, raw)
+		else:
+			_data = sanitize_data(raw)
+		if used_fallback == "safe":
+			_data["flight"] = {}
+		_data["version"] = VERSION
+		_write_disk(_data)
+		return _data.duplicate(true)
 	if old_version < VERSION:
 		_data = migrate(old_version, raw)
 		_write_disk(_data)
@@ -629,10 +848,9 @@ static func delete_file() -> void:
 	_loaded = false
 	_data = default_data()
 	_last_corrupt_backup = ""
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
-	if FileAccess.file_exists(TMP_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PATH))
+	for p in [PATH, TMP_PATH, PREV_PATH, PREV_TMP_PATH, SAFE_PATH, SAFE_TMP_PATH, PATH + ".copy"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	_cached_disk_text = _disk_text()
 
 
@@ -1066,3 +1284,85 @@ static func sync_profile(profile_data: Dictionary) -> bool:
 	if profile_data.has("selected_rocket_name"):
 		d["selected_rocket_name"] = profile_data["selected_rocket_name"]
 	return save_data(d)
+
+
+# ---------------------------------------------------------------- Round 12 flight slot
+
+static func get_flight_slot() -> Dictionary:
+	return sanitize_flight_slot(load_data().get("flight", {}))
+
+
+static func has_flight() -> bool:
+	return not get_flight_slot().is_empty()
+
+
+static func save_flight_slot(slot: Dictionary) -> bool:
+	var clean := sanitize_flight_slot(slot)
+	if clean.is_empty():
+		return false
+	var d := load_data().duplicate(true)
+	d["flight"] = clean
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func clear_flight_slot() -> bool:
+	var d := load_data().duplicate(true)
+	if (d.get("flight", {}) as Dictionary).is_empty():
+		return true
+	d["flight"] = {}
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+# ---------------------------------------------------------------- Round 12 failure streak
+
+static func get_failure_state() -> Dictionary:
+	return sanitize_failures(load_data().get("failures", {}))
+
+
+static func failure_count() -> int:
+	return int(get_failure_state().get("count", 0))
+
+
+static func record_failure(mission_id: String, phase: String) -> Dictionary:
+	var mid := str(mission_id).strip_edges()
+	var ph := str(phase).strip_edges()
+	var d := load_data().duplicate(true)
+	var cur := sanitize_failures(d.get("failures", {}))
+	var next := default_failure_state()
+	if mid != "" and ph != "":
+		if str(cur.get("mission_id", "")) == mid and str(cur.get("phase", "")) == ph:
+			next = cur
+			next["count"] = int(cur.get("count", 0)) + 1
+		else:
+			next["mission_id"] = mid
+			next["phase"] = ph
+			next["count"] = 1
+			next["offer_shown"] = false
+	d["failures"] = next
+	d["last_played_at"] = _now()
+	save_data(d)
+	return next
+
+
+static func reset_failure_counter() -> bool:
+	var d := load_data().duplicate(true)
+	d["failures"] = default_failure_state()
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func consume_failure_offer(mission_id: String, phase: String) -> Dictionary:
+	var mid := str(mission_id).strip_edges()
+	var ph := str(phase).strip_edges()
+	var d := load_data().duplicate(true)
+	var cur := sanitize_failures(d.get("failures", {}))
+	var eligible := mid != "" and ph != "" and str(cur.get("mission_id", "")) == mid and str(cur.get("phase", "")) == ph and int(cur.get("count", 0)) >= 3 and not bool(cur.get("offer_shown", false))
+	if not eligible:
+		return {"offer": false, "count": int(cur.get("count", 0))}
+	cur["offer_shown"] = true
+	d["failures"] = cur
+	d["last_played_at"] = _now()
+	save_data(d)
+	return {"offer": true, "count": int(cur.get("count", 0))}

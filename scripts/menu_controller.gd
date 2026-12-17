@@ -29,6 +29,8 @@ const ProgressionScript = preload("res://scripts/progression.gd")
 const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
 const XpRulesScript = preload("res://scripts/xp_rules.gd")
 const TechTreeUIScript = preload("res://scripts/tech_tree_ui.gd")
+const SaveStoreScript = preload("res://scripts/save_store.gd")
+const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -92,6 +94,15 @@ const BLOCKED_BLINK_HZ := 2.0
 @onready var btn_results_mission_control: Button = $ResultsScreen/Panel/VBox/ResultNav/BtnMissionControl
 @onready var btn_results_title: Button = $ResultsScreen/Panel/VBox/ResultNav/BtnTitle
 @onready var btn_next_step: Button = $ResultsScreen/Panel/VBox/BtnNextStep
+
+var _resume_btn_title: Button = null
+var _resume_btn_mc: Button = null
+var _btn_retry_phase_row: Button = null
+var _lbl_debrief_numbers: Label = null
+var _lbl_debrief_hint: Label = null
+var _lbl_debrief_offer: Label = null
+var _btn_offer_assist: Button = null
+var _debrief_retry_phase: String = ""
 @onready var lbl_result_cause: Label = $ResultsScreen/Panel/VBox/LblResultCause
 @onready var lbl_result_next: Label = $ResultsScreen/Panel/VBox/LblResultNext
 @onready var outcome_card: PanelContainer = get_node_or_null("ResultsScreen/Panel/VBox/OutcomeCard")
@@ -183,6 +194,7 @@ func _ready() -> void:
 	_ensure_help_screen()
 	_connect_signals()
 	_build_mission_control()
+	_ensure_round12_ui()
 	_ensure_builder()
 	_connect_game_signals()
 	_sync_from_game_manager()
@@ -406,6 +418,7 @@ func show_pause(visible_state: bool) -> void:
 	if not is_node_ready():
 		return
 	$PauseMenu.visible = visible_state
+	_update_pause_safety_buttons()
 	if visible_state:
 		_last_fps = -1
 		_last_render_stats = ""
@@ -858,6 +871,7 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 		btn_next_step.text = str(step.get("button", "FLY AGAIN"))
 		btn_next_step.set_meta("next_action", _next_action)
 		btn_next_step.set_meta("primary", true)
+	_apply_debrief_ui(full_success)
 	# Round 7 outcome card + stats row (calm copy, no exclamation marks).
 	var ship_state_now := str(_result_context.get("ship_state", ""))
 	var orbit_profile := str(_result_context.get("flight_profile", "")) == "orbit"
@@ -894,6 +908,10 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 	_start_results_sequence()
 
 func _result_cause_line(full_success: bool, elapsed: float, b_success: bool, s_success: bool) -> String:
+	if not full_success:
+		var debrief_now: Dictionary = _result_context.get("failure_debrief", {}) if _result_context.get("failure_debrief", {}) is Dictionary else {}
+		if not debrief_now.is_empty():
+			return "%s — %s" % [str(debrief_now.get("title", "Flight failed")), str(debrief_now.get("sentence", ""))]
 	if str(_result_context.get("flight_profile", "")) == "orbit":
 		if full_success:
 			if str(_result_context.get("ship_state", "STABLE_ORBIT")) == "STABLE_ORBIT":
@@ -987,12 +1005,23 @@ func _compute_next_step(full_success: bool) -> Dictionary:
 
 func _on_next_step_pressed() -> void:
 	match _next_action:
+		"retry_phase":
+			var phase := str(btn_next_step.get_meta("retry_phase", _debrief_retry_phase)) if btn_next_step != null else _debrief_retry_phase
+			$ResultsScreen.visible = false
+			if is_instance_valid(game_manager) and game_manager.has_method("retry_from_phase"):
+				game_manager.retry_from_phase(phase)
+			else:
+				_on_restart_pressed()
+			_refresh_resume_cards()
 		"ladder_next":
+			_finish_flight_if_possible()
 			if _ladder_next_mission_id != "":
 				_navigate_to_ladder_mission(_ladder_next_mission_id)
 		"ladder_back_campaign":
+			_finish_flight_if_possible()
 			_open_campaign_from_results(_ladder_next_mission_id)
 		"next_mission":
+			_finish_flight_if_possible()
 			if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
 				game_manager.return_to_menu()
 			else:
@@ -1000,6 +1029,7 @@ func _on_next_step_pressed() -> void:
 				show_title(true)
 			_open_mission_control()
 		"stronger_rocket":
+			_finish_flight_if_possible()
 			$ResultsScreen.visible = false
 			if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
 				game_manager.return_to_menu()
@@ -1010,6 +1040,7 @@ func _on_next_step_pressed() -> void:
 			else:
 				$ResultsScreen.visible = false
 				show_title(true)
+	_refresh_resume_cards()
 
 # ---------------------------------------------------------------- setup
 
@@ -1029,13 +1060,13 @@ func _connect_signals() -> void:
 	if btn_resume:
 		btn_resume.pressed.connect(_on_resume_pressed)
 	if btn_restart_pause:
-		btn_restart_pause.pressed.connect(_on_restart_pressed)
+		btn_restart_pause.pressed.connect(_on_retry_phase_pressed)
 	if btn_settings:
 		btn_settings.pressed.connect(_on_settings_pressed)
 	if btn_controls_pause:
 		btn_controls_pause.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("hud")))
 	if btn_pause_to_title:
-		btn_pause_to_title.pressed.connect(_on_pause_to_title_pressed)
+		btn_pause_to_title.pressed.connect(_on_save_exit_pressed)
 	if btn_close_controls:
 		btn_close_controls.pressed.connect(_on_close_controls_pressed)
 	if btn_restart_results:
@@ -1201,26 +1232,256 @@ func _on_close_controls_pressed() -> void:
 	show_controls(false)
 
 func _on_pause_to_title_pressed() -> void:
-	if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
-		game_manager.return_to_menu()
+	call_deferred("_on_save_exit_pressed")
+
+func _finish_flight_if_possible() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("finish_flight"):
+		game_manager.finish_flight()
+
+func _on_save_exit_pressed() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("save_and_exit"):
+		game_manager.save_and_exit()
 	else:
+		if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
+			game_manager.return_to_menu()
+		else:
+			show_title(true)
+	if has_node("PauseMenu"):
 		$PauseMenu.visible = false
-		show_title(true)
+	if has_node("ResultsScreen"):
+		$ResultsScreen.visible = false
+	_refresh_resume_cards()
+
+func _on_retry_phase_pressed() -> void:
+	var phase := ""
+	if is_instance_valid(game_manager):
+		if game_manager.has_method("get_active_phase_name"):
+			phase = str(game_manager.get_active_phase_name())
+		else:
+			phase = str(game_manager.get("_active_phase_name"))
+	if has_node("PauseMenu"):
+		$PauseMenu.visible = false
+	if has_node("ResultsScreen"):
+		$ResultsScreen.visible = false
+	if is_instance_valid(game_manager) and game_manager.has_method("retry_from_phase"):
+		game_manager.retry_from_phase(phase)
+	else:
+		_on_restart_pressed()
+	_refresh_resume_cards()
+
+func _on_resume_flight_pressed() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("resume_saved_flight"):
+		var ok: bool = game_manager.resume_saved_flight()
+		if ok:
+			_hide_overlays_for_flight()
+		_refresh_resume_cards()
 
 func _on_results_mission_control_pressed() -> void:
+	_finish_flight_if_possible()
 	if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
 		game_manager.return_to_menu()
 	else:
 		$ResultsScreen.visible = false
 		show_title(true)
 	_open_mission_control()
+	_refresh_resume_cards()
 
 func _on_results_title_pressed() -> void:
+	_finish_flight_if_possible()
 	if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
 		game_manager.return_to_menu()
 	else:
 		$ResultsScreen.visible = false
 		show_title(true)
+	_refresh_resume_cards()
+
+func _ensure_round12_ui() -> void:
+	var title_box := get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
+	if title_box != null and _resume_btn_title == null:
+		var rb := _make_button("BtnResumeFlightTitle", "Resume flight", 0.0, 88.0)
+		_style_muted_button(rb)
+		rb.add_theme_font_size_override("font_size", 13)
+		rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rb.visible = false
+		rb.pressed.connect(_on_resume_flight_pressed)
+		title_box.add_child(rb)
+		if btn_launch != null:
+			title_box.move_child(rb, btn_launch.get_index())
+		else:
+			title_box.move_child(rb, mini(3, title_box.get_child_count() - 1))
+		_resume_btn_title = rb
+	if _mission_control != null and _resume_btn_mc == null:
+		var right := _mission_control.find_child("RightColumn", true, false) as VBoxContainer
+		if right != null:
+			var mb := _make_button("BtnResumeFlightMC", "Resume flight", 0.0, 88.0)
+			_style_muted_button(mb)
+			mb.add_theme_font_size_override("font_size", 13)
+			mb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			mb.visible = false
+			mb.pressed.connect(_on_resume_flight_pressed)
+			right.add_child(mb)
+			right.move_child(mb, 1)
+			_resume_btn_mc = mb
+	var pvbox := get_node_or_null("PauseMenu/Panel/VBox") as VBoxContainer
+	if pvbox != null and _btn_retry_phase_row == null and btn_restart_pause != null and btn_pause_to_title != null:
+		var row := HBoxContainer.new()
+		row.name = "PauseSafetyRow"
+		row.add_theme_constant_override("separation", 6)
+		var idx := btn_restart_pause.get_index()
+		pvbox.remove_child(btn_restart_pause)
+		pvbox.remove_child(btn_pause_to_title)
+		btn_restart_pause.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_pause_to_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_restart_pause.custom_minimum_size = Vector2(0.0, 88.0)
+		btn_pause_to_title.custom_minimum_size = Vector2(0.0, 88.0)
+		btn_restart_pause.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn_pause_to_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn_pause_to_title.text = "Save and exit"
+		row.add_child(btn_restart_pause)
+		row.add_child(btn_pause_to_title)
+		pvbox.add_child(row)
+		pvbox.move_child(row, idx)
+		_btn_retry_phase_row = btn_restart_pause
+	_update_pause_safety_buttons()
+	var rvbox := get_node_or_null("ResultsScreen/Panel/VBox") as VBoxContainer
+	if rvbox != null and _lbl_debrief_numbers == null:
+		_lbl_debrief_numbers = _make_label("", 13, InterfaceStyle.IVORY)
+		_lbl_debrief_numbers.name = "LblDebriefNumbers"
+		_lbl_debrief_numbers.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_lbl_debrief_numbers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lbl_debrief_numbers.visible = false
+		rvbox.add_child(_lbl_debrief_numbers)
+		_lbl_debrief_hint = _make_label("", 13, InterfaceStyle.SAND)
+		_lbl_debrief_hint.name = "LblDebriefHint"
+		_lbl_debrief_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_lbl_debrief_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lbl_debrief_hint.visible = false
+		rvbox.add_child(_lbl_debrief_hint)
+		_lbl_debrief_offer = _make_label("", 13, InterfaceStyle.SKY)
+		_lbl_debrief_offer.name = "LblDebriefOffer"
+		_lbl_debrief_offer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_lbl_debrief_offer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lbl_debrief_offer.visible = false
+		rvbox.add_child(_lbl_debrief_offer)
+		_btn_offer_assist = _make_button("BtnOfferAssist", "USE AUTOPILOT", 0.0, 88.0)
+		_style_muted_button(_btn_offer_assist)
+		_btn_offer_assist.add_theme_font_size_override("font_size", 13)
+		_btn_offer_assist.visible = false
+		_btn_offer_assist.pressed.connect(_on_offer_assist_pressed)
+		rvbox.add_child(_btn_offer_assist)
+		var nav := get_node_or_null("ResultsScreen/Panel/VBox/ResultNav") as Control
+		if nav != null:
+			var target_idx := mini(nav.get_index(), rvbox.get_child_count() - 1)
+			rvbox.move_child(_lbl_debrief_numbers, target_idx)
+			rvbox.move_child(_lbl_debrief_hint, target_idx + 1)
+			rvbox.move_child(_lbl_debrief_offer, target_idx + 2)
+			rvbox.move_child(_btn_offer_assist, target_idx + 3)
+
+func _phase_label(phase: String) -> String:
+	var txt := phase.replace("_", " ").strip_edges()
+	return txt if txt != "" else "launch"
+
+func _update_pause_safety_buttons() -> void:
+	if _btn_retry_phase_row == null:
+		return
+	var phase := "launch"
+	if is_instance_valid(game_manager):
+		if game_manager.has_method("get_active_phase_name"):
+			phase = str(game_manager.get_active_phase_name())
+		elif game_manager.get("_active_phase_name") != null:
+			phase = str(game_manager.get("_active_phase_name"))
+	_btn_retry_phase_row.text = "Retry from %s" % _phase_label(phase)
+	if btn_pause_to_title != null:
+		btn_pause_to_title.text = "Save and exit"
+
+func _resume_card_text() -> String:
+	var slot: Dictionary = SaveStoreScript.get_flight_slot()
+	if slot.is_empty():
+		return ""
+	var snap: Dictionary = slot.get("snapshot", {}) if slot.get("snapshot", {}) is Dictionary else {}
+	if not snap.is_empty():
+		var txt := str(FlightSnapshotScript.header_text(snap))
+		if txt.strip_edges() != "":
+			return txt
+	return str(SaveStoreScript.resume_header_text())
+
+func _refresh_resume_cards() -> void:
+	if not is_node_ready():
+		return
+	var txt := _resume_card_text()
+	var has_slot := txt != ""
+	for rb in [_resume_btn_title, _resume_btn_mc]:
+		if rb != null:
+			rb.text = txt if has_slot else ""
+			rb.visible = has_slot
+			rb.set_meta("resume_text", txt)
+			rb.set_meta("slot_present", has_slot)
+	_layout_responsive()
+
+func _apply_debrief_ui(full_success: bool) -> void:
+	var debrief: Dictionary = _result_context.get("failure_debrief", {}) if _result_context.get("failure_debrief", {}) is Dictionary else {}
+	var has_debrief: bool = not full_success and not debrief.is_empty()
+	_debrief_retry_phase = ""
+	if _lbl_debrief_numbers != null:
+		_lbl_debrief_numbers.visible = has_debrief
+		if has_debrief:
+			var nums: Array = debrief.get("numbers", []) if debrief.get("numbers", []) is Array else []
+			var parts: Array = []
+			for n in nums:
+				parts.append(str(n))
+			_lbl_debrief_numbers.text = "  ·  ".join(parts)
+	if _lbl_debrief_hint != null:
+		_lbl_debrief_hint.visible = has_debrief and str(debrief.get("hint", "")) != ""
+		if has_debrief:
+			_lbl_debrief_hint.text = "Hint: %s" % str(debrief.get("hint", ""))
+	var offer: Dictionary = debrief.get("offer", {}) if debrief.get("offer", {}) is Dictionary else {}
+	if _lbl_debrief_offer != null:
+		_lbl_debrief_offer.visible = has_debrief and not offer.is_empty()
+		if has_debrief and not offer.is_empty():
+			_lbl_debrief_offer.text = "%s: %s" % [str(offer.get("label", "Offer")), str(offer.get("text", ""))]
+	if _btn_offer_assist != null:
+		var can_assist: bool = has_debrief and not offer.is_empty() and str(offer.get("kind", "")) == "assist"
+		_btn_offer_assist.visible = can_assist
+		_btn_offer_assist.set_meta("offer_kind", str(offer.get("kind", "")) if not offer.is_empty() else "")
+	if btn_next_step != null:
+		if has_debrief:
+			var phase := str(debrief.get("phase", ""))
+			if phase == "":
+				phase = str(_result_context.get("failure_phase", ""))
+			if phase == "":
+				phase = "launch"
+			_debrief_retry_phase = phase
+			var label := _phase_label(phase)
+			_next_action = "retry_phase"
+			_ladder_next_mission_id = ""
+			btn_next_step.text = "Retry from %s" % label
+			btn_next_step.set_meta("next_action", "retry_phase")
+			btn_next_step.set_meta("retry_phase", phase)
+			btn_next_step.set_meta("primary", true)
+			btn_next_step.custom_minimum_size = Vector2(btn_next_step.custom_minimum_size.x, 88.0)
+			if lbl_result_next != null:
+				lbl_result_next.text = "Retry from %s, or retry from launch." % label
+		else:
+			btn_next_step.set_meta("retry_phase", "")
+			btn_next_step.custom_minimum_size = Vector2(btn_next_step.custom_minimum_size.x, 48.0)
+	if btn_restart_results != null:
+		if has_debrief:
+			btn_restart_results.text = "Retry from launch"
+			btn_restart_results.custom_minimum_size = Vector2(btn_restart_results.custom_minimum_size.x, 88.0)
+		else:
+			btn_restart_results.text = "FLY AGAIN"
+			btn_restart_results.custom_minimum_size = Vector2(btn_restart_results.custom_minimum_size.x, 44.0)
+	_layout_responsive()
+
+func _on_offer_assist_pressed() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("accept_assist_offer"):
+		game_manager.accept_assist_offer()
+	if _lbl_debrief_offer != null:
+		_lbl_debrief_offer.text = "Autopilot assist will fly the next retry."
+	if _btn_offer_assist != null:
+		_btn_offer_assist.visible = false
 
 # ---------------------------------------------------------------- builder
 
@@ -1654,6 +1915,12 @@ func _close_mission_control_to_title() -> void:
 	show_title(true)
 
 func _hide_overlays_for_flight() -> void:
+	for path in ["TitleScreen", "PauseMenu", "ResultsScreen", "ControlsPanel"]:
+		var n := get_node_or_null(path) as Control
+		if n != null:
+			n.visible = false
+	if settings_panel != null:
+		settings_panel.visible = false
 	_mc_open = false
 	_campaign_open = false
 	if _campaign_view != null:
@@ -2051,6 +2318,7 @@ func _refresh_all() -> void:
 	if not is_node_ready():
 		return
 	_refresh_title()
+	_refresh_resume_cards()
 	if _mission_control != null:
 		_refresh_mission_control()
 	if _campaign_open and _campaign_view != null and _campaign_view.visible:
@@ -2195,6 +2463,7 @@ func _refresh_title_cards() -> void:
 		card.custom_minimum_size = Vector2(0, 88 if compact else 120)
 		card.add_theme_font_override("font", InterfaceStyle.body_font(500))
 		card.add_theme_font_size_override("font_size", 10 if compact else 11)
+		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var head := ("● " if selected else "") + str(mission.get("name", mid))
 		card.text = "%s\n%s\n%s\n%s\n%s\n%s" % [head, _mission_target_text(mission), _mission_vehicle_text(mission), _mission_best_text(mission), _selected_rocket_line(mission), str(lock.get("reason", "READY"))]
 		card.tooltip_text = str(lock.get("detail", ""))
@@ -2864,6 +3133,15 @@ func _layout_responsive() -> void:
 			lbl.visible = not compact
 	if mission_cards != null:
 		mission_cards.custom_minimum_size = Vector2(0, 76 if compact else 104)
+		mission_cards.visible = not (compact and _resume_btn_title != null and _resume_btn_title.visible)
+	if _resume_btn_title != null:
+		_resume_btn_title.custom_minimum_size = Vector2(0, 88.0)
+	if _resume_btn_mc != null:
+		_resume_btn_mc.custom_minimum_size = Vector2(0, 88.0)
+	for pname in ["LblPauseSub", "LblFPS", "LblRenderStats"]:
+		var plbl := get_node_or_null("PauseMenu/Panel/VBox/" + pname) as Control
+		if plbl != null:
+			plbl.visible = not compact
 	# Pause panel.
 	var pause_panel := get_node_or_null("PauseMenu/Panel") as Control
 	if pause_panel != null:

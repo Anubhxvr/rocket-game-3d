@@ -1,3 +1,23 @@
+# Round 12 work status — 17 December 2026
+
+Round 12 makes flight survive failure and interruption on top of accepted round 11B (`07b1631`). No changes to flight physics, RocketMath/ComboTable values, 30 part stats, audio, R6 visuals, trial cut or XP table/node placement; 0 kr, no paid services/network/deploy.
+
+New scripts: `scripts/flight_snapshot.gd`, `scripts/failure_cause.gd`. New test: `tests/round12_flight_safety_checks.gd`. New doc: `docs/round12_results.json`. Edited: `scripts/interplanetary_rules.gd` (I11 7700 / I12 7600 overrides), `scripts/campaign_ladder.gd` (briefs 7,700 / 7,600), `scripts/save_store.gd` (v3, active-flight slot, previous-good and progression-safe copies, failure streak, migration), `scripts/game_manager.gd` (flight tracking, checkpoints, autosave at phase start/staging/pause/focus/close, conclusion debrief, XP-once guard, retry from phase/launch, assist offer, save-and-exit, resume), `scripts/interplanetary_ui.gd` (docking/transfer autosave hooks), `scripts/menu_controller.gd` (resume cards on Title/MC, debrief controls, Pause safety row, layouts, compact rules, title wrap fix); tests updated `tests/round8_checks.gd`, `tests/round10_interplanetary_checks.gd`, `tests/round11b_content_checks.gd` for version 3 and retuned I11/I12.
+
+I11/I12 retune: only mission requirement numbers changed. Exhaustive 6400-combo probe: 0 unreachable ladder steps; I11 feasible 22, best margin 5.49% (`jupiter_array, orbital_1800, vacuum_9, xl_1000, needle_nose, stub_fins, arctic_white`), min p_req 193,491.4 kg; I12 feasible 46, best margin 6.88% (`titan_cluster, orbital_1800, vacuum_9, xl_1000, needle_nose, stub_fins, arctic_white`), min p_req 187,487.4 kg. Old/new: I11 9900 → 7700 m/s, I12 8250 → 7600 m/s.
+
+FlightSnapshot: plain dict version 1 with mission id, step, design, stage, vehicles (pos/vel/quat/ang vel/propellant/engine/docked/tanker), body/orbit, flags/objectives, time/warp, camera, active phase, pending result. Phases: `pad, ascent, max_q, staging, orbit_insertion, transfer_burn, coast, arrival, docking, landing`. Explicit maps hop (7), earth_orbit (7), m_mission (10), trial (7); all 31 existing map entries round-trip. Header `Resume: M04, coast, T+ 1:05`. Checkpoints at phase start, after staging, docking and transfer.
+
+Failure debrief: `scripts/failure_cause.gd` 11 rules; 12-case matrix; title + sentence + key numbers + hint; primary `Retry from [phase]` uses last checkpoint at/before failure phase else launch; `Retry from launch`; no auto-skip/auto-retry; third consecutive failure at same mission+phase shows one offer (autopilot assist for ascent/staging/orbit_insertion/coast/landing, one targeted coach tip otherwise); success resets counter; counter persists; XP only on success and never twice on retry/restart/resume.
+
+Save v3: `save.cfg` main, `save.cfg.prev` one previous good, `save.cfg.safe` progression-only (used only when main+prev unreadable; flight/failures cleared). Temp write then replace; corrupt main loads prev and backs up `save_bad_<n>`; both-bad keeps campaign/XP/unlocked nodes/entitlements and starts calm with no flight to resume. v1/v2 migrate to same v3 shape; v2 with no slot loads with no slot. Active slot header mission id, step, phase, T+; autosave at phase start, staging, docking, transfer, pause, focus loss and close. Title/MC `Resume: ...` card; Pause has `Save and exit` + `Retry from [phase]`; finish/abandon clears slot. 30-iteration interrupted-save loop with 23 kills, 0 errors.
+
+Tests: new `tests/round12_flight_safety_checks.gd` `ROUND12_FLIGHT_SAFETY_CHECKS PASS checks=1187 failures=[]` (snapshot round-trip all phases, corrupt fallback, both-bad fallback, forced-kill loop, v1/v2 migration, XP once, 12-case failure matrix, third-failure offer once + reset, resume-card state/clear, layouts 3 sizes + 88 px, I11/I12 + full-ladder reachability). Updated R8 `checks=970`, R10 `checks=2133`, R11B `checks=1477`; `qa_round4b_checks` section 3 updated for the Round 12 debrief/retry buttons (stack failure details kept). Full suite 38 runs: ALL PASS (see `docs/FINAL_VERIFICATION.md`).
+
+Unverified: real Mac Metal look/frame pacing, physical phone touch targets, real focus loss/close on Mac, real device audio/haptics, StoreKit entitlements/restore on device; no GPU screenshots, no preview/production deploy.
+
+---
+
 # Round 11B work status — 17 December 2026
 
 Round 11B adds the 15-step campaign ladder and the 5-tier / 30-node XP tech tree on top of accepted round 11 (`30d9da8`). Free Flight, flight physics, RocketMath/ComboTable values, the 30 part stats, MissionDefs numbers, trial cut, audio, R6/R7/R11 UI tokens and motion are unchanged; 0 kr, no paid assets/accounts/network/deploy/release work.

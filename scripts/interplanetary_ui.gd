@@ -960,6 +960,7 @@ func _on_transfer_action_pressed(_ship_id: String = "crew") -> void:
 		active_tab = "fuel"
 		if str(campaign.phase) == "docked" or str(campaign.phase) == "transfer_paused":
 			fleet_start_transfer(_pump_rate, _transfer_warp, _transfer_manual, not _transfer_manual)
+			_autosave_flight_phase("transfer_burn")
 		else:
 			refresh()
 		return
@@ -985,14 +986,24 @@ func _on_abort_pressed() -> void:
 	fleet_hold_abort()
 
 
+func _autosave_flight_phase(phase: String) -> void:
+	if not is_instance_valid(game_manager) or not game_manager.has_method("autosave_phase"):
+		return
+	var mid := str(campaign.mission_id()) if campaign != null else selected_mission_id
+	if mid != "":
+		game_manager.autosave_phase(phase, mid)
+
+
 func _on_dock_auto_pressed() -> void:
 	fleet_auto_dock()
+	_autosave_flight_phase("docking")
 
 
 func _on_dock_manual_pressed() -> void:
 	if campaign == null:
 		return
 	campaign.start_docking("manual")
+	_autosave_flight_phase("docking")
 	_status_note = "Manual docking. Adjust closing, lateral and angle, then hold and hard dock."
 	refresh()
 
@@ -1020,6 +1031,7 @@ func _on_dock_hold_pressed() -> void:
 	var lim: Dictionary = Rules.docking_limits(mode)
 	var r: Dictionary = campaign.step_docking(float(lim.get("hold_s", 1.5)) + float(lim.get("hard_dock_s", 2.0)))
 	_status_note = str(r.get("reason", ""))
+	_autosave_flight_phase("docking")
 	refresh()
 
 
@@ -1053,6 +1065,7 @@ func _on_transfer_start_pressed() -> void:
 		else:
 			campaign.start_transfer(_pump_rate, _transfer_warp, true, false)
 			_status_note = "Transfer started at %.1f t/s, warp %.0f." % [_pump_rate, _transfer_warp]
+		_autosave_flight_phase("transfer_burn")
 	else:
 		_status_note = str(campaign.next_event_summary())
 	refresh()
@@ -1167,6 +1180,7 @@ func fleet_auto_dock() -> Dictionary:
 		return {}
 	var r: Dictionary = campaign.auto_dock()
 	_status_note = "Hard dock complete." if str(campaign.phase) == "docked" else str(campaign.next_event_summary())
+	_autosave_flight_phase("docking")
 	refresh()
 	return r
 
@@ -1176,6 +1190,7 @@ func fleet_manual_dock(closing: float = 0.10, lateral: float = 0.05, angle: floa
 		return {}
 	var r: Dictionary = campaign.manual_dock(closing, lateral, angle)
 	_status_note = "Hard dock complete." if str(campaign.phase) == "docked" else str(r.get("reason", campaign.calm_note))
+	_autosave_flight_phase("docking")
 	refresh()
 	return r
 
@@ -1224,6 +1239,7 @@ func fleet_start_transfer(rate_tps: float = 1.0, warp: float = 5.0, manual: bool
 		campaign.start_transfer(rate_tps, warp, manual, false, held_s)
 	else:
 		campaign.auto_transfer(rate_tps)
+	_autosave_flight_phase("transfer_burn")
 	if str(campaign.phase) == "transfer_complete" and not campaign.transfer_log.is_empty():
 		_status_note = str(campaign.transfer_log[-1])
 	elif str(campaign.calm_note) != "":

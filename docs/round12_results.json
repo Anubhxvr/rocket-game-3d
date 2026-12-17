@@ -1,0 +1,838 @@
+{
+	"base_commit": "07b16311342e27278e6f014c8ac0242b3b7244af",
+	"checks_run": 1187,
+	"failure_debrief": {
+		"matrix": [
+			{
+				"case": "crew_loss",
+				"cause_id": "crew_loss",
+				"hint": "Keep AUTOPILOT on for the landing burn and press STAGE only when the cue shows.",
+				"numbers": [
+					"Crewed stage lost",
+					"T+ 55 s"
+				],
+				"title": "Crew lost"
+			},
+			{
+				"case": "time_limit",
+				"cause_id": "time_limit",
+				"hint": "Use the time-warp control on the orbit map to reach the next event faster.",
+				"numbers": [
+					"Elapsed 600 s",
+					"Time limit 600 s"
+				],
+				"title": "Out of time"
+			},
+			{
+				"case": "launch_failure",
+				"cause_id": "launch_failure",
+				"hint": "Tap THR + to hold full throttle and check TWR is 1.05 or more before launch.",
+				"numbers": [
+					"Stage Stack",
+					"T+ 12 s",
+					"Propellant left 400 kg"
+				],
+				"title": "Launch failed"
+			},
+			{
+				"case": "heat_failure",
+				"cause_id": "heat_failure",
+				"hint": "Deorbit with a higher periapsis and keep the entry shallow until the glow fades.",
+				"numbers": [
+					"Peak heat 105 %",
+					"Heat limit 100 %"
+				],
+				"title": "Heat limit"
+			},
+			{
+				"case": "missed_capture",
+				"cause_id": "missed_capture",
+				"hint": "Turn on AUTOPILOT for the burn, or press the burn button on the orbit map.",
+				"numbers": [
+					"Apoapsis 80 km",
+					"Target 150 km",
+					"Delta-v left 0 m/s"
+				],
+				"title": "Capture missed"
+			},
+			{
+				"case": "out_of_fuel",
+				"cause_id": "out_of_fuel",
+				"hint": "Tap AUTOPILOT for the descent burn and keep THR + steady to save propellant.",
+				"numbers": [
+					"Delta-v left 0 m/s",
+					"Propellant left 0 kg"
+				],
+				"title": "Out of propellant"
+			},
+			{
+				"case": "hard_landing_ocean",
+				"cause_id": "impact_speed",
+				"hint": "Tap THR + earlier on descent and keep vertical speed under the landing limit.",
+				"numbers": [
+					"Speed at impact 42 m/s",
+					"Landing limit 8 m/s",
+					"Horizontal speed 9 m/s"
+				],
+				"title": "Hard landing"
+			},
+			{
+				"case": "wrong_platform",
+				"cause_id": "landing_failure",
+				"hint": "Hold SAS on and steer back over the platform before the last braking burn.",
+				"numbers": [
+					"Distance from platform 120 m",
+					"Landing limit 30 m"
+				],
+				"title": "Missed landing area"
+			},
+			{
+				"case": "platform_miss",
+				"cause_id": "landing_failure",
+				"hint": "Hold SAS on and steer back over the platform before the last braking burn.",
+				"numbers": [
+					"Distance from platform 55 m",
+					"Landing limit 30 m"
+				],
+				"title": "Missed landing area"
+			},
+			{
+				"case": "recovery_failed",
+				"cause_id": "recovery_failed",
+				"hint": "Tap AUTOPILOT as soon as the stage separates and watch the HUD warning line.",
+				"numbers": [
+					"Booster failed",
+					"Propellant left 250 kg",
+					"T+ 80 s"
+				],
+				"title": "Recovery failed"
+			},
+			{
+				"case": "off_course",
+				"cause_id": "off_course",
+				"hint": "Use the steer pad gently to follow the orbit map marker and keep SAS on.",
+				"numbers": [
+					"Off course 12 km",
+					"Propellant left 100 kg"
+				],
+				"title": "Off course"
+			},
+			{
+				"case": "fallback",
+				"cause_id": "flight_failure",
+				"hint": "Press Retry from launch and try the same phase again.",
+				"numbers": [
+					"T+ 130 s"
+				],
+				"title": "Flight ended"
+			}
+		],
+		"matrix_size": 12,
+		"offer_rules": {
+			"assist_phases": [
+				"ascent",
+				"staging",
+				"orbit_insertion",
+				"coast",
+				"landing"
+			],
+			"coach_tips": [
+				"pad",
+				"max_q",
+				"transfer_burn",
+				"arrival",
+				"docking"
+			]
+		},
+		"rules": [
+			"crew_loss",
+			"time_limit",
+			"launch_failure",
+			"heat_failure",
+			"missed_capture",
+			"out_of_fuel",
+			"impact_speed",
+			"landing_failure",
+			"off_course",
+			"recovery_failed",
+			"flight_failure"
+		],
+		"table_file": "scripts/failure_cause.gd"
+	},
+	"failures": [],
+	"files": [
+		"scripts/save_store.gd",
+		"scripts/failure_cause.gd",
+		"scripts/flight_snapshot.gd",
+		"scripts/game_manager.gd",
+		"scripts/menu_controller.gd",
+		"scripts/interplanetary_ui.gd",
+		"scripts/interplanetary_rules.gd",
+		"scripts/campaign_ladder.gd",
+		"tests/round12_flight_safety_checks.gd",
+		"docs/round12_results.json"
+	],
+	"ladder": {
+		"reachable_steps": [
+			4,
+			5,
+			6,
+			7,
+			8,
+			9,
+			10,
+			11,
+			12,
+			13,
+			14,
+			15
+		],
+		"rows": [
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 9327.08957497782,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": -0.166528564904701,
+				"mission_id": "I01",
+				"required_dv_mps": 9793.44405372671,
+				"step": 4
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 9327.08957497782,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": -0.166528564904701,
+				"mission_id": "I02",
+				"required_dv_mps": 9793.44405372671,
+				"step": 5
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 4100.0,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": 0.896064081297359,
+				"mission_id": "I03",
+				"required_dv_mps": 4305.0,
+				"step": 6
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 5400.0,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": 0.439604209873921,
+				"mission_id": "I04",
+				"required_dv_mps": 5670.0,
+				"step": 7
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 5700.0,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": 0.363835567248977,
+				"mission_id": "I05",
+				"required_dv_mps": 5985.0,
+				"step": 8
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 6500.0,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": 0.195978882049103,
+				"mission_id": "I06",
+				"required_dv_mps": 6825.0,
+				"step": 9
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 5500.0,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": 0.413429587876213,
+				"mission_id": "I07",
+				"required_dv_mps": 5775.0,
+				"step": 10
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 6200.0,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": 0.253848827954705,
+				"mission_id": "I08",
+				"required_dv_mps": 6510.0,
+				"step": 11
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 6300.0,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": 0.233946465606218,
+				"mission_id": "I09",
+				"required_dv_mps": 6615.0,
+				"step": 12
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"long_600",
+					"needle_nose",
+					"delta_fins",
+					"arctic_white"
+				],
+				"dv_budget": 7300.0,
+				"feasible": true,
+				"full_refuel_dv_mps": 8162.55586998513,
+				"margin": 0.064912703194407,
+				"mission_id": "I10",
+				"required_dv_mps": 7665.0,
+				"step": 13
+			},
+			{
+				"combo": [
+					"jupiter_array",
+					"orbital_1800",
+					"vacuum_9",
+					"xl_1000",
+					"needle_nose",
+					"stub_fins",
+					"arctic_white"
+				],
+				"dv_budget": 7700.0,
+				"exhaustive_best_margin": 0.0548965675124793,
+				"exhaustive_feasible": 22,
+				"feasible": true,
+				"full_refuel_dv_mps": 8528.8387483384,
+				"margin": 0.0548965675124793,
+				"mission_id": "I11",
+				"required_dv_mps": 8085.0,
+				"step": 14
+			},
+			{
+				"combo": [
+					"titan_cluster",
+					"orbital_1800",
+					"vacuum_9",
+					"xl_1000",
+					"needle_nose",
+					"stub_fins",
+					"arctic_white"
+				],
+				"dv_budget": 7600.0,
+				"exhaustive_best_margin": 0.0687767855060646,
+				"exhaustive_feasible": 46,
+				"feasible": true,
+				"full_refuel_dv_mps": 8528.8387483384,
+				"margin": 0.0687767855060646,
+				"mission_id": "I12",
+				"required_dv_mps": 7980.0,
+				"step": 15
+			}
+		],
+		"unreachable_steps": []
+	},
+	"live": {
+		"failure_debrief": {
+			"cause_id": "landing_failure",
+			"numbers": [
+				"Phase landing"
+			],
+			"phase": "landing",
+			"title": "Missed landing area"
+		},
+		"m04_slot": {
+			"header": {
+				"mission_id": "I04",
+				"mission_label": "M04",
+				"mission_name": "Coastal Flight / 01",
+				"phase": "transfer_burn",
+				"step": 7,
+				"t_plus_s": 20.05
+			},
+			"header_text": "Resume: M04, transfer burn, T+ 0:20"
+		},
+		"mid_phase_checkpoints": [
+			"ascent",
+			"pad"
+		],
+		"pad_capture": {
+			"mission_id": "earth_coastal_01",
+			"phase": "pad",
+			"snapshot_valid": true,
+			"vehicles": 1
+		},
+		"xp_safety": {
+			"after_pending_resume": 300,
+			"after_replay": 300,
+			"after_success": 300,
+			"before": 0,
+			"step_xp": 300
+		}
+	},
+	"pass": true,
+	"probe": {
+		"combos_tested": 6400,
+		"livery": "arctic_white",
+		"missions": [
+			"I11",
+			"I12"
+		],
+		"payload_kg": 0.0,
+		"unreachable_steps": []
+	},
+	"retuned_steps": {
+		"I11": {
+			"best_margin": 0.0548965675124793,
+			"best_margin_combo": [
+				"jupiter_array",
+				"orbital_1800",
+				"vacuum_9",
+				"xl_1000",
+				"needle_nose",
+				"stub_fins",
+				"arctic_white"
+			],
+			"combos_tested": 6400,
+			"feasible_combos": 22,
+			"min_p_req_kg": 193491.4,
+			"mission_id": "I11",
+			"new_dv_budget_mps": 7700.0,
+			"old_dv_budget_mps": 9900.0,
+			"required_dv_mps": 8085.0,
+			"unchanged": [
+				"MissionDefs",
+				"RocketMath",
+				"ComboTable",
+				"30 part stats",
+				"other missions"
+			]
+		},
+		"I12": {
+			"best_margin": 0.0687767855060646,
+			"best_margin_combo": [
+				"titan_cluster",
+				"orbital_1800",
+				"vacuum_9",
+				"xl_1000",
+				"needle_nose",
+				"stub_fins",
+				"arctic_white"
+			],
+			"combos_tested": 6400,
+			"feasible_combos": 46,
+			"min_p_req_kg": 187487.4,
+			"mission_id": "I12",
+			"new_dv_budget_mps": 7600.0,
+			"old_dv_budget_mps": 8250.0,
+			"required_dv_mps": 7980.0,
+			"unchanged": [
+				"MissionDefs",
+				"RocketMath",
+				"ComboTable",
+				"30 part stats",
+				"other missions"
+			]
+		}
+	},
+	"round": "12",
+	"save_v3": {
+		"both_bad": {
+			"entitlements": [
+				"com.aetherspaceprogram.fullunlock"
+			],
+			"has_flight": false,
+			"nodes_ok": true,
+			"xp": 420
+		},
+		"corrupt_main": {
+			"backup": "user://save_bad_1",
+			"recovered_phase": "ascent",
+			"recovered_xp": 200
+		},
+		"interrupted_save_loop": {
+			"errors": [],
+			"final_xp": 2222,
+			"interrupted": 23,
+			"iterations": 30
+		},
+		"migrations": {
+			"same_v3_shape": true,
+			"v1_xp": 350,
+			"v2_no_slot": true,
+			"v2_xp": 900
+		}
+	},
+	"sections": {
+		"failure_debrief": true,
+		"i11_i12_reachability": true,
+		"live_flight_ui": true,
+		"save_v3": true,
+		"snapshot": true
+	},
+	"snapshot": {
+		"fields": [
+			"mission_id",
+			"campaign_step",
+			"mission_type",
+			"design",
+			"current_stage",
+			"vehicles",
+			"reference_body",
+			"orbit_state",
+			"flags",
+			"time_s",
+			"time_warp",
+			"camera",
+			"active_phase",
+			"pending_result",
+			"checkpoints"
+		],
+		"header_format": "Resume: M04, coast, T+ 1:05",
+		"named_phases": [
+			"pad",
+			"ascent",
+			"max_q",
+			"staging",
+			"orbit_insertion",
+			"transfer_burn",
+			"coast",
+			"arrival",
+			"docking",
+			"landing"
+		],
+		"phase_maps": {
+			"earth_orbit": [
+				"pad",
+				"ascent",
+				"max_q",
+				"staging",
+				"orbit_insertion",
+				"coast",
+				"landing"
+			],
+			"hop": [
+				"pad",
+				"ascent",
+				"max_q",
+				"staging",
+				"coast",
+				"arrival",
+				"landing"
+			],
+			"m_mission": [
+				"pad",
+				"ascent",
+				"max_q",
+				"staging",
+				"orbit_insertion",
+				"transfer_burn",
+				"coast",
+				"arrival",
+				"docking",
+				"landing"
+			],
+			"trial": [
+				"pad",
+				"ascent",
+				"max_q",
+				"staging",
+				"transfer_burn",
+				"coast",
+				"landing"
+			]
+		},
+		"round_trip_count": 31,
+		"round_trip_phases": [
+			"hop:pad",
+			"hop:ascent",
+			"hop:max_q",
+			"hop:staging",
+			"hop:coast",
+			"hop:arrival",
+			"hop:landing",
+			"earth_orbit:pad",
+			"earth_orbit:ascent",
+			"earth_orbit:max_q",
+			"earth_orbit:staging",
+			"earth_orbit:orbit_insertion",
+			"earth_orbit:coast",
+			"earth_orbit:landing",
+			"m_mission:pad",
+			"m_mission:ascent",
+			"m_mission:max_q",
+			"m_mission:staging",
+			"m_mission:orbit_insertion",
+			"m_mission:transfer_burn",
+			"m_mission:coast",
+			"m_mission:arrival",
+			"m_mission:docking",
+			"m_mission:landing",
+			"trial:pad",
+			"trial:ascent",
+			"trial:max_q",
+			"trial:staging",
+			"trial:transfer_burn",
+			"trial:coast",
+			"trial:landing"
+		],
+		"snapshot_version": 1,
+		"vehicle_fields": [
+			"name",
+			"role",
+			"pos",
+			"vel",
+			"quat",
+			"ang_vel",
+			"propellant_kg",
+			"propellant_max_kg",
+			"engine_ignited",
+			"throttle",
+			"target_throttle",
+			"docked",
+			"tanker",
+			"flags"
+		]
+	},
+	"timestamp_utc": "2026-12-17T12:18:35",
+	"title": "Flight safety, failure debrief, Save v3 active-flight slot",
+	"ui": {
+		"layouts": {
+			"(1280.0, 720.0)": {
+				"debrief_launch_rect": [
+					372.0,
+					569.0,
+					200.0,
+					88.0
+				],
+				"debrief_next_rect": [
+					256.0,
+					432.0,
+					768.0,
+					88.0
+				],
+				"mc_resume_rect": [
+					476.0,
+					202.0,
+					768.0,
+					88.0
+				],
+				"pause_retry_rect": [
+					376.0,
+					346.0,
+					261.0,
+					88.0
+				],
+				"pause_save_rect": [
+					643.0,
+					346.0,
+					261.0,
+					88.0
+				],
+				"results_panel_rect": [
+					240.0,
+					30.0,
+					800.0,
+					660.0
+				],
+				"title_resume_rect": [
+					64.0,
+					402.0,
+					633.0,
+					88.0
+				]
+			},
+			"(1565.0, 720.0)": {
+				"debrief_launch_rect": [
+					514.5,
+					569.0,
+					200.0,
+					88.0
+				],
+				"debrief_next_rect": [
+					398.5,
+					432.0,
+					768.0,
+					88.0
+				],
+				"mc_resume_rect": [
+					476.0,
+					202.0,
+					1053.0,
+					88.0
+				],
+				"pause_retry_rect": [
+					518.5,
+					346.0,
+					261.0,
+					88.0
+				],
+				"pause_save_rect": [
+					785.5,
+					346.0,
+					261.0,
+					88.0
+				],
+				"results_panel_rect": [
+					382.5,
+					30.0,
+					800.0,
+					660.0
+				],
+				"title_resume_rect": [
+					64.0,
+					402.0,
+					688.0,
+					88.0
+				]
+			},
+			"(844.0, 390.0)": {
+				"debrief_launch_rect": [
+					154.0,
+					482.0,
+					200.0,
+					88.0
+				],
+				"debrief_next_rect": [
+					28.0,
+					345.0,
+					788.0,
+					88.0
+				],
+				"mc_resume_rect": [
+					342.0,
+					194.0,
+					550.0,
+					88.0
+				],
+				"pause_retry_rect": [
+					28.0,
+					140.0,
+					391.0,
+					88.0
+				],
+				"pause_save_rect": [
+					425.0,
+					140.0,
+					391.0,
+					88.0
+				],
+				"results_panel_rect": [
+					12.0,
+					8.0,
+					820.0,
+					578.0
+				],
+				"title_resume_rect": [
+					32.0,
+					160.0,
+					780.0,
+					88.0
+				]
+			}
+		},
+		"resume_card": {
+			"card_height": 88.0,
+			"cleared_after_finish": true,
+			"title_text": "Resume: earth_coastal_01, pad, T+ 0:00"
+		}
+	},
+	"unchanged": [
+		"physics",
+		"RocketMath",
+		"ComboTable",
+		"30 part stats",
+		"audio",
+		"R6 visuals",
+		"trial cut (15 free part IDs)",
+		"XP table and node placement",
+		"other mission requirements",
+		"MissionDefs deep-space R8 list numbers"
+	],
+	"unverified_on_real_devices": [
+		"macOS Metal window: High look, real GPU shaders and frame pacing",
+		"Touch targets on a physical phone (844x390 simulated in headless)",
+		"Real focus loss / close app on Mac (autosave on focus out/close/notification code paths are covered by SaveStore crash hooks and headless calls)",
+		"Real device audio and haptics",
+		"StoreKit entitlements and receipt restore on a real device"
+	]
+}

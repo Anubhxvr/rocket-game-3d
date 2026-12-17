@@ -29,6 +29,8 @@ const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const TimeWarpScript = preload("res://scripts/time_warp.gd")
+const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
+const FailureCauseScript = preload("res://scripts/failure_cause.gd")
 ## Synthetic Jolt handoff point for a deorbit return: the ship enters the 3D
 ## world 10 km uprange of Platform B at 30 km altitude, belly-flop attitude,
 ## with the entry speed from the orbital drag model.
@@ -83,6 +85,15 @@ const TIME_WARP_MULTIPLIERS := [1.0, 2.0, 4.0]
 var _orbit_deorbit_auto: bool = false
 var _orbit_stable_voice_done: bool = false
 var orbit_entry_active: bool = false
+## Round 12 flight safety: named phase, per-phase checkpoints, pending result
+## and failure debrief used by checkpoints, autosave, resume and retry.
+var _active_phase_name: String = "pad"
+var _phase_checkpoints: Dictionary = {}
+var _pending_result: Dictionary = {}
+var _mission_flags: Dictionary = {}
+var _objectives_done: Dictionary = {}
+var _flight_failure: Dictionary = {}
+var _assist_after_retry: bool = false
 # Round 6 visual-only hooks (never read by physics/guidance).
 signal maxq_rumble_triggered()
 var maxq_rumble_events: int = 0
@@ -597,6 +608,8 @@ func start_mission() -> bool:
 	set_time_warp_index(0)
 	if staging_manager:
 		staging_manager.start_mission_countdown()
+	_reset_flight_tracking()
+	_capture_phase_checkpoint(FlightSnapshotScript.first_phase(get_selected_mission_id(), _current_mission()), true)
 	return true
 
 func restart_mission() -> bool:
@@ -635,6 +648,8 @@ func restart_mission() -> bool:
 	set_time_warp_index(0)
 	if staging_manager:
 		staging_manager.start_mission_countdown()
+	_reset_flight_tracking()
+	_capture_phase_checkpoint(FlightSnapshotScript.first_phase(get_selected_mission_id(), _current_mission()), true)
 	return true
 
 func _text_input_focused() -> bool:
@@ -785,6 +800,7 @@ func _physics_process(delta: float) -> void:
 			_orbit_deorbit_auto = false
 			orbit_session_now.set_warp(100000.0)
 
+	_update_flight_tracking()
 	# Update HUD timers
 	if hud_controller and staging_manager:
 		hud_controller.mission_elapsed = staging_manager.mission_elapsed_time
@@ -962,6 +978,10 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 		hud_controller.ship_vehicle = current_ship
 		hud_controller.guidance_booster = staging_manager.guidance_booster
 		hud_controller.guidance_ship = staging_manager.guidance_ship
+	if _mission_has_phase("staging"):
+		_capture_phase_checkpoint("staging", true)
+	else:
+		_autosave_flight("staging")
 
 ## Orbit return: the orbital session's drag model reached the 30 km entry
 ## handoff. Re-activate the Jolt ship body above the map, uprange of Platform B,
@@ -1373,6 +1393,32 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		failure_reason = "; ".join(PackedStringArray(parts))
 	var bb: Dictionary = current_booster.recovery_details if is_instance_valid(current_booster) else {}
 	var sb: Dictionary = current_ship.recovery_details if is_instance_valid(current_ship) else {}
+	var failure_phase := _phase_for_failure(saved_mission_id, mission, results, b_ok, s_ok)
+	var debrief: Dictionary = {}
+	if full_success:
+		SaveStoreScript.reset_failure_counter()
+		_flight_failure = {}
+	else:
+		var telemetry := _build_failure_telemetry(results, mission, b_ok, s_ok, failure_phase)
+		var cause_info := FailureCauseScript.classify(telemetry)
+		var fail_state: Dictionary = SaveStoreScript.record_failure(saved_mission_id, failure_phase)
+		var offer: Dictionary = {}
+		var offer_state: Dictionary = SaveStoreScript.consume_failure_offer(saved_mission_id, failure_phase)
+		if bool(offer_state.get("offer", false)):
+			offer = FailureCauseScript.offer_for(saved_mission_id, failure_phase)
+		debrief = {
+			"cause_id": str(cause_info.get("cause_id", "flight_failure")),
+			"title": str(cause_info.get("title", "Flight ended")),
+			"sentence": str(cause_info.get("sentence", "")),
+			"numbers": cause_info.get("numbers", []),
+			"hint": str(cause_info.get("hint", "")),
+			"phase": failure_phase,
+			"retry_phase": failure_phase,
+			"count": int(fail_state.get("count", 1)),
+			"offer": offer,
+		}
+		_flight_failure = debrief.duplicate(true)
+		_active_phase_name = failure_phase
 	var context := {
 		"mission_id": str(mission.get("id", "")),
 		"mission_name": str(mission.get("name", "")),
@@ -1409,7 +1455,22 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		"orbit_apoapsis_km": float(results.get("orbit_apoapsis_km", -1.0)),
 		"orbit_periapsis_km": float(results.get("orbit_periapsis_km", -1.0)),
 		"orbit_body": str(results.get("orbit_body", "earth")),
+		"failure_debrief": debrief,
+		"retry_phase": failure_phase,
+		"failure_phase": failure_phase,
 	}
+	_pending_result = {
+		"success": full_success,
+		"elapsed": elapsed_result,
+		"booster_fuel": float(results.get("booster_fuel", 0.0)),
+		"ship_fuel": float(results.get("ship_fuel", 0.0)),
+		"booster_success": b_ok,
+		"ship_success": s_ok,
+		"context": context.duplicate(true),
+	}
+	if full_success and _active_phase_name == "":
+		_active_phase_name = "landing"
+	_autosave_flight("conclusion")
 	if menu_controller and menu_controller.has_method("set_result_context"):
 		menu_controller.set_result_context(context)
 	if menu_controller and menu_controller.has_method("show_results"):
@@ -1427,6 +1488,8 @@ func toggle_pause() -> void:
 	if not is_paused and menu_controller and menu_controller.has_method("save_settings"):
 		menu_controller.save_settings()
 	is_paused = not is_paused
+	if is_paused and is_game_active:
+		_autosave_flight("pause")
 	get_tree().paused = is_paused
 	if staging_manager != null:
 		pass
@@ -1608,3 +1671,421 @@ func _notification(what: int) -> void:
 	# Clear held inputs when window focus is lost (Requirement 12)
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_release_flight_inputs()
+		if is_game_active or not _pending_result.is_empty():
+			_autosave_flight("focus_loss")
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_game_active or not _pending_result.is_empty():
+			_autosave_flight("close")
+
+# ---------------------------------------------------------------- Round 12 flight safety
+
+func _reset_flight_tracking() -> void:
+	_phase_checkpoints = {}
+	_pending_result = {}
+	_flight_failure = {}
+	_mission_flags = {}
+	_objectives_done = {}
+	_active_phase_name = "pad"
+
+
+func _staging_state_name() -> String:
+	if staging_manager == null:
+		return "PRELAUNCH"
+	var names := ["PRELAUNCH", "COUNTDOWN", "ASCENT", "SEPARATED_FLIGHT", "MISSION_COMPLETE"]
+	var idx := clampi(int(staging_manager.current_state), 0, names.size() - 1)
+	return str(names[idx])
+
+
+func _mission_has_phase(phase: String) -> bool:
+	var mission := _current_mission()
+	var mid := str(mission.get("id", selected_mission_id))
+	return FlightSnapshotScript.mission_has_phase(mid, phase, mission)
+
+
+func _current_named_phase() -> String:
+	var mission := _current_mission()
+	var mid := str(mission.get("id", selected_mission_id))
+	var mtype := FlightSnapshotScript.mission_type_for(mid, mission)
+	var orbit_session_now = get_orbit_session()
+	var orbit_phase := str(orbit_session_now.phase) if orbit_session_now != null else ""
+	var elapsed := float(staging_manager.mission_elapsed_time) if staging_manager != null else 0.0
+	var flags := _mission_flags.duplicate(true)
+	flags["max_q"] = _maxq_triggered or bool(flags.get("max_q", false))
+	flags["liftoff"] = elapsed > 0.0 or bool(flags.get("liftoff", false))
+	var staged := is_instance_valid(current_ship) or is_instance_valid(current_booster)
+	flags["staged"] = staged
+	if staged and orbit_session_now == null:
+		var ship_alt := current_ship.altitude_asl if is_instance_valid(current_ship) else 1.0e9
+		var any_result := false
+		for body in [current_booster, current_ship]:
+			if is_instance_valid(body) and str(body.recovery_result) != "":
+				any_result = true
+		if ship_alt < 3000.0 or any_result:
+			flags["landed"] = true
+		elif elapsed - float(staging_manager.last_staging_time) > 10.0 and bool(flags.get("staged", false)):
+			flags["arrived"] = true
+	var phase := FlightSnapshotScript.phase_from_state(mtype, _staging_state_name(), orbit_phase, elapsed, flags)
+	if not _mission_has_phase(phase):
+		phase = FlightSnapshotScript.phase_for_mission(phase, mtype)
+	return phase
+
+
+func _update_flight_tracking() -> void:
+	if not is_game_active or is_paused or results_active:
+		return
+	if _pending_result.size() > 0:
+		return
+	var phase := _current_named_phase()
+	if phase != _active_phase_name:
+		_capture_phase_checkpoint(phase, true)
+
+
+func _capture_phase_checkpoint(phase: String, autosave: bool = true) -> void:
+	var mission := _current_mission()
+	var mid := str(mission.get("id", selected_mission_id))
+	var mtype := FlightSnapshotScript.mission_type_for(mid, mission)
+	var target := phase if _mission_has_phase(phase) else FlightSnapshotScript.phase_for_mission(phase, mtype)
+	_active_phase_name = target
+	if _pending_result.is_empty():
+		var snap: Dictionary = FlightSnapshotScript.capture_from_game(self)
+		snap["active_phase"] = target
+		snap["pending_result"] = {}
+		snap["checkpoints"] = {}
+		_phase_checkpoints[target] = snap.duplicate(true)
+	if autosave:
+		_autosave_flight("phase_" + target)
+
+
+## Public hook for interplanetary fleet phases (docking, transfer_burn, arrival).
+func autosave_phase(phase_name: String, mission_id_override: String = "") -> bool:
+	if photo_mode_active:
+		return false
+	if mission_id_override != "":
+		var mid_o := mission_id_override.strip_edges()
+		if mid_o == "":
+			return false
+		var p_o := FlightSnapshotScript.canonical_phase(phase_name)
+		var snap_o: Dictionary = FlightSnapshotScript.capture_from_game(self)
+		snap_o["mission_id"] = mid_o
+		snap_o["campaign_step"] = FlightSnapshotScript.step_for_mission(mid_o)
+		snap_o["mission_type"] = FlightSnapshotScript.mission_type_for(mid_o)
+		snap_o["active_phase"] = p_o
+		snap_o["pending_result"] = {}
+		snap_o["checkpoints"] = {}
+		var header_o: Dictionary = FlightSnapshotScript.header(snap_o)
+		header_o["mission_name"] = str(_current_mission().get("name", ""))
+		var slot_o := {
+			"header": header_o,
+			"snapshot": snap_o,
+			"checkpoints": _phase_checkpoints.duplicate(true),
+			"saved_at": int(Time.get_unix_time_from_system()),
+		}
+		return SaveStoreScript.save_flight_slot(slot_o)
+	if _mission_has_phase(phase_name):
+		_capture_phase_checkpoint(phase_name, true)
+		return true
+	_autosave_flight("phase_" + phase_name)
+	return true
+
+
+func _autosave_flight(_reason: String = "") -> bool:
+	if photo_mode_active or not is_inside_tree():
+		return false
+	var mid := get_selected_mission_id()
+	if mid == "":
+		return false
+	var snap: Dictionary = FlightSnapshotScript.capture_from_game(self)
+	snap["active_phase"] = _active_phase_name
+	snap["pending_result"] = _pending_result.duplicate(true)
+	snap["checkpoints"] = {}
+	var header: Dictionary = FlightSnapshotScript.header(snap)
+	header["mission_name"] = str(_current_mission().get("name", ""))
+	var slot := {
+		"header": header,
+		"snapshot": snap,
+		"checkpoints": _phase_checkpoints.duplicate(true),
+		"saved_at": int(Time.get_unix_time_from_system()),
+	}
+	return SaveStoreScript.save_flight_slot(slot)
+
+
+func _phase_for_failure(mission_id: String, mission: Dictionary, results: Dictionary, b_ok: bool, s_ok: bool) -> String:
+	var phase := _active_phase_name
+	if phase == "":
+		phase = "pad"
+	var mtype := FlightSnapshotScript.mission_type_for(mission_id, mission)
+	var pm := FlightSnapshotScript.phase_map_for(mission_id, mission)
+	if bool(results.get("stack_failure", false)):
+		if phase == "pad" and float(results.get("elapsed_time", 0.0)) > 0.5 and pm.has("ascent"):
+			phase = "ascent"
+	elif str(results.get("flight_profile", "")) == "orbit" and not s_ok:
+		if pm.has("orbit_insertion"):
+			phase = "orbit_insertion"
+	elif not b_ok or not s_ok:
+		if pm.has("landing"):
+			phase = "landing"
+	if not pm.has(phase):
+		phase = FlightSnapshotScript.phase_for_mission(phase, mtype)
+	return phase
+
+
+func _build_failure_telemetry(results: Dictionary, mission: Dictionary, b_ok: bool, s_ok: bool, phase: String) -> Dictionary:
+	var b = current_booster if is_instance_valid(current_booster) else null
+	var s = current_ship if is_instance_valid(current_ship) else null
+	var bd: Dictionary = b.recovery_details if b != null else {}
+	var sd: Dictionary = s.recovery_details if s != null else {}
+	var fail_body = b if not b_ok else s
+	var fd: Dictionary = fd_details(bd, sd, b_ok)
+	# Choose the failing stage's recovery numbers when present.
+	var details: Dictionary = {}
+	if fail_body != null and fail_body.recovery_details is Dictionary and not (fail_body.recovery_details as Dictionary).is_empty():
+		details = fail_body.recovery_details
+	elif not fd.is_empty():
+		details = fd
+	var stack_fail := bool(results.get("stack_failure", false))
+	var reason := str(results.get("cause", ""))
+	if stack_fail:
+		if reason == "":
+			reason = "LAUNCH_FAILED"
+	else:
+		var bc := str(results.get("booster_cause", ""))
+		var sc := str(results.get("ship_cause", ""))
+		var body_res := ""
+		if fail_body != null:
+			body_res = str(fail_body.recovery_result)
+		if body_res != "" and body_res != "SAFE_TOUCHDOWN":
+			reason = body_res
+		elif not b_ok and bc != "":
+			reason = bc
+		elif not s_ok and sc != "":
+			reason = sc
+		elif reason == "":
+			reason = "RECOVERY_FAILED"
+	var fuel := float(results.get("fuel", 0.0))
+	if not stack_fail:
+		if not b_ok:
+			fuel = float(results.get("booster_fuel", 0.0))
+		elif not s_ok:
+			fuel = float(results.get("ship_fuel", 0.0))
+	var vert := absf(float(details.get("vert_speed", 0.0)))
+	var horiz := absf(float(details.get("horiz_speed", 0.0)))
+	var impact_speed := sqrt(vert * vert + horiz * horiz)
+	var dist := float(details.get("dist_from_center", 0.0))
+	var telemetry := {
+		"reason": reason,
+		"fail_state": reason,
+		"stack_failure": stack_fail,
+		"booster_ok": b_ok,
+		"ship_ok": s_ok,
+		"booster_cause": str(results.get("booster_cause", "")),
+		"ship_cause": str(results.get("ship_cause", "")),
+		"stage": str(results.get("stage", "")),
+		"phase": phase,
+		"elapsed_s": float(results.get("elapsed_time", 0.0)),
+		"time_s": float(results.get("elapsed_time", 0.0)),
+		"propellant_left_kg": fuel,
+		"fuel": fuel,
+	}
+	if details.has("vert_speed"):
+		telemetry["vertical_speed_mps"] = vert
+	if details.has("horiz_speed"):
+		telemetry["horizontal_speed_mps"] = horiz
+	if impact_speed > 0.0:
+		telemetry["impact_speed_mps"] = impact_speed
+	if dist > 0.0:
+		telemetry["distance_m"] = dist
+	if fuel <= 0.5 and not stack_fail:
+		telemetry["out_of_fuel"] = true
+		telemetry["delta_v_left_mps"] = 0.0
+	var bo = get_orbit_session()
+	if bo != null:
+		if not bool(bo.orbit_reached) or str(bo.phase) == "FAILED":
+			if str(bo.failure_reason) != "":
+				telemetry["reason"] = str(bo.failure_reason)
+		var el: Dictionary = bo.elements()
+		if bool(el.get("valid", false)) and not bool(el.get("hyperbolic", false)):
+			telemetry["orbit_apo_km"] = (float(el.apoapsis) - bo.body_radius()) / 1000.0
+			telemetry["orbit_peri_km"] = (float(el.periapsis) - bo.body_radius()) / 1000.0
+		telemetry["target_alt_km"] = float(bo.target_altitude) / 1000.0
+	var bo_phase := ""
+	var bo_reason := ""
+	if bo != null:
+		bo_phase = str(bo.phase)
+		bo_reason = str(bo.failure_reason)
+	if str(phase) == "orbit_insertion" or bo_phase == "FAILED":
+		telemetry["missed_capture"] = bo_reason == "NO_ORBIT" or bo_reason == "ORBIT_NOT_STABLE" or str(results.get("ship_cause", "")) == "ORBIT_FAILED"
+	if str(results.get("flight_profile", "")) == "orbit" and not s_ok:
+		var sc2 := str(results.get("ship_cause", ""))
+		if sc2 in ["NO_ORBIT", "ORBIT_NOT_STABLE", "ORBIT_FAILED"] or bo_reason == "NO_ORBIT":
+			telemetry["missed_capture"] = true
+	return telemetry
+
+
+func fd_details(bd: Dictionary, sd: Dictionary, b_ok: bool) -> Dictionary:
+	if not b_ok and not bd.is_empty():
+		return bd
+	if not sd.is_empty():
+		return sd
+	return {}
+
+
+func finish_flight() -> void:
+	SaveStoreScript.clear_flight_slot()
+	_pending_result = {}
+	_phase_checkpoints = {}
+
+
+func save_and_exit() -> void:
+	if is_game_active or not _pending_result.is_empty():
+		_autosave_flight("save_exit")
+	return_to_menu()
+
+
+func resume_saved_flight() -> bool:
+	var slot: Dictionary = SaveStoreScript.get_flight_slot()
+	if slot.is_empty():
+		return false
+	var snap: Dictionary = slot.get("snapshot", {})
+	if snap.is_empty():
+		return false
+	_phase_checkpoints = (slot.get("checkpoints", {}) as Dictionary).duplicate(true) if slot.get("checkpoints", {}) is Dictionary else {}
+	var pending: Dictionary = snap.get("pending_result", {}) if snap.get("pending_result", {}) is Dictionary else {}
+	var ok: bool = FlightSnapshotScript.restore_into_game(self, snap)
+	if not ok:
+		return false
+	_active_phase_name = str(snap.get("active_phase", "pad"))
+	if not pending.is_empty():
+		_pending_result = pending.duplicate(true)
+		_restore_pending_result(_pending_result)
+	else:
+		_pending_result = {}
+		_show_resumed_flight()
+	return true
+
+
+func accept_assist_offer() -> void:
+	_assist_after_retry = true
+
+
+func _apply_assist_after_retry() -> void:
+	if not _assist_after_retry:
+		return
+	_assist_after_retry = false
+	var v = selected_vehicle
+	if v == null and is_instance_valid(current_ship):
+		v = current_ship
+	if v != null and is_instance_valid(v) and "is_autopilot" in v:
+		v.is_autopilot = true
+
+
+func retry_from_phase(phase_name: String = "") -> bool:
+	var mission := _current_mission()
+	var mid := str(mission.get("id", selected_mission_id))
+	var pm := FlightSnapshotScript.phase_map_for(mid, mission)
+	var target_phase := phase_name if phase_name != "" else _active_phase_name
+	var idx := pm.find(target_phase)
+	if idx < 0:
+		idx = pm.size() - 1
+	var chosen := ""
+	for i in range(idx, -1, -1):
+		var p := str(pm[i])
+		if _phase_checkpoints.has(p) and _phase_checkpoints[p] is Dictionary:
+			var cp_try: Dictionary = _phase_checkpoints[p]
+			if str(cp_try.get("mission_id", mid)) == mid:
+				chosen = p
+				break
+	if chosen == "":
+		return restart_mission()
+	var cp: Dictionary = (_phase_checkpoints[chosen] as Dictionary).duplicate(true)
+	cp["active_phase"] = chosen
+	cp["pending_result"] = {}
+	cp["checkpoints"] = {}
+	_pending_result = {}
+	var ok: bool = FlightSnapshotScript.restore_into_game(self, cp)
+	if not ok:
+		return restart_mission()
+	_active_phase_name = chosen
+	_show_resumed_flight()
+	_apply_assist_after_retry()
+	_autosave_flight("retry_phase")
+	return true
+
+
+func retry_from_launch() -> bool:
+	var ok: bool = restart_mission()
+	_apply_assist_after_retry()
+	return ok
+
+
+func _show_resumed_flight() -> void:
+	results_active = false
+	is_game_active = true
+	is_paused = false
+	if is_inside_tree():
+		get_tree().paused = false
+	StoreServiceScript.set_in_flight(true)
+	_release_flight_inputs()
+	if menu_controller:
+		if menu_controller.has_method("_hide_overlays_for_flight"):
+			menu_controller._hide_overlays_for_flight()
+		if menu_controller.has_method("show_title"):
+			menu_controller.show_title(false)
+		if menu_controller.has_method("show_pause"):
+			menu_controller.show_pause(false)
+		if menu_controller.has_method("show_controls"):
+			menu_controller.show_controls(false)
+		var res_node: Control = menu_controller.get_node_or_null("ResultsScreen")
+		if res_node:
+			res_node.visible = false
+	if staging_manager != null and _active_phase_name != "pad":
+		staging_manager._ignition_called = true
+		if int(staging_manager.current_state) == 0 and _active_phase_name != "pad":
+			staging_manager.current_state = 2
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.set_pause_active(false)
+		AudioManagerScript.instance.set_music_scene("flight")
+
+
+func _restore_pending_result(pending: Dictionary) -> void:
+	_show_resumed_flight()
+	# A resumed pending result shows the saved result/debrief and never pays XP again.
+	is_game_active = false
+	results_active = true
+	if is_inside_tree():
+		get_tree().paused = true
+	if AudioManagerScript.instance:
+		AudioManagerScript.instance.cut_engine()
+	if hud_controller:
+		if hud_controller.has_method("hide_for_results"):
+			hud_controller.hide_for_results()
+		else:
+			hud_controller.visible = false
+	var ctx: Dictionary = pending.get("context", {}) if pending.get("context", {}) is Dictionary else {}
+	var success := bool(pending.get("success", false))
+	if menu_controller and menu_controller.has_method("set_result_context"):
+		menu_controller.set_result_context(ctx)
+	if menu_controller and menu_controller.has_method("show_results"):
+		var b_ok := bool(pending.get("booster_success", false))
+		var s_ok := bool(pending.get("ship_success", false))
+		menu_controller.show_results(
+			success,
+			float(pending.get("elapsed", 0.0)),
+			float(pending.get("booster_fuel", 0.0)),
+			float(pending.get("ship_fuel", 0.0)),
+			b_ok,
+			s_ok
+		)
+
+
+func get_failure_debrief() -> Dictionary:
+	return _flight_failure.duplicate(true)
+
+
+func get_active_phase_name() -> String:
+	return _active_phase_name
+
+
+func get_phase_checkpoints() -> Array:
+	var out: Array = _phase_checkpoints.keys()
+	out.sort()
+	return out

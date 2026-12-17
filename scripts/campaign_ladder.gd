@@ -206,7 +206,7 @@ const STEPS := [
 		"interplanetary": true,
 		"mission_class": "orbit",
 		"learn": "Today you learn how a high-ellipse orbiter with a probe is profiled as an extrapolated case.",
-		"brief": "This label marks the mission as a simulation extrapolation. A 3,300-day cruise inside a 370-day window leads to a high-ellipse orbit and probe release with a 9,900 m/s budget. No landing is attempted, and the arrival beat is resolved on rails.",
+		"brief": "This label marks the mission as a simulation extrapolation. A 3,300-day cruise inside a 370-day window leads to a high-ellipse orbit and probe release with a 7,700 m/s budget. No landing is attempted, and the arrival beat is resolved on rails.",
 		"realism_tag": "Simulation extrapolation",
 	},
 	{
@@ -220,7 +220,7 @@ const STEPS := [
 		"interplanetary": true,
 		"mission_class": "flyby",
 		"learn": "Today you learn how the farthest flyby is profiled as an extrapolated case.",
-		"brief": "This label marks the mission as a simulation extrapolation. A 4,500-day cruise inside a 367-day window ends in a Neptune flyby with an 8,250 m/s budget. No landing is attempted, and the arrival beat is resolved on rails.",
+		"brief": "This label marks the mission as a simulation extrapolation. A 4,500-day cruise inside a 367-day window ends in a Neptune flyby with a 7,600 m/s budget. No landing is attempted, and the arrival beat is resolved on rails.",
 		"realism_tag": "Simulation extrapolation",
 	},
 ]

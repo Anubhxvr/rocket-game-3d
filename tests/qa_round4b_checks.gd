@@ -230,9 +230,12 @@ func run() -> void:
 	var next_lbl: Label = menu.get_node("ResultsScreen/Panel/VBox/LblResultNext")
 	var details_lbl: Label = menu.get_node("ResultsScreen/Panel/VBox/LblResultDetails")
 	var next_btn: Button = menu.get_node("ResultsScreen/Panel/VBox/BtnNextStep")
-	check(cause_lbl.text.contains("IGNITION_FAILED") and cause_lbl.text.contains("Stack") and cause_lbl.text.contains("fuel"), "Cause line missing cause/stage/fuel: " + cause_lbl.text)
-	check(next_lbl.text.contains("stronger rocket"), "Next step for ignition failure must be stronger rocket: " + next_lbl.text)
-	check(next_btn.text == "BUILD ROCKET" and str(next_btn.get_meta("next_action", "")) == "stronger_rocket", "Next button for ignition failure wrong: " + next_btn.text)
+	# Round 12 debrief: cause line is title — plain sentence; cause/stage/fuel stay in details.
+	var debrief_lbl: Label = menu.get_node_or_null("ResultsScreen/Panel/VBox/LblDebriefNumbers") as Label
+	check(cause_lbl.text.contains("Launch failed") and cause_lbl.text.contains("ascent"), "Cause line missing Round 12 debrief title/sentence: " + cause_lbl.text)
+	check(debrief_lbl != null and debrief_lbl.visible and debrief_lbl.text.contains("Stack") and debrief_lbl.text.contains("Propellant left"), "Debrief numbers missing stage/fuel: " + (debrief_lbl.text if debrief_lbl != null else "null"))
+	check(next_lbl.text.contains("Retry from ascent") and next_btn.text == "Retry from ascent" and str(next_btn.get_meta("next_action", "")) == "retry_phase" and str(next_btn.get_meta("retry_phase", "")) == "ascent", "Next button for ignition failure must retry from ascent: " + next_btn.text + " / " + next_lbl.text)
+	check(str(menu.btn_restart_results.text) == "Retry from launch", "Retry from launch button text wrong: " + str(menu.btn_restart_results.text))
 	check(details_lbl.text.contains("Stack -> IGNITION_FAILED") and details_lbl.text.contains("Remaining Propellant"), "Results details missing stack failure line: " + details_lbl.text)
 	var still_emitting := false
 	for em in launch_site.get_active_emitters():
@@ -257,7 +260,7 @@ func run() -> void:
 	check(str(ctx2.get("failure_cause", "")) == "LAUNCH_FAILED", "Launch failure cause wrong: " + str(ctx2.get("failure_cause", "")))
 	check(str(ctx2.get("failure_stage", "")) == "Stack", "Launch failure stage wrong: " + str(ctx2.get("failure_stage", "")))
 	check(float(ctx2.get("failure_fuel", 0.0)) > 0.0, "Launch failure fuel must be remaining stack fuel")
-	check(next_lbl.text.contains("stronger rocket") and next_btn.text == "BUILD ROCKET", "Launch failure next step must be stronger rocket: " + next_lbl.text)
+	check(next_lbl.text.contains("Retry from ascent") and next_btn.text == "Retry from ascent" and str(next_btn.get_meta("retry_phase", "")) == "ascent", "Launch failure next step must retry from ascent: " + next_lbl.text + " / " + next_btn.text)
 	check(not still_emitting, "Pad emitters running after launch failure")
 	gm.return_to_menu()
 	await tick(3)

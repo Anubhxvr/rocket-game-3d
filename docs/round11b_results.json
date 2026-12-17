@@ -1,7 +1,7 @@
 {
   "checks": {
     "failures": [],
-    "total": 1471
+    "total": 1477
   },
   "content": {
     "content_version": "r11b-content-1",
@@ -193,7 +193,17 @@
     "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible (same real plan check used by interplanetary mission preview cards; player toggles payload to 0 kg)",
     "exhaustive_proof": {
       "I11": {
-        "feasible_combos": 0,
+        "best_margin": 0.0548965675124793,
+        "best_margin_combo": [
+          "jupiter_array",
+          "orbital_1800",
+          "vacuum_9",
+          "xl_1000",
+          "needle_nose",
+          "stub_fins",
+          "arctic_white"
+        ],
+        "feasible_combos": 22,
         "max_full_refuel_dv_mps": 8528.8,
         "max_ship_tank_kg": 1000000.0,
         "min_p_req_combo": [
@@ -214,15 +224,25 @@
           "stub_fins",
           "arctic_white"
         ],
-        "min_p_req_kg": 381797.603808117,
-        "min_p_req_kg_with_max_tank": 1687184.03516097,
+        "min_p_req_kg": 193491.439818141,
+        "min_p_req_kg_with_max_tank": 881294.189676829,
         "mission_id": "I11",
         "physical_combos_tested": 6400,
-        "required_dv_mps": 10395.0,
+        "required_dv_mps": 8085.0,
         "status_at_min": "needs_bigger_tank"
       },
       "I12": {
-        "feasible_combos": 0,
+        "best_margin": 0.0687767855060646,
+        "best_margin_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "xl_1000",
+          "needle_nose",
+          "stub_fins",
+          "arctic_white"
+        ],
+        "feasible_combos": 46,
         "max_full_refuel_dv_mps": 8528.8,
         "max_ship_tank_kg": 1000000.0,
         "min_p_req_combo": [
@@ -243,11 +263,11 @@
           "stub_fins",
           "arctic_white"
         ],
-        "min_p_req_kg": 229854.650326769,
-        "min_p_req_kg_with_max_tank": 1038607.36989815,
+        "min_p_req_kg": 187487.448375954,
+        "min_p_req_kg_with_max_tank": 855219.895536975,
         "mission_id": "I12",
         "physical_combos_tested": 6400,
-        "required_dv_mps": 8662.5,
+        "required_dv_mps": 7980.0,
         "status_at_min": "needs_bigger_tank"
       },
       "livery": "arctic_white (cosmetic, fixed for the probe)",
@@ -267,14 +287,13 @@
       "payload_kg": 0.0,
       "physical_combos_tested": 6400
     },
-    "hard_requirement_satisfied": false,
-    "interplanetary_ui_note": "Rules.plan is the same feasibility check called by InterplanetaryUI._preview_plan and _on_start_campaign_pressed; MissionDefs deep_space checks for the R8 mission list are separate and also still reject these steps with any combo at 100 t payload.",
+    "hard_requirement_satisfied": true,
+    "interplanetary_ui_note": "Rules.plan is the same feasibility check called by InterplanetaryUI._preview_plan and _on_start_campaign_pressed; MissionDefs deep_space checks for the R8 mission list are separate and keep the original R10 numbers (I11 9900 m/s, I12 8250 m/s); the ladder/interplanetary panel uses the retuned InterplanetaryRules numbers.",
     "notes": [
-      "nodes_affordable lists one concrete paid-node unlock set bought cheapest-first from prior-step cumulative XP only (3 x 300, 5 x 300, ... up to all 15 by step 14); working_combo uses only free-tier nodes so its paid cost is 0.",
-      "Hard reachability is satisfied for steps 4-13 (I01-I10) with the trial-free Orbit Runner combo at 0 kg payload.",
-      "Steps 14 (I11 Uranus Orbiter) and 15 (I12 Neptune Flyby) are NOT reachable under the accepted R10 mission numbers and mission dv budgets: 0 of 6400 combos are feasible for either mission even with all 30 nodes unlocked; XP curve and node placement cannot fix this and mission numbers were not changed per brief.",
-      "The exhaustiveness probe fixes livery arctic_white (cosmetic) and tests all 5 booster engines x 5 booster tanks x 4 ship engines x 4 ship tanks x 4 noses x 4 fins = 6400 physical combos with payload 0 kg.",
-      "Existing R10 UI still previews I11/I12 calmly and refuses to start them because InterplanetaryRules.plan returns needs_bigger_tank."
+      "nodes_affordable lists one concrete paid-node unlock set bought cheapest-first from prior-step cumulative XP only (3 x 300, 5 x 300, ... up to all 15 by step 14); working_combo uses only free-tier nodes for steps 4-13 and retuned best-margin combos for steps 14-15 (all paid nodes are affordable by step 14).",
+      "Hard reachability is satisfied for all steps 4-15 (I01-I12) at 0 kg payload: steps 4-13 with the trial-free Orbit Runner combo, steps 14-15 with retuned requirement numbers (I11 7700 m/s, I12 7600 m/s) and at least 5% delta-v margin.",
+      "Round 12 retuned only the requirement numbers of I11 and I12 (dv_budget); physics, RocketMath, ComboTable, part stats and all other missions are unchanged.",
+      "The exhaustiveness probe fixes livery arctic_white (cosmetic) and tests all 5 booster engines x 5 booster tanks x 4 ship engines x 4 ship tanks x 4 noses x 4 fins = 6400 physical combos with payload 0 kg."
     ],
     "reachable_steps": [
       4,
@@ -286,16 +305,22 @@
       10,
       11,
       12,
-      13
+      13,
+      14,
+      15
     ],
     "rows": [
       {
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 9327.08957497782,
+        "dv_required_mps": 9793.44405372671,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M01",
+        "margin_ratio": -0.166528564904701,
         "mission_id": "I01",
         "nodes_affordable": [
           "merlin_heavy",
@@ -325,9 +350,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 9327.08957497782,
+        "dv_required_mps": 9793.44405372671,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M02",
+        "margin_ratio": -0.166528564904701,
         "mission_id": "I02",
         "nodes_affordable": [
           "merlin_heavy",
@@ -359,9 +388,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 4100.0,
+        "dv_required_mps": 4305.0,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M03",
+        "margin_ratio": 0.896064081297359,
         "mission_id": "I03",
         "nodes_affordable": [
           "merlin_heavy",
@@ -394,9 +427,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 5400.0,
+        "dv_required_mps": 5670.0,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M04",
+        "margin_ratio": 0.439604209873921,
         "mission_id": "I04",
         "nodes_affordable": [
           "merlin_heavy",
@@ -430,9 +467,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 5700.0,
+        "dv_required_mps": 5985.0,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M05",
+        "margin_ratio": 0.363835567248977,
         "mission_id": "I05",
         "nodes_affordable": [
           "merlin_heavy",
@@ -467,9 +508,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 6500.0,
+        "dv_required_mps": 6825.0,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M06",
+        "margin_ratio": 0.195978882049103,
         "mission_id": "I06",
         "nodes_affordable": [
           "merlin_heavy",
@@ -506,9 +551,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 5500.0,
+        "dv_required_mps": 5775.0,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M07",
+        "margin_ratio": 0.413429587876213,
         "mission_id": "I07",
         "nodes_affordable": [
           "merlin_heavy",
@@ -546,9 +595,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 6200.0,
+        "dv_required_mps": 6510.0,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M08",
+        "margin_ratio": 0.253848827954705,
         "mission_id": "I08",
         "nodes_affordable": [
           "merlin_heavy",
@@ -587,9 +640,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 6300.0,
+        "dv_required_mps": 6615.0,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M09",
+        "margin_ratio": 0.233946465606218,
         "mission_id": "I09",
         "nodes_affordable": [
           "merlin_heavy",
@@ -629,9 +686,13 @@
         "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 7300.0,
+        "dv_required_mps": 7665.0,
         "feasible": true,
+        "full_refuel_dv_mps": 8162.55586998513,
         "infeasible_text": "",
         "label": "M10",
+        "margin_ratio": 0.064912703194407,
         "mission_id": "I10",
         "nodes_affordable": [
           "merlin_heavy",
@@ -669,11 +730,23 @@
         "world": "Saturn"
       },
       {
-        "can_start": false,
+        "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 7700.0,
+        "dv_required_mps": 8085.0,
         "exhaustive": {
-          "feasible_combos": 0,
+          "best_margin": 0.0548965675124793,
+          "best_margin_combo": [
+            "jupiter_array",
+            "orbital_1800",
+            "vacuum_9",
+            "xl_1000",
+            "needle_nose",
+            "stub_fins",
+            "arctic_white"
+          ],
+          "feasible_combos": 22,
           "max_full_refuel_dv_mps": 8528.8,
           "max_ship_tank_kg": 1000000.0,
           "min_p_req_combo": [
@@ -694,16 +767,18 @@
             "stub_fins",
             "arctic_white"
           ],
-          "min_p_req_kg": 381797.603808117,
-          "min_p_req_kg_with_max_tank": 1687184.03516097,
+          "min_p_req_kg": 193491.439818141,
+          "min_p_req_kg_with_max_tank": 881294.189676829,
           "mission_id": "I11",
           "physical_combos_tested": 6400,
-          "required_dv_mps": 10395.0,
+          "required_dv_mps": 8085.0,
           "status_at_min": "needs_bigger_tank"
         },
-        "feasible": false,
-        "infeasible_text": "Tank too small: need 1126.5 t, ship holds 600.0 t",
+        "feasible": true,
+        "full_refuel_dv_mps": 8528.8387483384,
+        "infeasible_text": "",
         "label": "M11",
+        "margin_ratio": 0.0548965675124793,
         "mission_id": "I11",
         "nodes_affordable": [
           "merlin_heavy",
@@ -723,23 +798,43 @@
           "gilded"
         ],
         "nodes_affordable_cost_xp": 6000,
-        "p_req_kg": 1126546.76981864,
+        "p_req_kg": 881294.189676829,
         "payload_kg": 0.0,
         "prior_cumulative_xp": 6100,
-        "reason": "Unreachable under accepted R10 mission numbers: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found 0 feasible plans. I11 needs 1687.2 t propellant with the 1000 t ship tank; max full-refuel ship dv is 8528.8 m/s vs 10395.0 m/s required. XP curve or node placement cannot fix this; mission numbers were not changed per brief.",
-        "ship_tank_kg": 600000.0,
-        "status": "needs_bigger_tank",
+        "reason": "Retuned in Round 12: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found 22 feasible plans; best margin 5.49% ([\"jupiter_array\", \"orbital_1800\", \"vacuum_9\", \"xl_1000\", \"needle_nose\", \"stub_fins\", \"arctic_white\"]). Physics, RocketMath, ComboTable and part stats unchanged.",
+        "ship_tank_kg": 1000000.0,
+        "status": "feasible",
         "step": 14,
         "title": "Uranus Orbiter",
-        "working_combo": null,
+        "working_combo": [
+          "jupiter_array",
+          "orbital_1800",
+          "vacuum_9",
+          "xl_1000",
+          "needle_nose",
+          "stub_fins",
+          "arctic_white"
+        ],
         "world": "Uranus"
       },
       {
-        "can_start": false,
+        "can_start": true,
         "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
         "combo_paid_cost_xp": 0,
+        "dv_budget_mps": 7600.0,
+        "dv_required_mps": 7980.0,
         "exhaustive": {
-          "feasible_combos": 0,
+          "best_margin": 0.0687767855060646,
+          "best_margin_combo": [
+            "titan_cluster",
+            "orbital_1800",
+            "vacuum_9",
+            "xl_1000",
+            "needle_nose",
+            "stub_fins",
+            "arctic_white"
+          ],
+          "feasible_combos": 46,
           "max_full_refuel_dv_mps": 8528.8,
           "max_ship_tank_kg": 1000000.0,
           "min_p_req_combo": [
@@ -760,16 +855,18 @@
             "stub_fins",
             "arctic_white"
           ],
-          "min_p_req_kg": 229854.650326769,
-          "min_p_req_kg_with_max_tank": 1038607.36989815,
+          "min_p_req_kg": 187487.448375954,
+          "min_p_req_kg_with_max_tank": 855219.895536975,
           "mission_id": "I12",
           "physical_combos_tested": 6400,
-          "required_dv_mps": 8662.5,
+          "required_dv_mps": 7980.0,
           "status_at_min": "needs_bigger_tank"
         },
-        "feasible": false,
-        "infeasible_text": "Tank too small: need 692.1 t, ship holds 600.0 t",
+        "feasible": true,
+        "full_refuel_dv_mps": 8528.8387483384,
+        "infeasible_text": "",
         "label": "M12",
+        "margin_ratio": 0.0687767855060646,
         "mission_id": "I12",
         "nodes_affordable": [
           "merlin_heavy",
@@ -789,22 +886,27 @@
           "gilded"
         ],
         "nodes_affordable_cost_xp": 6000,
-        "p_req_kg": 692145.607823576,
+        "p_req_kg": 855219.895536975,
         "payload_kg": 0.0,
         "prior_cumulative_xp": 6800,
-        "reason": "Unreachable under accepted R10 mission numbers: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found 0 feasible plans. I12 needs 1038.6 t propellant with the 1000 t ship tank; max full-refuel ship dv is 8528.8 m/s vs 8662.5 m/s required. XP curve or node placement cannot fix this; mission numbers were not changed per brief.",
-        "ship_tank_kg": 600000.0,
-        "status": "needs_bigger_tank",
+        "reason": "Retuned in Round 12: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found 46 feasible plans; best margin 6.88% ([\"titan_cluster\", \"orbital_1800\", \"vacuum_9\", \"xl_1000\", \"needle_nose\", \"stub_fins\", \"arctic_white\"]). Physics, RocketMath, ComboTable and part stats unchanged.",
+        "ship_tank_kg": 1000000.0,
+        "status": "feasible",
         "step": 15,
         "title": "Neptune Flyby",
-        "working_combo": null,
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "xl_1000",
+          "needle_nose",
+          "stub_fins",
+          "arctic_white"
+        ],
         "world": "Neptune"
       }
     ],
-    "unreachable_steps": [
-      14,
-      15
-    ]
+    "unreachable_steps": []
   },
   "round": "11B",
   "save": {

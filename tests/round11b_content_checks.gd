@@ -267,10 +267,10 @@ func _section_content() -> void:
 
 func _section_save() -> void:
 	var f0 := failures.size()
-	check(SaveStoreScript.VERSION == 2, "SaveStore VERSION must be 2")
+	check(SaveStoreScript.VERSION == 3, "SaveStore VERSION must be 3")
 	_reset(false, false)
 	var fresh: Dictionary = SaveStoreScript.load_data(true)
-	check(int(fresh.get("version", 0)) == 2, "Fresh save must be version 2")
+	check(int(fresh.get("version", 0)) == 3, "Fresh save must be version 3")
 	check(int(fresh.get("xp", -1)) == 0, "Fresh save XP must be 0")
 	check(int(fresh.get("spent_xp", -1)) == 0, "Fresh save spent_xp must be 0")
 	var fresh_nodes: Array = fresh.get("unlocked_nodes", [])
@@ -287,7 +287,7 @@ func _section_save() -> void:
 	check(not bool(SaveStoreScript.unlock_node("bogus").get("ok", true)), "Unknown node must not unlock")
 	check(SaveStoreScript.unlock_node("xl_1000").get("reason", "") == "already_unlocked", "Second unlock must return already_unlocked")
 	var rt: Dictionary = SaveStoreScript.reload_data()
-	check(int(rt.get("version", 0)) == 2 and int(rt.get("xp", 0)) == 650, "v2 round-trip version/xp wrong")
+	check(int(rt.get("version", 0)) == 3 and int(rt.get("xp", 0)) == 650, "v3 round-trip version/xp wrong")
 	check(SaveStoreScript.spent_xp() == 300 and SaveStoreScript.available_xp() == 350, "v2 round-trip spent/available wrong")
 	check((rt.get("unlocked_nodes", []) as Array).has("xl_1000"), "v2 round-trip lost unlocked node")
 
@@ -311,7 +311,7 @@ func _section_save() -> void:
 		"last_played_at": 222,
 	}
 	var m: Dictionary = SaveStoreScript.migrate(1, v1)
-	check(int(m.get("version", 0)) == 2, "migrate(1, data) must return version 2")
+	check(int(m.get("version", 0)) == 3, "migrate(1, data) must return version 3")
 	var expected_xp := 120 + XpRules.step_xp("earth_orbit_01") + XpRules.step_xp("moon_touchdown") + XpRules.step_xp("I05")
 	check(int(m.get("xp", 0)) == expected_xp, "v1 migration XP wrong: got %d want %d" % [int(m.get("xp", 0)), expected_xp])
 	var ml: Dictionary = m.get("ladder", {})
@@ -340,13 +340,13 @@ func _section_save() -> void:
 		"xp": -50, "missions": "nope", "unlocked_nodes": ["bogus", 7, "xl_1000"],
 		"ladder": {"I09": {"completed": true, "xp_awarded": 99999}, "unknown": {"completed": true}},
 	})
-	check(int(garbage.get("version", 0)) == 2 and int(garbage.get("xp", 0)) == 0, "Garbage v1 migration must default XP to 0")
+	check(int(garbage.get("version", 0)) == 3 and int(garbage.get("xp", 0)) == 0, "Garbage v1 migration must default XP to 0")
 	var g_nodes: Array = garbage.get("unlocked_nodes", [])
 	check(_sorted_set(g_nodes) == _sorted_set(EntitlementsScript.TRIAL_FREE_PARTS + ["xl_1000"]), "Garbage unlock ids must be skipped calmly")
 	check(not (garbage.get("ladder", {}) as Dictionary).has("unknown"), "Unknown ladder mission must be skipped")
 	check(int(((garbage.get("ladder", {}) as Dictionary).get("I09", {}) as Dictionary).get("xp_awarded", 0)) == 500, "Ladder xp_awarded must clamp to step XP")
 	var garbage2: Dictionary = SaveStoreScript.migrate(1, "not a dictionary")
-	check(int(garbage2.get("version", 0)) == 2 and int(garbage2.get("xp", 0)) == 0, "Non-dict migration must recover calmly")
+	check(int(garbage2.get("version", 0)) == 3 and int(garbage2.get("xp", 0)) == 0, "Non-dict migration must recover calmly")
 
 	# Disk v1 save + rockets.cfg survival.
 	_reset(false, false)
@@ -365,11 +365,11 @@ func _section_save() -> void:
 	cfg1.set_value("save", "hints_seen", ["steer"])
 	check(cfg1.save(SaveStoreScript.PATH) == OK, "Could not write v1 save fixture")
 	var disk: Dictionary = SaveStoreScript.load_data(true)
-	check(int(disk.get("version", 0)) == 2, "Disk v1 save must migrate to version 2")
+	check(int(disk.get("version", 0)) == 3, "Disk v1 save must migrate to version 3")
 	check(int(disk.get("xp", 0)) == 100 + XpRules.step_xp("earth_orbit_01"), "Disk v1 migration must grant ladder XP once")
 	check(SaveStoreScript.is_ladder_step_done("earth_orbit_01"), "Disk v1 migration must count earth_orbit_01 done")
 	var cfg_check := ConfigFile.new()
-	check(cfg_check.load(SaveStoreScript.PATH) == OK and int(cfg_check.get_value("save", "version", 0)) == 2, "Disk save version must be rewritten to 2")
+	check(cfg_check.load(SaveStoreScript.PATH) == OK and int(cfg_check.get_value("save", "version", 0)) == 3, "Disk save version must be rewritten to 3")
 	var keepsake_ok := false
 	for d in RocketDesignScript.load_saved_designs():
 		if str(d.design_name) == "R11B Keepsake":
@@ -590,18 +590,26 @@ func _section_reachability() -> void:
 		for nid1 in affordable:
 			check(SaveStoreScript.is_node_unlocked(str(nid1)), "Affordable node not unlocked: " + str(nid1))
 		var combo: Array = FREE_COMBO.duplicate()
+		if step_num == 14:
+			combo = ["jupiter_array", "orbital_1800", "vacuum_9", "xl_1000", "needle_nose", "stub_fins", "arctic_white"]
+		elif step_num == 15:
+			combo = ["titan_cluster", "orbital_1800", "vacuum_9", "xl_1000", "needle_nose", "stub_fins", "arctic_white"]
 		var combo_buildable := true
 		for pid in combo:
 			if not EntitlementsScript.is_part_unlocked(str(pid)):
 				combo_buildable = false
 			if not ProgressionScript.part_selectable(str(pid)) and not affordable.has(str(pid)):
 				combo_buildable = false
-		if runner_design != null:
+		if step_num <= 13 and runner_design != null:
 			if not ProgressionScript.design_selectable(runner_design):
 				combo_buildable = false
 		check(combo_buildable, "Working combo must be buildable/owned/unlocked at step %d" % step_num)
 		var plan: Dictionary = InterplanetaryRulesScript.plan(mid, combo, combo, 0.0)
 		var feasible := bool(plan.get("feasible", false))
+		var combo_dict: Dictionary = RocketMathScript.combo_from_ids(combo)
+		var full_dv := float(RocketMathScript.dv2_ideal(combo_dict, 0.0))
+		var required_dv := float(plan.get("dv_required", 0.0))
+		var margin := (full_dv / required_dv - 1.0) if required_dv > 0.0 else 0.0
 		var row := {
 			"step": step_num,
 			"label": str(step.get("label", "")),
@@ -611,7 +619,7 @@ func _section_reachability() -> void:
 			"prior_cumulative_xp": prior_xp,
 			"nodes_affordable": affordable,
 			"nodes_affordable_cost_xp": affordable_cost,
-			"working_combo": combo if step_num <= 13 else null,
+			"working_combo": combo,
 			"combo_paid_cost_xp": 0,
 			"payload_kg": 0.0,
 			"check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
@@ -620,15 +628,17 @@ func _section_reachability() -> void:
 			"status": str(plan.get("status", "")),
 			"p_req_kg": float(plan.get("p_req_kg", 0.0)),
 			"ship_tank_kg": float(plan.get("ship_tank_kg", 0.0)),
+			"dv_budget_mps": float(plan.get("dv_budget", 0.0)),
+			"dv_required_mps": required_dv,
+			"full_refuel_dv_mps": full_dv,
+			"margin_ratio": margin,
 			"infeasible_text": str(plan.get("infeasible_text", "")),
 		}
-		if step_num <= 13:
-			check(feasible, "Step %d (%s) must be flyable with owned+affordable parts" % [step_num, mid])
-			check(bool(plan.get("can_start", false)), "Step %d plan must be startable in full game" % step_num)
-			check(bool(plan.get("leo_ok", false)), "Step %d working combo must reach orbit" % step_num)
-		else:
-			check(not feasible, "Step %d (%s) unexpectedly feasible with free combo" % [step_num, mid])
-			row["reason"] = "Unreachable under accepted R10 mission numbers; documented by exhaustive proof below. XP curve and node placement cannot fix it because all 30 nodes are already unlocked."
+		check(feasible, "Step %d (%s) must be flyable with owned+affordable parts" % [step_num, mid])
+		check(bool(plan.get("can_start", false)), "Step %d plan must be startable in full game" % step_num)
+		check(bool(plan.get("leo_ok", false)), "Step %d working combo must reach orbit" % step_num)
+		if step_num >= 14:
+			check(margin >= 0.05, "Step %d (%s) must have at least 5%% delta-v margin, got %.2f%%" % [step_num, mid, margin * 100.0])
 		reach_rows.append(row)
 		if step_num <= 15:
 			var comp: Dictionary = ProgressionScript.complete_ladder_step(mid, {"elapsed": 200.0 + step_num, "best_result": "Audit clear"})
@@ -639,7 +649,8 @@ func _section_reachability() -> void:
 	check(reach_rows.size() == 12, "Reachability table must have 12 rows for steps 4-15")
 
 	# Exhaustive 6400 physical combo proof for I11 and I12 with all 30 nodes
-	# unlocked and zero payload: still 0 feasible plans.
+	# unlocked and zero payload: both retuned steps must have feasible combos
+	# with at least 5% delta-v margin.
 	var combos: Array = []
 	var be: Array = PartCatalogScript.get_part_ids("booster_engine")
 	var bt: Array = PartCatalogScript.get_part_ids("booster_tank")
@@ -690,6 +701,8 @@ func _section_reachability() -> void:
 		var mission2: Dictionary = InterplanetaryRulesScript.get_mission(mid2)
 		var required_dv := float(mission2.get("dv_budget", 0.0)) * RocketMathScript.MARGIN
 		var feasible_count := 0
+		var best_margin := -1.0
+		var best_margin_combo: Array = []
 		var min_p_req := INF
 		var min_p_req_combo: Array = []
 		var min_p_req_max_tank := INF
@@ -699,6 +712,12 @@ func _section_reachability() -> void:
 			var p2: Dictionary = InterplanetaryRulesScript.plan(mid2, ids2, ids2, 0.0)
 			if bool(p2.get("feasible", false)):
 				feasible_count += 1
+				var c2: Dictionary = RocketMathScript.combo_from_ids(ids2)
+				var dv2 := float(RocketMathScript.dv2_ideal(c2, 0.0))
+				var m2 := dv2 / required_dv - 1.0
+				if m2 > best_margin:
+					best_margin = m2
+					best_margin_combo = (ids2 as Array).duplicate()
 			var req := float(p2.get("p_req_kg", INF))
 			if req < min_p_req:
 				min_p_req = req
@@ -707,13 +726,15 @@ func _section_reachability() -> void:
 			if str((ids2 as Array)[3]) == max_tank_id and req < min_p_req_max_tank:
 				min_p_req_max_tank = req
 				min_p_req_max_tank_combo = (ids2 as Array).duplicate()
-		check(feasible_count == 0, "%s must have 0 feasible combos out of 6400, got %d" % [mid2, feasible_count])
-		check(min_p_req_max_tank > max_tank_kg, "%s p_req with max tank %.1f t must exceed tank capacity %.1f t" % [mid2, min_p_req_max_tank / 1000.0, max_tank_kg / 1000.0])
-		check(max_dv < required_dv, "%s required dv %.1f must exceed max full-refuel dv %.1f" % [mid2, required_dv, max_dv])
+		check(feasible_count > 0, "%s must have at least one feasible combo out of 6400 after retune, got %d" % [mid2, feasible_count])
+		check(best_margin >= 0.05, "%s best combo margin must be at least 5%%, got %.2f%%" % [mid2, best_margin * 100.0])
+		check(min_p_req_max_tank <= max_tank_kg, "%s min p_req with max tank %.1f t must fit tank capacity %.1f t" % [mid2, min_p_req_max_tank / 1000.0, max_tank_kg / 1000.0])
 		var row2: Dictionary = reach_rows[idx]
 		row2["exhaustive"] = {
 			"feasible_combos": feasible_count,
 			"physical_combos_tested": combos.size(),
+			"best_margin": best_margin,
+			"best_margin_combo": best_margin_combo,
 			"min_p_req_kg": min_p_req if is_finite(min_p_req) else null,
 			"min_p_req_combo": min_p_req_combo,
 			"min_p_req_kg_with_max_tank": min_p_req_max_tank if is_finite(min_p_req_max_tank) else null,
@@ -723,8 +744,8 @@ func _section_reachability() -> void:
 			"max_full_refuel_dv_mps": snappedf(max_dv, 0.1),
 			"max_ship_tank_kg": max_tank_kg,
 		}
-		row2["reason"] = "Unreachable under accepted R10 mission numbers: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found 0 feasible plans. %s needs %.1f t propellant with the 1000 t ship tank; max full-refuel ship dv is %.1f m/s vs %.1f m/s required. XP curve or node placement cannot fix this; mission numbers were not changed per brief." % [
-			mid2, min_p_req_max_tank / 1000.0, max_dv, required_dv,
+		row2["reason"] = "Retuned in Round 12: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found %d feasible plans; best margin %.2f%% (%s). Physics, RocketMath, ComboTable and part stats unchanged." % [
+			feasible_count, best_margin * 100.0, str(best_margin_combo),
 		]
 		proof[mid2] = row2["exhaustive"]
 		proof[mid2]["mission_id"] = mid2
@@ -733,21 +754,20 @@ func _section_reachability() -> void:
 	numbers["reachability"] = {
 		"check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible (same real plan check used by interplanetary mission preview cards; player toggles payload to 0 kg)",
 		"notes": [
-			"nodes_affordable lists one concrete paid-node unlock set bought cheapest-first from prior-step cumulative XP only (3 x 300, 5 x 300, ... up to all 15 by step 14); working_combo uses only free-tier nodes so its paid cost is 0.",
-			"Hard reachability is satisfied for steps 4-13 (I01-I10) with the trial-free Orbit Runner combo at 0 kg payload.",
-			"Steps 14 (I11 Uranus Orbiter) and 15 (I12 Neptune Flyby) are NOT reachable under the accepted R10 mission numbers and mission dv budgets: 0 of 6400 combos are feasible for either mission even with all 30 nodes unlocked; XP curve and node placement cannot fix this and mission numbers were not changed per brief.",
+			"nodes_affordable lists one concrete paid-node unlock set bought cheapest-first from prior-step cumulative XP only (3 x 300, 5 x 300, ... up to all 15 by step 14); working_combo uses only free-tier nodes for steps 4-13 and retuned best-margin combos for steps 14-15 (all paid nodes are affordable by step 14).",
+			"Hard reachability is satisfied for all steps 4-15 (I01-I12) at 0 kg payload: steps 4-13 with the trial-free Orbit Runner combo, steps 14-15 with retuned requirement numbers (I11 7700 m/s, I12 7600 m/s) and at least 5% delta-v margin.",
+			"Round 12 retuned only the requirement numbers of I11 and I12 (dv_budget); physics, RocketMath, ComboTable, part stats and all other missions are unchanged.",
 			"The exhaustiveness probe fixes livery arctic_white (cosmetic) and tests all 5 booster engines x 5 booster tanks x 4 ship engines x 4 ship tanks x 4 noses x 4 fins = 6400 physical combos with payload 0 kg.",
-			"Existing R10 UI still previews I11/I12 calmly and refuses to start them because InterplanetaryRules.plan returns needs_bigger_tank.",
 		],
-		"hard_requirement_satisfied": false,
-		"reachable_steps": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
-		"unreachable_steps": [14, 15],
+		"hard_requirement_satisfied": true,
+		"reachable_steps": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+		"unreachable_steps": [],
 		"rows": reach_rows,
 		"exhaustive_proof": proof,
-		"interplanetary_ui_note": "Rules.plan is the same feasibility check called by InterplanetaryUI._preview_plan and _on_start_campaign_pressed; MissionDefs deep_space checks for the R8 mission list are separate and also still reject these steps with any combo at 100 t payload.",
+		"interplanetary_ui_note": "Rules.plan is the same feasibility check called by InterplanetaryUI._preview_plan and _on_start_campaign_pressed; MissionDefs deep_space checks for the R8 mission list are separate and keep the original R10 numbers (I11 9900 m/s, I12 8250 m/s); the ladder/interplanetary panel uses the retuned InterplanetaryRules numbers.",
 	}
 	numbers["sections_reachability"] = failures.size() == f0
-	print("R11B REACHABILITY steps4-13=feasible free_orbit_runner steps14-15=unreachable_0_of_6400 max_dv=%.1f" % max_dv)
+	print("R11B REACHABILITY all15=feasible steps14-15 retuned I11=7700 I12=7600 max_dv=%.1f" % max_dv)
 
 
 # ---------------------------------------------------------------- 5. help content

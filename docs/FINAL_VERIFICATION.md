@@ -1,3 +1,40 @@
+# Round 12 verification — 17 December 2026 (base 07b1631)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, no paid assets/fonts/plugins/accounts/network, no preview/production/release deploy. No changes to flight physics, RocketMath/ComboTable values, 30 part stats, audio, R6 visuals, trial cut, XP table/node placement. Logs: `tests/_logs/suite/final_summary.txt`, `tests/_logs/suite/f_*.log`.
+
+| Check | Latest result |
+|---|---|
+| `tests/round12_flight_safety_checks.gd` (new) | `ROUND12_FLIGHT_SAFETY_CHECKS PASS checks=1187 failures=[]` |
+| `tests/round8_checks.gd` | `ROUND8_CHECKS PASS checks=970 failures=[]` (version 3 expectation) |
+| `tests/round10_interplanetary_checks.gd` | `ROUND10_INTERPLANETARY_CHECKS PASS checks=2133 failures=[]` (version 3 expectation) |
+| `tests/round11b_content_checks.gd` | `ROUND11B_CONTENT_CHECKS PASS checks=1477 failures=[]` (I11/I12 feasible) |
+| Full R1–12 suite (38 runs) | ALL 38 unique runs PASS (37 existing + round12; `round12` checks=1187); first pass had `round3_checks` missing the gitignored macOS zip (rebuilt, PASS) and `qa_round4b_checks` old failure-screen expectations (updated, PASS); logs `tests/_logs/suite/final_summary.txt` |
+
+Round 12 note: the fresh runner had no `build/macos/AetherSpaceProgram.zip` (gitignored build artifact), so the first `round3_checks` run failed on `macOS export zip missing`. The macOS export was rebuilt headlessly from the current project with the installed template (`build/macos/AetherSpaceProgram.zip`, 65,185,330 bytes) and `round3_checks` then passed. No source change was needed. One old failure-screen test needed new expectations: `tests/qa_round4b_checks.gd` section 3 now checks the Round 12 debrief line (`Launch failed — ...`), debrief numbers (stage/fuel), `Retry from ascent`, and `Retry from launch`; the old stack failure details assertion (`Stack -> IGNITION_FAILED`, `Remaining Propellant`) is kept.
+
+## Round 12 deliverables
+
+- **Ladder reachability**: `DV_BUDGET_OVERRIDES` in `scripts/interplanetary_rules.gd` changes only I11 (9900 → 7700 m/s) and I12 (8250 → 7600 m/s); `scripts/campaign_ladder.gd` briefs quote 7,700 / 7,600. 6400-combo probe: unreachable=[]; I11 22 feasible, best margin 5.49%, min p_req 193,491.4 kg; I12 46 feasible, best margin 6.88%, min p_req 187,487.4 kg. Details in `docs/round12_results.json` (`retuned_steps`, `probe`).
+- **FlightSnapshot** `scripts/flight_snapshot.gd`: version 1 plain dict (mission id, step, design, stage, vehicles with pos/vel/quat/ang vel/propellant/engine/docked/tanker flags, body/orbit, flags/objectives, time/warp, camera, active phase, pending result); named phases and 4 mission-type maps; 31 existing phase entries round-trip; header `Resume: M04, coast, T+ 1:05`.
+- **Failure debrief** `scripts/failure_cause.gd`: 11 rules, 12-case injected failure matrix; title + sentence + numbers + hint; primary `Retry from [phase]` + `Retry from launch`; no auto-skip/retry; third-failure single offer (assist for ascent/staging/orbit_insertion/coast/landing, coach tip otherwise); success resets; streak persists; XP never paid twice on retry/restart/resume.
+- **Save v3** `scripts/save_store.gd`: main + `save.cfg.prev` + progression-only `save.cfg.safe`; temp-write-then-replace; corrupt main falls back to prev; both-bad keeps XP/unlocked nodes/entitlements and has no flight to resume; v1/v2 migrate to same v3 shape; v2 no-slot loads no slot; active-flight slot with header; autosave at phase start, staging, docking, transfer, pause, focus loss and close; 30-iteration interrupted-save loop / 23 kills / 0 errors; finish and abandon clear slot; XP once.
+- **UI**: Title/MC resume cards (88 px, clear on finish/abandon), Pause `Save and exit` + `Retry from [phase]`, failure debrief labels/buttons, title card wrapping fix, compact hides title cards when resume card visible and hides pause helper labels. Layout records for 844×390, 1280×720, 1565×720 in JSON; all new controls ≥88 px tall and positioned at x/y ≥ 0; pre-existing MC right column and results panel min-size overflow at 844×390 remains (right column width 550 ends at 892; results height >390), not introduced by round 12.
+- **Tests/docs**: `docs/round12_results.json` written by test; `docs/round11b_results.json`, `docs/round8_results.json`, `docs/round10_results.json` refreshed by passing tests; this file, `ROUND_STATE`, `WORK_STATUS`, `AGENT_BOARD`, `README` updated.
+
+## Unverified / needs Mac
+
+- Real macOS Metal window look, High shaders and frame pacing; actual FPS/GPU ms/draw calls (not measured); physical phone touch targets and comfort at 844×390 (layout simulated headless); real focus loss/close app on Mac (notification handlers and crash-save hooks are covered headlessly); real device audio/haptics; StoreKit purchase/restore and saved entitlements on device. No preview or production deploy.
+
+## What Anubhav should check first on Mac
+
+1. Launch the game: Title should show the same First Light look; start a mission, reach ascent or max-q, press Pause → `Save and exit`; Title now shows a `Resume: <mission>, <phase>, T+ ...` card; press it and confirm flight resumes at that phase with the same vehicle/propellant/time. Pause again while flying, force-quit/refocus or close the app, relaunch and confirm the Resume card returns.
+2. Trigger a failure (e.g. hard landing) and check the Results debrief: title — sentence, key numbers, hint, `Retry from [phase]`, `Retry from launch`; fail three times at the same phase and confirm one assist/coach offer appears; succeed and confirm the offer/streak resets and XP is not paid twice on retry or resume.
+3. Mission Control: confirm the Resume card sits with the mission cards and Pause has both safety buttons; check layouts at 1565×720, 1280×720 and compact 844×390 (88 px targets).
+4. Campaign ladder: I11 (Uranus Orbiter) and I12 (Neptune Flyby) should now plan feasibly with the probe combos and briefs quote 7,700 / 7,600; check `TREE`/`CAMPAIGN` still behave.
+5. Save migration/robustness: with an old v1/v2 save, confirm it loads as v3 with XP/nodes/ladder intact; corrupt `save.cfg` and confirm calm recovery from `save.cfg.prev`; corrupt both and confirm campaign/XP/unlocks stay and no Resume card appears.
+
+---
+
 # Round 11B verification — 17 December 2026 (base 30d9da8)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, no paid assets/fonts/plugins/accounts/network, no preview/production/release deploy. No changes to flight physics, RocketMath/ComboTable values, the 30 part stats, MissionDefs numbers, trial cut, audio, or R6/R7/R11 UI tokens/motion. Logs: `/tmp/r11suite/final_summary.txt`, `/tmp/r11suite/f_*.log`.

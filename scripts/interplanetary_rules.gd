@@ -73,6 +73,10 @@ const PORT_DAMAGED := "Damaged"
 const LEO_ALTITUDE_M := 200000.0
 const TUTORIAL_M01_ALTITUDE_M := 100000.0
 const MISSION_COUNT := 12
+## Round 12: retuned requirement numbers only for the two unreachable ladder
+## steps. Physics, RocketMath, ComboTable, part stats and all other mission
+## numbers stay unchanged. Old: I11 9900 m/s, I12 8250 m/s.
+const DV_BUDGET_OVERRIDES := {"I11": 7700.0, "I12": 7600.0}
 
 const SIMULATION_EXTRAPOLATION := "Simulation extrapolation"
 
@@ -99,6 +103,8 @@ static func _mission_row(id: String, label: String, title: String, dest: String,
 		budget = RocketMathScript.dv_orbit(2)
 	if def_id == "leo_earth":
 		budget = RocketMathScript.dv_orbit(2)
+	if DV_BUDGET_OVERRIDES.has(id):
+		budget = float(DV_BUDGET_OVERRIDES[id])
 	var row := {
 		"id": id,
 		"label": label,
