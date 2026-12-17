@@ -451,7 +451,7 @@ text = "○  High"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.780392, 0.909804, 1)
 theme_override_font_sizes/font_size = 12
-text = "HUD VIEW"
+text = "UI DETAIL"
 
 [node name="HudRow" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/VBox"]
 layout_mode = 2
@@ -471,7 +471,14 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
-text = "○  Pro"
+text = "○  Advanced"
+
+[node name="LblUiDetailHelp" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.768627, 0.72549, 0.658824, 1)
+theme_override_font_sizes/font_size = 12
+text = "Simple uses plain words. Advanced shows exact orbit terms and more numbers."
+autowrap_mode = 2
 
 [node name="LblControlsTab" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
 layout_mode = 2

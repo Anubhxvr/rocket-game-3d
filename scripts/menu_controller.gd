@@ -78,6 +78,7 @@ const BLOCKED_BLINK_HZ := 2.0
 @onready var check_mute: CheckBox = $PauseMenu/SettingsPanel/Panel/VBox/CheckMute
 @onready var btn_hud_simple: Button = $PauseMenu/SettingsPanel/Panel/VBox/HudRow/BtnHudSimple
 @onready var btn_hud_pro: Button = $PauseMenu/SettingsPanel/Panel/VBox/HudRow/BtnHudPro
+@onready var lbl_ui_detail_help: Label = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/LblUiDetailHelp")
 @onready var btn_replay_hints: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnReplayHints
 @onready var btn_close_settings: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnCloseSettings
 @onready var check_haptics: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/HapticsRow/CheckHaptics")
@@ -576,7 +577,9 @@ func _refresh_hud_mode_ui() -> void:
 	var mode := SettingsStore.hud_mode()
 	var simple_on := mode != "pro"
 	btn_hud_simple.text = "%s  Simple" % ("●" if simple_on else "○")
-	btn_hud_pro.text = "%s  Pro" % ("●" if not simple_on else "○")
+	btn_hud_pro.text = "%s  Advanced" % ("●" if not simple_on else "○")
+	if lbl_ui_detail_help != null:
+		lbl_ui_detail_help.text = UiDepth.SIMPLE_HELP
 	btn_hud_simple.set_meta("active", simple_on)
 	btn_hud_pro.set_meta("active", not simple_on)
 	if simple_on:
@@ -3185,6 +3188,7 @@ func _setup_style_and_panels() -> void:
 		var lbl := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/" + path) as Label
 		InterfaceStyle.style_label(lbl, "label_sm", InterfaceStyle.SKY)
 	InterfaceStyle.style_label(get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/LblControlsSummary") as Label, "body", InterfaceStyle.SAND)
+	InterfaceStyle.style_label(lbl_ui_detail_help, "label_sm", InterfaceStyle.SAND)
 	# Controls panel.
 	InterfaceStyle.style_label($ControlsPanel/Panel/VBox/Title as Label, "title", InterfaceStyle.IVORY)
 	InterfaceStyle.style_label($ControlsPanel/Panel/VBox/Text as Label, "body", InterfaceStyle.SAND)
@@ -3224,7 +3228,7 @@ func _apply_settings_tab() -> void:
 	var tab := _settings_tab
 	var groups := {
 		"audio": ["LblAudio", "RowMaster", "RowMusic", "RowSfx", "CheckMute", "HapticsRow"],
-		"video": ["LblGraphics", "BtnQualityLow", "BtnQualityBalanced", "BtnQualityHigh", "LblHud", "HudRow"],
+		"video": ["LblGraphics", "BtnQualityLow", "BtnQualityBalanced", "BtnQualityHigh", "LblHud", "HudRow", "LblUiDetailHelp"],
 		"controls": ["LblControlsTab", "LblControlsSummary", "BtnOpenControlsFromSettings"],
 		"accessibility": ["LblAccessibility", "CheckReduceMotion", "CheckShake", "BtnReplayHints"],
 	}
@@ -3387,6 +3391,28 @@ func _layout_responsive() -> void:
 			var sw := minf(680.0, vp.x - 48.0)
 			var sh := minf(680.0, vp.y - 40.0)
 			_set_ctrl_rect(settings_p, Rect2((vp.x - sw) * 0.5, (vp.y - sh) * 0.5, sw, sh))
+		var ssb := settings_p.get_theme_stylebox("panel")
+		if ssb is StyleBoxFlat:
+			var sm := 8.0 if compact else 16.0
+			(ssb as StyleBoxFlat).content_margin_left = sm
+			(ssb as StyleBoxFlat).content_margin_right = sm
+			(ssb as StyleBoxFlat).content_margin_top = sm
+			(ssb as StyleBoxFlat).content_margin_bottom = sm
+		var settings_vbox := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox") as VBoxContainer
+		if settings_vbox != null:
+			settings_vbox.add_theme_constant_override("separation", 2 if compact else 5)
+		var settings_title := settings_vbox.get_node_or_null("Title") as Label if settings_vbox != null else null
+		if settings_title != null:
+			settings_title.add_theme_font_size_override("font_size", 18 if compact else 22)
+		if lbl_ui_detail_help != null:
+			lbl_ui_detail_help.add_theme_font_size_override("font_size", 11 if compact else 12)
+			lbl_ui_detail_help.autowrap_mode = TextServer.AUTOWRAP_OFF
+		for sb in [btn_quality_low, btn_quality_balanced, btn_quality_high]:
+			if sb != null:
+				sb.custom_minimum_size = Vector2(0, 34 if compact else 40)
+		for tb in [btn_hud_simple, btn_hud_pro, btn_close_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility]:
+			if tb != null:
+				tb.custom_minimum_size = Vector2(tb.custom_minimum_size.x, 38 if compact else 44)
 	# Controls panel.
 	var controls_p := get_node_or_null("ControlsPanel/Panel") as Control
 	if controls_p != null:

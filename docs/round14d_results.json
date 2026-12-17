@@ -1,0 +1,359 @@
+{
+	"checks": {},
+	"checks_run": 158,
+	"date": "2026-12-17",
+	"defaults_labels": {
+		"human_time": [
+			"12s",
+			"4m 12s",
+			"1h 42m",
+			"38 d"
+		],
+		"labels": 9
+	},
+	"failures": [],
+	"files_changed": [
+		"scripts/ui_depth.gd",
+		"scenes/menu.tscn",
+		"scripts/menu_controller.gd",
+		"scripts/hud_controller.gd",
+		"scripts/round14_flight_ui.gd",
+		"scripts/orbit_map.gd",
+		"scripts/settings_store.gd",
+		"scripts/help_content.gd",
+		"tests/round14d_ui_depth_checks.gd",
+		"docs/round14d_results.json",
+		"docs/ROUND_STATE.md",
+		"docs/WORK_STATUS.md",
+		"docs/FINAL_VERIFICATION.md",
+		"docs/AGENT_BOARD.md",
+		"README.md"
+	],
+	"map_modes": {
+		"advanced_labels": [
+			"Altitude",
+			"Orbital speed",
+			"Apoapsis (Ap)",
+			"Periapsis (Pe)",
+			"Inclination",
+			"Time to closest approach"
+		],
+		"advanced_lines": 17,
+		"simple_labels": [
+			"Altitude",
+			"Speed around Earth",
+			"High point",
+			"Low point",
+			"Closest pass",
+			"Next event"
+		],
+		"simple_lines": 13
+	},
+	"not_verified_on_device": [
+		"iPhone 17 / Mac Metal look and fonts for Simple/Advanced HUD, orbit map and settings helper",
+		"Real touch long-press / info definition feel for Speed change left in Simple",
+		"Real device frame time and browser layout outside the headless 844x390 / 1280x720 / 1565x720 checks",
+		"Real screenshots (headless test run captured 0 PNGs)"
+	],
+	"protected": {
+		"hashes": {
+			"scripts/campaign_ladder.gd": "491323f38ffefbce02d071cfa2e510a64b6082c2dbfb34808d35ac4b07ad37e1",
+			"scripts/combo_table.gd": "167c9d03f923d948d48d73225ab10ecb3ade949adc3c2a1e38148f7a15601b2c",
+			"scripts/mission_defs.gd": "7a6398a5b75ef663fb959a9446eb891e5dad3836bcbe47d5e1e16912c98654c9",
+			"scripts/rocket_design.gd": "17b7723eaba3bf5f0d7b40c639bcbdd4f6da29ad52a3e5e43331ce8762871ca9",
+			"scripts/rocket_math.gd": "0f90abb3da76ec2d15e8f6d16863e8e78054483d773bd6bdb5892e9171bbeddb",
+			"scripts/save_store.gd": "baa8fcb86d25a62277708afc6ad89bf74230d0f28997a181852bcff4ed2796dc"
+		},
+		"ladder": 15,
+		"mission_defs": 37,
+		"presets": 9,
+		"save_version": 3
+	},
+	"round": "14d",
+	"settings_ui": {
+		"helper": "Simple uses plain words. Advanced shows exact orbit terms and more numbers.",
+		"sizes": [
+			"844x390",
+			"1280x720",
+			"1565x720"
+		]
+	},
+	"suite": {
+		"existing": 44,
+		"note": "All 45 scripts PASS (44 existing + new round14d). Initial 4-worker pass on the 2-core VM had timing-only orbit_checks/round9_builder_checks failures and round3_checks missed the gitignored local macOS zip; rebuilt zip headlessly, reran orbit/round3/round9 alone PASS; planet_missions_checks and test_mission_simulation ran alone PASS after runner restart.",
+		"passed": 45,
+		"tests": [
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND16_CLOUD_FLIGHT_CHECKS PASS checks=703 failures=[]",
+				"test": "round16_cloud_flight_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "AUDIO_CHECKS PASS failures=[]",
+				"test": "audio.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "BUILDER_CHECKS PASS failures=[]",
+				"test": "builder_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "CAMERA_CHECKS PASS",
+				"test": "camera_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "CONTRACTS PASS[]",
+				"test": "contracts.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "EDGE_CONTRACTS PASS failures=[]",
+				"test": "edge_contracts.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[] build_ms=168.988 load_ms=5.334 maxpay=39645.7421875 maxdv0=12853.0942382812",
+				"test": "flight_numbers_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "HUD_CHECKS PASS failures=[]",
+				"test": "hud_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "MENU_CHECKS PASS failures=[]",
+				"test": "menu_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ORBIT_CHECKS PASS passed=98 failures=0 runs=3",
+				"test": "orbit_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ORBIT_MATH_CHECKS PASS passed=68 failures=0 []",
+				"test": "orbit_math_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ORBIT_RETURN_CHECKS PASS passed=41 failures=0",
+				"test": "orbit_return_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ORBIT_SESSION_CHECKS PASS passed=74 failures=0 []",
+				"test": "orbit_session_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "PERF_CHECKS PASS failures=[]",
+				"test": "perf_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "PLANET_MISSIONS PASS passed=12/12 failures=[]",
+				"test": "planet_missions_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "PLANET_THEME_CHECKS PASS failures=[]",
+				"test": "planet_theme_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "PROFILE_CHECKS PASS failures=[]",
+				"test": "profile_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]",
+				"test": "qa_round4b_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "REGRESSION PASS failures=[]",
+				"test": "regression.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]",
+				"test": "rocket_design_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROCKET_SPEC_CHECKS PASS checks=374 failures=[]",
+				"test": "rocket_spec_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND10_INTERPLANETARY_CHECKS PASS sections=8/8 checks=2133 failures=[]",
+				"test": "round10_interplanetary_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND11_UI_FEEL_CHECKS PASS sections=15/15 checks=918 failures=[]",
+				"test": "round11_ui_feel_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND11B_CONTENT_CHECKS PASS checks=1156 failures=[]",
+				"test": "round11b_content_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND12_FLIGHT_SAFETY_CHECKS PASS checks=1187 failures=[]",
+				"test": "round12_flight_safety_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND13_UI_KIT_CHECKS PASS checks=941 failures=[]",
+				"test": "round13_ui_kit_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND14_UI_SCREENS_CHECKS PASS checks=421 failures=[]",
+				"test": "round14_ui_screens_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND14B_LAYOUT PASS",
+				"test": "round14b_ui_layout_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND14C_LOADING PASS",
+				"test": "round14c_loading_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND15_CLOUD_CORE_CHECKS PASS checks=569 failures=[]",
+				"test": "round15_cloud_core_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND2_CHECKS PASS failures=[]",
+				"test": "round2_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND3_CHECKS PASS failures=[]",
+				"test": "round3_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND6_VISUALS_CHECKS PASS checks=841 failures=[]",
+				"test": "round6_visuals_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND7_UI_CHECKS PASS failures=[]",
+				"test": "round7_ui_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND8_CHECKS PASS checks=970 failures=[] matrix=13",
+				"test": "round8_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND9_BUILDER_CHECKS PASS sections=9/9 checks=3311 failures=[]",
+				"test": "round9_builder_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=72675",
+				"test": "scenario_sweep.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "SETTINGS_CHECKS PASS failures=[]",
+				"test": "settings_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "STAGING_CHECKS PASS failures=[]",
+				"test": "staging_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "REGRESSION PASS failures=[]",
+				"test": "test_mission_simulation.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "TOUCH_CHECKS PASS failures=[]",
+				"test": "touch_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "VISUAL_CHECKS PASS failures=[]",
+				"test": "visual_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "WORLD_CHECKS PASS checks=84 failures=[]",
+				"test": "world_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "WORLDS_CHECKS PASS checks=1078 failures=[]",
+				"test": "worlds_checks.gd"
+			},
+			{
+				"exit": 0,
+				"ok": true,
+				"summary": "ROUND14D_UI_DEPTH_CHECKS PASS checks=158 failures=[]",
+				"test": "round14d_ui_depth_checks.gd"
+			}
+		],
+		"total": 45
+	}
+}

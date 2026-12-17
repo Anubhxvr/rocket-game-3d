@@ -20,6 +20,7 @@ const HapticsScript = preload("res://scripts/haptics.gd")
 const MotionScript = preload("res://scripts/motion.gd")
 const HelpContentScript = preload("res://scripts/help_content.gd")
 const Round14FlightUIScript = preload("res://scripts/round14_flight_ui.gd")
+const UiDepthScript = preload("res://scripts/ui_depth.gd")
 
 const AMBER := Color(1.0, 0.72, 0.2)
 const RED := Color(1.0, 0.35, 0.3)
@@ -135,7 +136,9 @@ class HudChip extends Control:
 @onready var pro_panel: PanelContainer = $TelemetryPanel
 @onready var recovery_panel: PanelContainer = $RecoveryPanel
 @onready var lbl_objective: Label = $SimpleCluster/VBox/LblObjective
+@onready var lbl_alt_cap: Label = $SimpleCluster/VBox/BigRow/AltBox/LblAltCap
 @onready var lbl_alt_big: Label = $SimpleCluster/VBox/BigRow/AltBox/LblAltBig
+@onready var lbl_speed_cap: Label = $SimpleCluster/VBox/BigRow/SpeedBox/LblSpeedCap
 @onready var lbl_speed_big: Label = $SimpleCluster/VBox/BigRow/SpeedBox/LblSpeedBig
 @onready var lbl_throttle_big: Label = $SimpleCluster/VBox/BottomRow/LblThrottleBig
 @onready var lbl_stage_big: Label = $SimpleCluster/VBox/BottomRow/LblStageBig
@@ -205,6 +208,12 @@ var pro_orbit: Label = null
 var pro_sep: Label = null
 var pro_booster: Label = null
 var pro_ship: Label = null
+# Round 14d advanced-only orbit/telemetry detail rows (hidden in Simple).
+var pro_period: Label = null
+var pro_ecc: Label = null
+var pro_inc: Label = null
+var pro_node: Label = null
+var pro_heat: Label = null
 
 # Warnings.
 var _active_warning: Dictionary = {}
@@ -364,6 +373,7 @@ func _set_font_size(lbl: Label, px: int) -> void:
 
 func _apply_hud_mode() -> void:
 	_phone_layout = _is_phone_layout()
+	var advanced := UiDepthScript.is_advanced()
 	if simple_cluster != null:
 		simple_cluster.visible = hud_mode != "pro"
 	if pro_panel != null:
@@ -375,8 +385,15 @@ func _apply_hud_mode() -> void:
 	for chip in [_stage_chip, _map_chip, _warp_chip]:
 		if chip != null:
 			chip.visible = _is_compact_phone()
+	# Round 14d: advanced-only detail rows use the central UiDepth helper.
+	for row in [pro_period, pro_ecc, pro_inc, pro_node, pro_heat]:
+		UiDepthScript.apply_detail_row(row, advanced)
+	if lbl_alt_cap != null:
+		lbl_alt_cap.text = "Altitude"
+	if lbl_speed_cap != null:
+		lbl_speed_cap.text = UiDepthScript.label("ascent_speed")
 	if _btn_telemetry_toggle != null:
-		_btn_telemetry_toggle.text = "HUD: Pro" if hud_mode == "pro" else "HUD: Simple"
+		_btn_telemetry_toggle.text = "HUD: Advanced" if hud_mode == "pro" else "HUD: Simple"
 	if hud_mode == "pro" and not show_hints_in_pro and active_hint != "":
 		active_hint = ""
 		_hint_timer = 0.0
@@ -482,6 +499,8 @@ func _layout_hud() -> void:
 			_set_font_size(lbl, int(round(10 * s)))
 		for lbl in [pro_alt, pro_vs, pro_hs, pro_speed, pro_q, pro_clear, pro_fuel, pro_phase, pro_control, pro_time, pro_orbit, pro_sep, pro_booster, pro_ship]:
 			_set_font_size(lbl, int(round(11 * s)))
+		for lbl in [pro_period, pro_ecc, pro_inc, pro_node, pro_heat]:
+			_set_font_size(lbl, maxi(9, int(round(11 * s))))
 	else:
 		_set_ctrl_rect(top_bar, Rect2(16, 8, vp.x - 32.0, 40))
 		_set_ctrl_rect(warning_panel, Rect2(16, 88, 360, 48))
@@ -531,6 +550,10 @@ func _layout_hud() -> void:
 			_set_font_size(lbl, 11)
 		for lbl in [pro_alt, pro_vs, pro_hs, pro_speed, pro_q, pro_clear, pro_fuel, pro_phase, pro_control, pro_time, pro_orbit, pro_sep, pro_booster, pro_ship]:
 			_set_font_size(lbl, 15)
+		for lbl in [pro_period, pro_ecc, pro_inc, pro_node, pro_heat]:
+			_set_font_size(lbl, 11)
+	for row in [pro_period, pro_ecc, pro_inc, pro_node, pro_heat]:
+		UiDepthScript.apply_detail_row(row, UiDepthScript.is_advanced())
 	if active_hint != "":
 		_position_hint(active_hint)
 	_position_caption_panel()
@@ -1403,6 +1426,10 @@ func _update_telemetry() -> void:
 	var alt_txt := "%.2f km" % (alt / 1000.0) if alt > 1000.0 else "%.0f m" % alt
 	_set_text(lbl_alt, "ALT: %s" % alt_txt)
 	_set_text(lbl_alt_big, alt_txt)
+	if lbl_alt_cap != null:
+		_set_text(lbl_alt_cap, "Altitude")
+	if lbl_speed_cap != null:
+		_set_text(lbl_speed_cap, UiDepthScript.label("ascent_speed"))
 
 	var clearance := float(active_vehicle.ground_clearance)
 	_set_text(lbl_clearance, "CLEARANCE: %.1f m" % clearance)
@@ -1414,12 +1441,13 @@ func _update_telemetry() -> void:
 	elif vy < -4.5:
 		_set_modulate(lbl_v_speed, AMBER)
 	else:
-		_set_modulate(lbl_v_speed, Color(0.35, 1.0, 0.45))
+		# Round 14d: normal numbers stay neutral; only warnings use colour.
+		_set_modulate(lbl_v_speed, TEXT_MAIN)
 
 	var vh := float(active_vehicle.horizontal_speed)
 	_set_text(lbl_h_speed, "HORIZ V: %.1f m/s" % vh)
 	var total := float(active_vehicle.total_speed)
-	_set_text(lbl_total_speed, "SPEED: %.1f m/s (Mach %.2f)" % [total, total / 340.0])
+	_set_text(lbl_total_speed, "%s: %.1f m/s (Mach %.2f)" % [UiDepthScript.label("ascent_speed"), total, total / 340.0])
 	_set_text(lbl_speed_big, "%.0f m/s" % total if total >= 100.0 else "%.1f m/s" % total)
 	var q := float(active_vehicle.dynamic_pressure)
 	_set_text(lbl_q_pressure, "Q: %.1f kPa" % (q / 1000.0))
@@ -1443,12 +1471,13 @@ func _update_telemetry() -> void:
 	_set_text(pro_alt, "ALT %s" % alt_txt)
 	_set_text(pro_vs, "V/S %+.0f m/s" % vy)
 	_set_text(pro_hs, "H/S %.0f m/s" % vh)
-	_set_text(pro_speed, "SPD %.0f m/s" % total)
+	_set_text(pro_speed, "%s %.0f m/s" % [UiDepthScript.label("ascent_speed"), total])
 	_set_text(pro_q, "Q %.1f kPa" % (q / 1000.0))
 	_set_text(pro_clear, "CLR %.0f m" % clearance)
 	_set_text(pro_fuel, "FUEL %.1f t" % (float(active_vehicle.propellant_mass) / 1000.0))
 	var phase_txt := lbl_flight_phase.text if lbl_flight_phase != null else "PRE-LAUNCH"
 	_set_text(pro_phase, "%.0f%% · %s" % [fuel_pct, _short_phase(phase_txt)])
+	_set_advanced_detail("--", "--", "--", "--", _heat_detail_txt())
 	_update_phone_chips()
 
 func _short_phase(phase_txt: String) -> String:
@@ -1522,26 +1551,66 @@ func _update_orbit_telemetry(sess) -> void:
 	var fuel_pct := clampf(fuel / fuel_max, 0.0, 1.0) * 100.0
 	_set_text(lbl_alt, "ALT: %s" % alt_txt)
 	_set_text(lbl_alt_big, alt_txt)
-	_set_text(lbl_total_speed, "SPEED: %.1f m/s" % total)
+	if lbl_alt_cap != null:
+		_set_text(lbl_alt_cap, "Altitude")
+	if lbl_speed_cap != null:
+		_set_text(lbl_speed_cap, UiDepthScript.label("orbit_speed"))
+	_set_text(lbl_total_speed, "%s: %.1f m/s" % [UiDepthScript.label("orbit_speed"), total])
 	_set_text(lbl_speed_big, "%.0f m/s" % total if total >= 100.0 else "%.1f m/s" % total)
 	_set_bar(bar_fuel, fuel_pct, "")
 	_set_text(lbl_fuel, "FUEL: %.0f kg (%.1f%%)" % [fuel, fuel_pct])
 	_set_text(pro_alt, "ALT %s" % alt_txt)
-	_set_text(pro_vs, "AP %s" % _orbit_km_txt(float(sess.apoapsis_alt())))
-	_set_text(pro_hs, "PE %s" % _orbit_km_txt(float(sess.periapsis_alt())))
-	_set_text(pro_speed, "SPD %.0f m/s" % total)
+	var high_txt := _orbit_km_txt(float(sess.apoapsis_alt()))
+	var low_txt := _orbit_km_txt(float(sess.periapsis_alt()))
+	_set_text(pro_vs, "%s %s" % [UiDepthScript.label("high_point"), high_txt])
+	_set_text(pro_hs, "%s %s" % [UiDepthScript.label("low_point"), low_txt])
+	_set_text(pro_speed, "%s %.0f m/s" % [UiDepthScript.label("orbit_speed"), total])
 	_set_text(pro_fuel, "FUEL %.1f t" % (fuel / 1000.0))
 	_set_text(pro_phase, "%s" % str(sess.phase).replace("_", " "))
-	_set_text(pro_orbit, "AP %s" % _orbit_km_txt(float(sess.apoapsis_alt())))
-	_set_text(pro_sep, "PE %s" % _orbit_km_txt(float(sess.periapsis_alt())))
+	_set_text(pro_orbit, "%s %s" % [UiDepthScript.label("high_point"), high_txt])
+	_set_text(pro_sep, "%s %s" % [UiDepthScript.label("low_point"), low_txt])
 	_set_text(pro_q, "WARP %.0fx" % float(sess.warp_multiplier))
 	_set_text(pro_clear, "FRAME %s" % str(sess.frame).to_upper())
+	var el: Dictionary = sess.elements()
+	var valid_el := bool(el.get("valid", false)) and not bool(el.get("hyperbolic", false))
+	var a_val := float(el.get("a", 0.0)) if valid_el else 0.0
+	var period_txt := UiDepthScript.human_time(OrbitMathScript.period_for_a(float(sess.mu()), a_val)) if a_val > 0.0 else "--"
+	var ecc_txt := "%.4f" % float(el.get("e", 0.0)) if valid_el else "--"
+	var inc_txt := "%.2f°" % rad_to_deg(float(el.get("i", 0.0))) if valid_el else "--"
+	var node_txt := "--"
+	var n: Dictionary = {}
+	if sess.node.get("active", false):
+		n = sess.node
+	elif sess.burn.get("active", false) and sess.burn.has("node"):
+		n = sess.burn.node
+	if not n.is_empty():
+		node_txt = UiDepthScript.human_time(maxf(0.0, float(n.get("time", 0.0)) - float(sess.time)))
+	_set_advanced_detail(period_txt, ecc_txt, inc_txt, node_txt, _heat_detail_txt())
 	_update_phone_chips()
 
 func _orbit_km_txt(m: float) -> String:
 	if not is_finite(m):
 		return "∞"
 	return "%.1f km" % (m / 1000.0)
+
+func _heat_detail_txt() -> String:
+	if r14_hud != null and is_instance_valid(r14_hud) and bool(r14_hud.get("engine_heat_visible")):
+		return "%d K" % int(round(float(r14_hud.get("engine_heat_k"))))
+	return "--"
+
+## Round 14d: writes the five Advanced-only rows. The rows stay hidden in Simple
+## through UiDepth.apply_detail_row in _apply_hud_mode and _layout_hud.
+func _set_advanced_detail(period_txt: String, ecc_txt: String, inc_txt: String, node_txt: String, heat_txt: String) -> void:
+	if pro_period != null:
+		_set_text(pro_period, "%s %s" % [UiDepthScript.label("orbit_period"), period_txt])
+	if pro_ecc != null:
+		_set_text(pro_ecc, "%s %s" % [UiDepthScript.label("eccentricity"), ecc_txt])
+	if pro_inc != null:
+		_set_text(pro_inc, "%s %s" % [UiDepthScript.label("inclination"), inc_txt])
+	if pro_node != null:
+		_set_text(pro_node, "%s %s" % [UiDepthScript.label("time_to_node"), node_txt])
+	if pro_heat != null:
+		_set_text(pro_heat, "%s %s" % [UiDepthScript.label("heat"), heat_txt])
 
 func _update_objective() -> void:
 	if orbit_session != null:
@@ -1769,6 +1838,23 @@ func _build_pro_grid() -> void:
 	pro_ship = _make_pro_label("ProShip", "SHIP ATTACH")
 	for lbl in [pro_orbit, pro_sep, pro_booster, pro_ship]:
 		grid3.add_child(lbl)
+	# Round 14d Advanced-only detail rows: one readable full-width row each.
+	var detail_box := VBoxContainer.new()
+	detail_box.name = "ProDetailBox"
+	detail_box.add_theme_constant_override("separation", 0)
+	vbox.add_child(detail_box)
+	pro_period = _make_pro_detail_label("ProPeriod", UiDepthScript.label("orbit_period") + " --")
+	pro_ecc = _make_pro_detail_label("ProEcc", UiDepthScript.label("eccentricity") + " --")
+	pro_inc = _make_pro_detail_label("ProInc", UiDepthScript.label("inclination") + " --")
+	pro_node = _make_pro_detail_label("ProNode", UiDepthScript.label("time_to_node") + " --")
+	pro_heat = _make_pro_detail_label("ProHeat", UiDepthScript.label("heat") + " --")
+	for lbl in [pro_period, pro_ecc, pro_inc, pro_node, pro_heat]:
+		detail_box.add_child(lbl)
+	UiDepthScript.apply_detail_row(pro_period, UiDepthScript.is_advanced())
+	UiDepthScript.apply_detail_row(pro_ecc, UiDepthScript.is_advanced())
+	UiDepthScript.apply_detail_row(pro_inc, UiDepthScript.is_advanced())
+	UiDepthScript.apply_detail_row(pro_node, UiDepthScript.is_advanced())
+	UiDepthScript.apply_detail_row(pro_heat, UiDepthScript.is_advanced())
 
 func _make_pro_header(node_name: String, text: String) -> Label:
 	var label := Label.new()
@@ -1795,6 +1881,18 @@ func _make_pro_label(node_name: String, text: String) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	InterfaceStyle.style_label(label, "num_sm", InterfaceStyle.IVORY)
 	label.custom_minimum_size = Vector2(_pro_column_width(), 0.0)
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return label
+
+## Round 14d: full-width Advanced-only detail row (smaller type, no column widening).
+func _make_pro_detail_label(node_name: String, text: String) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	InterfaceStyle.style_label(label, "label_sm", InterfaceStyle.IVORY)
+	label.custom_minimum_size = Vector2(0.0, 0.0)
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return label

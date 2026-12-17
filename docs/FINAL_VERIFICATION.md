@@ -1,3 +1,29 @@
+# Round 14d verification — 17 December 2026 (UI detail: Simple / Advanced)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no Metal, no macOS runtime, no iPhone. 0 kr, offline, High look full, no deploy. Base commit `72f3e2a4dcaccade3d606100b21004310bbc0eba`.
+
+| Check | Latest result |
+|---|---|
+| `tests/round14d_ui_depth_checks.gd` | `ROUND14D_UI_DEPTH_CHECKS PASS checks=158 failures=[]`, exit 0 |
+| Default + persistence | Default `hud_mode` Simple; Save -> load -> Advanced persists across reload; settings v1 and save `VERSION = 3` unchanged |
+| Label swaps | All 10 Simple -> Advanced swaps pass in HUD/MapRound14/orbit readouts; human time `12s`, `4m 12s`, `1h 42m`, `38 d` |
+| Advanced-only rows | Orbital period, eccentricity, inclination, time to node, heat hidden in Simple and shown in Advanced (HUD + orbit map); live `earth_orbit_01` verified |
+| Definition | Simple info line `Speed change left: How much faster or slower the ship can still go.` |
+| Protected invariants | 6 file SHA-256 hashes unchanged; 37 mission defs, 9 presets, 15 ladder steps, save `VERSION = 3`; RocketMath and ComboTable unchanged |
+| Layout sizes | Settings panel + HUD Simple/Advanced fit 844x390, 1280x720, 1565x720; no overlap/clip; helper one line; settings easily reachable from Pause > Settings |
+| Existing focused tests | `HUD_CHECKS`, `MENU_CHECKS`, `ORBIT_CHECKS`, `ROUND7_UI_CHECKS`, `ROUND14_UI_SCREENS_CHECKS`, `ROUND14B_LAYOUT`, `QA_ROUND4B_CHECKS`, `SETTINGS_CHECKS` all PASS |
+| Full suite | **all 45 scripts PASS** (44 existing + round 14d); initial 4-worker pass had timing-only orbit/round9 failures and missing local macOS zip, all rerun alone PASS |
+
+## Round 14d notes
+
+- `scripts/ui_depth.gd` central helper: `is_advanced()`, `set_advanced()`, `mode_name()`, `mode_label()`, `label()`, `phase_lead_text()`, `definition()`, `human_time()`, `detail_visible()`, `apply_detail_row()`; storage via existing settings key `hud_mode` (`simple`/`pro`).
+- Changed labels and rows only; no physics, mission, preset, ladder, save format or RocketMath/ComboTable edits. No existing test was changed or weakened.
+- First pass of new test had 4 failures: settings helper autowrapped to 201 px tall at 844x390, Advanced HUD detail rows widened the Pro panel to 402 px, and Advanced orbit map lacked `Ship dv`; fixed helper autowrap-off, moved details to full-width `ProDetailBox` at 11 px, and added Advanced map Ship dv; reran PASS.
+- Suite note: initial 4-worker pass on the 2-core VM hit two timing-only failures (`orbit_checks` map update 1.007/1.727 ms vs <1 ms; `round9_builder_checks` RocketMath best 0.1478 ms vs <0.1 ms) and `round3_checks` missed the gitignored local macOS zip. Rebuilt `build/macos/AetherSpaceProgram.zip` headlessly (66 MB), reran orbit, round3 and round9 alone PASS; `planet_missions_checks` (`passed=12/12`) and `test_mission_simulation` PASS alone after runner restart.
+- Unverified on real devices: iPhone 17/Mac Metal look, real touch long-press/info feel, real frame time, browser layout outside headless test sizes; no screenshots captured headless.
+
+---
+
 # Round 16 verification — 17 December 2026 (complete: step 1 + R16c; base 9567fb4, step 1 dc2e74e)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no Metal, no macOS runtime, no iPhone. 0 kr, offline generated assets, High look full, no deploy. Logs: `/tmp/r16c_suite/` and `/tmp/r16c_test.log` (not committed); base check log `/tmp/r16_base_test.log` from step 1.

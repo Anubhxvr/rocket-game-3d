@@ -1,3 +1,25 @@
+# Round 14d state — 17 December 2026 (UI detail: Simple / Advanced)
+
+Base: `72f3e2a4dcaccade3d606100b21004310bbc0eba` (R16c done, 44/44 green). Branch: `freebuff/4bc5e648754f5874a264c96b` -> push to `main` (Anubhxvr/rocket-game-3d). 0 kr, offline, High look full, no deploy.
+
+## Shipped in round 14d
+
+- **Central helper**: new `scripts/ui_depth.gd` (`class_name UiDepth`) with `is_advanced()`, `set_advanced()`, `mode_name()`, `mode_label()`, `label(key)`, `phase_lead_text(body, deg)`, `definition(key)`, `human_time(seconds)`, `detail_visible(available)` and `apply_detail_row(row, available)`. It stores `settings.cfg` v1 key `hud_mode` (`simple` / `pro`, where `pro` is Advanced), so old settings data loads unchanged and main save stays `VERSION = 3`. Physics, flight outcomes, missions and save data never read it.
+- **Settings UI**: existing Pause > Settings screen now labels the row `UI DETAIL` with `○ Simple` / `○ Advanced` and the exact helper line `Simple uses plain words. Advanced shows exact orbit terms and more numbers.` Default Simple; choice persists across restarts. Compact layout fits 844x390 (helper is one line, no panel clip).
+- **Label swaps (Simple -> Advanced)**: `Speed` -> `Surface speed`; `Speed around Earth` -> `Orbital speed`; `High point` -> `Apoapsis (Ap)`; `Low point` -> `Periapsis (Pe)`; `Speed change left` -> `Ship dv`; `Speed change needed` -> `Node dv`; `Speed vs target` -> `Relative velocity`; `Closest pass` -> `Time to closest approach`; `Next launch window` -> `Transfer window`; `Mars leads by 44 deg` -> `Phase angle / Ejection angle`. Applied to the flight HUD, MapRound14 data card/DV caption and orbit map readouts.
+- **Advanced-only detail rows**: orbital period, eccentricity, inclination, time to node and heat when known. Shown in Advanced on the HUD (`ProDetailBox`, full-width small rows) and orbit map; hidden in Simple via `UiDepth.apply_detail_row`. Orbit map keeps existing `Ap`/`Pe` marker tokens for existing tests while info lines/cards use the new labels.
+- **Simple rules**: flight HUD keeps at most six primary numbers (Simple cluster shows Altitude, Speed, throttle, stage), plain words, human time (`12s`, `4m 12s`, `1h 42m`, `38 d`), units on every readout, normal numbers neutral (V/S is neutral when near zero). Simple orbit map adds the info line `Speed change left: How much faster or slower the ship can still go.`
+- **Usability**: settings panel and Advanced HUD panel fit 844x390, 1280x720 and 1565x720 with no overlap or clip; helper text is one line; HUD toggle shows `HUD: Simple` / `HUD: Advanced`; Help shortcut line reads `Switch UI detail Simple / Advanced`. High look untouched.
+- **Protected files unchanged**: `RocketMath`, `ComboTable`, `RocketDesign` (9 presets), `MissionDefs` (37 defs), `CampaignLadder` (15 steps) and `SaveStore` (`VERSION = 3`) match R16 SHA-256 hashes.
+
+## Verification (round 14d)
+
+- New `tests/round14d_ui_depth_checks.gd` `PASS checks=158 failures=[]`, exit 0. Covers default Simple, persistence save/load, all label swaps and human time, definition, protected hashes/counts, settings UI + compact layouts at 844x390/1280x720/1565x720, Advanced-only rows hidden/shown on HUD and orbit map, and live `earth_orbit_01` readouts. Details in `docs/round14d_results.json`.
+- Full suite: **all 45 scripts PASS** (44 existing + round 14d); no existing test was changed or weakened. Initial 4-worker pass on the 2-core VM had two timing-only failures (`orbit_checks` map update 1.007/1.727 ms vs <1 ms; `round9_builder_checks` RocketMath best 0.1478 ms vs <0.1 ms) and `round3_checks` missed the gitignored local macOS zip. Rebuilt the zip headlessly, reran orbit, round3 and round9 alone PASS; `planet_missions_checks` and `test_mission_simulation` ran alone PASS after the runner restart.
+- Screenshots: not captured (headless Linux, no GPU). Unverified on real devices: iPhone 17 / Mac / Metal look, real touch long-press feel of the setting and info line, actual frame time, browser layout outside the headless viewport sizes, audio unchanged but not listened.
+
+---
+
 # Round 16 state (complete: step 1 + R16c) — 17 December 2026 (Layer 2 decks, fly-through visuals/audio/shake, cloud drag gate)
 
 Base: `9567fb428b0030b4251a89023ec98d15ef3dc762` (round 14c, 43/43 suite). Step 1 shipped on `main` at `dc2e74ea8ebafeaef1cd3cfc2c478d6fc5f375b1` (44/44 suite). R16c is built on that tip. Branch: `freebuff/aae69df04374bf29069a2790` -> push to `main` (Anubhxvr/rocket-game-3d). 0 kr, offline generated assets, High look full, no deploy.

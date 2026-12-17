@@ -7,6 +7,7 @@ extends RefCounted
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const TimeWarpScript = preload("res://scripts/time_warp.gd")
+const UiDepthScript = preload("res://scripts/ui_depth.gd")
 
 const HEAT_MAX_K := 1200.0
 const HEAT_HOT_K := 800.0
@@ -484,8 +485,8 @@ class HudRound14 extends Control:
 				var fcol := UITokens.ALERT if fuel_ratio < 0.15 else (UITokens.CAUTION if fuel_ratio < 0.30 else UITokens.ICE)
 				draw_rect(Rect2(fr.position.x + 1.0, fr.position.y + 1.0, fill_w, 4.0), fcol, true)
 			UITokens.draw_text(self, Vector2(ring.position.x, fr.position.y + 18.0), "FUEL %d%%" % int(round(fuel_ratio * 100.0)), "micro", UITokens.SAND)
-		# Delta-v label.
-		UITokens.draw_text(self, Vector2(dv_bar.position.x, dv_bar.position.y - 4.0), "DELTA-V", "micro", UITokens.SAND)
+		# Round 14d: Simple says "Speed change left"; Advanced says "Ship dv".
+		UITokens.draw_text(self, Vector2(dv_bar.position.x, dv_bar.position.y - 4.0), UiDepthScript.label("speed_change_left"), "micro", UITokens.SAND)
 		# Stage label above pucks.
 		UITokens.draw_text(self, Vector2(puck_active.position.x, puck_active.position.y - 6.0), "STAGE %d/%d" % [stage_active, stage_total], "micro", UITokens.SAND)
 		# Engine heat module (numeric K + state word + heat icon), visible only when hook sets a value.
@@ -712,13 +713,14 @@ class MapRound14 extends Control:
 				if et >= time_s and (next_t < 0.0 or et < next_t):
 					next_t = et
 		next_event_text = "--" if next_t < 0.0 else _fmt_dur(next_t - time_s)
+		var advanced := UiDepthScript.is_advanced()
 		data_cells = [
-			{"label": "ALT", "value": _fmt_km(alt_m), "state": ""},
-			{"label": "SPEED", "value": "%.2f" % (speed / 1000.0), "unit": "km/s", "state": ""},
-			{"label": "APO", "value": _fmt_km(apo), "state": ""},
-			{"label": "PERI", "value": _fmt_km(peri), "state": ""},
-			{"label": "INC", "value": "%.1f" % inc_deg, "unit": "deg", "state": ""},
-			{"label": "NEXT", "value": next_event_text, "state": "open"},
+			{"label": "Altitude", "value": _fmt_km(alt_m), "unit": "km", "state": ""},
+			{"label": UiDepthScript.label("orbit_speed"), "value": "%.2f" % (speed / 1000.0), "unit": "km/s", "state": ""},
+			{"label": UiDepthScript.label("high_point"), "value": _fmt_km(apo), "unit": "km", "state": ""},
+			{"label": UiDepthScript.label("low_point"), "value": _fmt_km(peri), "unit": "km", "state": ""},
+			{"label": UiDepthScript.label("inclination") if advanced else UiDepthScript.label("closest_pass"), "value": ("%.1f" % inc_deg) if advanced else next_event_text, "unit": "deg" if advanced else "", "state": ""},
+			{"label": UiDepthScript.label("closest_pass") if advanced else "Next event", "value": next_event_text, "state": "open"},
 		]
 		# Craft dot on the diagram orbit ellipse (uses the current true anomaly).
 		var nu := float(el.get("nu", 0.0)) if bool(el.get("valid", false)) else time_s * 0.2
@@ -743,13 +745,8 @@ class MapRound14 extends Control:
 		return "%.1f" % (m / 1000.0)
 
 	func _fmt_dur(s: float) -> String:
-		if s < 60.0:
-			return "%.1fs" % maxf(0.0, s)
-		if s < 3600.0:
-			return "%.1fm" % (s / 60.0)
-		if s < 86400.0:
-			return "%.2fh" % (s / 3600.0)
-		return "%.2fd" % (s / 86400.0)
+		# Round 14d human time: 12s, 4m 12s, 1h 42m, 38 d.
+		return UiDepthScript.human_time(s)
 
 	func _draw() -> void:
 		if data_cells.is_empty():

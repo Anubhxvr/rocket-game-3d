@@ -182,6 +182,8 @@ static func quality_tier() -> int:
 		_:
 			return QualityTier.Tier.HIGH
 
+## Round 14d: "pro" is the Advanced UI detail mode. Keep this key so existing
+## settings.cfg files load unchanged (see scripts/ui_depth.gd).
 static func hud_mode() -> String:
 	return str(get_value("hud_mode", "simple"))
 

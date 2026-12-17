@@ -15,6 +15,13 @@ Rules for helper agents (also in `AGENTS.md`):
 - REQ-101 to REQ-106 were answered and closed on 2026-12-16: GameManager now selects the ship and targets the camera on the ship after staging (toggle 0 -> booster, toggle 1 -> ship); HUD minimap bounds are dynamic and cover far platforms; ocean plane is 600 km x 600 km; camera near 0.5 / far 600,000; `gimbal_pitch/yaw`, `gimbal_range_deg`, `rcs_activity` semantics kept; HUD text writes skip unchanged values; cloud layer uses StandardMaterial3D in `theme_materials["cloud"]`.
 
 
+## Round 2026-12-17 — Round 14d: UI detail Simple / Advanced
+
+- MAIN [2026-12-17] Goals: saved `UI detail: Simple / Advanced` (Simple default), one central helper, settings UI with exact helper line, label swaps + Advanced-only rows on HUD/orbit telemetry, Simple definition for Speed change left, 844x390 usability, protected files unchanged, new checks, full suite, docs + push `main`.
+- MAIN [2026-12-17] Files: new `scripts/ui_depth.gd`, `tests/round14d_ui_depth_checks.gd`, `docs/round14d_results.json`; edited `scenes/menu.tscn`, `scripts/menu_controller.gd`, `scripts/hud_controller.gd`, `scripts/round14_flight_ui.gd`, `scripts/orbit_map.gd`, `scripts/settings_store.gd` (comment only), `scripts/help_content.gd`, docs + README. Storage reuses `settings.cfg` v1 `hud_mode` (`simple`/`pro`), main save stays `VERSION = 3`. Protected files unchanged: RocketMath, ComboTable, 37 mission defs, 9 presets, 15 ladder steps, SaveStore.
+- MAIN [2026-12-17] Verification: `ROUND14D_UI_DEPTH_CHECKS PASS checks=158 failures=[]` exit 0; full suite **all 45 scripts PASS** (44 existing + new). First pass new test failed 4 checks (helper autowrap height, Pro panel widened by detail rows, missing Advanced map Ship dv); fixed and reran PASS. Initial 4-worker suite pass had timing-only orbit/round9 failures and missing local macOS zip; rebuilt zip headlessly, reran orbit/round3/round9 alone PASS; planet and mission simulation ran alone PASS after runner restart. No existing test changed.
+- MAIN [2026-12-17] Unverified/needs device: no Mac/iPhone run, no Metal look or screenshots, no real touch long-press/info feel, no real frame time. 0 kr, offline, High look full, no deploy.
+
 ## Round 2026-12-17 — Round 16c: cloud drag gate and regression proof
 
 - MAIN [2026-12-17] Goals: add `FlightController.cloud_drag_enabled` (default true) using `CloudDensity.sample`, gate only in flight sim on planets with `surface_density > 0`, deck band and `rho > 0.01 * surface_density`, never airless; k=0.03 closed-form bound <=15 m/s with k=0.06 guard; 37x9 plan regression; 3 headless trial hops drag on/off; protocol hashes and counts; full 44-run suite; docs + push `main`.

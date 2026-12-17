@@ -109,7 +109,7 @@ const ARTICLES := [
 			"Open Help or close a panel|Escape|BACK / CLOSE",
 			"Rocket Builder from title|B|BUILDER",
 			"Mission Control from title|M|MISSION CONTROL",
-			"Switch HUD Simple / Pro|H|PAUSE > Settings",
+			"Switch UI detail Simple / Advanced|H|PAUSE > Settings",
 			"Toggle lights|L|MORE > LIGHTS",
 			"Map view|M in flight|MAP",
 		],

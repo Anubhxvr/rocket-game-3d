@@ -14,6 +14,7 @@ const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const Round14FlightUIScript = preload("res://scripts/round14_flight_ui.gd")
+const UiDepthScript = preload("res://scripts/ui_depth.gd")
 
 const MARGIN := 12.0
 const BTN := 88.0
@@ -178,7 +179,8 @@ func _notification(what: int) -> void:
 func _sync_button_labels() -> void:
 	if not _built:
 		return
-	var tier := "PRO" if (hud != null and str(hud.get("hud_mode")) == "pro") else "SIMPLE"
+	# Round 14d: the UI detail button says SIMPLE / ADVANCED.
+	var tier := "ADVANCED" if UiDepthScript.is_advanced() else "SIMPLE"
 	_set_btn("Tier", tier)
 	if game_manager != null and is_instance_valid(game_manager):
 		_set_btn("Target", "TGT\n%s" % _short_target(game_manager.transfer_target_label()))
@@ -232,13 +234,8 @@ func _feed_expired() -> bool:
 func _fmt_duration(s: float) -> String:
 	if s < 0.0 or not is_finite(s):
 		return "n/a"
-	if s < 60.0:
-		return "%.1f s" % s
-	if s < 3600.0:
-		return "%.1f min" % (s / 60.0)
-	if s < 86400.0:
-		return "%.2f h" % (s / 3600.0)
-	return "%.2f d" % (s / 86400.0)
+	# Round 14d human time: 12s, 4m 12s, 1h 42m, 38 d.
+	return UiDepthScript.human_time(s)
 
 func _fmt_abs(t: float) -> String:
 	if t < 0.0:
@@ -463,7 +460,7 @@ func _signature() -> Array:
 	if session == null:
 		return [0, size, center_mode, manual_view, zoom_scale, view_center_world]
 	var st: Dictionary = session.state
-	var hud_mode := str(hud.get("hud_mode")) if hud != null else "simple"
+	var hud_mode := UiDepthScript.mode_name()
 	var tr: Dictionary = session.transfer
 	var node_ref: Dictionary = session.node if session.node.get("active", false) else {}
 	return [
@@ -505,8 +502,8 @@ func _render_geometry(force: bool = false) -> Dictionary:
 	var r_body := float(session.body_radius())
 	var st: Dictionary = session.state
 	var el: Dictionary = session.elements()
-	var is_pro := hud != null and str(hud.get("hud_mode")) == "pro"
-	var hud_mode := "pro" if is_pro else "simple"
+	var is_pro := UiDepthScript.is_advanced()
+	var hud_mode := UiDepthScript.mode_name()
 	# Grid ticks (light CPU, gives scale context).
 	var cols := 6
 	for i in range(1, cols):
@@ -659,10 +656,10 @@ func _render_geometry(force: bool = false) -> Dictionary:
 	var phase_txt := str(session.phase).replace("_", " ")
 	var time_s := float(session.time)
 	var warp_txt := "%.0f×" % float(session.warp_multiplier)
-	lines.append("ORBIT MAP · %s · %s · WARP %s · %s" % [frame_now.to_upper(), phase_txt, warp_txt, ("PRO" if is_pro else "SIMPLE")])
+	lines.append("ORBIT MAP · %s · %s · WARP %s · %s" % [frame_now.to_upper(), phase_txt, warp_txt, ("ADVANCED" if is_pro else "SIMPLE")])
 	if bool(el.get("valid", false)):
 		var stable_txt := "STABLE" if str(session.phase) == "STABLE_ORBIT" else ("HYPERBOLIC" if bool(el.get("hyperbolic", false)) else "orbit")
-		lines.append("Orbit %s · Ap %s · Pe %s" % [stable_txt, _fmt_km(float(el.apoapsis) - r_body) if not bool(el.get("hyperbolic", false)) else "∞", _fmt_km(float(el.periapsis) - r_body)])
+		lines.append("Orbit %s · %s %s · %s %s" % [stable_txt, UiDepthScript.label("high_point"), _fmt_km(float(el.apoapsis) - r_body) if not bool(el.get("hyperbolic", false)) else "∞", UiDepthScript.label("low_point"), _fmt_km(float(el.periapsis) - r_body)])
 	else:
 		lines.append("Orbit: no valid conic")
 	lines.append("Next event: %s" % next_event_txt)
@@ -674,24 +671,34 @@ func _render_geometry(force: bool = false) -> Dictionary:
 		n_show = session.burn.node
 	if not n_show.is_empty():
 		var n_time := float(n_show.get("time", 0.0))
-		node_line = "Node %.1f m/s · in %s · burn %.1fs" % [float(n_show.get("dv_total", 0.0)), _fmt_duration(maxf(0.0, n_time - time_s)), float(n_show.get("duration", 0.0))]
+		if is_pro:
+			node_line = "%s %.1f m/s · %s %s · burn %.1fs" % [UiDepthScript.label("speed_change_needed"), float(n_show.get("dv_total", 0.0)), UiDepthScript.label("time_to_node"), _fmt_duration(maxf(0.0, n_time - time_s)), float(n_show.get("duration", 0.0))]
+		else:
+			node_line = "Node: %s %.1f m/s · in %s" % [UiDepthScript.label("speed_change_needed"), float(n_show.get("dv_total", 0.0)), _fmt_duration(maxf(0.0, n_time - time_s))]
 	lines.append(node_line)
+	if not is_pro:
+		lines.append("%s: %s" % [UiDepthScript.label("speed_change_left"), UiDepthScript.definition("speed_change_left")])
 	var ti: Dictionary = _transfer_info()
 	if not ti.is_empty():
 		var target_name := "Moon" if str(ti.get("target_type", "")) == "body" else ("%.0f km orbit" % float(ti.get("altitude_km", 0.0)))
 		var approx := " (approximate)" if bool(ti.get("approximate", false)) else ""
 		var wait_s := float(ti.get("wait_time", -1.0))
 		if bool(ti.get("active", false)) and bool(ti.get("departed", false)):
-			lines.append("TRANSFER → %s: %.1f m/s · %.2f d%s" % [target_name, float(ti.get("dv1", 0.0)), float(ti.get("transfer_time", 0.0)) / 86400.0, approx])
+			lines.append("TRANSFER → %s: %s %.1f m/s · %.2f d%s" % [target_name, UiDepthScript.label("speed_change_needed"), float(ti.get("dv1", 0.0)), float(ti.get("transfer_time", 0.0)) / 86400.0, approx])
 		else:
-			lines.append("TRANSFER → %s%s: Δv %.1f m/s · %.2f d · phase %.1f°" % [target_name, approx, float(ti.get("dv1", 0.0)), float(ti.get("transfer_time", 0.0)) / 86400.0, float(ti.get("phase_angle_deg", 0.0))])
-			lines.append("Next window in %s — tap PLAN TRANSFER" % _fmt_duration(wait_s))
+			lines.append("TRANSFER → %s%s: %s %.1f m/s · %.2f d · %s" % [target_name, approx, UiDepthScript.label("speed_change_needed"), float(ti.get("dv1", 0.0)), float(ti.get("transfer_time", 0.0)) / 86400.0, UiDepthScript.phase_lead_text(target_name, float(ti.get("phase_angle_deg", 0.0)))])
+			lines.append("%s %s — tap TRANSFER" % [UiDepthScript.label("next_launch_window"), _fmt_duration(wait_s)])
 	if is_pro:
 		if bool(el.get("valid", false)):
-			lines.append("a %.2f km · e %.5f · i %.2f° · Ω %.2f° · ω %.2f° · ν %.2f°" % [float(el.a) / 1000.0, float(el.e), rad_to_deg(float(el.i)), rad_to_deg(float(el.raan)), rad_to_deg(float(el.argp)), rad_to_deg(float(el.nu))])
-		lines.append("r %s · v %.2f km/s · SOI %s" % [_fmt_km(OrbitMathScript.radius(st)), OrbitMathScript.speed(st) / 1000.0, _fmt_km(_moon_soi_radius() if frame_now == "earth" else _moon_soi_radius())])
+			var period_txt := "--"
+			if float(el.a) > 0.0 and not bool(el.get("hyperbolic", false)):
+				period_txt = UiDepthScript.human_time(OrbitMathScript.period_for_a(mu, float(el.a)))
+			lines.append("a %.2f km · e %.5f · i %.2f° · %s %s · %s %.4f · %s %.2f°" % [float(el.a) / 1000.0, float(el.e), rad_to_deg(float(el.i)), UiDepthScript.label("orbit_period"), period_txt, UiDepthScript.label("eccentricity"), float(el.e), UiDepthScript.label("inclination"), rad_to_deg(float(el.i))])
+		lines.append("r %s · v %.2f km/s · SOI %s · %s %s" % [_fmt_km(OrbitMathScript.radius(st)), OrbitMathScript.speed(st) / 1000.0, _fmt_km(_moon_soi_radius() if frame_now == "earth" else _moon_soi_radius()), UiDepthScript.label("heat"), _advanced_heat_text()])
 		if not n_show.is_empty():
-			lines.append("Δv P %.1f N %.1f R %.1f · T-node %s" % [float(n_show.get("dv_prograde", 0.0)), float(n_show.get("dv_normal", 0.0)), float(n_show.get("dv_radial", 0.0)), _fmt_abs(float(n_show.get("time", 0.0)))])
+			lines.append("%s P %.1f N %.1f R %.1f · %s %s" % [UiDepthScript.label("speed_change_needed"), float(n_show.get("dv_prograde", 0.0)), float(n_show.get("dv_normal", 0.0)), float(n_show.get("dv_radial", 0.0)), UiDepthScript.label("time_to_node"), _fmt_abs(float(n_show.get("time", 0.0)))])
+		else:
+			lines.append("%s -- · %s --" % [UiDepthScript.label("speed_change_needed"), UiDepthScript.label("time_to_node")])
 		var evs: Array = []
 		for ev2 in session.events:
 			var et2 := str(ev2.get("type", ""))
@@ -702,7 +709,13 @@ func _render_geometry(force: bool = false) -> Dictionary:
 		lines.append("Events: %s" % (" · ".join(PackedStringArray(evs)) if not evs.is_empty() else "none"))
 		if bool(ti.get("active", false)) and not bool(ti.get("departed", false)):
 			lines.append("Window %s · departure %s · arrival burn %.1f m/s" % [_fmt_duration(float(ti.get("wait_time", -1.0))), _fmt_abs(float(ti.get("departure_time", 0.0))), float(ti.get("dv2", 0.0))])
-		lines.append("Fuel %.0f kg · phase angle %.1f°" % [float(session.ship_prop), float(ti.get("phase_angle_deg", 0.0)) if not ti.is_empty() else 0.0])
+		var ship_dv_txt := "--"
+		if "ship_dry" in session and "ship_isp" in session:
+			var s_dry := maxf(1.0, float(session.get("ship_dry")))
+			var s_prop := maxf(0.0, float(session.ship_prop))
+			var s_ve := maxf(1.0, float(session.get("ship_isp"))) * 9.80665
+			ship_dv_txt = "%.0f m/s" % (s_ve * log((s_dry + s_prop) / s_dry))
+		lines.append("Fuel %.0f kg · phase angle %.1f° · %s %s" % [float(session.ship_prop), float(ti.get("phase_angle_deg", 0.0)) if not ti.is_empty() else 0.0, UiDepthScript.label("speed_change_left"), ship_dv_txt])
 	if _feedback != "" and not _feed_expired():
 		lines.append(_feedback)
 	# Fit lines inside the map rect; 13px font with 15px spacing.
@@ -713,6 +726,13 @@ func _render_geometry(force: bool = false) -> Dictionary:
 		g.strings.append([Vector2(mr.position.x + 8.0, ty), str(line), COL_TEXT if line == shown[0] else COL_DIM, 12])
 		ty += 15.0
 	return g
+
+func _advanced_heat_text() -> String:
+	if hud != null and is_instance_valid(hud):
+		var rh = hud.get("r14_hud") if "r14_hud" in hud else null
+		if rh != null and is_instance_valid(rh) and bool(rh.get("engine_heat_visible")):
+			return "%d K" % int(round(float(rh.get("engine_heat_k"))))
+	return "--"
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), COL_BG, true)
