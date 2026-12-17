@@ -21,6 +21,10 @@ const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 const StagingManagerScript = preload("res://scripts/staging_manager.gd")
 const HapticsScript = preload("res://scripts/haptics.gd")
+const MotionScript = preload("res://scripts/motion.gd")
+const UIBackdropScript = preload("res://scripts/ui_backdrop.gd")
+const HelpContentScript = preload("res://scripts/help_content.gd")
+const HelpScreenScript = preload("res://scripts/help_screen.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -153,10 +157,16 @@ var _lbl_render_stats: Label = null
 var _last_render_stats: String = ""
 var render_stats_updates: int = 0
 
+var _backdrop = null
+var _help_screen = null
+
 func _ready() -> void:
 	SettingsStore.load_settings()
+	MotionScript.set_reduced(SettingsStore.reduce_motion())
 	_lbl_render_stats = get_node_or_null("PauseMenu/Panel/VBox/LblRenderStats") as Label
+	_ensure_backdrop()
 	_setup_style_and_panels()
+	_ensure_help_screen()
 	_connect_signals()
 	_build_mission_control()
 	_ensure_builder()
@@ -165,6 +175,7 @@ func _ready() -> void:
 	_apply_startup_settings()
 	_refresh_all()
 	_layout_responsive()
+	MotionScript.attach_tree(self)
 	if get_viewport() != null and not get_viewport().size_changed.is_connected(_layout_responsive):
 		get_viewport().size_changed.connect(_layout_responsive)
 	if title_scene != null and title_scene.has_method("set_active"):
@@ -183,9 +194,51 @@ func _apply_startup_settings() -> void:
 		var main_node := game_manager.get_parent()
 		if main_node != null:
 			QualityTier.apply(SettingsStore.quality_tier(), main_node, self)
+	_apply_backdrop_quality()
 	var hud := _hud_node()
 	if hud != null and hud.has_method("set_hud_mode"):
 		hud.set_hud_mode(SettingsStore.hud_mode())
+
+func _apply_backdrop_quality() -> void:
+	if _backdrop != null and is_instance_valid(_backdrop):
+		_backdrop.apply_quality(QualityTier.current_tier)
+
+func _ensure_backdrop() -> void:
+	if _backdrop != null and is_instance_valid(_backdrop):
+		return
+	_backdrop = UIBackdropScript.new()
+	_backdrop.name = "UIBackdrop"
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop.set_dim_alpha(0.16)
+	add_child(_backdrop)
+	if get_child_count() > 1:
+		move_child(_backdrop, 1)
+	_backdrop.apply_quality(QualityTier.current_tier)
+
+func get_ui_backdrop():
+	return _backdrop
+
+func _ensure_help_screen() -> void:
+	if not has_node("ControlsPanel/Panel/VBox"):
+		return
+	var vbox := $ControlsPanel/Panel/VBox as VBoxContainer
+	var old_text := vbox.get_node_or_null("Text") as Control
+	if old_text != null:
+		old_text.visible = false
+		old_text.text = ""
+	var title_lbl := vbox.get_node_or_null("Title") as Label
+	if title_lbl != null:
+		title_lbl.text = "HELP"
+	if _help_screen == null or not is_instance_valid(_help_screen):
+		_help_screen = HelpScreenScript.new()
+		_help_screen.name = "HelpScreen"
+		vbox.add_child(_help_screen)
+		var close_idx := (vbox.get_node("BtnClose") as Control).get_index()
+		vbox.move_child(_help_screen, close_idx)
+		_help_screen.open_article("quick_pick_rocket", false)
+
+func get_help_screen():
+	return _help_screen
 
 func _hud_node() -> Node:
 	if is_instance_valid(game_manager) and "hud_controller" in game_manager:
@@ -362,6 +415,25 @@ func _process(delta: float) -> void:
 	if $PauseMenu.visible:
 		_update_fps_label(int(round(Engine.get_frames_per_second())))
 		_update_render_stats()
+	_update_backdrop_state()
+
+func _update_backdrop_state() -> void:
+	if _backdrop == null or not is_instance_valid(_backdrop):
+		return
+	var sheet_open: bool = false
+	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible:
+		sheet_open = true
+	if settings_panel != null and settings_panel.visible:
+		sheet_open = true
+	if $PauseMenu.visible or $ResultsScreen.visible:
+		sheet_open = true
+	if _builder != null and is_instance_valid(_builder) and _builder.visible:
+		sheet_open = true
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible:
+		sheet_open = true
+	if title_scene != null and title_scene.has_method("set_active_backdrop_paused"):
+		title_scene.set_active_backdrop_paused(sheet_open)
+	_backdrop.set_ui_paused(sheet_open)
 
 ## Native default: index of High in [Low, Balanced, High]; web default: index of Low.
 static func default_quality_index(is_phone: bool) -> int:
@@ -495,11 +567,16 @@ func _on_haptics_test_pressed() -> void:
 
 func _on_reduce_motion_toggled(toggled_on: bool) -> void:
 	SettingsStore.set_reduce_motion(toggled_on)
+	MotionScript.set_reduced(toggled_on)
 	_play_ui("ui.toggle")
 	if toggled_on:
 		_title_fade_active = false
 		_results_sequence_active = false
 		_apply_results_sequence_alpha(1.0)
+		var title_panel := get_node_or_null("TitleScreen/Panel") as Control
+		if title_panel != null:
+			title_panel.modulate.a = 1.0
+	_apply_backdrop_quality()
 
 func _on_tab_pressed(tab: String) -> void:
 	_play_ui("ui.tap")
@@ -510,7 +587,7 @@ func _on_open_controls_from_settings_pressed() -> void:
 	_play_ui("ui.tap")
 	if settings_panel != null:
 		settings_panel.visible = false
-	show_controls(true)
+	show_controls(true, "controls_flight")
 
 func _on_hud_mode_pressed(mode: String) -> void:
 	_play_ui("ui.toggle")
@@ -561,7 +638,7 @@ func _update_fps_label(fps: int) -> void:
 	if lbl_fps != null:
 		lbl_fps.text = "FPS: %d" % value
 
-func show_controls(visible_state: bool) -> void:
+func show_controls(visible_state: bool, article_id: String = "") -> void:
 	if not has_node("ControlsPanel"):
 		return
 	var panel := $ControlsPanel as Control
@@ -571,13 +648,43 @@ func show_controls(visible_state: bool) -> void:
 			_controls_paused_game = true
 			if game_manager.has_method("toggle_pause"):
 				game_manager.toggle_pause()
+		# Keep Help above the builder (the builder is a later child of Menu).
+		if panel.get_index() != get_child_count() - 1:
+			move_child(panel, get_child_count() - 1)
 		panel.visible = true
+		if _help_screen != null and is_instance_valid(_help_screen):
+			var want := article_id if HelpContentScript.has_article(article_id) else "quick_pick_rocket"
+			_help_screen.open_article(want, true)
+		var help_panel := panel.get_node_or_null("Panel") as Control
+		var help_dim := panel.get_node_or_null("Dim") as CanvasItem
+		if help_panel != null:
+			MotionScript.ensure(help_panel).slide_in(Vector2(MotionScript.PANEL_SLIDE_PX, 0.0), MotionScript.PANEL_IN_MS, null)
+		if help_dim != null and not MotionScript.reduced and panel.is_inside_tree():
+			help_dim.modulate.a = 0.0
+			MotionScript.ensure(help_dim).fade(1.0, MotionScript.BACKDROP_FADE_MS)
+		elif help_dim != null:
+			help_dim.modulate.a = 1.0
 	else:
 		panel.visible = false
+		var dim2 := panel.get_node_or_null("Dim") as CanvasItem
+		if dim2 != null:
+			dim2.modulate.a = 1.0
 		if _controls_paused_game:
 			_controls_paused_game = false
 			if is_instance_valid(game_manager) and _b(game_manager.get("is_paused")) and not _b(game_manager.get("results_active")) and game_manager.has_method("toggle_pause"):
 				game_manager.toggle_pause()
+
+## Opens Help as a sheet at a specific article (or keeps it open and switches).
+func show_help_article(article_id: String = "") -> bool:
+	if not has_node("ControlsPanel"):
+		return false
+	if ($ControlsPanel as Control).visible:
+		if _help_screen != null and is_instance_valid(_help_screen):
+			var want := article_id if HelpContentScript.has_article(article_id) else "quick_pick_rocket"
+			_help_screen.open_article(want, true)
+		return true
+	show_controls(true, article_id)
+	return true
 
 ## Esc closes the topmost overlay. Returns true when an overlay consumed Esc.
 func handle_escape() -> bool:
@@ -589,14 +696,14 @@ func handle_escape() -> bool:
 		else:
 			_interplanetary_ui.visible = false
 		return true
+	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible:
+		show_controls(false)
+		return true
 	if _builder != null and is_instance_valid(_builder) and _builder.visible:
 		if _builder.has_method("handle_escape"):
 			_builder.handle_escape()
 		else:
 			_builder.close_builder()
-		return true
-	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible:
-		show_controls(false)
 		return true
 	if settings_panel != null and settings_panel.visible:
 		_on_close_settings_pressed()
@@ -848,7 +955,7 @@ func _connect_signals() -> void:
 	if btn_launch:
 		btn_launch.pressed.connect(_on_launch_pressed)
 	if btn_controls_title:
-		btn_controls_title.pressed.connect(_on_controls_pressed)
+		btn_controls_title.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("title")))
 	if btn_new:
 		btn_new.pressed.connect(_on_new_pressed)
 	if btn_mission_control_title:
@@ -862,7 +969,7 @@ func _connect_signals() -> void:
 	if btn_settings:
 		btn_settings.pressed.connect(_on_settings_pressed)
 	if btn_controls_pause:
-		btn_controls_pause.pressed.connect(_on_controls_pressed)
+		btn_controls_pause.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("hud")))
 	if btn_pause_to_title:
 		btn_pause_to_title.pressed.connect(_on_pause_to_title_pressed)
 	if btn_close_controls:
@@ -982,7 +1089,7 @@ func _on_restart_pressed() -> void:
 		game_manager.restart_mission()
 
 func _on_controls_pressed() -> void:
-	show_controls(true)
+	show_help_article(HelpContentScript.screen_article("hud"))
 
 func _on_close_controls_pressed() -> void:
 	show_controls(false)
@@ -1078,7 +1185,7 @@ func _build_mission_control() -> void:
 
 	var bg := ColorRect.new()
 	bg.name = "DimBackground"
-	bg.color = Color(0.039, 0.035, 0.031, 0.86)
+	bg.color = Color(0.039, 0.035, 0.031, 0.32)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	mc.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1120,6 +1227,10 @@ func _build_mission_control() -> void:
 	_lbl_mc_progress.name = "LblProgress"
 	_lbl_mc_progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_lbl_mc_progress)
+	var btn_help_mc := _make_button("BtnMissionControlHelp", "?", 44.0, 44.0)
+	_style_muted_button(btn_help_mc)
+	btn_help_mc.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("mission_control")))
+	header.add_child(btn_help_mc)
 	var btn_back := _make_button("BtnMissionControlBack", "BACK", 120.0, 44.0)
 	_style_muted_button(btn_back)
 	btn_back.pressed.connect(_close_mission_control_to_title)
@@ -1146,7 +1257,7 @@ func _build_mission_control() -> void:
 	map_vbox.name = "MapVBox"
 	map_vbox.add_theme_constant_override("separation", 5)
 	map_panel.add_child(map_vbox)
-	var map_title := _make_label("SOLAR SYSTEM  ·  select a world", 11, InterfaceStyle.SKY)
+	var map_title := _make_label("SOLAR SYSTEM", 11, InterfaceStyle.SKY)
 	InterfaceStyle.style_label(map_title, "label_sm", InterfaceStyle.SKY)
 	map_vbox.add_child(map_title)
 	var grid := GridContainer.new()
@@ -1170,7 +1281,7 @@ func _build_mission_control() -> void:
 		btn.pressed.connect(_on_planet_pressed.bind(str(planet_id)))
 		grid.add_child(btn)
 		_planet_buttons[str(planet_id)] = btn
-	var map_hint := _make_label("Sun at the centre  ·  Mercury is closest  ·  Moon orbits Earth", 10, InterfaceStyle.MUTED)
+	var map_hint := _make_label("", 10, InterfaceStyle.MUTED)
 	map_hint.name = "LblMapHint"
 	map_vbox.add_child(map_hint)
 
@@ -1586,7 +1697,18 @@ func _refresh_title_cards() -> void:
 		card.add_theme_color_override("font_hover_color", Color.WHITE)
 		card.pressed.connect(_on_mission_pressed.bind(str(mid)))
 		mission_cards.add_child(card)
+		MotionScript.attach_card(card)
+		var card_idx := mission_cards.get_child_count() - 1
+		call_deferred("_enter_title_card_id", card.get_instance_id() if card != null else 0, card_idx)
 	_title_cards_built = true
+
+func _enter_title_card_id(instance_id: int, index: int) -> void:
+	var card = instance_from_id(instance_id)
+	if card == null or not is_instance_valid(card) or not (card is Control) or not card.is_inside_tree():
+		return
+	if not $TitleScreen.visible:
+		return
+	MotionScript.ensure(card).enter(MotionScript.CARD_ENTRY_RISE_PX, MotionScript.stagger_delay(index), MotionScript.CARD_ENTRY_MS)
 
 func _refresh_mission_control() -> void:
 	if _lbl_mc_progress != null:
@@ -1701,7 +1823,7 @@ func _rebuild_mission_list(planet: Dictionary) -> void:
 		child.queue_free()
 	var planet_id := str(planet.get("id", "earth"))
 	if _lbl_missions_header != null:
-		_lbl_missions_header.text = "MISSIONS AT %s  ·  tap to make active" % str(planet.get("name", planet_id)).to_upper()
+		_lbl_missions_header.text = "MISSIONS AT %s" % str(planet.get("name", planet_id)).to_upper()
 	var missions: Array = MissionCatalogScript.get_missions_for_planet(planet_id)
 	if missions.is_empty():
 		var empty_lbl := _make_label("No missions for this world yet.", 13, TEXT_DIM)
@@ -1714,6 +1836,7 @@ func _rebuild_mission_list(planet: Dictionary) -> void:
 		var btn := _build_mission_button(mission as Dictionary, planet, _mc_selected_mission_id == str((mission as Dictionary).get("id", "")))
 		btn.pressed.connect(_on_mission_pressed.bind(str((mission as Dictionary).get("id", ""))))
 		_mission_list.add_child(btn)
+		MotionScript.attach_card(btn)
 
 func _build_mission_button(mission: Dictionary, planet: Dictionary, selected: bool) -> Button:
 	var mission_id := str(mission.get("id", ""))
@@ -1938,6 +2061,7 @@ func _make_button(node_name: String, text: String, min_width: float = 0.0, min_h
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	button.add_theme_font_size_override("font_size", 14)
+	MotionScript.attach_button(button)
 	return button
 
 # ---------------------------------------------------------------- keyboard shortcuts
@@ -2019,6 +2143,15 @@ func _setup_style_and_panels() -> void:
 	InterfaceStyle.style_label(lbl_title_rocket, "label_sm", InterfaceStyle.SAND)
 	InterfaceStyle.style_label(lbl_title_progress, "label_sm", InterfaceStyle.MUTED)
 	InterfaceStyle.style_label($TitleScreen/Panel/VBox/Brief as Label, "label_sm", InterfaceStyle.MUTED)
+	if has_node("TitleScreen/Panel/VBox/Brief"):
+		($TitleScreen/Panel/VBox/Brief as Label).text = "New pilot? Open Help."
+	btn_controls_title.text = "?"
+	btn_controls_pause.text = "HELP"
+	if btn_open_controls_from_settings != null:
+		btn_open_controls_from_settings.text = "OPEN HELP"
+	var controls_summary := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/LblControlsSummary") as Label
+	if controls_summary != null:
+		controls_summary.text = "Keyboard and touch controls are in Help."
 	# Title blocked label, inserted right above the launch button.
 	var title_box: VBoxContainer = $TitleScreen/Panel/VBox
 	var blocked_title := _make_label("", 14, InterfaceStyle.ALERT)
@@ -2309,6 +2442,7 @@ func _set_tier(tier: int) -> void:
 		return
 	var main_node := game_manager.get_parent()
 	QualityTier.apply(tier, main_node, self)
+	_apply_backdrop_quality()
 	var q := QualityTier.tier_label(int(QualityTier.current_tier)).to_lower()
 	if SettingsStore.QUALITY_VALUES.has(q):
 		SettingsStore.set_quality(q)

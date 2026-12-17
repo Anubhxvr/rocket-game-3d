@@ -150,7 +150,7 @@ text = "CONTROLS"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.596078, 0.556863, 0.501961, 1)
 theme_override_font_sizes/font_size = 11
-text = "Pick a mission, then fly. Both stages must land."
+text = "New pilot? Open Help."
 
 [node name="PauseMenu" type="Control" parent="."]
 visible = false
@@ -475,9 +475,7 @@ text = "CONTROLS"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.72549, 0.658824, 1)
 theme_override_font_sizes/font_size = 13
-text = "W A S D: steer   ·   Up / Down: throttle
-Space: engine   ·   G: autopilot   ·   V: view vehicle
-C: camera   ·   T: SAS   ·   R: restart   ·   Esc: pause"
+text = "Keyboard and touch controls are in Help."
 autowrap_mode = 2
 
 [node name="BtnOpenControlsFromSettings" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox"]
@@ -485,7 +483,7 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
-text = "VIEW FULL CONTROLS"
+text = "OPEN HELP"
 
 [node name="LblAccessibility" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
 layout_mode = 2
@@ -559,25 +557,14 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_colors/font_color = Color(0.956863, 0.933333, 0.894118, 1)
 theme_override_font_sizes/font_size = 20
-text = "FLIGHT CONTROLS"
+text = "HELP"
 horizontal_alignment = 1
 
 [node name="Text" type="Label" parent="ControlsPanel/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.72549, 0.658824, 1)
 theme_override_font_sizes/font_size = 13
-text = "Enter / Continue: start the active mission
-M / B (title): Mission Control / Builder
-V: switch viewed vehicle after separation
-C: cycle camera (Chase, Orbit, Tower, Plat A, Plat B, Cinematic)
-G: toggle autopilot (Auto / Manual)
-Space: toggle engine in manual mode
-Up / Down: throttle in manual mode
-W / S: pitch   ·   A / D: yaw   ·   Q / E: roll
-X: cut engine   ·   T: toggle SAS   ·   R: restart
-Escape: pause or close the top overlay
-Mouse drag and wheel: orbit and zoom in Orbit camera
-Phone / web: six thumb buttons and the More drawer"
+text = ""
 autowrap_mode = 2
 
 [node name="BtnClose" type="Button" parent="ControlsPanel/Panel/VBox"]

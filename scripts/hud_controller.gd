@@ -16,6 +16,8 @@ const OrbitMapScript = preload("res://scripts/orbit_map.gd")
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const HapticsScript = preload("res://scripts/haptics.gd")
+const MotionScript = preload("res://scripts/motion.gd")
+const HelpContentScript = preload("res://scripts/help_content.gd")
 
 const AMBER := Color(1.0, 0.72, 0.2)
 const RED := Color(1.0, 0.35, 0.3)
@@ -234,8 +236,12 @@ var _stage_chip: HudChip = null
 var _map_chip: HudChip = null
 var _warp_chip: HudChip = null
 var _btn_skip_hints: Button = null
+var _btn_hint_help: Button = null
+var _motion_values: Dictionary = {}
+var _bar_targets: Dictionary = {}
 
 func _ready() -> void:
+	MotionScript.set_reduced(SettingsStore.reduce_motion())
 	game_manager = get_node_or_null("../../GameManager")
 	_add_controls()
 	_add_touch_controls()
@@ -265,6 +271,7 @@ func _ready() -> void:
 	if map_container != null:
 		map_container.visible = _map_user_visible and not _phone_layout
 	_update_controls_visibility()
+	MotionScript.attach_tree(self)
 
 # ---------------------------------------------------------------- public API
 
@@ -526,6 +533,15 @@ func _build_phone_chips() -> void:
 	InterfaceStyle.apply_secondary(_btn_skip_hints)
 	_btn_skip_hints.pressed.connect(_on_skip_hints_pressed)
 	add_child(_btn_skip_hints)
+	_btn_hint_help = Button.new()
+	_btn_hint_help.name = "BtnHintHelp"
+	_btn_hint_help.text = "?"
+	_btn_hint_help.focus_mode = Control.FOCUS_NONE
+	_btn_hint_help.custom_minimum_size = Vector2(88, 44)
+	_btn_hint_help.visible = false
+	InterfaceStyle.apply_secondary(_btn_hint_help)
+	_btn_hint_help.pressed.connect(_on_hint_help_pressed)
+	add_child(_btn_hint_help)
 
 func _update_phone_chips() -> void:
 	if _stage_chip != null:
@@ -575,6 +591,23 @@ func _on_warp_chip_pressed() -> void:
 func _on_skip_hints_pressed() -> void:
 	skip_hints()
 
+func open_help(article_id: String = "controls_flight") -> bool:
+	var menu = get_node_or_null("../Menu")
+	if menu == null and is_instance_valid(game_manager) and "menu_controller" in game_manager:
+		menu = game_manager.menu_controller
+	if menu != null and is_instance_valid(menu) and menu.has_method("show_help_article"):
+		return bool(menu.show_help_article(article_id))
+	if menu != null and is_instance_valid(menu) and menu.has_method("show_controls"):
+		menu.show_controls(true)
+		return true
+	return false
+
+func _on_hint_help_pressed() -> void:
+	var hid := active_hint
+	if hid == "" and hint_panel != null:
+		hid = str(hint_panel.get_meta("hint_id", ""))
+	open_help(HelpContentScript.hint_article(hid if hid != "" else "steer"))
+
 func _on_hint_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -592,6 +625,8 @@ func skip_hints() -> void:
 		hint_panel.modulate.a = 1.0
 	if _btn_skip_hints != null:
 		_btn_skip_hints.visible = false
+	if _btn_hint_help != null:
+		_btn_hint_help.visible = false
 
 ## Results screen: hide the HUD and release any touch state.
 func _add_orbit_map() -> void:
@@ -897,6 +932,10 @@ func trigger_hint(id: String) -> bool:
 		hint_panel.modulate.a = 1.0
 	if _btn_skip_hints != null:
 		_btn_skip_hints.visible = not _phone_layout
+	if _btn_hint_help != null:
+		_btn_hint_help.visible = true
+	MotionScript.ensure(hint_panel).slide_in(Vector2(0.0, 16.0), MotionScript.ALERT_IN_MS, null)
+	hint_panel.set_meta("hint_id", id)
 	return true
 
 func _mission_data() -> Dictionary:
@@ -919,19 +958,19 @@ func _hint_text(id: String) -> String:
 	var sep_spd := float(mission.get("separation_speed", 900.0))
 	match id:
 		"steer":
-			return "Drag the right pad to steer" if touch else "W A S D to steer"
+			return "Steer: right pad" if touch else "Steer: W A S D"
 		"throttle":
-			return "Hold THR + / - in manual mode" if touch else "Up / Down throttle in manual mode"
+			return "Throttle: THR + / -" if touch else "Throttle: Up / Down"
 		"stage":
 			if orbit:
-				return "Separate at %.0f km and %.0f m/s" % [sep_alt_km, sep_spd]
-			return "Hold STAGE to separate" if touch else "Separate at target altitude and speed"
+				return "Separate at %.0f km · %.0f m/s" % [sep_alt_km, sep_spd]
+			return "Stage: hold STAGE" if touch else "Stage: Enter or STAGE"
 		"map":
-			return "Tap MAP to see your orbit" if touch else "Map shows your orbit and target"
+			return "Map: orbit and target" if not touch else "Map: tap MAP"
 		"warp":
-			return "Use WARP to coast to the next event"
+			return "Warp: next event"
 		"lights":
-			return "Tap MORE, then LIGHTS to toggle lights" if touch else "Lights toggle engine and pad lights"
+			return "Lights: MORE > LIGHTS" if touch else "Lights: L"
 		"target":
 			if orbit:
 				return "Target: reach %.0f km orbit" % orbit_km
@@ -939,7 +978,7 @@ func _hint_text(id: String) -> String:
 		"landing":
 			if orbit:
 				return "Recover booster, then deorbit the ship"
-			return "Land softly: keep vertical speed under 4 m/s"
+			return "Landing: under 4 m/s"
 	return ""
 
 func _format_hint(text: String) -> String:
@@ -978,6 +1017,10 @@ func _position_hint(id: String) -> void:
 		hint_panel.size = Vector2(sz.x, maxf(sz.y, hint_panel.get_combined_minimum_size().y))
 		if _btn_skip_hints != null:
 			_btn_skip_hints.visible = false
+		if _btn_hint_help != null:
+			_btn_hint_help.visible = hint_panel.visible
+			_btn_hint_help.position = Vector2(pos.x + sz.x - 96.0, pos.y - 50.0)
+			_btn_hint_help.size = Vector2(88.0, 44.0)
 		return
 	if lbl_hint != null:
 		lbl_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -997,6 +1040,10 @@ func _position_hint(id: String) -> void:
 		_btn_skip_hints.visible = hint_panel.visible
 		_btn_skip_hints.position = Vector2(pos.x + sz.x + 8.0, pos.y + 4.0)
 		_btn_skip_hints.size = Vector2(88.0, 44.0)
+	if _btn_hint_help != null:
+		_btn_hint_help.visible = hint_panel.visible
+		_btn_hint_help.position = Vector2(pos.x + sz.x + 8.0, pos.y + 52.0)
+		_btn_hint_help.size = Vector2(88.0, 44.0)
 
 func _update_hints(delta: float) -> void:
 	if active_hint != "":
@@ -1011,6 +1058,8 @@ func _update_hints(delta: float) -> void:
 				hint_panel.modulate.a = 1.0
 			if _btn_skip_hints != null:
 				_btn_skip_hints.visible = false
+			if _btn_hint_help != null:
+				_btn_hint_help.visible = false
 		return
 	if not is_instance_valid(game_manager):
 		return
@@ -1072,6 +1121,8 @@ func _set_text(label: Label, text: String) -> void:
 	if label.text != text:
 		label.text = text
 		text_updates += 1
+		if (label == lbl_alt_big or label == lbl_speed_big) and is_inside_tree():
+			MotionScript.ensure(label).pulse()
 
 func _set_modulate(item: CanvasItem, color: Color) -> void:
 	if item == null:
@@ -1082,10 +1133,25 @@ func _set_modulate(item: CanvasItem, color: Color) -> void:
 func _set_bar(bar: ProgressBar, value: float, tooltip: String) -> void:
 	if bar == null:
 		return
-	if not is_equal_approx(bar.value, value):
-		bar.value = value
+	if not is_equal_approx(_bar_target(bar), value):
+		bar.set_meta("bar_target", value)
+		if bar.has_meta("bar_tween"):
+			var prev = bar.get_meta("bar_tween")
+			if prev != null and prev is Tween and (prev as Tween).is_valid():
+				(prev as Tween).kill()
+		if MotionScript.reduced or not is_inside_tree():
+			bar.value = value
+		else:
+			var tw := bar.create_tween()
+			bar.set_meta("bar_tween", tw)
+			tw.tween_property(bar, "value", value, float(MotionScript.BAR_MS) / 1000.0).set_trans(MotionScript.BAR_TRANS).set_ease(MotionScript.BAR_EASE)
 	if bar.tooltip_text != tooltip:
 		bar.tooltip_text = tooltip
+
+func _bar_target(bar: ProgressBar) -> float:
+	if bar.has_meta("bar_target"):
+		return float(bar.get_meta("bar_target"))
+	return bar.value
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -1601,7 +1667,7 @@ func _add_controls() -> void:
 	add_child(_controls_bar)
 	var controls := Button.new()
 	controls.name = "BtnControls"
-	controls.text = "Controls"
+	controls.text = "?"
 	controls.focus_mode = Control.FOCUS_NONE
 	controls.custom_minimum_size = Vector2(0, 40)
 	InterfaceStyle.apply_secondary(controls)
@@ -1609,9 +1675,7 @@ func _add_controls() -> void:
 	controls.pressed.connect(func() -> void:
 		if AudioManager.instance != null:
 			AudioManager.instance.play_event("ui.tap")
-		var menu := get_node_or_null("../Menu")
-		if menu != null and menu.has_method("show_controls"):
-			menu.show_controls(true))
+		open_help(HelpContentScript.screen_article("hud")))
 	_controls_bar.add_child(controls)
 	_btn_telemetry_toggle = Button.new()
 	_btn_telemetry_toggle.name = "BtnTelemetryToggle"

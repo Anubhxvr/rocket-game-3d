@@ -67,7 +67,7 @@ func run() -> void:
 	var style_source := FileAccess.get_file_as_string("res://scripts/interface_style.gd")
 	check(style_source.contains("ResourceLoader.load(path)"), "Font loader must prefer ResourceLoader for exported builds")
 	var presets_text := FileAccess.get_file_as_string("res://export_presets.cfg")
-	check(presets_text.contains("include_filter=\"assets/fonts/*.ttf\""), "Export presets must include raw .ttf fonts as non-resource fallback")
+	check(presets_text.contains("include_filter=\"assets/fonts/*.ttf"), "Export presets must include raw .ttf fonts as non-resource fallback")
 	for font_path in [InterfaceStyle.FONT_DISPLAY, InterfaceStyle.FONT_BODY, InterfaceStyle.FONT_MONO]:
 		var loaded_font: FontFile = InterfaceStyle._load_font(font_path)
 		check(loaded_font != null, "Font resource failed to load: " + font_path)

@@ -327,7 +327,7 @@ func _build_ui() -> void:
 		["BtnWarp", "WARP", cyan],
 		["BtnSAS", "RCS/\nSAS", green],
 		["BtnLights", "LIGHTS", amber],
-		["BtnHelp", "HELP", cyan],
+		["BtnHelp", "?", cyan],
 		["BtnMenu", "MENU", amber],
 	]
 	for i in defs.size():
@@ -1101,7 +1101,9 @@ func _on_help_pressed() -> void:
 	if not is_instance_valid(game_manager):
 		return
 	var menu = game_manager.get("menu_controller")
-	if menu != null and is_instance_valid(menu) and menu.has_method("show_controls"):
+	if menu != null and is_instance_valid(menu) and menu.has_method("show_help_article"):
+		menu.show_help_article("controls_flight")
+	elif menu != null and is_instance_valid(menu) and menu.has_method("show_controls"):
 		menu.show_controls(true)
 
 func _on_menu_pressed() -> void:

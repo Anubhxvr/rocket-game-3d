@@ -23,6 +23,10 @@ const SaveStoreScript = preload("res://scripts/save_store.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
+const MotionScript = preload("res://scripts/motion.gd")
+const UIBackdropScript = preload("res://scripts/ui_backdrop.gd")
+const HelpContentScript = preload("res://scripts/help_content.gd")
+const GhostServiceScript = preload("res://scripts/ghost_service.gd")
 
 const SLOT_ORDER := [
 	"booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins", "livery",
@@ -108,6 +112,27 @@ var _slot_buttons: Dictionary = {}
 
 var _preview = null
 var _stack_diagram = null
+var _backdrop = null
+var _ghost = null
+var _part_info_card: PanelContainer = null
+var _card_canvas: Control = null
+var _card_thumb_pad: PanelContainer = null
+var _card_thumb: TextureRect = null
+var _card_name: Label = null
+var _card_role: Label = null
+var _card_stats: VBoxContainer = null
+var _btn_card_place: Button = null
+var _btn_card_help: Button = null
+var _btn_builder_help: Button = null
+var _thumb_cache: Dictionary = {}
+var _thumb_fallbacks: Dictionary = {}
+var _thumb_fallback_count: int = 0
+var _preview_category: String = ""
+var _preview_part_id: String = ""
+var _ghost_valid: bool = true
+var _ghost_slot: String = ""
+var _ghost_state: Dictionary = {}
+var _part_card_stat_count: int = 0
 var _line_name: LineEdit = null
 var _lbl_title: Label = null
 var _lbl_planet: Label = null
@@ -394,6 +419,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if not is_inside_tree():
 		return
+	MotionScript.set_reduced(SettingsStore.reduce_motion())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	if _design == null:
@@ -406,6 +432,38 @@ func _ready() -> void:
 	_refresh_presets()
 	_apply_layout()
 	refresh_stats()
+	MotionScript.attach_tree(self)
+
+func _process(_delta: float) -> void:
+	_update_backdrop_pause()
+
+func _update_backdrop_pause() -> void:
+	if _backdrop == null or not is_instance_valid(_backdrop):
+		return
+	var help_open := false
+	var menu = _menu_controller()
+	if menu != null and menu.has_node("ControlsPanel"):
+		var cp := menu.get_node_or_null("ControlsPanel") as Control
+		help_open = cp != null and cp.visible
+	var sheet_open := help_open or (_compact and _palette_open)
+	_backdrop.set_ui_paused(sheet_open)
+
+func _menu_controller():
+	if get_parent() != null and get_parent().has_method("show_help_article"):
+		return get_parent()
+	if is_instance_valid(game_manager) and "menu_controller" in game_manager:
+		return game_manager.menu_controller
+	return null
+
+func _on_builder_help_pressed() -> void:
+	_show_builder_help("builder")
+
+func _show_builder_help(screen_key: String) -> void:
+	var menu = _menu_controller()
+	if menu != null and menu.has_method("show_help_article"):
+		menu.show_help_article(HelpContentScript.screen_article(screen_key))
+	elif menu != null and menu.has_method("show_controls"):
+		menu.show_controls(true)
 
 func setup(gm: Node) -> void:
 	game_manager = gm
@@ -450,6 +508,7 @@ func open_builder() -> void:
 	if _selected_world_id == "" or RocketMathScript.world_index(_selected_world_id) < 0:
 		_selected_world_id = selected_planet
 	_palette_open = false
+	_clear_part_preview()
 	_active_category = "booster_engine" if _active_category == "" else _active_category
 	if _line_name != null:
 		_line_name.text = _design.design_name
@@ -468,10 +527,12 @@ func open_builder() -> void:
 func _after_open_layout() -> void:
 	if visible:
 		_apply_layout()
+		_layout_part_info_card()
 
 func close_builder() -> void:
 	visible = false
 	_palette_open = false
+	_clear_part_preview()
 	_release_input_focus()
 	closed.emit()
 
@@ -479,6 +540,11 @@ func close_builder() -> void:
 func handle_escape() -> bool:
 	if not visible:
 		return false
+	var menu = _menu_controller()
+	if menu != null and menu.has_node("ControlsPanel"):
+		var cp := menu.get_node_or_null("ControlsPanel") as Control
+		if cp != null and cp.visible:
+			return false
 	if _palette_open:
 		close_palette()
 		return true
@@ -589,7 +655,7 @@ func place_part(category: String, id: String, refresh: bool = true) -> bool:
 	if not EntitlementsScript.is_part_unlocked(id):
 		# Trial lock: keep the current design and show a calm locked state.
 		if _lbl_status != null:
-			_lbl_status.text = "Locked in full game. Choose an unlocked part."
+			_lbl_status.text = "Locked in full game."
 			_lbl_status.modulate = InterfaceStyle.CAUTION
 		return false
 	var before := _design.get_slot_id(category)
@@ -733,10 +799,13 @@ func open_slot_palette(category: String) -> bool:
 	_sync_palette_visibility()
 	_sync_palette_buttons()
 	_scroll_palette_to_active()
+	_begin_preview_for_category(category)
+	call_deferred("_layout_part_info_card")
 	return true
 
 func close_palette() -> void:
 	_palette_open = false
+	_clear_part_preview()
 	_sync_palette_visibility()
 	_sync_palette_buttons()
 
@@ -748,6 +817,9 @@ func get_active_slot() -> String:
 
 func _on_slot_pressed(category: String) -> void:
 	open_slot_palette(category)
+	var slot_btn: Button = _slot_buttons.get(category)
+	if slot_btn != null and is_instance_valid(slot_btn):
+		MotionScript.ensure(slot_btn).selection_pop()
 
 func _on_palette_collapsed_pressed() -> void:
 	open_slot_palette(_active_category if _active_category != "" else "booster_engine")
@@ -756,7 +828,12 @@ func _on_remove_pressed(category: String) -> void:
 	remove_part(category, true)
 
 func _on_part_button_pressed(category: String, id: String) -> void:
-	select_part(category, id)
+	var ok := select_part(category, id)
+	if not ok:
+		return
+	_play_part_pop()
+	var placed_slot := GhostServiceScript.slot_for_category(category)
+	_advance_ghost_after_place(placed_slot)
 
 func _scroll_palette_to_active() -> void:
 	if not is_inside_tree():
@@ -773,9 +850,16 @@ func _scroll_palette_to_active_now() -> void:
 # ---------------------------------------------------------------- UI building
 
 func _build_ui() -> void:
+	_backdrop = UIBackdropScript.new()
+	_backdrop.name = "Backdrop"
+	_backdrop.set_dim_alpha(0.64)
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_backdrop)
+	_backdrop.apply_quality(QualityTier.current_tier)
+
 	var bg := ColorRect.new()
 	bg.name = "Background"
-	bg.color = Color(0.039, 0.035, 0.031, 0.94)
+	bg.color = Color(0.039, 0.035, 0.031, 0.18)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -824,6 +908,437 @@ func _build_ui() -> void:
 	_desktop_body.add_child(_palette_panel)
 	_desktop_body.add_child(_stack_panel)
 	_desktop_body.add_child(_stats_panel)
+	_build_part_info_card()
+
+func _build_part_info_card() -> void:
+	_part_info_card = PanelContainer.new()
+	_part_info_card.name = "PartInfoCard"
+	_part_info_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_part_info_card.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(Color(0.085, 0.079, 0.072, 0.97), InterfaceStyle.HAIRLINE, 14, 10.0, 1))
+	_part_info_card.visible = false
+	_part_info_card.z_index = 20
+	add_child(_part_info_card)
+	_card_canvas = Control.new()
+	_card_canvas.name = "CardCanvas"
+	_card_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_card_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_part_info_card.add_child(_card_canvas)
+
+	_card_thumb_pad = PanelContainer.new()
+	_card_thumb_pad.name = "CardThumbPad"
+	_card_thumb_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pad_sb := StyleBoxFlat.new()
+	pad_sb.bg_color = Color(0.11, 0.10, 0.09, 0.96)
+	pad_sb.border_color = Color(0.31, 0.27, 0.22, 0.9)
+	pad_sb.set_border_width_all(1)
+	pad_sb.set_corner_radius_all(12)
+	_card_thumb_pad.add_theme_stylebox_override("panel", pad_sb)
+	_card_canvas.add_child(_card_thumb_pad)
+	_card_thumb = TextureRect.new()
+	_card_thumb.name = "CardThumb"
+	_card_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_card_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_card_thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card_thumb_pad.add_child(_card_thumb)
+
+	_card_name = Label.new()
+	_card_name.name = "CardName"
+	_card_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card_name.clip_text = true
+	_card_name.add_theme_font_override("font", InterfaceStyle.display_font(600))
+	_card_name.add_theme_font_size_override("font_size", 17)
+	_card_name.add_theme_color_override("font_color", InterfaceStyle.IVORY)
+	_card_canvas.add_child(_card_name)
+
+	_card_role = Label.new()
+	_card_role.name = "CardRole"
+	_card_role.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card_role.clip_text = true
+	_card_role.add_theme_font_override("font", InterfaceStyle.body_font(400))
+	_card_role.add_theme_font_size_override("font_size", 11)
+	_card_role.add_theme_color_override("font_color", InterfaceStyle.SAND)
+	_card_canvas.add_child(_card_role)
+
+	_card_stats = VBoxContainer.new()
+	_card_stats.name = "CardStats"
+	_card_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card_stats.add_theme_constant_override("separation", 2)
+	_card_canvas.add_child(_card_stats)
+
+	_btn_card_place = _make_button("BtnCardPlace", "PLACE", 96.0, 88.0)
+	_btn_card_place.custom_minimum_size = Vector2(96, 88)
+	_btn_card_place.add_theme_font_override("font", InterfaceStyle.body_font(600))
+	_btn_card_place.add_theme_font_size_override("font_size", 14)
+	InterfaceStyle.apply_primary(_btn_card_place)
+	_btn_card_place.pressed.connect(_on_card_place_pressed)
+	MotionScript.attach_button(_btn_card_place, {"haptic": true})
+	_card_canvas.add_child(_btn_card_place)
+
+	_btn_card_help = _make_button("BtnCardHelp", "?", 88.0, 88.0)
+	_btn_card_help.custom_minimum_size = Vector2(88, 88)
+	_btn_card_help.pressed.connect(func() -> void: _show_builder_help("builder_part_card"))
+	_card_canvas.add_child(_btn_card_help)
+	_btn_card_place.disabled = true
+
+func _layout_part_info_card() -> void:
+	if _part_info_card == null or not is_instance_valid(_part_info_card):
+		return
+	if not _part_info_card.visible:
+		return
+	var w := size.x
+	var h := size.y
+	if w <= 1.0 or h <= 1.0:
+		var vp := get_viewport_rect().size
+		w = vp.x if vp.x > 1.0 else 1280.0
+		h = vp.y if vp.y > 1.0 else 720.0
+	if _compact:
+		var cw := minf(520.0, maxf(360.0, w - 16.0))
+		var ch := 140.0
+		_part_info_card.custom_minimum_size = Vector2(cw, ch)
+		_part_info_card.size = Vector2(cw, ch)
+		_part_info_card.position = Vector2((w - cw) * 0.5, maxf(4.0, h - ch - 6.0))
+		# Phone layout: thumbnail | name/role/stats | Place + ? in one 140 px row.
+		_card_thumb_pad.position = Vector2(10, 22)
+		_card_thumb_pad.size = Vector2(96, 96)
+		_card_thumb.custom_minimum_size = Vector2(92, 92)
+		_card_thumb_pad.add_theme_constant_override("margin_left", 2)
+		_card_thumb_pad.add_theme_constant_override("margin_right", 2)
+		_card_thumb_pad.add_theme_constant_override("margin_top", 2)
+		_card_thumb_pad.add_theme_constant_override("margin_bottom", 2)
+		var help_x := cw - 10.0 - 88.0
+		var place_x := help_x - 8.0 - 96.0
+		_btn_card_help.position = Vector2(help_x, 26)
+		_btn_card_help.size = Vector2(88, 88)
+		_btn_card_place.position = Vector2(place_x, 26)
+		_btn_card_place.size = Vector2(96, 88)
+		var info_x := 114.0
+		var info_w := maxf(60.0, place_x - 8.0 - info_x)
+		_card_name.position = Vector2(info_x, 10)
+		_card_name.size = Vector2(info_w, 24)
+		_card_role.position = Vector2(info_x, 36)
+		_card_role.size = Vector2(info_w, 16)
+		_card_stats.position = Vector2(info_x, 56)
+		_card_stats.size = Vector2(info_w, 68)
+		_card_stats.custom_minimum_size = Vector2(info_w, 0)
+	else:
+		var cw2 := 260.0
+		var ch2 := 208.0
+		_part_info_card.custom_minimum_size = Vector2(cw2, ch2)
+		_part_info_card.size = Vector2(cw2, ch2)
+		var pal_x := 12.0
+		var pal_w := 288.0
+		if _palette_panel != null and is_instance_valid(_palette_panel):
+			pal_x = _palette_panel.global_position.x - global_position.x
+			pal_w = _palette_panel.size.x
+		_part_info_card.position = Vector2(clampf(pal_x + maxf(4.0, (pal_w - cw2) * 0.5), 4.0, maxf(4.0, w - cw2 - 4.0)), maxf(4.0, h - ch2 - 8.0))
+		_card_thumb_pad.position = Vector2(10, 10)
+		_card_thumb_pad.size = Vector2(96, 96)
+		_card_thumb.custom_minimum_size = Vector2(92, 92)
+		_card_thumb_pad.add_theme_constant_override("margin_left", 2)
+		_card_thumb_pad.add_theme_constant_override("margin_right", 2)
+		_card_thumb_pad.add_theme_constant_override("margin_top", 2)
+		_card_thumb_pad.add_theme_constant_override("margin_bottom", 2)
+		_card_name.position = Vector2(114, 10)
+		_card_name.size = Vector2(136, 24)
+		_card_role.position = Vector2(114, 36)
+		_card_role.size = Vector2(136, 16)
+		_card_stats.position = Vector2(114, 56)
+		_card_stats.size = Vector2(136, 50)
+		_card_stats.custom_minimum_size = Vector2(136, 0)
+		_btn_card_place.position = Vector2(10, 110)
+		_btn_card_place.size = Vector2(144, 88)
+		_btn_card_help.position = Vector2(162, 110)
+		_btn_card_help.size = Vector2(88, 88)
+
+func get_part_thumbnail(part_id: String) -> Texture2D:
+	if _thumb_cache.has(part_id):
+		return _thumb_cache[part_id] as Texture2D
+	var path := "res://assets/ui/parts/%s.png" % part_id
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	if tex == null and FileAccess.file_exists(path):
+		var img := Image.new()
+		if img.load(ProjectSettings.globalize_path(path)) == OK:
+			tex = ImageTexture.create_from_image(img)
+	if tex == null:
+		tex = _capture_fallback_thumbnail(part_id)
+	_thumb_cache[part_id] = tex
+	return tex
+
+## Runtime fallback: if a thumbnail file is missing, capture one placeholder per
+## part_id into a dictionary and reuse it forever. No SubViewport is created or
+## kept in the background for cards.
+func _capture_fallback_thumbnail(part_id: String) -> Texture2D:
+	if _thumb_fallbacks.has(part_id):
+		return _thumb_fallbacks[part_id] as Texture2D
+	_thumb_fallback_count += 1
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var col := Color(0.62, 0.56, 0.48, 0.95)
+	for cat in SLOT_ORDER:
+		var part: Dictionary = PartCatalogScript.get_part(cat, part_id)
+		if not part.is_empty():
+			var c = part.get("primary_color", col)
+			if c is Color:
+				col = c
+			break
+	for y in 128:
+		for x in 128:
+			var d := Vector2(float(x) - 64.0, float(y) - 64.0).length()
+			if d <= 46.0:
+				var px := col.darkened(0.15 + 0.35 * (d / 46.0))
+				px.a = clampf((46.0 - d) / 3.0, 0.0, 1.0)
+				img.set_pixel(x, y, px)
+	var tex := ImageTexture.create_from_image(img)
+	_thumb_fallbacks[part_id] = tex
+	return tex
+
+func get_thumbnail_fallback_count() -> int:
+	return _thumb_fallback_count
+
+func _begin_preview_for_category(category: String) -> void:
+	if _design == null or not PART_FIELD.has(category):
+		return
+	var pid := _design.get_slot_id(category)
+	if pid == "":
+		pid = _first_free_part(category)
+	if pid == "":
+		return
+	preview_part(category, pid, GhostServiceScript.slot_for_category(category), true)
+
+func preview_part(category: String, part_id: String, preferred_slot: String = "", show_card: bool = true) -> bool:
+	if _design == null:
+		_design = _make_default_design()
+	if PartCatalogScript.get_part(category, part_id).is_empty():
+		return false
+	if not PART_FIELD.has(category):
+		return false
+	_preview_category = category
+	_preview_part_id = part_id
+	var slot := preferred_slot if preferred_slot != "" else GhostServiceScript.slot_for_category(category)
+	_ghost_slot = slot
+	_ghost_state = GhostServiceScript.ghost_state(_design, category, part_id, slot)
+	_ghost_valid = bool(_ghost_state.get("valid", false))
+	_fill_part_card(category, part_id)
+	if _ghost != null and is_instance_valid(_ghost):
+		var tex := get_part_thumbnail(part_id)
+		_ghost.configure(part_id, slot, _ghost_valid, tex, int(_ghost_state.get("stage", 0)))
+		_ghost.has_connector_target = true
+		var stage_num := int(_ghost_state.get("stage", 0))
+		_ghost.connector_target = Vector2(_ghost.size.x * (0.28 if stage_num <= 1 else 0.72), _ghost.size.y * 0.84)
+		_ghost.queue_redraw()
+	if _btn_card_place != null:
+		_btn_card_place.disabled = not _ghost_valid
+		_btn_card_place.modulate = Color(1, 1, 1, 0.5) if not _ghost_valid else Color.WHITE
+	if _part_info_card != null:
+		_part_info_card.visible = show_card
+		if show_card:
+			_layout_part_info_card()
+	return true
+
+func set_preview_target_slot(slot_category: String) -> Dictionary:
+	if _preview_part_id == "":
+		return {}
+	preview_part(_preview_category, _preview_part_id, slot_category, true)
+	return _ghost_state.duplicate(true)
+
+func place_previewed_part() -> bool:
+	if _preview_category == "" or _preview_part_id == "" or not _ghost_valid:
+		return false
+	var cat := _preview_category
+	var pid := _preview_part_id
+	var placed_slot := _ghost_slot if _ghost_slot != "" else GhostServiceScript.slot_for_category(cat)
+	var ok := place_part(cat, pid, true)
+	if not ok:
+		preview_part(cat, pid, placed_slot, true)
+		return false
+	_play_part_pop()
+	_advance_ghost_after_place(placed_slot)
+	return true
+
+func _on_card_place_pressed() -> void:
+	place_previewed_part()
+
+func _advance_ghost_after_place(placed_slot: String) -> void:
+	if _design == null:
+		return
+	# Prefer the next empty slot in build order. If the stack is full, walk to
+	# the next slot so the player can still place several parts in a row.
+	var next_slot := GhostServiceScript.next_free_slot_after(_design, placed_slot)
+	if next_slot == "":
+		next_slot = GhostServiceScript.next_slot_in_order(placed_slot)
+	if next_slot == "" or not PART_FIELD.has(next_slot):
+		preview_part(_preview_category, _preview_part_id, GhostServiceScript.slot_for_category(_preview_category), true)
+		return
+	var next_cat := next_slot
+	var next_part := _design.get_slot_id(next_cat)
+	if next_part == "":
+		next_part = _first_free_part(next_cat)
+	preview_part(next_cat, next_part, next_slot, true)
+
+func _play_part_pop() -> void:
+	# 180 ms selection pop (scale to 1.15 and settle, BACK/OUT).
+	if _preview != null and is_instance_valid(_preview):
+		MotionScript.ensure(_preview).selection_pop()
+
+func _clear_part_preview() -> void:
+	_preview_category = ""
+	_preview_part_id = ""
+	_ghost_slot = ""
+	_ghost_valid = true
+	_ghost_state = {}
+	if _ghost != null and is_instance_valid(_ghost):
+		_ghost.clear_ghost()
+	if _part_info_card != null and is_instance_valid(_part_info_card):
+		_part_info_card.visible = false
+	if _btn_card_place != null:
+		_btn_card_place.disabled = true
+
+func _fill_part_card(category: String, part_id: String) -> void:
+	var part: Dictionary = PartCatalogScript.get_part(category, part_id)
+	if part.is_empty():
+		return
+	if _card_name != null:
+		_card_name.text = str(part.get("name", part_id))
+	if _card_thumb != null:
+		_card_thumb.texture = get_part_thumbnail(part_id)
+	if _card_role != null:
+		_card_role.text = _part_role_line(category)
+	if _card_stats == null:
+		return
+	for c in _card_stats.get_children():
+		_card_stats.remove_child(c)
+		c.queue_free()
+	_part_card_stat_count = 0
+	var rows: Array = _part_card_stat_rows(category, part)
+	for row_data in rows:
+		_add_card_stat_row(str(row_data[0]), float(row_data[1]), str(row_data[2]), row_data[3] as Color)
+	_part_card_stat_count = rows.size()
+
+func _part_role_line(category: String) -> String:
+	match category:
+		"booster_engine":
+			return "Booster engine · Stage 1"
+		"booster_tank":
+			return "Booster tank · Stage 1"
+		"ship_engine":
+			return "Ship engine · Stage 2"
+		"ship_tank":
+			return "Ship tank · Stage 2"
+		"nose":
+			return "Nose cone · Stage 2"
+		"fins":
+			return "Fins & flaps · Stage 1"
+		"livery":
+			return "Livery · Cosmetic"
+	return str(CATEGORY_TITLES.get(category, category)).capitalize()
+
+func _part_card_stat_rows(category: String, part: Dictionary) -> Array:
+	var parts: Array = PartCatalogScript.get_parts(category)
+	var max_mass := 0.001
+	var max_thrust := 0.001
+	var max_isp := 0.001
+	var max_prop := 0.001
+	var max_len := 0.001
+	for p in parts:
+		var pd := p as Dictionary
+		max_mass = maxf(max_mass, float(pd.get("mass_kg", 0.0)) / 1000.0)
+		max_thrust = maxf(max_thrust, float(pd.get("thrust_n", 0.0)) / 1.0e6)
+		max_isp = maxf(max_isp, float(pd.get("isp_s", 0.0)))
+		max_prop = maxf(max_prop, float(pd.get("propellant_kg", 0.0)) / 1000.0)
+		max_len = maxf(max_len, float(pd.get("length_m", 0.0)))
+	var out: Array = []
+	match category:
+		"booster_engine", "ship_engine":
+			var mass := float(part.get("mass_kg", 0.0)) / 1000.0
+			var thrust := float(part.get("thrust_n", 0.0)) / 1.0e6
+			var isp := float(part.get("isp_s", 0.0))
+			out.append(["Mass", mass / max_mass, "%.0f t" % mass, InterfaceStyle.SKY])
+			out.append(["Thrust", thrust / max_thrust, "%.1f MN" % thrust, InterfaceStyle.SOLAR])
+			out.append(["Isp", isp / max_isp, "%.0f s" % isp, InterfaceStyle.PHOSPHOR])
+		"booster_tank", "ship_tank":
+			var fuel := float(part.get("propellant_kg", 0.0)) / 1000.0
+			var dry := float(part.get("mass_kg", 0.0)) / 1000.0
+			var length := float(part.get("length_m", 0.0))
+			out.append(["Fuel", fuel / max_prop, "%.0f t" % fuel, InterfaceStyle.SOLAR])
+			out.append(["Dry", dry / max_mass, "%.1f t" % dry, InterfaceStyle.SKY])
+			out.append(["Length", length / max_len, "%.0f m" % length, InterfaceStyle.PHOSPHOR])
+		"nose":
+			var nmass := float(part.get("mass_kg", 0.0)) / 1000.0
+			var nlen := float(part.get("length_m", 0.0))
+			out.append(["Mass", nmass / max_mass, "%.1f t" % nmass, InterfaceStyle.SKY])
+			out.append(["Length", nlen / max_len, "%.0f m" % nlen, InterfaceStyle.PHOSPHOR])
+		"fins":
+			var fmass := float(part.get("mass_kg", 0.0)) / 1000.0
+			var flen := float(part.get("length_m", 0.0))
+			out.append(["Mass", fmass / max_mass, "%.1f t" % fmass, InterfaceStyle.SKY])
+			out.append(["Span", flen / max_len, "%.1f m" % flen, InterfaceStyle.PHOSPHOR])
+		"livery":
+			var primary: Color = part.get("primary_color", Color(0.86, 0.88, 0.9))
+			var secondary: Color = part.get("secondary_color", Color(0.1, 0.1, 0.12))
+			out.append(["Paint A", 1.0, "#" + primary.to_html(false), primary])
+			out.append(["Paint B", 1.0, "#" + secondary.to_html(false), secondary])
+	return out
+
+func _add_card_stat_row(label_text: String, ratio: float, value_text: String, bar_color: Color) -> void:
+	var idx := _card_stats.get_child_count()
+	var row := HBoxContainer.new()
+	row.name = "CardStat_%d" % idx
+	row.custom_minimum_size = Vector2(0, 15)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 4)
+	var lbl := Label.new()
+	lbl.name = "Lbl"
+	lbl.text = label_text
+	lbl.custom_minimum_size = Vector2(34, 0)
+	lbl.clip_text = true
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_override("font", InterfaceStyle.body_font(400))
+	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_color_override("font_color", InterfaceStyle.MUTED)
+	row.add_child(lbl)
+	var bar := ProgressBar.new()
+	bar.name = "Bar"
+	bar.show_percentage = false
+	bar.min_value = 0.0
+	bar.max_value = 1.0
+	bar.value = clampf(ratio, 0.0, 1.0)
+	bar.custom_minimum_size = Vector2(34, 6)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", InterfaceStyle.panel_box(Color(0.13, 0.12, 0.10, 0.95), InterfaceStyle.HAIRLINE, 3, 0.0, 1))
+	bar.add_theme_stylebox_override("fill", InterfaceStyle.panel_box(bar_color, bar_color, 3, 0.0, 0))
+	bar.set_meta("ratio", clampf(ratio, 0.0, 1.0))
+	row.add_child(bar)
+	var val := Label.new()
+	val.name = "Value"
+	val.text = value_text
+	val.custom_minimum_size = Vector2(46, 0)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val.clip_text = true
+	val.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	val.add_theme_font_override("font", InterfaceStyle.mono_font(500))
+	val.add_theme_font_size_override("font_size", 11)
+	val.add_theme_color_override("font_color", InterfaceStyle.IVORY)
+	row.add_child(val)
+	_card_stats.add_child(row)
+
+func get_ghost_state() -> Dictionary:
+	return _ghost_state.duplicate(true)
+
+func get_ghost_node():
+	return _ghost
+
+func get_part_info_card() -> PanelContainer:
+	return _part_info_card
+
+func get_part_card_stat_count() -> int:
+	return _part_card_stat_count
 
 func _build_header() -> HBoxContainer:
 	var header := HBoxContainer.new()
@@ -864,6 +1379,10 @@ func _build_header() -> HBoxContainer:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
 
+	_btn_builder_help = _make_button("BtnBuilderHelp", "?", 88.0, TARGET_PX)
+	_btn_builder_help.pressed.connect(_on_builder_help_pressed)
+	header.add_child(_btn_builder_help)
+
 	_btn_close_top = _make_button("BtnCloseTop", "BACK", 90.0, TARGET_PX)
 	_btn_close_top.pressed.connect(close_builder)
 	header.add_child(_btn_close_top)
@@ -883,7 +1402,7 @@ func _build_palette_panel() -> PanelContainer:
 	_lbl_palette_header.clip_text = true
 	vbox.add_child(_lbl_palette_header)
 
-	_palette_collapsed = _make_button("BtnPaletteToggle", "PARTS · Tap a slot to choose", 0.0, TARGET_PX)
+	_palette_collapsed = _make_button("BtnPaletteToggle", "PARTS", 0.0, TARGET_PX)
 	_palette_collapsed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_palette_collapsed.visible = false
 	_palette_collapsed.pressed.connect(_on_palette_collapsed_pressed)
@@ -957,15 +1476,17 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	button.disabled = not unlocked
 	button.set_meta("locked", not unlocked)
 	button.set_meta("part_name", str(part.get("name", pid)))
-	button.tooltip_text = str(part.get("description", "")) + ("" if unlocked else " · Locked in full game")
+	button.set_meta("part_id", pid)
+	button.set_meta("part_category", category)
+	button.tooltip_text = ""
 
 	var pad := MarginContainer.new()
 	pad.name = "TextPad"
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_theme_constant_override("margin_left", 10)
-	pad.add_theme_constant_override("margin_right", 10)
-	pad.add_theme_constant_override("margin_top", 4)
-	pad.add_theme_constant_override("margin_bottom", 4)
+	pad.add_theme_constant_override("margin_left", 6)
+	pad.add_theme_constant_override("margin_right", 6)
+	pad.add_theme_constant_override("margin_top", 3)
+	pad.add_theme_constant_override("margin_bottom", 3)
 	button.add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -975,6 +1496,16 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	box.add_theme_constant_override("separation", 0)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	pad.add_child(box)
+
+	var thumb := TextureRect.new()
+	thumb.name = "Thumb"
+	thumb.texture = get_part_thumbnail(pid)
+	thumb.custom_minimum_size = Vector2(30, 30)
+	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	thumb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(thumb)
 
 	var name_label := Label.new()
 	name_label.name = "Name"
@@ -998,6 +1529,7 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 
 	button.pressed.connect(_on_part_button_pressed.bind(category, pid))
 	_part_buttons["%s/%s" % [category, pid]] = button
+	MotionScript.attach_button(button, {"haptic": true})
 	return button
 
 func _build_stack_panel() -> PanelContainer:
@@ -1033,7 +1565,7 @@ func _build_stack_panel() -> PanelContainer:
 	_lbl_preview_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack_vbox.add_child(_lbl_preview_info)
 
-	_lbl_stack_hint = _make_label("Tap a slot to add or replace a part.", 10, TEXT_DIM)
+	_lbl_stack_hint = _make_label("", 10, TEXT_DIM)
 	_lbl_stack_hint.name = "LblStackHint"
 	_lbl_stack_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_stack_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1072,6 +1604,12 @@ func _build_stack_panel() -> PanelContainer:
 	_preview.custom_minimum_size = Vector2(180.0, 220.0)
 	_preview.clip_contents = true
 	stack_vbox.add_child(_preview)
+	_ghost = GhostServiceScript.GhostOverlay.new()
+	_ghost.name = "Ghost"
+	_preview.add_child(_ghost)
+	_ghost.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ghost.visible = false
 	return panel
 
 func _build_stats_panel() -> PanelContainer:
@@ -1367,6 +1905,8 @@ func _apply_layout() -> void:
 		_preview.custom_minimum_size = Vector2(180.0, 220.0)
 		_lbl_title.add_theme_font_size_override("font_size", 22)
 	_sync_palette_visibility()
+	_layout_part_info_card()
+	call_deferred("_layout_part_info_card")
 	_applying_layout = false
 
 func _move_panel(panel: Control, target: Control) -> void:
@@ -1398,11 +1938,9 @@ func _sync_palette_visibility() -> void:
 			if group != null:
 				group.visible = true
 		if _palette_open:
-			_lbl_palette_header.text = "PARTS · CHOOSING %s · ESC CLOSES" % str(CATEGORY_TITLES.get(_active_category, "PART"))
+			_lbl_palette_header.text = "PARTS · %s" % str(CATEGORY_TITLES.get(_active_category, "PART"))
 		else:
-			_lbl_palette_header.text = "PARTS — tap a slot to choose"
-	if _lbl_stack_hint != null:
-		_lbl_stack_hint.text = "Tap a slot to add or replace a part. Palette: %s." % str(SLOT_LABELS.get(_active_category, "part"))
+			_lbl_palette_header.text = "PARTS"
 
 # ---------------------------------------------------------------- helpers
 
@@ -1438,6 +1976,7 @@ func _make_button(node_name: String, text: String, min_width: float = 0.0, min_h
 	InterfaceStyle.apply_secondary(button)
 	button.add_theme_font_size_override("font_size", 12)
 	button.clip_text = true
+	MotionScript.attach_button(button)
 	return button
 
 func _line_style(border: Color) -> StyleBoxFlat:
@@ -1575,11 +2114,13 @@ func _sync_slot_button(category: String) -> void:
 		return
 	var pid := _design.get_slot_id(category)
 	var label := str(SLOT_LABELS.get(category, category))
+	slot.set_meta("stage", GhostServiceScript.stage_for_slot(category))
+	slot.set_meta("stage_badge", GhostServiceScript.stage_for_slot(category))
 	if pid == "":
 		slot.text = "+ ADD\n%s" % label
 		slot.set_meta("empty", true)
 		slot.set_meta("locked", false)
-		slot.tooltip_text = "Empty slot. Tap to choose a %s." % label.to_lower()
+		slot.tooltip_text = ""
 	else:
 		var part: Dictionary = PartCatalogScript.get_part(category, pid)
 		var unlocked: bool = EntitlementsScript.is_part_unlocked(pid)
@@ -1593,7 +2134,7 @@ func _sync_slot_button(category: String) -> void:
 			slot.set_meta("empty", false)
 			slot.set_meta("unknown", false)
 			slot.set_meta("locked", not unlocked)
-			slot.tooltip_text = str(part.get("description", "")) + ("" if unlocked else " · Locked in full game")
+			slot.tooltip_text = ""
 	if _palette_open and _active_category == category:
 		slot.modulate = Color(0.86, 0.95, 1.0, 1.0)
 	else:
@@ -1922,10 +2463,10 @@ func refresh_stats() -> void:
 			var parts_txt: Array[String] = []
 			if missing_summary != "":
 				parts_txt.append("missing: %s" % missing_summary)
-			_lbl_warnings.text = "Stack incomplete — %s. Tap a slot to add a part." % ", ".join(PackedStringArray(parts_txt))
+			_lbl_warnings.text = "Stack incomplete — %s" % ", ".join(PackedStringArray(parts_txt))
 			_lbl_warnings.modulate = Color(1.0, 0.78, 0.42)
 		elif not locked_parts.is_empty() and not EntitlementsScript.is_full_unlocked():
-			_lbl_warnings.text = "Locked in full game: %s. Change them in the parts palette." % ", ".join(PackedStringArray(locked_parts))
+			_lbl_warnings.text = "Locked in full game: %s" % ", ".join(PackedStringArray(locked_parts))
 			_lbl_warnings.modulate = Color(0.86, 0.72, 0.52)
 		else:
 			_lbl_warnings.text = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name)
@@ -1933,8 +2474,11 @@ func refresh_stats() -> void:
 
 	if _payload_btn != null:
 		_payload_btn.text = "Payload: %s" % payload_label
-	if _lbl_stack_hint != null and not valid:
-		_lbl_stack_hint.text = "Stack incomplete — missing: %s. Tap a slot to add a part." % missing_summary
+	if _lbl_stack_hint != null:
+		if not valid:
+			_lbl_stack_hint.text = "Stack incomplete — missing: %s" % missing_summary
+		else:
+			_lbl_stack_hint.text = ""
 
 	if _preview != null:
 		_preview.set_design(_design)
@@ -1942,6 +2486,8 @@ func refresh_stats() -> void:
 		_stack_diagram.set_design(_design, ("missing: " + missing_summary) if not valid else "")
 	_sync_palette_visibility()
 	_sync_part_buttons()
+	if _preview_part_id != "" and _preview_category != "":
+		preview_part(_preview_category, _preview_part_id, _ghost_slot, _part_info_card != null and _part_info_card.visible)
 
 func _on_world_chip_pressed(world_id: String) -> void:
 	select_world(world_id)
