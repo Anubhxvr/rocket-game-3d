@@ -56,7 +56,7 @@ func _initialize() -> void:
 
 func _find_clipper() -> RocketDesign:
 	for p in RocketDesignScript.presets():
-		if p.design_name == "Orbital Clipper":
+		if p.design_name == "Orbit Runner":
 			return p
 	return null
 
@@ -283,7 +283,7 @@ func run() -> void:
 	if hud.touch_controls != null:
 		hud.touch_controls.force_visible = true
 	design = _find_clipper()
-	check(design != null, "Preset: Orbital Clipper exists")
+	check(design != null, "Preset: Orbit Runner exists")
 	if design == null:
 		finish()
 		return
@@ -305,7 +305,7 @@ func run() -> void:
 		else:
 			landing_bad += 1
 	check(twin_count == 12 and landing_bad == 0, "12 existing missions stay twin_landing", "twin=%d bad=%d" % [twin_count, landing_bad])
-	check(design.twr(9.80665) >= 1.05, "Preset: Orbital Clipper TWR >= 1.05", "%.2f" % design.twr(9.80665))
+	check(design.twr(9.80665) >= 1.05, "Preset: Orbit Runner TWR >= 1.05", "%.2f" % design.twr(9.80665))
 	report["preset"] = {
 		"name": design.design_name,
 		"ship_dry_kg": design.ship_dry_mass_kg(),
@@ -336,7 +336,7 @@ func run() -> void:
 
 	# --- Fresh orbital run 1: real ascent, map, outcome, freeze ---
 	var launched: bool = _launch_fresh()
-	check(launched, "Run 1: Orbital Clipper launches earth_orbit_01")
+	check(launched, "Run 1: Orbit Runner launches earth_orbit_01")
 	var r1: Dictionary = await _fly_to_stable_orbit(16000)
 	check(bool(r1.get("ok", false)), "Run 1: real ascent reaches STABLE_ORBIT", str(r1))
 	if not bool(r1.get("ok", false)):

@@ -253,7 +253,7 @@ func _physics_process(delta: float) -> void:
 				vehicle.set_engine(false)
 				change_phase(Phase.ENTRY_COAST)
 			else:
-				var boost_desired := (horizontal / maxf(2.0, fall_time)).limit_length(600.0)
+				var boost_desired := (horizontal / maxf(2.0, fall_time)).limit_length(2000.0)
 				boostback_target_v = boost_desired
 				var boost_dv := boost_desired - horizontal_v
 				if boost_dv.length() > 1.0 and h > 1500.0:
@@ -274,7 +274,7 @@ func _physics_process(delta: float) -> void:
 			if h < entry_gate:
 				change_phase(Phase.AERO_DESCENT)
 			else:
-				var coast_desired := (horizontal / maxf(2.0, fall_time)).limit_length(600.0)
+				var coast_desired := (horizontal / maxf(2.0, fall_time)).limit_length(2000.0)
 				var coast_dv := coast_desired - horizontal_v
 				if h > maxf(9000.0, entry_gate * 1.2 + 1500.0) and coast_dv.length() > 1.0 and target_error_dist > 25.0:
 					command_acceleration(coast_dv.normalized() * clampf(coast_dv.length() * 0.8, 3.0, 8.0))

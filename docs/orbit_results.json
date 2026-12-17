@@ -38,7 +38,7 @@
     "results_active": true,
     "tree_paused": true
   },
-  "generated_utc": "2026-12-17T01:27:07",
+  "generated_utc": "2026-12-17T01:57:10",
   "headless_renderer": "Mobile/Vulkan headless",
   "map": {
     "cost_limit_ms": 1.0,
@@ -46,7 +46,7 @@
     "layouts": [
       {
         "buttons": 22.0,
-        "cost_ms": 0.4296,
+        "cost_ms": 0.4046,
         "map_rect": [
           104.0,
           12.0,
@@ -59,7 +59,7 @@
       },
       {
         "buttons": 22.0,
-        "cost_ms": 0.635,
+        "cost_ms": 0.627,
         "map_rect": [
           104.0,
           12.0,
@@ -163,84 +163,84 @@
   ],
   "node": {
     "cancel_safe": true,
-    "duration_s": 0.108604533453914,
+    "duration_s": 0.0870334402028308,
     "edit_dv_mps": 19.0,
     "one_node_replace": true,
-    "predicted_apo_km": 163.004701684916
+    "predicted_apo_km": 162.99695358151
   },
   "orbital_runs": [
     {
-      "apo_km": 100.560195401247,
-      "booster_fuel_kg": 617864.593554659,
-      "frames": 11497.0,
+      "apo_km": 100.613534782045,
+      "booster_fuel_kg": 549536.940748157,
+      "frames": 12177.0,
       "ok": true,
-      "orbit_frames": 8936.0,
-      "orbit_time_s": 379.894843761758,
-      "peri_km": 99.9172799068419,
+      "orbit_frames": 6150.0,
+      "orbit_time_s": 430.910319190891,
+      "peri_km": 99.9094970485568,
       "phase": "STABLE_ORBIT",
-      "prop_kg": 80095.2176128748,
-      "staged_alt_km": 15.9197548828125,
-      "staged_frames": 2561.0,
-      "staged_speed": 911.594177246094,
-      "staged_t": 38.6666666666658
+      "prop_kg": 50047.8971240958,
+      "staged_alt_km": 35.57457421875,
+      "staged_frames": 6027.0,
+      "staged_speed": 900.214416503906,
+      "staged_t": 96.3499999999958
     },
     {
-      "apo_km": 100.560195401247,
-      "booster_fuel_kg": 617864.593554659,
-      "frames": 11497.0,
+      "apo_km": 100.613534782045,
+      "booster_fuel_kg": 549536.940748157,
+      "frames": 12177.0,
       "ok": true,
-      "orbit_frames": 8936.0,
-      "orbit_time_s": 379.894843761758,
-      "peri_km": 99.9172799068419,
+      "orbit_frames": 6150.0,
+      "orbit_time_s": 430.910319190891,
+      "peri_km": 99.9094970485568,
       "phase": "STABLE_ORBIT",
-      "prop_kg": 80095.2176128748,
+      "prop_kg": 50047.8971240958,
       "run": 2.0,
-      "staged_alt_km": 15.9197548828125,
-      "staged_frames": 2561.0,
-      "staged_speed": 911.594177246094,
-      "staged_t": 38.6666666666658
+      "staged_alt_km": 35.57457421875,
+      "staged_frames": 6027.0,
+      "staged_speed": 900.214416503906,
+      "staged_t": 96.3499999999958
     },
     {
-      "apo_km": 100.560195401247,
-      "booster_fuel_kg": 617864.593554659,
-      "frames": 11497.0,
+      "apo_km": 100.613534782045,
+      "booster_fuel_kg": 549536.940748157,
+      "frames": 12177.0,
       "ok": true,
-      "orbit_frames": 8936.0,
-      "orbit_time_s": 379.894843761758,
-      "peri_km": 99.9172799068419,
+      "orbit_frames": 6150.0,
+      "orbit_time_s": 430.910319190891,
+      "peri_km": 99.9094970485568,
       "phase": "STABLE_ORBIT",
-      "prop_kg": 80095.2176128748,
+      "prop_kg": 50047.8971240958,
       "run": 3.0,
-      "staged_alt_km": 15.9197548828125,
-      "staged_frames": 2561.0,
-      "staged_speed": 911.594177246094,
-      "staged_t": 38.6666666666658
+      "staged_alt_km": 35.57457421875,
+      "staged_frames": 6027.0,
+      "staged_speed": 900.214416503906,
+      "staged_t": 96.3499999999958
     }
   ],
   "outcome": {
     "booster": "SAFE_TOUCHDOWN",
-    "booster_error_m": 0.945814073085785,
+    "booster_error_m": 2.14389157295227,
     "booster_platform": "Platform A",
     "cause": "Booster SAFE_TOUCHDOWN on Platform A; Starship in a stable 100 km orbit.",
-    "details": "Mission Duration: 509.2 seconds  ·  Outcome hold 2.5 s\n\nBooster -> SAFE_TOUCHDOWN on Platform A\nRemaining Propellant: 315239 kg\n\nStarship -> STABLE ORBIT (Apo 100.6 km, Peri 99.9 km)\nRemaining Propellant: 80095 kg\nBooster: SAFE_TOUCHDOWN | error 0.95 m | Vv -0.83 m/s | Vh 1.37 m/s\n\nBest landing error  ·  Booster 0.95 m  ·  Ship 0.00 m",
+    "details": "Mission Duration: 705.4 seconds  ·  Outcome hold 2.5 s\n\nBooster -> SAFE_TOUCHDOWN on Platform A\nRemaining Propellant: 51877 kg\n\nStarship -> STABLE ORBIT (Apo 100.6 km, Peri 99.9 km)\nRemaining Propellant: 50048 kg\nBooster: SAFE_TOUCHDOWN | error 2.14 m | Vv -1.09 m/s | Vh 0.31 m/s\n\nBest landing error  ·  Booster 2.14 m  ·  Ship 0.00 m",
     "hold_frames": 150.0,
     "hold_s": 2.5,
-    "orbit_apo_km": 100.560195401247,
+    "orbit_apo_km": 100.613534782045,
     "orbit_body": "earth",
-    "orbit_peri_km": 99.9172799068419,
+    "orbit_peri_km": 99.9094970485568,
     "profile": "orbit",
     "ship": "STABLE_ORBIT",
     "success": true,
     "title": "FULL MISSION SUCCESS!"
   },
   "preset": {
-    "name": "Orbital Clipper",
-    "ship_dry_kg": 126200.0,
-    "ship_height_m": 94.6,
-    "ship_isp_s": 345.0,
-    "ship_prop_kg": 1500000.0,
-    "ship_thrust_n": 36000000.0,
-    "twr_sl": 2.93359094642672
+    "name": "Orbit Runner",
+    "ship_dry_kg": 41800.0,
+    "ship_height_m": 72.4,
+    "ship_isp_s": 335.0,
+    "ship_prop_kg": 600000.0,
+    "ship_thrust_n": 20000000.0,
+    "twr_sl": 1.60651228840964
   },
   "refs": {
     "earth_mu": 398048400000000.0,
@@ -256,16 +256,16 @@
   },
   "renderer": "Mobile",
   "return": {
-    "booster_error_m": 0.945814073085785,
-    "booster_fuel_after_landing_kg": 315238.660794506,
+    "booster_error_m": 2.14389157295227,
+    "booster_fuel_after_landing_kg": 51877.15845315,
     "booster_result": "SAFE_TOUCHDOWN",
     "cause": "Booster SAFE_TOUCHDOWN on Platform A; Starship SAFE_TOUCHDOWN on Platform B.",
-    "deorbit_achieved_dv_mps": 22.8655820352345,
+    "deorbit_achieved_dv_mps": 22.8629690078201,
     "deorbit_legged_short": false,
-    "deorbit_planned_dv_mps": 22.8657359079307,
-    "deorbit_predicted_peri_km": 25.0000000000019,
-    "details": "Mission Duration: 4905.7 seconds  ·  Outcome hold 2.5 s\n\nBooster -> SAFE_TOUCHDOWN on Platform A\nRemaining Propellant: 315239 kg\n\nStarship -> SAFE_TOUCHDOWN on Platform B\nRemaining Propellant: 26709 kg\nBooster: SAFE_TOUCHDOWN | error 0.95 m | Vv -0.83 m/s | Vh 1.37 m/s\nShip: SAFE_TOUCHDOWN | error 0.91 m | Vv -0.83 m/s | Vh 1.33 m/s\n\nBest landing error  ·  Booster 0.95 m  ·  Ship 0.91 m",
-    "entry_event_time_s": 4598.06410077859,
+    "deorbit_planned_dv_mps": 22.863330139372,
+    "deorbit_predicted_peri_km": 25.0000000000009,
+    "details": "Mission Duration: 5019.9 seconds  ·  Outcome hold 2.5 s\n\nBooster -> SAFE_TOUCHDOWN on Platform A\nRemaining Propellant: 51877 kg\n\nStarship -> SAFE_TOUCHDOWN on Platform B\nRemaining Propellant: 24426 kg\nBooster: SAFE_TOUCHDOWN | error 2.14 m | Vv -1.09 m/s | Vh 0.31 m/s\nShip: SAFE_TOUCHDOWN | error 1.55 m | Vv -1.19 m/s | Vh 1.06 m/s\n\nBest landing error  ·  Booster 2.14 m  ·  Ship 1.55 m",
+    "entry_event_time_s": 4620.21353078905,
     "freeze": {
       "hud_visible": false,
       "is_game_active": false,
@@ -273,22 +273,22 @@
       "results_active": true
     },
     "handoff": {
-      "alt_km": 29.997240234375,
+      "alt_km": 29.997552734375,
       "engine_on": false,
       "gs_tilt_to_up_deg": 90.0000025044782,
       "phase": "BELLY FLOP ENTRY",
       "platform_b_x": 45000.0,
-      "prop_kg": 78849.6262434883,
-      "s_time": 4698.73741856591,
-      "ship_x": 35009.01171875,
-      "speed_mps": 611.588134765625,
-      "t_handoff": 4698.73741856591
+      "prop_kg": 49486.117460835,
+      "s_time": 4721.08292522672,
+      "ship_x": 35004.890625,
+      "speed_mps": 396.591217041016,
+      "t_handoff": 4721.08292522672
     },
     "hold_frames": 150,
     "hold_s": 2.5,
     "opened_early": false,
-    "orbit_apo_km": 100.560195401247,
-    "orbit_peri_km": 99.9172799068419,
+    "orbit_apo_km": 100.613534782045,
+    "orbit_peri_km": 99.9094970485568,
     "phases_after_handoff": [
       "BELLY FLOP ENTRY",
       "FLIP MANEUVER",
@@ -296,69 +296,69 @@
       "TERMINAL TOUCHDOWN",
       "LANDED SUCCESS"
     ],
-    "prop_in_orbit_kg": 80095.2176128748,
+    "prop_in_orbit_kg": 50047.8971240958,
     "rocket_eq_check": {
       "note": "achieved delta-v from session log; propellant from mass flow",
-      "prop_burned_kg": 1245.59136938653,
-      "rocket_eq_dv_mps": 20.4899371484562
+      "prop_burned_kg": 561.779663260808,
+      "rocket_eq_dv_mps": 20.1555121516328
     },
-    "ship_error_m": 0.906656503677368,
-    "ship_fuel_after_landing_kg": 26708.7638154464,
+    "ship_error_m": 1.55415463447571,
+    "ship_fuel_after_landing_kg": 24426.3741196472,
     "ship_result": "SAFE_TOUCHDOWN",
     "title": "FULL MISSION SUCCESS!",
     "warp_stops": {
       "deorbit_auto_warp_start_1x": false,
-      "deorbit_burn_start_s": 3026.3676057838,
+      "deorbit_burn_start_s": 3048.1121013673,
       "deorbit_burn_warp_min": 1.0,
-      "deorbit_stop_target_s": 3026.3676057838,
-      "entry_coast_stop_target_s": 4587.63741856752,
-      "entry_event_at_stop_s": 4597.63741856752,
+      "deorbit_stop_target_s": 3048.1121013673,
+      "entry_coast_stop_target_s": 4609.69959189501,
+      "entry_event_at_stop_s": 4619.69959189501,
       "stop_minus_event_s": -10.0,
       "warp_at_entry": 1.0
     }
   },
-  "return_generated_utc": "2026-12-17T01:27:50",
+  "return_generated_utc": "2026-12-17T02:11:57",
   "session": {
     "deorbit": {
       "burn_dv": 22.8912999930608,
-      "entry_interface_time_s": 4159.20295576758,
+      "entry_interface_time_s": 4159.16097297887,
       "handoff": {
-        "altitude_m": 29997.1536199339,
-        "downrange_m": 693787.758279248,
-        "speed_mps": 2917.23089390688,
-        "time_s": 4279.78628909916
+        "altitude_m": 29999.0496288128,
+        "downrange_m": 541540.521047621,
+        "speed_mps": 1916.53974288726,
+        "time_s": 4269.21097297727
       },
-      "periapsis_km": 24.9963703267248
+      "periapsis_km": 24.9948111675698
     },
     "moon": {
-      "capture_dv": 644.616362311799,
-      "moon_apo_km": 99.5847790412093,
-      "moon_peri_km": 98.2980166697803,
+      "capture_dv": 644.245317811294,
+      "moon_apo_km": 100.175069299658,
+      "moon_peri_km": 99.8419450837739,
       "patched_events": 3.0,
       "patched_soi_entry_time": 354294.359353921,
       "plan_dv1": 3156.48077420335,
       "plan_transfer_time_s": 430216.549519905,
-      "target_peri_km": 99.579038749096,
+      "target_peri_km": 100.163643972449,
       "wait_time_s": 3545.22560715971
     },
     "node": {
-      "achieved_dv": 30.0108251713951,
-      "achieved_time": 30.9071053699983,
+      "achieved_dv": 30.0108163759207,
+      "achieved_time": 30.7026564418226,
       "departure_dv": 30.0108254761481,
-      "expected_prop": 12874.9512072347,
-      "fuel_used": 12874.9512072322,
-      "hohmann_actual_apo_km": 200.00599207243,
-      "hohmann_actual_peri_km": 200.003940664469,
-      "hohmann_err_km": 0.00415351434611466,
-      "hohmann_pred_apo_km": 200.005171840187
+      "expected_prop": 5147.84750436479,
+      "fuel_used": 5147.84750436491,
+      "hohmann_actual_apo_km": 200.007524338292,
+      "hohmann_actual_peri_km": 200.00658823962,
+      "hohmann_err_km": 0.00661097109502862,
+      "hohmann_pred_apo_km": 200.007047580035
     },
     "orbit": {
-      "apoapsis_km": 100.159541639196,
-      "e": 0.00000899170832773,
-      "fuel_left_kg": 162871.122710477,
+      "apoapsis_km": 100.509191247313,
+      "e": 0.00004538325937264,
+      "fuel_left_kg": 72095.6211019972,
       "ok": true,
-      "periapsis_km": 100.043169127302,
-      "time_s": 481.606383665862
+      "periapsis_km": 99.9218215437466,
+      "time_s": 295.751907244491
     },
     "refs": {
       "deorbit_100_25": 22.8912999930608,
@@ -385,36 +385,36 @@
       "v200": 7783.09278193243
     },
     "stage": {
-      "booster_dv": 5899.82791776367,
-      "rocket": "Orbital Clipper",
-      "ship_dv": 9650.83540829169,
-      "stack_dv": 6726.73204920328,
-      "twr_earth": 2.93359094642672,
-      "wet_mass_kg": 4171200.0
+      "booster_dv": 3777.00302512831,
+      "rocket": "Orbit Runner",
+      "ship_dv": 5450.97235895433,
+      "stack_dv": 9227.97538408264,
+      "twr_earth": 1.60651228840964,
+      "wet_mass_kg": 2919800.0
     },
     "warp": {
       "burn_4x_apo_rel": 0.00001421309519123,
       "burn_4x_peri_rel": 0.0000043262278887,
-      "ten_orbit_da": 0.00000000000000014,
-      "ten_orbit_de": 0.00000000000000044,
+      "ten_orbit_da": 0.00000000000000244,
+      "ten_orbit_de": 0.00000000000000104,
       "ten_orbit_di": 0.0
     }
   },
   "stage_dv": {
-    "booster_dv_mps": 5899.82791776367,
-    "rocket": "Orbital Clipper",
-    "ship_dv_mps": 9650.83540829169,
-    "stack_dv_mps": 6726.73204920328,
-    "stack_wet_mass_kg": 4171200.0,
-    "twr_earth": 2.93359094642672
+    "booster_dv_mps": 3777.00302512831,
+    "rocket": "Orbit Runner",
+    "ship_dv_mps": 5450.97235895433,
+    "stack_dv_mps": 9227.97538408264,
+    "stack_wet_mass_kg": 2919800.0,
+    "twr_earth": 1.60651228840964
   },
   "transfer": {
-    "dv1_mps": 3156.41918995901,
+    "dv1_mps": 3156.41331430346,
     "limit_s": 23590414.566,
-    "soi_entry_time_s": 352799.290410003,
+    "soi_entry_time_s": 352767.864039766,
     "soi_marker": true,
     "target": "moon",
-    "transfer_time_s": 430216.94367388,
-    "wait_s": 2013.34303365372
+    "transfer_time_s": 430216.981280615,
+    "wait_s": 1983.4421736149
   }
 }

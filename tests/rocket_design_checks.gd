@@ -34,7 +34,7 @@ func run() -> void:
 func check_catalog() -> void:
 	var expected_categories := ["booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins", "livery"]
 	check(PartCatalog.get_categories() == expected_categories, "Catalog categories")
-	var minimums := {"booster_engine": 4, "booster_tank": 4, "ship_engine": 4, "ship_tank": 4, "nose": 3, "fins": 3, "livery": 3}
+	var minimums := {"booster_engine": 5, "booster_tank": 5, "ship_engine": 4, "ship_tank": 4, "nose": 4, "fins": 4, "livery": 5}
 	for category in expected_categories:
 		var parts := PartCatalog.get_parts(category)
 		var ids := PartCatalog.get_part_ids(category)
@@ -73,7 +73,7 @@ func check_catalog() -> void:
 	check(near(float(fresh_part.get("thrust_n", 0.0)), 18000000.0, 1e-3), "get_part returns an independent copy")
 	var copy_parts := PartCatalog.get_parts("booster_engine")
 	copy_parts.clear()
-	check(PartCatalog.get_parts("booster_engine").size() == 7, "get_parts returns an independent copy")
+	check(PartCatalog.get_parts("booster_engine").size() == 5, "get_parts returns an independent copy")
 	check(PartCatalog.get_part("booster_engine", "does_not_exist").is_empty(), "Unknown part returns empty")
 	check(PartCatalog.get_part("unknown_category", "x").is_empty(), "Unknown category returns empty")
 
@@ -81,42 +81,46 @@ func check_baseline() -> void:
 	var design := RocketDesign.default_design()
 	check(design != null, "default_design returns a rocket")
 	check(design.design_name == "Coastal Standard", "Default design name")
-	check(near(design.booster_dry_mass_kg(), 200000.0), "Baseline booster dry mass")
-	check(near(design.ship_dry_mass_kg(), 100000.0), "Baseline ship dry mass")
-	check(near(design.stack_dry_mass_kg(), 300000.0), "Baseline stack dry mass")
+	check(near(design.booster_dry_mass_kg(), 72000.0), "Baseline booster dry mass")
+	check(near(design.ship_dry_mass_kg(), 28000.0), "Baseline ship dry mass")
+	check(near(design.stack_dry_mass_kg(), 100000.0), "Baseline stack dry mass")
 	check(near(design.booster_propellant_kg(), 850000.0), "Baseline booster propellant")
 	check(near(design.ship_propellant_kg(), 300000.0), "Baseline ship propellant")
 	check(near(design.stack_propellant_kg(), 1150000.0), "Baseline stack propellant")
 	check(near(design.booster_thrust_n(), 18000000.0, 0.1), "Baseline booster thrust")
 	check(near(design.ship_thrust_n(), 13000000.0, 0.1), "Baseline ship thrust")
-	check(near(design.stack_thrust_n(), 22500000.0, 0.1), "Baseline stack thrust")
+	check(near(design.stack_thrust_n(), 18000000.0, 0.1), "Baseline stack thrust")
 	check(near(design.specific_impulse_s(), 330.0), "Baseline Isp")
 	check(near(design.booster_height_m(), 70.0), "Baseline booster height")
 	check(near(design.ship_height_m(), 50.0), "Baseline ship height")
 	check(near(design.stack_height_m(), 120.0), "Baseline stack height")
-	check(near(design.stack_wet_mass_kg(), 1450000.0), "Baseline wet mass")
-	var expected_twr := 22500000.0 / (1450000.0 * 9.80665)
+	check(near(design.stack_wet_mass_kg(), 1250000.0), "Baseline wet mass")
+	var expected_twr := 18000000.0 / (1250000.0 * 9.80665)
 	check(near(design.twr(9.80665), expected_twr, 1e-6), "Baseline Earth TWR")
 	check(near(design.twr(0.0), 0.0), "Zero gravity TWR")
 	check(design.validate(9.80665).is_empty(), "Baseline design is valid on Earth")
 
 func check_presets() -> void:
 	var presets := RocketDesign.presets()
-	check(presets.size() >= 4, "At least four presets")
+	check(presets.size() == 9, "Nine presets")
 	var names: Array[String] = []
 	var titan_ultra: RocketDesign = null
 	for preset in presets:
 		check(preset is RocketDesign, "Preset type")
 		names.append(preset.design_name)
 		var warnings: Array[String] = preset.validate(9.80665)
-		check(warnings.is_empty(), "Preset %s valid on Earth: %s" % [preset.design_name, str(warnings)])
+		if preset.design_name == "Tanker XL":
+			check(not warnings.is_empty(), "Tanker XL cannot lift off on Earth")
+		else:
+			check(warnings.is_empty(), "Preset %s valid on Earth: %s" % [preset.design_name, str(warnings)])
 		check(preset.stack_delta_v() > 0.0, "Preset %s has positive stack delta-v" % preset.design_name)
 		check(preset.booster_delta_v() > 0.0, "Preset %s has positive booster delta-v" % preset.design_name)
 		check(preset.ship_delta_v() > 0.0, "Preset %s has positive ship delta-v" % preset.design_name)
 		if preset.design_name == "Titan Ultra":
 			titan_ultra = preset
-	for required in ["Coastal Standard", "Lunar Scout", "Interplanetary Heavy", "Cargo Hauler", "Titan Ultra"]:
+	for required in ["Coastal Standard", "Lunar Scout", "Interplanetary Heavy", "Cargo Hauler", "Titan Ultra", "Lightest", "Heaviest", "Orbit Runner", "Tanker XL"]:
 		check(names.has(required), "Preset present: " + required)
+	check(not names.has("Orbital Clipper"), "Orbital Clipper removed")
 	check(titan_ultra != null, "Titan Ultra preset exists")
 	if titan_ultra:
 		check(titan_ultra.twr(24.79) >= 1.3, "Titan Ultra TWR >= 1.3 on Jupiter gravity (got %.3f)" % titan_ultra.twr(24.79))
@@ -129,9 +133,9 @@ func check_presets() -> void:
 
 func check_math_and_validation() -> void:
 	var design := RocketDesign.default_design()
-	var expected_stack_dv := 330.0 * 9.80665 * log(1450000.0 / 300000.0)
-	var expected_booster_dv := 330.0 * 9.80665 * log((200000.0 + 850000.0) / 200000.0)
-	var expected_ship_dv := 330.0 * 9.80665 * log((100000.0 + 300000.0) / 100000.0)
+	var expected_booster_dv := 330.0 * 9.80665 * log(1250000.0 / (1250000.0 - 0.95 * 850000.0))
+	var expected_ship_dv := 345.0 * 9.80665 * log((28000.0 + 300000.0 + 100000.0) / (28000.0 + 0.05 * 300000.0 + 100000.0))
+	var expected_stack_dv := expected_booster_dv + expected_ship_dv
 	check(near(design.stack_delta_v(), expected_stack_dv, 0.1), "Stack delta-v formula")
 	check(near(design.booster_delta_v(), expected_booster_dv, 0.1), "Booster delta-v formula")
 	check(near(design.ship_delta_v(), expected_ship_dv, 0.1), "Ship delta-v formula")

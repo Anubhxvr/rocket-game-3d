@@ -48,7 +48,7 @@ static func get_default_id() -> String:
 
 # Suggested rocket preset for each mission (menu hint + planet mission checks).
 const RECOMMENDED_ROCKETS := {
-	"earth_orbit_01": "Orbital Clipper",
+	"earth_orbit_01": "Orbit Runner",
 	"earth_coastal_01": "Coastal Standard",
 	"earth_express": "Interplanetary Heavy",
 	"earth_heavy_haul": "Interplanetary Heavy",
@@ -90,8 +90,8 @@ static func _build() -> Dictionary:
 	out["earth_orbit_01"] = _make_orbit(
 		"earth_orbit_01", "Earth Orbit / 01", "earth",
 		"Reach a stable 100 km orbit around Earth, land the booster on Platform A, then deorbit and land the ship on Platform B.",
-		"Launch on the Orbital Clipper, stage above 55 km, follow prograde to a 100 km apoapsis, coast and circularize. Deorbit with a retrograde burn to a 25 km periapsis, survive entry and land the ship on Platform B.",
-		"Moderate", 300, 100000.0, 55000.0, 1700.0, 100000.0, 18000.0, 1200000.0,
+		"Launch on the Orbit Runner, stage above 16 km at 900 m/s, follow prograde to a 100 km apoapsis, coast and circularize. Deorbit with a retrograde burn to a 25 km periapsis, survive entry and land the ship on Platform B.",
+		"Moderate", 300, 100000.0, 16000.0, 900.0, 100000.0, 18000.0, 1200000.0,
 		900.0, 60.0, 45000.0, -60.0)
 	out["earth_coastal_01"] = _make(
 		"earth_coastal_01", "Coastal Flight / 01", "earth",

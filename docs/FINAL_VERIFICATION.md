@@ -1,3 +1,26 @@
+# Round 5b verification — 17 December 2026
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no Mac/iPhone. No preview or production deploy.
+
+| Check | Latest result |
+|---|---|
+| `tests/flight_numbers_checks.gd` | `FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[]` (build 72–91 ms, reload 1.4 ms, max payload 39,645.7 kg, max dv0 12,853.1 m/s) |
+| `tests/rocket_design_checks.gd` | `ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]` |
+| `tests/builder_checks.gd` | `BUILDER_CHECKS PASS failures=[]` |
+| `tests/menu_checks.gd` | `MENU_CHECKS PASS failures=[]` |
+| `tests/staging_checks.gd` | `STAGING_CHECKS PASS failures=[]` |
+| `tests/orbit_checks.gd` | `ORBIT_CHECKS PASS passed=98 failures=0 runs=3` |
+| `tests/orbit_session_checks.gd` | `ORBIT_SESSION_CHECKS PASS passed=74 failures=0` |
+| `tests/orbit_return_checks.gd` | `ORBIT_RETURN_CHECKS PASS passed=41 failures=0` |
+| `tests/orbit_math_checks.gd` | `ORBIT_MATH_CHECKS PASS passed=68 failures=0` |
+| `tests/planet_missions_checks.gd` | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+| `tests/regression.gd` | `REGRESSION PASS failures=[]` (3 trials) |
+| Existing suite | contracts, edge_contracts, camera, touch, hud, settings, profile, visual, perf, planet_theme, world (84), worlds (1078), round2 Mobile, round2 GL Compatibility, round3, scenario_sweep (21), qa_round4b (14/14), audio.gd: PASS |
+
+Docs written: `docs/combo_table_v2_schema.json`, `docs/reference_combos.json`, `docs/flight_numbers_results.json`; updated `docs/orbit_results.json` and `docs/orbit_session_results.json` for Orbit Runner.
+
+Known note: `docs/flight_numbers_results.json` records the tanker histogram computed from the locked spec 5.2 formula (935 combos in bins 8..20) and notes that spec 6.5's listed histogram totals 1,104 but does not reproduce from the same formula. All preset tanker counts (13 / 14 / 36 / 83) and exact assertions match spec 6.4.
+
 # Round 5 verification — 16 December 2026 (orbital flight, map, warp, nodes, transfers)
 
 Round 5 was built on round 4b (`30467b1`) and adds the Earth–Moon orbital game. Full measurements, tables and test counts are in `docs/orbit_results.json` and `docs/ROUND_STATE.md`.

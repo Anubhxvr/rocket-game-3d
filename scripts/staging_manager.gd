@@ -334,10 +334,11 @@ func _process_stack_ascent(delta: float) -> void:
 			desired_up = rocket_stack.linear_velocity.normalized() if speed > 5.0 else Vector3.UP
 		_steer_stack(desired_up)
 		rocket_stack.set_engine(true, 1.0)
-	if alt >= staging_altitude and speed >= staging_speed:
-		perform_stage_separation()
-	elif rocket_stack.propellant_mass <= _ship_tank_capacity() + maxf(0.0, float(mission_params.get("booster_reserve_min", 50000.0))) and orbit_enabled:
-		# Orbit mission: keep a small booster return reserve instead of stranding it.
+	# Stage at the (altitude, speed) target OR when the booster reaches its 5%
+	# return reserve, whichever comes first. The reserve stays in the booster.
+	var booster_reserve: float = 0.05 * _booster_tank_capacity()
+	var stage_reserve_total: float = _ship_tank_capacity() + booster_reserve
+	if (alt >= staging_altitude and speed >= staging_speed) or rocket_stack.propellant_mass <= stage_reserve_total:
 		perform_stage_separation()
 	elif rocket_stack.propellant_mass <= _ship_tank_capacity() + 1.0:
 		# Booster propellant is gone before both staging targets were reached.
@@ -356,7 +357,7 @@ func _steer_stack(desired_up_world: Vector3) -> void:
 # still limits the requested angular acceleration, so larger stages keep a
 # gentle, damped flip.
 func _rcs_budget_for(stage_wet_mass: float, height: float) -> float:
-	return maxf(10000000.0, 0.06 * maxf(stage_wet_mass, 1.0) * height * height)
+	return maxf(10000000.0, 0.04 * maxf(stage_wet_mass, 1.0) * height * height)
 
 func perform_stage_separation() -> void:
 	if current_state != MissionState.ASCENT:

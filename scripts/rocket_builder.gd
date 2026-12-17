@@ -12,6 +12,9 @@ signal closed
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const RocketMathScript = preload("res://scripts/rocket_math.gd")
+const ComboTableScript = preload("res://scripts/combo_table.gd")
+const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 
 const CATEGORY_TITLES := {
@@ -59,6 +62,16 @@ var _lbl_warnings: Label = null
 var _lbl_preview_info: Label = null
 var _lbl_status: Label = null
 var _preset_list: VBoxContainer = null
+var _lbl_stage1: Label = null
+var _lbl_stage2: Label = null
+var _lbl_total_dv: Label = null
+var _lbl_to_orbit: Label = null
+var _lbl_world_cap: Label = null
+var _lbl_mission_list: Label = null
+var _lbl_tanker: Label = null
+var _world_chips: Dictionary = {}
+var _selected_world_id: String = ""
+var _payload_kg: float = 100000.0
 
 # ---------------------------------------------------------------- preview art
 
@@ -443,6 +456,52 @@ func _build_stats_panel() -> PanelContainer:
 	_lbl_height = _make_stat_label("LblHeight", 12)
 	vbox.add_child(_lbl_height)
 
+	_lbl_stage1 = _make_stat_label("LblStage1", 11)
+	vbox.add_child(_lbl_stage1)
+	_lbl_stage2 = _make_stat_label("LblStage2", 11)
+	vbox.add_child(_lbl_stage2)
+	_lbl_total_dv = _make_stat_label("LblTotalDV", 11)
+	vbox.add_child(_lbl_total_dv)
+	_lbl_to_orbit = _make_stat_label("LblToOrbit", 11)
+	vbox.add_child(_lbl_to_orbit)
+
+	_lbl_world_cap = _make_stat_label("LblWorldCap", 11)
+	_lbl_world_cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_lbl_world_cap)
+	var chips := GridContainer.new()
+	chips.name = "WorldChips"
+	chips.columns = 3
+	chips.add_theme_constant_override("h_separation", 4)
+	chips.add_theme_constant_override("v_separation", 4)
+	vbox.add_child(chips)
+	for wid in RocketMathScript.WORLD_IDS:
+		var chip := _make_button("WorldChip_%s" % wid, str(wid).substr(0, 3).to_upper(), 0.0, 36.0)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.add_theme_font_size_override("font_size", 10)
+		chip.pressed.connect(_on_world_chip_pressed.bind(str(wid)))
+		chips.add_child(chip)
+		_world_chips[str(wid)] = chip
+
+	var mission_scroll := ScrollContainer.new()
+	mission_scroll.name = "MissionScroll"
+	mission_scroll.custom_minimum_size = Vector2(0.0, 96.0)
+	mission_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mission_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(mission_scroll)
+	_lbl_mission_list = _make_label("", 10, Color(0.78, 0.9, 0.98))
+	_lbl_mission_list.name = "LblMissionList"
+	_lbl_mission_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_mission_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mission_scroll.add_child(_lbl_mission_list)
+
+	_lbl_tanker = _make_stat_label("LblTankerPanel", 11)
+	_lbl_tanker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_lbl_tanker)
+	var payload_btn := _make_button("BtnPayloadToggle", "Payload: 100 t", 0.0, 38.0)
+	payload_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	payload_btn.pressed.connect(_on_payload_toggle_pressed)
+	vbox.add_child(payload_btn)
+
 	_lbl_warnings = Label.new()
 	_lbl_warnings.name = "LblWarnings"
 	_lbl_warnings.text = ""
@@ -623,11 +682,24 @@ func _release_input_focus() -> void:
 # ---------------------------------------------------------------- state sync
 
 func _selected_planet() -> Dictionary:
+	if _selected_world_id != "" and PlanetCatalogScript.has_planet(_selected_world_id):
+		return PlanetCatalogScript.get_planet(_selected_world_id)
 	if is_instance_valid(game_manager) and game_manager.has_method("get_selected_planet"):
 		var planet = game_manager.get_selected_planet()
 		if planet is Dictionary and not (planet as Dictionary).is_empty():
 			return planet
 	return PlanetCatalogScript.get_planet("earth")
+
+func _fmt_int(value: float) -> String:
+	var n: int = int(round(value))
+	var neg: bool = n < 0
+	var s: String = str(abs(n))
+	var out: String = ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3, 3) + out
+		s = s.substr(0, s.length() - 3)
+	out = s + out
+	return ("-" if neg else "") + out
 
 func _planet_gravity() -> float:
 	var planet := _selected_planet()
@@ -678,23 +750,36 @@ func _refresh_presets() -> void:
 		_preset_list.add_child(button)
 
 ## Updates every label, warning row, preset button and the silhouette preview.
+## All numbers come from RocketMath + the ComboTable v2 row (combo-spec 4.3).
 func refresh_stats() -> void:
 	if _design == null:
 		_design = RocketDesignScript.new()
+	ComboTableScript.ensure_loaded()
 	var planet := _selected_planet()
-	var gravity: float = maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
+	var world_id: String = str(planet.get("id", "earth"))
+	var wi: int = RocketMathScript.world_index(world_id)
+	if wi < 0:
+		wi = 2
+	var gravity: float = RocketMathScript.world_g(wi)
 	var planet_name: String = str(planet.get("name", "Earth"))
-	var recommended: float = float(planet.get("recommended_twr", 1.2))
+	var recommended: float = RocketMathScript.world_rec_twr(wi)
 
 	if _lbl_planet != null:
 		_lbl_planet.text = "World: %s · gravity %.2f m/s² · recommended TWR %.2f" % [planet_name, gravity, recommended]
 
-	var wet := _design.stack_wet_mass_kg()
-	var dry := _design.stack_dry_mass_kg()
-	var prop := _design.stack_propellant_kg()
-	var thrust := _design.stack_thrust_n()
-	var twr := _design.twr(gravity)
-	var dv := _design.stack_delta_v()
+	var ids: Array = RocketMathScript.combo_ids_from_design(_design)
+	var c: Dictionary = RocketMathScript.combo_from_ids(ids)
+	var valid: bool = bool(c.get("valid", false))
+	var payload: float = _payload_kg
+	var payload_label: String = "100 t" if payload > 0.0 else "0 kg"
+	var wet: float = float(c.get("m_db", 0.0)) + float(c.get("m_pb", 0.0)) + float(c.get("m_ds", 0.0)) + float(c.get("m_ps", 0.0))
+	var dry: float = float(c.get("m_db", 0.0)) + float(c.get("m_ds", 0.0))
+	var prop: float = float(c.get("m_pb", 0.0)) + float(c.get("m_ps", 0.0))
+	var thrust: float = float(c.get("Tb", 0.0))
+	var twr: float = RocketMathScript.twr_launch(c, wi, 0.0) if valid else 0.0
+	var dv1: float = RocketMathScript.dv1_ideal(c) if valid else 0.0
+	var dv2_100: float = RocketMathScript.dv2_ideal(c, 100000.0) if valid else 0.0
+	var dv2_0: float = RocketMathScript.dv2_ideal(c, 0.0) if valid else 0.0
 	var total_h := _design.stack_height_m()
 	var booster_h := _design.booster_height_m()
 	var ship_h := _design.ship_height_m()
@@ -716,44 +801,101 @@ func refresh_stats() -> void:
 		else:
 			_lbl_twr.modulate = Color(0.38, 1.0, 0.52)
 	if _lbl_delta_v != null:
-		_lbl_delta_v.text = "Stack delta-v: %.0f m/s" % dv
+		_lbl_delta_v.text = "Total ideal Δv: %s m/s (100 t) / %s m/s (0 kg)" % [_fmt_int(dv1 + dv2_100), _fmt_int(dv1 + dv2_0)]
 	if _lbl_height != null:
 		_lbl_height.text = "Height: %.0f m (booster %.0f m + ship %.0f m)" % [total_h, booster_h, ship_h]
 	if _lbl_preview_info != null:
 		var shown_name := _design.design_name if _design.design_name != "" else "Custom Rocket"
 		_lbl_preview_info.text = "%s · %.0f m tall · booster %.0f m / ship %.0f m" % [shown_name, total_h, booster_h, ship_h]
 
-	if _lbl_warnings != null:
-		var warnings: Array = _design.validate(gravity)
-		var lines: Array[String] = []
-		var lift_warning_shown := false
-		if twr < 1.0:
-			lines.append("TWR %.2f is too low — this rocket cannot lift off on %s." % [twr, planet_name])
-			lift_warning_shown = true
-		elif twr < recommended:
-			lines.append("TWR %.2f is below the recommended %.2f for %s." % [twr, recommended, planet_name])
-		for w in warnings:
-			var text := str(w)
-			if lift_warning_shown and (text.contains("cannot lift off") or text.contains("Low thrust-to-weight")):
-				continue
-			lines.append(text)
-		if lines.is_empty():
-			_lbl_warnings.text = "All checks passed for %s." % planet_name
-			_lbl_warnings.modulate = Color(0.42, 0.95, 0.56)
+	var burn1: float = RocketMathScript.burn_time(float(c.get("m_pb", 0.0)), float(c.get("Ib", 0.0)), float(c.get("Tb", 0.0))) if valid else 0.0
+	var burn2: float = RocketMathScript.burn_time(float(c.get("m_ps", 0.0)), float(c.get("Is", 0.0)), float(c.get("Ts", 0.0))) if valid else 0.0
+	var twr2: float = RocketMathScript.twr_ship_sep(c, wi, payload) if valid else 0.0
+	var dv2_pay: float = RocketMathScript.dv2_ideal(c, payload) if valid else 0.0
+	if _lbl_stage1 != null:
+		_lbl_stage1.text = "Stage 1 (booster): Δv ideal %s m/s · TWR %s %.2f · burn %.0f s" % [_fmt_int(dv1), planet_name, twr, burn1]
+	if _lbl_stage2 != null:
+		_lbl_stage2.text = "Stage 2 (ship, %s): Δv ideal %s m/s · TWR %s %.2f · burn %.0f s" % [payload_label, _fmt_int(dv2_pay), planet_name, twr2, burn2]
+	if _lbl_total_dv != null:
+		_lbl_total_dv.text = "Total ideal Δv: %s m/s (100 t) / %s m/s (0 kg)" % [_fmt_int(dv1 + dv2_100), _fmt_int(dv1 + dv2_0)]
+	var avail_orbit: float = 0.0
+	var req_orbit: float = RocketMathScript.MARGIN * RocketMathScript.dv_orbit(wi)
+	if valid:
+		avail_orbit = RocketMathScript.orbit_avail(c, wi, 1, 0.0) + RocketMathScript.orbit_avail(c, wi, 2, 0.0)
+	if _lbl_to_orbit != null:
+		_lbl_to_orbit.text = "To orbit: %s / %s m/s" % [_fmt_int(avail_orbit), _fmt_int(req_orbit)]
+		_lbl_to_orbit.modulate = Color(0.42, 0.95, 0.56) if avail_orbit >= req_orbit else Color(1.0, 0.42, 0.36)
+
+	var cap: int = RocketMathScript.world_cap(c, wi) if valid else 0
+	var defs: Array = MissionDefsScript.get_defs()
+	var mission_lines: Array[String] = []
+	var first_deep_name: String = ""
+	for mdef in defs:
+		var mplanet: String = str(mdef.get("planet_id", "earth"))
+		if mplanet != world_id:
+			continue
+		var code: int = RocketMathScript.evaluate_mission_combo(c, mdef) if valid else 1
+		var reason: String = MissionDefsScript.reason_text(code, mdef, _design, c)
+		mission_lines.append(("✓ " if code == 0 else "✗ ") + str(mdef.get("id", "")) + " — " + reason)
+		if code == 0 and str(mdef.get("profile", "")) == "deep_space" and first_deep_name == "":
+			first_deep_name = str(mdef.get("id", ""))
+	if _lbl_mission_list != null:
+		_lbl_mission_list.text = "\n".join(mission_lines)
+	if _lbl_world_cap != null:
+		_lbl_world_cap.text = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name)
+		_lbl_world_cap.modulate = Color(0.42, 0.95, 0.56) if cap == 5 else (Color(1.0, 0.42, 0.36) if cap <= 1 else Color(1.0, 0.78, 0.42))
+
+	for wid in RocketMathScript.WORLD_IDS:
+		var chip: Button = _world_chips.get(wid)
+		if chip == null:
+			continue
+		var cwi: int = RocketMathScript.world_index(wid)
+		var ccap: int = RocketMathScript.world_cap(c, cwi) if valid else 0
+		var col := Color(1.0, 0.42, 0.36)
+		if ccap == 1:
+			col = Color(1.0, 0.78, 0.42)
+		elif ccap == 2:
+			col = Color(0.75, 0.75, 0.8)
+		elif ccap == 3:
+			col = Color(0.45, 0.72, 1.0)
+		elif ccap >= 4:
+			col = Color(0.42, 0.95, 0.56)
+		chip.add_theme_color_override("font_color", col)
+		chip.modulate = Color(1.0, 1.0, 1.0, 1.0) if wid == world_id else Color(0.72, 0.78, 0.84)
+
+	if _lbl_tanker != null:
+		if valid and cap == 5:
+			var n_raw: int = RocketMathScript.tankers_needed_raw(c)
+			var n_cap: int = RocketMathScript.tankers_needed(c)
+			var dv_full: float = RocketMathScript.dv2_ideal(c, payload)
+			var tanker_txt: String = "Interplanetary: %s · %s tankers · full tanks %s m/s" % [first_deep_name if first_deep_name != "" else "deep space", str(n_cap if n_cap != 255 else n_raw), _fmt_int(dv_full)]
+			_lbl_tanker.text = tanker_txt
+		elif valid and cap == 4:
+			_lbl_tanker.text = "Interplanetary: reaches orbit, cannot leave"
 		else:
-			var warn_text := ""
-			for i in lines.size():
-				if i > 0:
-					warn_text += "\n"
-				warn_text += lines[i]
-			_lbl_warnings.text = warn_text
-			_lbl_warnings.modulate = Color(1.0, 0.4, 0.36) if twr < 1.0 else Color(1.0, 0.72, 0.4)
+			_lbl_tanker.text = "Interplanetary: no deep-space capability"
+	var payload_btn: Button = find_child("BtnPayloadToggle", true, false) as Button
+	if payload_btn != null:
+		payload_btn.text = "Payload: %s" % payload_label
+
+	if _lbl_warnings != null:
+		var warn_text: String = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name) if valid else "Unknown part"
+		_lbl_warnings.text = warn_text
+		_lbl_warnings.modulate = Color(0.42, 0.95, 0.56) if cap == 5 else (Color(1.0, 0.4, 0.36) if cap <= 1 else Color(1.0, 0.72, 0.4))
 
 	if _preview != null:
 		_preview.set_design(_design)
 	_sync_part_buttons()
 	if _line_name != null and _line_name.text != _design.design_name:
 		_line_name.text = _design.design_name
+
+func _on_world_chip_pressed(world_id: String) -> void:
+	_selected_world_id = world_id
+	refresh_stats()
+
+func _on_payload_toggle_pressed() -> void:
+	_payload_kg = 0.0 if _payload_kg > 0.0 else 100000.0
+	refresh_stats()
 
 # ---------------------------------------------------------------- handlers
 

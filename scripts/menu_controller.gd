@@ -11,6 +11,9 @@ const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
+const RocketMathScript = preload("res://scripts/rocket_math.gd")
+const ComboTableScript = preload("res://scripts/combo_table.gd")
+const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
@@ -1393,12 +1396,21 @@ func _build_mission_button(mission: Dictionary, planet: Dictionary, selected: bo
 func _update_rocket_compat(planet_id: String) -> void:
 	if _lbl_rocket_compat == null:
 		return
+	ComboTableScript.ensure_loaded()
 	var planet := PlanetCatalogScript.get_planet(planet_id)
 	var design := _current_design_safe()
 	var planet_name := str(planet.get("name", "this world"))
 	var gravity := maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
 	var rec := float(planet.get("recommended_twr", 1.2))
-	var twr := design.twr(gravity)
+	var wi: int = RocketMathScript.world_index(planet_id)
+	if wi < 0:
+		wi = 2
+	var ids: Array = RocketMathScript.combo_ids_from_design(design)
+	var c: Dictionary = RocketMathScript.combo_from_ids(ids)
+	var idx: int = ComboTableScript.index_from_ids(ids)
+	var ints: PackedInt32Array = ComboTableScript.row_ints(idx)
+	var twr: float = RocketMathScript.twr_launch(c, wi, 0.0)
+	var cap: int = int(ints[1 + wi])
 	var text := "Rocket: %s\n" % str(design.design_name)
 	var severe := twr < StagingManagerScript.LAUNCH_TWR_MIN
 	if severe:
@@ -1407,14 +1419,16 @@ func _update_rocket_compat(planet_id: String) -> void:
 		text += "TWR %.2f at %s (recommended %.2f). Below the recommended thrust: build a stronger rocket or expect a hard ascent." % [twr, planet_name, rec]
 	else:
 		text += "TWR %.2f at %s (recommended %.2f). This rocket can lift off here." % [twr, planet_name, rec]
-	var warnings: Array = design.validate(gravity)
 	var has_other_warning := false
-	for w in warnings:
-		var wt := str(w)
-		if severe and (wt.contains("cannot lift off") or wt.contains("Low thrust-to-weight")):
-			continue
-		text += "\n• " + wt
-		has_other_warning = true
+	var mdef: Dictionary = MissionDefsScript.get_def(_mc_selected_mission_id)
+	if not mdef.is_empty() and str(mdef.get("planet_id", "")) == planet_id:
+		var code: int = RocketMathScript.evaluate_mission_combo(c, mdef)
+		text += "\n• " + MissionDefsScript.reason_text(code, mdef, design, c)
+		has_other_warning = code != 0
+	else:
+		var cap_text: String = MissionDefsScript.world_cap_text(cap, wi, c, "")
+		text += "\n• " + cap_text
+		has_other_warning = cap < 5
 	_lbl_rocket_compat.text = text
 	if severe:
 		_lbl_rocket_compat.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))

@@ -1,0 +1,540 @@
+{
+  "spec": "combo-spec v2.0 / round 5b",
+  "catalog_hash": "7668225855351651724 (63-bit FNV-1a of canonical catalog text)",
+  "combo_count": 6400,
+  "index_formula": "((((i_be*5+i_bt)*4+i_se)*4+i_st)*4+i_nose)*4+i_fins",
+  "index_order": {
+    "booster_engine": [
+      "raptor_cluster",
+      "kestrel_light",
+      "merlin_heavy",
+      "titan_cluster",
+      "jupiter_array"
+    ],
+    "booster_tank": [
+      "scout_400",
+      "standard_850",
+      "heavy_1300",
+      "orbital_1800",
+      "mega_1800"
+    ],
+    "ship_engine": [
+      "vector_3",
+      "mini_vac",
+      "vacuum_9",
+      "titan_ship"
+    ],
+    "ship_tank": [
+      "short_150",
+      "standard_300",
+      "long_600",
+      "xl_1000"
+    ],
+    "nose": [
+      "starship_nose",
+      "needle_nose",
+      "cargo_blunt",
+      "orbital_cap"
+    ],
+    "fins": [
+      "grid_fins",
+      "delta_fins",
+      "heavy_fins",
+      "stub_fins"
+    ]
+  },
+  "world_order": [
+    "mercury",
+    "venus",
+    "earth",
+    "moon",
+    "mars",
+    "jupiter",
+    "saturn",
+    "uranus",
+    "neptune"
+  ],
+  "row": {
+    "bytes": 408,
+    "float32_count": 83,
+    "int32_count": 19,
+    "layout": "6400 rows of 83 little-endian float32 followed by 6400 rows of 19 little-endian int32",
+    "float_fields": [
+      {
+        "index": 0,
+        "name": "m_booster_dry"
+      },
+      {
+        "index": 1,
+        "name": "m_booster_prop"
+      },
+      {
+        "index": 2,
+        "name": "m_ship_dry"
+      },
+      {
+        "index": 3,
+        "name": "m_ship_prop"
+      },
+      {
+        "index": 4,
+        "name": "m_launch_wet"
+      },
+      {
+        "index": 5,
+        "name": "thrust_booster"
+      },
+      {
+        "index": 6,
+        "name": "thrust_ship"
+      },
+      {
+        "index": 7,
+        "name": "isp_booster"
+      },
+      {
+        "index": 8,
+        "name": "isp_ship"
+      },
+      {
+        "index": 9,
+        "name": "dv1_ideal"
+      },
+      {
+        "index": 10,
+        "name": "dv2_ideal_default"
+      },
+      {
+        "index": 11,
+        "name": "dv2_ideal_zero"
+      },
+      {
+        "index": 12,
+        "name": "dv_full_ship_default"
+      },
+      {
+        "index": 13,
+        "name": "dv_full_tanker"
+      },
+      {
+        "index": 14,
+        "name": "prop_left_leo_crewed"
+      },
+      {
+        "index": 15,
+        "name": "prop_left_leo_tanker"
+      },
+      {
+        "index": 16,
+        "name": "tanker_delivered"
+      },
+      {
+        "index": 17,
+        "name": "max_payload_leo"
+      },
+      {
+        "index": 18,
+        "name": "reserve_dv_booster"
+      },
+      {
+        "index": 19,
+        "name": "reserve_dv_ship_default"
+      },
+      {
+        "index": 20,
+        "name": "twr_launch_mercury"
+      },
+      {
+        "index": 21,
+        "name": "twr_launch_venus"
+      },
+      {
+        "index": 22,
+        "name": "twr_launch_earth"
+      },
+      {
+        "index": 23,
+        "name": "twr_launch_moon"
+      },
+      {
+        "index": 24,
+        "name": "twr_launch_mars"
+      },
+      {
+        "index": 25,
+        "name": "twr_launch_jupiter"
+      },
+      {
+        "index": 26,
+        "name": "twr_launch_saturn"
+      },
+      {
+        "index": 27,
+        "name": "twr_launch_uranus"
+      },
+      {
+        "index": 28,
+        "name": "twr_launch_neptune"
+      },
+      {
+        "index": 29,
+        "name": "twr_ship_default_mercury"
+      },
+      {
+        "index": 30,
+        "name": "twr_ship_default_venus"
+      },
+      {
+        "index": 31,
+        "name": "twr_ship_default_earth"
+      },
+      {
+        "index": 32,
+        "name": "twr_ship_default_moon"
+      },
+      {
+        "index": 33,
+        "name": "twr_ship_default_mars"
+      },
+      {
+        "index": 34,
+        "name": "twr_ship_default_jupiter"
+      },
+      {
+        "index": 35,
+        "name": "twr_ship_default_saturn"
+      },
+      {
+        "index": 36,
+        "name": "twr_ship_default_uranus"
+      },
+      {
+        "index": 37,
+        "name": "twr_ship_default_neptune"
+      },
+      {
+        "index": 38,
+        "name": "twr_land_default_mercury"
+      },
+      {
+        "index": 39,
+        "name": "twr_land_default_venus"
+      },
+      {
+        "index": 40,
+        "name": "twr_land_default_earth"
+      },
+      {
+        "index": 41,
+        "name": "twr_land_default_moon"
+      },
+      {
+        "index": 42,
+        "name": "twr_land_default_mars"
+      },
+      {
+        "index": 43,
+        "name": "twr_land_default_jupiter"
+      },
+      {
+        "index": 44,
+        "name": "twr_land_default_saturn"
+      },
+      {
+        "index": 45,
+        "name": "twr_land_default_uranus"
+      },
+      {
+        "index": 46,
+        "name": "twr_land_default_neptune"
+      },
+      {
+        "index": 47,
+        "name": "hop_avail_booster_mercury"
+      },
+      {
+        "index": 48,
+        "name": "hop_avail_booster_venus"
+      },
+      {
+        "index": 49,
+        "name": "hop_avail_booster_earth"
+      },
+      {
+        "index": 50,
+        "name": "hop_avail_booster_moon"
+      },
+      {
+        "index": 51,
+        "name": "hop_avail_booster_mars"
+      },
+      {
+        "index": 52,
+        "name": "hop_avail_booster_jupiter"
+      },
+      {
+        "index": 53,
+        "name": "hop_avail_booster_saturn"
+      },
+      {
+        "index": 54,
+        "name": "hop_avail_booster_uranus"
+      },
+      {
+        "index": 55,
+        "name": "hop_avail_booster_neptune"
+      },
+      {
+        "index": 56,
+        "name": "hop_avail_ship_mercury"
+      },
+      {
+        "index": 57,
+        "name": "hop_avail_ship_venus"
+      },
+      {
+        "index": 58,
+        "name": "hop_avail_ship_earth"
+      },
+      {
+        "index": 59,
+        "name": "hop_avail_ship_moon"
+      },
+      {
+        "index": 60,
+        "name": "hop_avail_ship_mars"
+      },
+      {
+        "index": 61,
+        "name": "hop_avail_ship_jupiter"
+      },
+      {
+        "index": 62,
+        "name": "hop_avail_ship_saturn"
+      },
+      {
+        "index": 63,
+        "name": "hop_avail_ship_uranus"
+      },
+      {
+        "index": 64,
+        "name": "hop_avail_ship_neptune"
+      },
+      {
+        "index": 65,
+        "name": "orbit_avail_booster_mercury"
+      },
+      {
+        "index": 66,
+        "name": "orbit_avail_booster_venus"
+      },
+      {
+        "index": 67,
+        "name": "orbit_avail_booster_earth"
+      },
+      {
+        "index": 68,
+        "name": "orbit_avail_booster_moon"
+      },
+      {
+        "index": 69,
+        "name": "orbit_avail_booster_mars"
+      },
+      {
+        "index": 70,
+        "name": "orbit_avail_booster_jupiter"
+      },
+      {
+        "index": 71,
+        "name": "orbit_avail_booster_saturn"
+      },
+      {
+        "index": 72,
+        "name": "orbit_avail_booster_uranus"
+      },
+      {
+        "index": 73,
+        "name": "orbit_avail_booster_neptune"
+      },
+      {
+        "index": 74,
+        "name": "orbit_avail_ship_mercury"
+      },
+      {
+        "index": 75,
+        "name": "orbit_avail_ship_venus"
+      },
+      {
+        "index": 76,
+        "name": "orbit_avail_ship_earth"
+      },
+      {
+        "index": 77,
+        "name": "orbit_avail_ship_moon"
+      },
+      {
+        "index": 78,
+        "name": "orbit_avail_ship_mars"
+      },
+      {
+        "index": 79,
+        "name": "orbit_avail_ship_jupiter"
+      },
+      {
+        "index": 80,
+        "name": "orbit_avail_ship_saturn"
+      },
+      {
+        "index": 81,
+        "name": "orbit_avail_ship_uranus"
+      },
+      {
+        "index": 82,
+        "name": "orbit_avail_ship_neptune"
+      }
+    ],
+    "int_fields": [
+      {
+        "index": 0,
+        "name": "orbit_mask"
+      },
+      {
+        "index": 1,
+        "name": "world_cap_mercury"
+      },
+      {
+        "index": 2,
+        "name": "world_cap_venus"
+      },
+      {
+        "index": 3,
+        "name": "world_cap_earth"
+      },
+      {
+        "index": 4,
+        "name": "world_cap_moon"
+      },
+      {
+        "index": 5,
+        "name": "world_cap_mars"
+      },
+      {
+        "index": 6,
+        "name": "world_cap_jupiter"
+      },
+      {
+        "index": 7,
+        "name": "world_cap_saturn"
+      },
+      {
+        "index": 8,
+        "name": "world_cap_uranus"
+      },
+      {
+        "index": 9,
+        "name": "world_cap_neptune"
+      },
+      {
+        "index": 10,
+        "name": "tankers_mercury"
+      },
+      {
+        "index": 11,
+        "name": "tankers_venus"
+      },
+      {
+        "index": 12,
+        "name": "tankers_earth"
+      },
+      {
+        "index": 13,
+        "name": "tankers_moon"
+      },
+      {
+        "index": 14,
+        "name": "tankers_mars"
+      },
+      {
+        "index": 15,
+        "name": "tankers_jupiter"
+      },
+      {
+        "index": 16,
+        "name": "tankers_saturn"
+      },
+      {
+        "index": 17,
+        "name": "tankers_uranus"
+      },
+      {
+        "index": 18,
+        "name": "tankers_neptune"
+      }
+    ],
+    "notes": [
+      "floats 20-28 twr_launch[9] at payload 0",
+      "floats 29-37 twr_ship_default[9] at payload 100000 kg",
+      "floats 38-46 twr_land_default[9] at payload 100000 kg",
+      "floats 47-55 hop_avail_booster[9] at payload 100000 kg",
+      "floats 56-64 hop_avail_ship[9] at payload 100000 kg",
+      "floats 65-73 orbit_avail_booster[9] at payload 0",
+      "floats 74-82 orbit_avail_ship[9] at payload 0",
+      "ints 0 orbit_mask bit i = launch world reachable orbit",
+      "ints 1-9 world_cap[9] 0-5",
+      "ints 10-18 tankers[9] Earth LEO to world default class, 100 t; 255 = impossible or >20"
+    ]
+  },
+  "cache": {
+    "path": "user://combo_table_v2.bin",
+    "header": [
+      {
+        "name": "magic",
+        "type": "bytes[4]",
+        "value": "AETH"
+      },
+      {
+        "name": "version",
+        "type": "uint16",
+        "value": 2
+      },
+      {
+        "name": "combo_count",
+        "type": "uint16",
+        "value": 6400
+      },
+      {
+        "name": "catalog_hash",
+        "type": "uint64",
+        "note": "top bit 0"
+      },
+      {
+        "name": "world_count",
+        "type": "uint16",
+        "value": 9
+      },
+      {
+        "name": "world_ids",
+        "type": "world_count * (uint16 len + UTF-8 bytes)"
+      }
+    ],
+    "payload": "6400*83 float32 then 6400*19 int32",
+    "total_bytes": 2611287
+  },
+  "constants": {
+    "RESERVE_FRAC": 0.05,
+    "MARGIN": 1.05,
+    "BOILOFF": 0.02,
+    "MAX_TANKERS": 20,
+    "K_GRAV_HOP": 0.7,
+    "K_GRAV_ORBIT_BOOSTER": 0.35,
+    "K_GRAV_ORBIT_SHIP": 0.25,
+    "FRONTAL_CDA": 22.26,
+    "SIDE_CDA": 585.0,
+    "ORBIT_FACTOR": 1.18,
+    "PAYLOAD_DEFAULT": 100000,
+    "LAUNCH_PAYLOAD_DEFAULT": 0,
+    "G0": 9.80665,
+    "M_REF": 1000000,
+    "T_BURN_REF": 153
+  }
+}

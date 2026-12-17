@@ -1,18 +1,17 @@
 class_name RocketDesign
 extends Resource
 ## One complete two-stage rocket built from PartCatalog parts.
-##
-## Mass split (keeps the baseline rocket exactly):
+## All flight numbers come from RocketMath (combo-spec v2.0). This resource
+## only stores the selected part ids and exposes thin compatibility wrappers.
+## Mass split:
 ##   booster dry = booster tank mass + booster engine mass
 ##   ship dry    = ship tank mass + ship engine mass + nose cone mass + fins mass
-##   stack dry   = booster dry + ship dry
 ## Heights:
 ##   booster height = booster tank length + booster engine length
 ##   ship height    = ship tank length + ship engine length + nose length
 ##   stack height   = booster height + ship height
 ## Thrust:
-##   stack launch thrust = 1.25 * booster engine thrust (booster cluster with
-##   upper-stage engine assist, matching the 22.5 MN baseline stack).
+##   stack launch thrust = booster engine thrust only (no 1.25 factor).
 
 @export var design_name: String = "Custom Rocket"
 @export var booster_engine_id: String = "raptor_cluster"
@@ -25,6 +24,7 @@ extends Resource
 
 const SAVE_PATH := "user://rockets.cfg"
 const STANDARD_GRAVITY := 9.80665
+const RocketMathScript = preload("res://scripts/rocket_math.gd")
 
 ## Stat helpers fall back to the catalog default when an id is unknown so the
 ## hangar and headless checks never crash on bad input; validate() reports it.
@@ -72,7 +72,7 @@ func ship_thrust_n() -> float:
 
 
 func stack_thrust_n() -> float:
-	return 1.25 * booster_thrust_n()
+	return booster_thrust_n()
 
 
 func specific_impulse_s() -> float:
@@ -108,65 +108,25 @@ func twr(gravity: float) -> float:
 	return stack_thrust_n() / (wet * gravity)
 
 
-## Tsiolkovsky rocket equation: delta-v = Isp * g0 * ln(m_wet / m_dry).
+## Two-stage ideal delta-v sum (stage 1 + stage 2 at default 100 t payload).
 func stack_delta_v() -> float:
-	var dry := stack_dry_mass_kg()
-	var wet := stack_wet_mass_kg()
-	if dry <= 0.0 or wet <= dry:
-		return 0.0
-	return specific_impulse_s() * STANDARD_GRAVITY * log(wet / dry)
+	var c: Dictionary = RocketMathScript.combo_from_design(self)
+	return RocketMathScript.dv1_ideal(c) + RocketMathScript.dv2_ideal(c, RocketMathScript.PAYLOAD_DEFAULT)
 
 
 func booster_delta_v() -> float:
-	var dry := booster_dry_mass_kg()
-	var prop := booster_propellant_kg()
-	if dry <= 0.0 or prop <= 0.0:
-		return 0.0
-	var isp := float(_part("booster_engine", booster_engine_id).get("isp_s", 0.0))
-	return isp * STANDARD_GRAVITY * log((dry + prop) / dry)
+	var c: Dictionary = RocketMathScript.combo_from_design(self)
+	return RocketMathScript.dv1_ideal(c)
 
 
 func ship_delta_v() -> float:
-	var dry := ship_dry_mass_kg()
-	var prop := ship_propellant_kg()
-	if dry <= 0.0 or prop <= 0.0:
-		return 0.0
-	var isp := float(_part("ship_engine", ship_engine_id).get("isp_s", 0.0))
-	return isp * STANDARD_GRAVITY * log((dry + prop) / dry)
+	var c: Dictionary = RocketMathScript.combo_from_design(self)
+	return RocketMathScript.dv2_ideal(c, RocketMathScript.PAYLOAD_DEFAULT)
 
 
-## Returns warning strings; empty means the rocket is valid for this gravity.
+## Compatibility wrapper; menu and builder use RocketMath + ComboTable directly.
 func validate(gravity: float) -> Array[String]:
-	var warnings: Array[String] = []
-	var chosen := {
-		"booster_engine": booster_engine_id,
-		"booster_tank": booster_tank_id,
-		"ship_engine": ship_engine_id,
-		"ship_tank": ship_tank_id,
-		"nose": nose_id,
-		"fins": fins_id,
-		"livery": livery_id,
-	}
-	for category in chosen:
-		if PartCatalog.get_part(category, str(chosen[category])).is_empty():
-			warnings.append("Unknown %s part: %s" % [category, str(chosen[category])])
-	if gravity <= 0.0:
-		warnings.append("Invalid gravity: %.2f m/s^2" % gravity)
-		return warnings
-	var dry := stack_dry_mass_kg()
-	var prop := stack_propellant_kg()
-	if dry <= 0.0:
-		warnings.append("Rocket has no dry mass")
-	if prop <= 0.0:
-		warnings.append("Rocket has no propellant")
-	if dry <= 0.0 or prop <= 0.0:
-		return warnings
-	var ratio := twr(gravity)
-	if ratio < 1.05:
-		warnings.append("Thrust-to-weight %.2f: cannot lift off (needs 1.05)" % ratio)
-	elif ratio < 1.2:
-		warnings.append("Low thrust-to-weight %.2f (below 1.20)" % ratio)
-	return warnings
+	return RocketMathScript.validate_design(self, gravity)
 
 
 func to_dict() -> Dictionary:
@@ -214,67 +174,31 @@ static func default_design() -> RocketDesign:
 	return design
 
 
+static func _preset(name: String, be: String, bt: String, se: String, st: String, nose: String, fins: String, livery: String) -> RocketDesign:
+	var d := RocketDesign.new()
+	d.design_name = name
+	d.booster_engine_id = be
+	d.booster_tank_id = bt
+	d.ship_engine_id = se
+	d.ship_tank_id = st
+	d.nose_id = nose
+	d.fins_id = fins
+	d.livery_id = livery
+	return d
+
+
 static func presets() -> Array:
-	var result: Array = [default_design()]
-
-	var lunar := RocketDesign.new()
-	lunar.design_name = "Lunar Scout"
-	lunar.booster_engine_id = "kestrel_light"
-	lunar.booster_tank_id = "scout_400"
-	lunar.ship_engine_id = "vacuum_9"
-	lunar.ship_tank_id = "short_150"
-	lunar.nose_id = "needle_nose"
-	lunar.fins_id = "delta_fins"
-	lunar.livery_id = "arctic_white"
-	result.append(lunar)
-
-	var interplanetary := RocketDesign.new()
-	interplanetary.design_name = "Interplanetary Heavy"
-	interplanetary.booster_engine_id = "titan_cluster"
-	interplanetary.booster_tank_id = "orbital_1800"
-	interplanetary.ship_engine_id = "vacuum_9"
-	interplanetary.ship_tank_id = "standard_300"
-	interplanetary.nose_id = "cargo_blunt"
-	interplanetary.fins_id = "heavy_fins"
-	interplanetary.livery_id = "solar_flare"
-	result.append(interplanetary)
-
-	var cargo := RocketDesign.new()
-	cargo.design_name = "Cargo Hauler"
-	cargo.booster_engine_id = "titan_cluster"
-	cargo.booster_tank_id = "heavy_1300"
-	cargo.ship_engine_id = "titan_ship"
-	cargo.ship_tank_id = "xl_1000"
-	cargo.nose_id = "cargo_blunt"
-	cargo.fins_id = "heavy_fins"
-	cargo.livery_id = "arctic_white"
-	result.append(cargo)
-
-	var titan := RocketDesign.new()
-	titan.design_name = "Titan Ultra"
-	titan.booster_engine_id = "jupiter_array"
-	titan.booster_tank_id = "heavy_1300"
-	titan.ship_engine_id = "titan_ship"
-	titan.ship_tank_id = "standard_300"
-	titan.nose_id = "needle_nose"
-	titan.fins_id = "delta_fins"
-	titan.livery_id = "gilded"
-	result.append(titan)
-
-	# Round 5 orbital-class preset: built from the new orbital parts. It carries
-	# enough delta-v for launch losses, 100 km orbit insertion, deorbit and landing.
-	var orbital := RocketDesign.new()
-	orbital.design_name = "Orbital Clipper"
-	orbital.booster_engine_id = "raptor_orbital_heavy"
-	orbital.booster_tank_id = "orbital_1800"
-	orbital.ship_engine_id = "vacuum_orbital"
-	orbital.ship_tank_id = "orbital_1500"
-	orbital.nose_id = "needle_nose"
-	orbital.fins_id = "stub_fins"
-	orbital.livery_id = "arctic_white"
-	result.append(orbital)
-
-	return result
+	return [
+		_preset("Coastal Standard", "raptor_cluster", "standard_850", "vector_3", "standard_300", "starship_nose", "grid_fins", "stainless"),
+		_preset("Lunar Scout", "kestrel_light", "scout_400", "vacuum_9", "short_150", "needle_nose", "delta_fins", "arctic_white"),
+		_preset("Interplanetary Heavy", "titan_cluster", "orbital_1800", "vacuum_9", "standard_300", "cargo_blunt", "heavy_fins", "solar_flare"),
+		_preset("Cargo Hauler", "titan_cluster", "heavy_1300", "titan_ship", "xl_1000", "cargo_blunt", "heavy_fins", "arctic_white"),
+		_preset("Titan Ultra", "jupiter_array", "heavy_1300", "titan_ship", "standard_300", "needle_nose", "delta_fins", "gilded"),
+		_preset("Lightest", "kestrel_light", "scout_400", "mini_vac", "short_150", "needle_nose", "stub_fins", "arctic_white"),
+		_preset("Heaviest", "jupiter_array", "orbital_1800", "titan_ship", "xl_1000", "cargo_blunt", "heavy_fins", "solar_flare"),
+		_preset("Orbit Runner", "titan_cluster", "orbital_1800", "vacuum_9", "long_600", "needle_nose", "delta_fins", "arctic_white"),
+		_preset("Tanker XL", "raptor_cluster", "standard_850", "vacuum_9", "xl_1000", "needle_nose", "stub_fins", "midnight"),
+	]
 
 
 # ---------------------------------------------------------------------------

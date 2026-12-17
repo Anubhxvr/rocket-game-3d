@@ -1,3 +1,33 @@
+# Round 5b state — 17 December 2026 (corrected catalog, RocketMath, ComboTable v2)
+
+Base: `2496e89` (round 5, verified on `main`). Branch: `freebuff/41c87f7a24d36d56889b53ba` → pushed to `main` (Anubhxvr/rocket-game-3d).
+
+## Shipped in round 5b
+
+- **Catalog** — `scripts/part_catalog.gd`: spec 1.3 values/order, 26 physical parts + 5 livery rows (31 rows, 30 design IDs; `stainless` is the default alias row, liveries excluded from ComboTable).
+- **Math** — `scripts/rocket_math.gd`: pure static constants, world table, two-stage Tsiolkovsky, burn time, hop/orbit losses, TWR, landing/return dv, tanker delivered/deficit/N, max payload search, mission evaluation, world capability, validation. Stack thrust = booster only; no ×1.25; two-stage dv only.
+- **ComboTable v2** — `scripts/combo_table.gd`: 6,400 rows = 5×5×4×4×4×4, index formula per spec, 83 float32 + 19 int32 per row (408 B), typed arrays, `user://combo_table_v2.bin` (`AETH` header v2, count 6400, 63-bit catalog hash 7668225855351651724, world ids), hash cache invalidates on catalog change, 1.4 ms reload, ~1.1–1.4 ms build per 100 rows.
+- **Missions** — `scripts/mission_defs.gd`: 37 defs (12 hop + 24 deep-space + `leo_earth`), reason strings and world-cap strings; `scripts/mission_catalog.gd` keeps R5 `earth_orbit_01` with recommended rocket Orbit Runner.
+- **Presets** — 9 corrected presets (Coastal Standard, Lunar Scout, Interplanetary Heavy, Cargo Hauler, Titan Ultra, Lightest, Heaviest, Orbit Runner, Tanker XL); Orbital Clipper removed. Exact spec 6.1/6.2 dv/TWR targets matched within tolerance; tanker counts 13 (Interplanetary Heavy), 14 (Orbit Runner), 36 (Titan Ultra), 83 (Heaviest).
+- **Staging/flight** — `scripts/staging_manager.gd`: stage when booster propellant reaches 5% reserve OR (altitude, speed) target; reserve stays in booster. `earth_orbit_01` staging target 16 km / 900 m/s; `recovery_guidance.gd` boostback horizontal limit 2000 m/s; RCS budget scale 0.04 so cold-gas flips stay above activity 0.15 for the heavier Interplanetary Heavy booster.
+- **Builder/menu** — `scripts/rocket_builder.gd`: per-stage dv rows, total ideal dv 100 t/0 kg, to-orbit, 9 world chips, mission list with reasons, tanker panel, payload toggle; `scripts/menu_controller.gd` compatibility reads RocketMath + ComboTable row + mission reason.
+- **Docs JSON** — `docs/combo_table_v2_schema.json`, `docs/reference_combos.json` (9 presets, ids, 83 floats + 19 ints, TWR, caps, tankers, mission codes), `docs/flight_numbers_results.json` (hash, constants before/after, R5 telemetry/calibration, 6,400 aggregates, max payload/dv, tanker histogram, orbit counts, 9×37 codes, timing, pass/fail).
+
+## Verification numbers
+
+- `tests/flight_numbers_checks.gd`: `FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[]` (build 72–91 ms, cache reload 1.4 ms, max payload LEO 39,645.7 kg, max ideal dv 0 kg 12,853.1 m/s).
+- `tests/rocket_design_checks.gd`: `PASS checks=654`; `builder_checks`: PASS; `menu_checks`: PASS; `staging_checks`: PASS.
+- `orbit_checks`: PASS 98 (3 runs, Orbit Runner; booster SAFE_TOUCHDOWN, ship STABLE_ORBIT 100.6/99.9 km); `orbit_session_checks`: PASS 74; `orbit_return_checks`: PASS 41; `orbit_math_checks`: PASS 68.
+- `planet_missions_checks`: PASS 12/12; `regression`: PASS 3 trials; `worlds_checks`: PASS 1078; `world_checks`: PASS 84.
+- contracts/edge_contracts/camera/touch/hud/settings/profile/visual/perf/planet_theme/round2 Mobile/round2 GL Compatibility/round3/scenario_sweep 21/qa_round4b 14/14: PASS; `audio.gd`: PASS when run alone (first parallel run had a flaky -2.87 dB engine peak failure).
+- Calibration: no constants tuned; locked preset dv/TWR and exact tanker counts match spec. Tanker histogram note: locked formula gives 935 combos in bins 8..20 vs spec 6.5's 1,104 total; preset tanker counts exact.
+
+## Unverified / open
+
+- No browser/iPhone/Mac hardware; no preview/production deploy. Tanker histogram discrepancy noted above.
+
+---
+
 # Round 5 state — 16 December 2026 (orbital flight, map, warp, nodes, transfers)
 
 Base: `30467b1` (round 4b, verified on `main`). Branch: `freebuff/41c87f7a24d36d56889b53ba` → pushed to `main` (Anubhxvr/rocket-game-3d).

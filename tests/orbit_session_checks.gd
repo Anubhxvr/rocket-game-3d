@@ -25,7 +25,7 @@ func near(actual: float, expected: float, tol: float, name: String) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
-func _make_session(design_name: String = "Orbital Clipper") -> OrbitalSession:
+func _make_session(design_name: String = "Orbit Runner") -> OrbitalSession:
 	var design: RocketDesign = null
 	for preset in RocketDesignScript.presets():
 		if preset.design_name == design_name:
@@ -37,10 +37,10 @@ func _make_session(design_name: String = "Orbital Clipper") -> OrbitalSession:
 	s.configure_ship(design.ship_dry_mass_kg(), design.ship_propellant_kg(), design.ship_propellant_kg(), design.ship_thrust_n(), float(design._part("ship_engine", design.ship_engine_id).get("isp_s", 380.0)), design.ship_height_m())
 	return s
 
-func _staged_session(design_name: String = "Orbital Clipper") -> OrbitalSession:
+func _staged_session(design_name: String = "Orbit Runner") -> OrbitalSession:
 	var s: OrbitalSession = _make_session(design_name)
 	var radius := float(s.primary.radius)
-	# Typical staging handoff from the Orbital Clipper ascent: 55 km, 1,700 m/s
+	# Typical staging handoff from the Orbit Runner ascent: 55 km, 1,700 m/s
 	# downrange (+world X) with a small upward component.
 	s.state = s.local_to_state(Vector3(0.0, 55000.0, 0.0), Vector3(1700.0, 20.0, 0.0), radius)
 	s.phase = "RAISE_APOAPSIS"
@@ -101,11 +101,11 @@ func run() -> void:
 		"moon_soi_m": float(moon.get("soi_radius", 0.0)),
 	}
 
-	# --- Delta-v budget: Orbital Clipper preset ---
+	# --- Delta-v budget: Orbit Runner preset ---
 	var clipper: OrbitalSession = _make_session()
 	var d: RocketDesign = RocketDesignScript.default_design()
 	for preset in RocketDesignScript.presets():
-		if preset.design_name == "Orbital Clipper":
+		if preset.design_name == "Orbit Runner":
 			d = preset
 	report.stage = {
 		"rocket": d.design_name,
@@ -113,10 +113,10 @@ func run() -> void:
 		"stack_dv": d.stack_delta_v(), "twr_earth": d.twr(9.80665),
 		"wet_mass_kg": d.stack_wet_mass_kg(),
 	}
-	check(d.design_name == "Orbital Clipper", "Orbital Clipper preset exists")
-	check(d.twr(9.80665) >= 1.05, "Orbital Clipper can lift off", str(d.twr(9.80665)))
-	check(d.ship_delta_v() >= 6000.0, "Orbital Clipper ship delta-v has orbital margin", str(d.ship_delta_v()))
-	check(d.validate(9.80665).is_empty(), "Orbital Clipper valid on Earth", str(d.validate(9.80665)))
+	check(d.design_name == "Orbit Runner", "Orbit Runner preset exists")
+	check(d.twr(9.80665) >= 1.05, "Orbit Runner can lift off", str(d.twr(9.80665)))
+	check(d.ship_delta_v() >= 5000.0, "Orbit Runner ship delta-v has orbital margin", str(d.ship_delta_v()))
+	check(d.validate(9.80665).is_empty(), "Orbit Runner valid on Earth", str(d.validate(9.80665)))
 
 	# --- Ascent insertion to 100 km stable orbit ---
 	var s: OrbitalSession = _staged_session()

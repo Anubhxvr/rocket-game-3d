@@ -75,10 +75,10 @@ func run() -> void:
 			if part_btn != null:
 				check(part_btn.custom_minimum_size.y >= 44.0, "Part button too small: %s/%s" % [category, part_id])
 				check(part_btn.focus_mode == Control.FOCUS_NONE, "Part button keeps keyboard focus: %s/%s" % [category, part_id])
-	check(part_count == 36, "Expected 36 parts, found %d" % part_count)
+	check(part_count == 31, "Expected 31 parts, found %d" % part_count)
 
 	# 2. Header, stats labels, actions and preview exist.
-	for node_name in ["LblTitle", "LineEditDesignName", "LblPlanetContext", "LblWetMass", "LblDryMass", "LblPropellant", "LblThrust", "LblTWR", "LblDeltaV", "LblHeight", "LblWarnings", "LblPreviewInfo", "Preview", "PresetList", "LblSavedStatus", "BtnSave", "BtnUse", "BtnClose", "BtnCloseTop"]:
+	for node_name in ["LblTitle", "LineEditDesignName", "LblPlanetContext", "LblWetMass", "LblDryMass", "LblPropellant", "LblThrust", "LblTWR", "LblDeltaV", "LblHeight", "LblWarnings", "LblPreviewInfo", "Preview", "PresetList", "LblSavedStatus", "BtnSave", "BtnUse", "BtnClose", "BtnCloseTop", "LblStage1", "LblStage2", "LblTotalDV", "LblToOrbit", "LblWorldCap", "LblMissionList", "LblTankerPanel", "BtnPayloadToggle", "WorldChip_earth", "WorldChip_moon", "WorldChip_jupiter"]:
 		check(builder.find_child(node_name, true, false) != null, "Missing builder node: " + node_name)
 	var line_name := builder.find_child("LineEditDesignName", true, false) as LineEdit
 	check(line_name != null and line_name.text == "Custom Rocket", "Default design name should be 'Custom Rocket', got: %s" % (line_name.text if line_name != null else "<missing>"))
@@ -99,7 +99,7 @@ func run() -> void:
 	check(heavy_btn != null and heavy_btn.button_pressed, "Selected part button is not highlighted")
 	var standard_btn := builder.find_child("PartButton_booster_tank_standard_850", true, false) as Button
 	check(standard_btn != null and not standard_btn.button_pressed, "Old part button stayed highlighted")
-	check(lbl_wet != null and lbl_wet.text != wet_before and lbl_wet.text.contains("1975 t"), "Wet mass label did not update: %s" % (lbl_wet.text if lbl_wet != null else "<missing>"))
+	check(lbl_wet != null and lbl_wet.text != wet_before and lbl_wet.text.contains("1731 t"), "Wet mass label did not update: %s" % (lbl_wet.text if lbl_wet != null else "<missing>"))
 	check(lbl_twr != null and lbl_twr.text != twr_before, "TWR label did not update after tank change")
 	check(lbl_twr != null and lbl_twr.text.contains("%.2f" % design.twr(9.80665)), "TWR label value mismatch: %s vs %.2f" % [lbl_twr.text if lbl_twr != null else "<missing>", design.twr(9.80665)])
 
@@ -128,7 +128,7 @@ func run() -> void:
 	var lbl_warn := _find_label(builder, "LblWarnings")
 	design = builder.get_current_design()
 	check(design.twr(9.80665) < 1.0, "Weak design should have TWR < 1.0, got %.2f" % design.twr(9.80665))
-	check(lbl_warn != null and lbl_warn.text.contains("cannot lift off"), "Weak design warning missing: %s" % (lbl_warn.text if lbl_warn != null else "<missing>"))
+	check(lbl_warn != null and lbl_warn.text.to_lower().contains("cannot take off"), "Weak design warning missing: %s" % (lbl_warn.text if lbl_warn != null else "<missing>"))
 
 	# 6. Loading the Titan Ultra preset updates design, labels and preview text.
 	var titan_btn := builder.find_child("PresetButton_titan_ultra", true, false) as Button
@@ -147,7 +147,7 @@ func run() -> void:
 		check(lbl_twr != null and lbl_twr.text.contains("%.2f" % design.twr(9.80665)), "TWR label wrong after preset: %s" % (lbl_twr.text if lbl_twr != null else "<missing>"))
 		var lbl_info := _find_label(builder, "LblPreviewInfo")
 		check(lbl_info != null and lbl_info.text.contains("Titan Ultra"), "Preview info did not update")
-		check(lbl_warn != null and lbl_warn.text.contains("All checks passed"), "Titan Ultra should pass checks: %s" % (lbl_warn.text if lbl_warn != null else "<missing>"))
+		check(lbl_warn != null and lbl_warn.text.contains("Reaches orbit on Earth, cannot leave"), "Titan Ultra should reach orbit but not leave: %s" % (lbl_warn.text if lbl_warn != null else "<missing>"))
 		check(builder.find_child("PartButton_booster_engine_jupiter_array", true, false) is Button and (builder.find_child("PartButton_booster_engine_jupiter_array", true, false) as Button).button_pressed, "Preset did not highlight selected part buttons")
 
 	# 7. Save a uniquely named test design, verify it persists, then clean up.

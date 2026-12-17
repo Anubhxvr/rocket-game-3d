@@ -1,3 +1,11 @@
+# Round 5b work status — 17 December 2026
+
+Round 5b shipped: corrected 30-ID catalog + RocketMath + ComboTable v2 (6,400 rows, 408 B, catalog hash 7668225855351651724), 37 MissionDefs, 9 corrected presets (Orbital Clipper removed), 5% reserve staging, builder/menu surfaces, docs JSON and tests. All headless checks pass (see `docs/FINAL_VERIFICATION.md` and `docs/flight_numbers_results.json`). No preview/production deploy; no browser/iPhone/Mac hardware.
+
+Remaining note: tanker histogram from locked formula totals 935 combos in bins 8..20 vs spec 6.5's 1,104; preset tanker counts match exactly. Awaiting Anubhav decision on whether to change the formula or the spec histogram.
+
+---
+
 # Working checkpoint — 16 December 2026 (round 5: orbital flight, map, warp, nodes, transfers)
 
 ## Round 5 — current state (on top of round 4b `30467b1`)

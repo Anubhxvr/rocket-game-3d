@@ -43,9 +43,9 @@ func run() -> void:
 	menu = gm.menu_controller
 	var design: RocketDesign = null
 	for p in RocketDesignScript.presets():
-		if p.design_name == "Orbital Clipper":
+		if p.design_name == "Orbit Runner":
 			design = p
-	check(design != null, "Orbital Clipper preset exists")
+	check(design != null, "Orbit Runner preset exists")
 	if design == null:
 		finish()
 		return
