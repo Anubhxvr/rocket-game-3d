@@ -1,0 +1,2775 @@
+{
+  "checks_run": 2131,
+  "failures": [],
+  "files": [
+    "scripts/interplanetary_rules.gd",
+    "scripts/fleet_campaign.gd",
+    "scripts/interplanetary_ui.gd",
+    "scripts/save_store.gd",
+    "scripts/menu_controller.gd",
+    "scripts/interface_style.gd",
+    "export_presets.cfg",
+    "tests/round7_ui_checks.gd",
+    "tests/round10_interplanetary_checks.gd",
+    "docs/round10_results.json",
+    "docs/AGENT_BOARD.md",
+    "docs/ROUND_STATE.md",
+    "docs/FINAL_VERIFICATION.md",
+    "docs/WORK_STATUS.md",
+    "README.md"
+  ],
+  "flown_arrivals": [],
+  "notes": [
+    "All flight numbers come from RocketMath + ComboTable + MissionDefs on the selected real ship and tanker designs; handoff V3 figures are realism labels only.",
+    "No part stats, RocketMath/ComboTable values, existing MissionDefs numbers, ascent/hop flight physics, orbit code, audio, R6 visual tuning or R7 design tokens were changed.",
+    "All 12 interplanetary campaign arrivals resolve on rails and say so on the results card; no unflown landing is claimed as flown. Existing R5 Earth-Moon flight/orbit code is untouched.",
+    "SaveStore top-level VERSION stays 1; fleet saves use fleet_version 1 with a v0/legacy migration path and unknown mission/design/part ids are skipped calmly.",
+    "Trial gate: only M01 (earth_orbit_01) is free in trial; all other interplanetary missions are locked with calm reason Locked in full game; builder, autopilot, Free Flight and R8 trial missions stay available.",
+    "Mac export font fix: InterfaceStyle loads fonts via ResourceLoader (imported .fontdata/remap) with raw .ttf fallback, and both export presets include assets/fonts/*.ttf as non-resource files; round7_ui_checks checks the loader path, preset include, family names, glyph support and cache."
+  ],
+  "numbers": {
+    "boiloff_warp": {
+      "active_loss_1_100_1000_days_t": {
+        "1": 49.99,
+        "100": 4877.06,
+        "1000": 39346.93
+      },
+      "m05_active_boiloff_t": 34.98,
+      "m05_remaining_t": 30.0,
+      "m09_outer_boiloff_t": 0.0,
+      "m09_tankers": 9,
+      "outer_rate": 0.0,
+      "overrun_text": "Boil-off overrun: add one tanker or active cooling",
+      "passive_loss_1_100_1000_days_t": {
+        "1": 498.75,
+        "100": 39346.93,
+        "1000": 99326.21
+      },
+      "warp_ladder": [
+        1.0,
+        10.0,
+        100.0,
+        1000.0,
+        10000.0,
+        100000.0,
+        1000000.0,
+        10000000.0
+      ]
+    },
+    "cadence_failures": {
+      "counts_per_1000_seed42": {
+        "launch_2pct_1000": 26,
+        "launch_5pct_1000": 59,
+        "transfer_10pct_manual_1000": 97,
+        "transfer_2pct_1000": 14
+      },
+      "fast_failure_rate": 0.05,
+      "fast_seed": 9,
+      "launch_days": [
+        6.0,
+        12.0,
+        18.0
+      ],
+      "manual_2t_30s_rate": 0.1,
+      "normal_failure_rate": 0.02,
+      "spacing_days": 6.0
+    },
+    "docking": {
+      "auto_hold_s": 30.0,
+      "bounce_angle_deg": 6.0,
+      "bounce_closing_mps": 0.35,
+      "bounce_retry_hours": 1.5,
+      "damage_angle_deg": 10.0,
+      "damage_closing_mps": 0.5,
+      "hard_dock_s": 2.0,
+      "manual_hold_s": 1.5,
+      "port_states": [
+        "Ready",
+        "Soft capture",
+        "Hard dock",
+        "Damaged"
+      ],
+      "tanker_damage_replace_days": 6.0
+    },
+    "formula": {
+      "designs": {
+        "Interplanetary Heavy": {
+          "cannot_reach_orbit": 0,
+          "feasible": 10,
+          "needs_bigger_tank": 14,
+          "needs_more_tankers": 0
+        },
+        "Orbit Runner": {
+          "cannot_reach_orbit": 0,
+          "feasible": 13,
+          "needs_bigger_tank": 11,
+          "needs_more_tankers": 0
+        },
+        "Tanker XL": {
+          "cannot_reach_orbit": 24,
+          "feasible": 0,
+          "needs_bigger_tank": 0,
+          "needs_more_tankers": 0
+        }
+      },
+      "heavy_m03_100t_message": "Tank too small: need 350.9 t, ship holds 300.0 t",
+      "heavy_tanker_m03_n": 17,
+      "orbit_runner_m03_100t": {
+        "n": 10,
+        "p_req_t": 404.23
+      },
+      "orbit_runner_m05_0t": {
+        "n": 8,
+        "p_req_t": 350.97
+      },
+      "rows": [
+        {
+          "deficit_t": 38.51,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M01",
+          "n": 1,
+          "p_req_t": 108.27,
+          "payload_t": 100.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 38.51,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M02",
+          "n": 1,
+          "p_req_t": 108.27,
+          "payload_t": 100.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 334.47,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M03",
+          "n": 10,
+          "p_req_t": 404.23,
+          "payload_t": 100.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 576.12,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 645.9 t, ship holds 600.0 t",
+          "mission": "M04",
+          "n": 255,
+          "p_req_t": 645.87,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 723.62,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 793.4 t, ship holds 600.0 t",
+          "mission": "M05",
+          "n": 255,
+          "p_req_t": 793.38,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 964.04,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 1033.8 t, ship holds 600.0 t",
+          "mission": "M06",
+          "n": 255,
+          "p_req_t": 1033.79,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 660.48,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 730.2 t, ship holds 600.0 t",
+          "mission": "M07",
+          "n": 255,
+          "p_req_t": 730.24,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 839.78,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 909.5 t, ship holds 600.0 t",
+          "mission": "M08",
+          "n": 255,
+          "p_req_t": 909.53,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 802.22,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 872.0 t, ship holds 600.0 t",
+          "mission": "M09",
+          "n": 255,
+          "p_req_t": 871.98,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 1132.18,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 1201.9 t, ship holds 600.0 t",
+          "mission": "M10",
+          "n": 255,
+          "p_req_t": 1201.93,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 2584.01,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 2653.8 t, ship holds 600.0 t",
+          "mission": "M11",
+          "n": 255,
+          "p_req_t": 2653.77,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 1544.6,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 1614.4 t, ship holds 600.0 t",
+          "mission": "M12",
+          "n": 255,
+          "p_req_t": 1614.35,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 38.51,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M01",
+          "n": 1,
+          "p_req_t": 108.27,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 38.51,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M02",
+          "n": 1,
+          "p_req_t": 108.27,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 116.67,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M03",
+          "n": 4,
+          "p_req_t": 186.43,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 217.66,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M04",
+          "n": 6,
+          "p_req_t": 287.42,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 281.21,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M05",
+          "n": 8,
+          "p_req_t": 350.97,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 381.69,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M06",
+          "n": 11,
+          "p_req_t": 451.45,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 254.54,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M07",
+          "n": 7,
+          "p_req_t": 324.29,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 329.19,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M08",
+          "n": 9,
+          "p_req_t": 398.94,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 312.13,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M09",
+          "n": 9,
+          "p_req_t": 381.89,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 450.03,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": true,
+          "message": "",
+          "mission": "M10",
+          "n": 13,
+          "p_req_t": 519.78,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 1056.79,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 1126.5 t, ship holds 600.0 t",
+          "mission": "M11",
+          "n": 255,
+          "p_req_t": 1126.55,
+          "payload_t": 0.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 622.39,
+          "delivery_t": 38.51,
+          "design": "Orbit Runner",
+          "feasible": false,
+          "message": "Tank too small: need 692.1 t, ship holds 600.0 t",
+          "mission": "M12",
+          "n": 255,
+          "p_req_t": 692.15,
+          "payload_t": 0.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 20.85,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M01",
+          "n": 1,
+          "p_req_t": 57.54,
+          "payload_t": 100.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 20.85,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M02",
+          "n": 1,
+          "p_req_t": 57.54,
+          "payload_t": 100.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 314.18,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 350.9 t, ship holds 300.0 t",
+          "mission": "M03",
+          "n": 255,
+          "p_req_t": 350.87,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 531.07,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 567.8 t, ship holds 300.0 t",
+          "mission": "M04",
+          "n": 255,
+          "p_req_t": 567.76,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 662.16,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 698.9 t, ship holds 300.0 t",
+          "mission": "M05",
+          "n": 255,
+          "p_req_t": 698.85,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 877.95,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 914.6 t, ship holds 300.0 t",
+          "mission": "M06",
+          "n": 255,
+          "p_req_t": 914.64,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 605.69,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 642.4 t, ship holds 300.0 t",
+          "mission": "M07",
+          "n": 255,
+          "p_req_t": 642.38,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 766.81,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 803.5 t, ship holds 300.0 t",
+          "mission": "M08",
+          "n": 255,
+          "p_req_t": 803.5,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 734.03,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 770.7 t, ship holds 300.0 t",
+          "mission": "M09",
+          "n": 255,
+          "p_req_t": 770.72,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 1030.18,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 1066.9 t, ship holds 300.0 t",
+          "mission": "M10",
+          "n": 255,
+          "p_req_t": 1066.87,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 2333.29,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 2370.0 t, ship holds 300.0 t",
+          "mission": "M11",
+          "n": 255,
+          "p_req_t": 2369.98,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 1400.35,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 1437.0 t, ship holds 300.0 t",
+          "mission": "M12",
+          "n": 255,
+          "p_req_t": 1437.05,
+          "payload_t": 100.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 20.85,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M01",
+          "n": 1,
+          "p_req_t": 57.54,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 20.85,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M02",
+          "n": 1,
+          "p_req_t": 57.54,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 96.38,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M03",
+          "n": 5,
+          "p_req_t": 133.07,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 172.61,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M04",
+          "n": 9,
+          "p_req_t": 209.31,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 219.75,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M05",
+          "n": 12,
+          "p_req_t": 256.45,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 295.6,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 332.3 t, ship holds 300.0 t",
+          "mission": "M06",
+          "n": 255,
+          "p_req_t": 332.29,
+          "payload_t": 0.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 199.74,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M07",
+          "n": 11,
+          "p_req_t": 236.43,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 256.22,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M08",
+          "n": 13,
+          "p_req_t": 292.91,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 243.94,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": true,
+          "message": "",
+          "mission": "M09",
+          "n": 13,
+          "p_req_t": 280.63,
+          "payload_t": 0.0,
+          "status": "feasible"
+        },
+        {
+          "deficit_t": 348.03,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 384.7 t, ship holds 300.0 t",
+          "mission": "M10",
+          "n": 255,
+          "p_req_t": 384.72,
+          "payload_t": 0.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 806.06,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 842.8 t, ship holds 300.0 t",
+          "mission": "M11",
+          "n": 255,
+          "p_req_t": 842.76,
+          "payload_t": 0.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 478.14,
+          "delivery_t": 20.85,
+          "design": "Interplanetary Heavy",
+          "feasible": false,
+          "message": "Tank too small: need 514.8 t, ship holds 300.0 t",
+          "mission": "M12",
+          "n": 255,
+          "p_req_t": 514.84,
+          "payload_t": 0.0,
+          "status": "needs_bigger_tank"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M01",
+          "n": 255,
+          "p_req_t": 0.0,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M02",
+          "n": 255,
+          "p_req_t": 0.0,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M03",
+          "n": 255,
+          "p_req_t": 501.36,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M04",
+          "n": 255,
+          "p_req_t": 792.8,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M05",
+          "n": 255,
+          "p_req_t": 972.2,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M06",
+          "n": 255,
+          "p_req_t": 1262.16,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M07",
+          "n": 255,
+          "p_req_t": 895.83,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M08",
+          "n": 255,
+          "p_req_t": 1111.84,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M09",
+          "n": 255,
+          "p_req_t": 1065.47,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M10",
+          "n": 255,
+          "p_req_t": 1463.41,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M11",
+          "n": 255,
+          "p_req_t": 3214.41,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M12",
+          "n": 255,
+          "p_req_t": 1960.82,
+          "payload_t": 100.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M01",
+          "n": 255,
+          "p_req_t": 0.0,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M02",
+          "n": 255,
+          "p_req_t": 0.0,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M03",
+          "n": 255,
+          "p_req_t": 283.56,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M04",
+          "n": 255,
+          "p_req_t": 434.34,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M05",
+          "n": 255,
+          "p_req_t": 529.8,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M06",
+          "n": 255,
+          "p_req_t": 679.81,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M07",
+          "n": 255,
+          "p_req_t": 489.88,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M08",
+          "n": 255,
+          "p_req_t": 601.25,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M09",
+          "n": 255,
+          "p_req_t": 575.38,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M10",
+          "n": 255,
+          "p_req_t": 781.26,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M11",
+          "n": 255,
+          "p_req_t": 1687.18,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        },
+        {
+          "deficit_t": 0.0,
+          "delivery_t": 0.0,
+          "design": "Tanker XL",
+          "feasible": false,
+          "message": "Cannot reach orbit with this rocket",
+          "mission": "M12",
+          "n": 255,
+          "p_req_t": 1038.61,
+          "payload_t": 0.0,
+          "status": "cannot_reach_orbit"
+        }
+      ],
+      "samples": [
+        {
+          "delivery_t": 38.51,
+          "mission": "M03",
+          "n": 10,
+          "p_req_t": 404.23,
+          "payload_t": 100.0
+        }
+      ],
+      "status_totals": {
+        "cannot_reach_orbit": 24,
+        "feasible": 23,
+        "needs_bigger_tank": 25,
+        "needs_more_tankers": 0
+      },
+      "tanker_xl_as_tanker_message": "Needs more than 20 tankers",
+      "tanker_xl_message": "Cannot reach orbit with this rocket",
+      "tutorial_m01_n": 1
+    },
+    "missions_trial": {
+      "arrivals": [
+        {
+          "arrival_mode": "Orbit insertion + return",
+          "card": "M01 Earth Orbit — Orbit insertion + return. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I01",
+          "label": "M01",
+          "name": "Earth Orbit",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "2-day coast + return",
+          "card": "M02 Earth Hop — 2-day coast + return. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I02",
+          "label": "M02",
+          "name": "Earth Hop",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Propulsive orbit insertion",
+          "card": "M03 Moon Orbit — Propulsive orbit insertion. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I03",
+          "label": "M03",
+          "name": "Moon Orbit",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Propulsive LOI + descent",
+          "card": "M04 Moon Landing — Propulsive LOI + descent. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I04",
+          "label": "M04",
+          "name": "Moon Landing",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Aerocapture",
+          "card": "M05 Mars Orbit — Aerocapture. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I05",
+          "label": "M05",
+          "name": "Mars Orbit",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Direct EDL",
+          "card": "M06 Mars Landing — Direct EDL. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I06",
+          "label": "M06",
+          "name": "Mars Landing",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Flyby only",
+          "card": "M07 Mercury Flyby — Flyby only. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I07",
+          "label": "M07",
+          "name": "Mercury Flyby",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Propulsive only",
+          "card": "M08 Venus Orbit — Propulsive only. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I08",
+          "label": "M08",
+          "name": "Venus Orbit",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Flyby",
+          "card": "M09 Jupiter Flyby — Flyby. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I09",
+          "label": "M09",
+          "name": "Jupiter Flyby",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Flyby + uncrewed Titan lander",
+          "card": "M10 Saturn Flyby — Flyby + uncrewed Titan lander. Arrival resolved on rails. Uncrewed Titan lander beat included.",
+          "flown": false,
+          "id": "I10",
+          "label": "M10",
+          "name": "Saturn Flyby",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "High ellipse + probe",
+          "card": "Simulation extrapolation · M11 Uranus Orbiter — High ellipse + probe. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I11",
+          "label": "M11",
+          "name": "Uranus Orbiter",
+          "on_rails": true
+        },
+        {
+          "arrival_mode": "Flyby",
+          "card": "Simulation extrapolation · M12 Neptune Flyby — Flyby. Arrival resolved on rails.",
+          "flown": false,
+          "id": "I12",
+          "label": "M12",
+          "name": "Neptune Flyby",
+          "on_rails": true
+        }
+      ],
+      "arrivals_flown": 0,
+      "arrivals_on_rails": 12,
+      "extrapolation_ids": [
+        "I11",
+        "I12"
+      ],
+      "full_unlocked_count": 12,
+      "leo_altitude_m": {
+        "M01": 100000.0,
+        "M02_to_M12": 200000.0
+      },
+      "mission_count": 12,
+      "trial_locked_count": 11,
+      "trial_maps_to": "earth_orbit_01",
+      "trial_unlocked_count": 1,
+      "trial_unlocked_id": "I01"
+    },
+    "save_resume": {
+      "arrival_checkpoint_phase": "results",
+      "departure_checkpoint_phase": "cruise",
+      "fleet_version": 1,
+      "restored_arrival_met_s": 604832.0,
+      "restored_arrival_success": true,
+      "retry_checkpoint_phase": "ready_departure",
+      "top_level_version": 1,
+      "transfer_checkpoint_phase": "transfer_complete",
+      "unknown_design_skipped": 1
+    },
+    "transfer": {
+      "campaign_log": "T-01 transferred 38.5 t (30.1 LOX + 8.4 CH4); reserve 31.2 t",
+      "eta_s": {
+        "pump_0.5": 200.0,
+        "pump_1.0": 100.0,
+        "pump_2.0": 50.0,
+        "warp5": 20.0
+      },
+      "leak_kind": "Freeze",
+      "leak_loss_t": 15.78,
+      "leak_seed": 11,
+      "log_example": "T-07 transferred 106.2 t (83.1 LOX + 23.1 CH4); reserve 25.0 t",
+      "overfill_vented_t": 70.0,
+      "reserve_cap_transferred_t": 75.0,
+      "reserve_left_t": 25.0
+    },
+    "ui": {
+      "layout": {
+        "(1280.0, 720.0)": {
+          "campaign": {
+            "dock": {
+              "buttons": 30,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "fleet": {
+              "buttons": 20,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "fuel": {
+              "buttons": 32,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "plan": {
+              "buttons": 25,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            }
+          },
+          "mission_list": {
+            "buttons": 21,
+            "min_target_px": 88.0,
+            "panels": [
+              "HeaderPanel",
+              "TabsPanel",
+              "MissionListPanel",
+              "RightPanel",
+              "TimelinePanel"
+            ]
+          },
+          "results": {
+            "buttons": 3,
+            "min_target_px": 88.0,
+            "panels": [
+              "ResultsPanel"
+            ]
+          }
+        },
+        "(1565.0, 720.0)": {
+          "campaign": {
+            "dock": {
+              "buttons": 30,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "fleet": {
+              "buttons": 20,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "fuel": {
+              "buttons": 32,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "plan": {
+              "buttons": 25,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            }
+          },
+          "mission_list": {
+            "buttons": 21,
+            "min_target_px": 88.0,
+            "panels": [
+              "HeaderPanel",
+              "TabsPanel",
+              "MissionListPanel",
+              "RightPanel",
+              "TimelinePanel"
+            ]
+          },
+          "results": {
+            "buttons": 3,
+            "min_target_px": 88.0,
+            "panels": [
+              "ResultsPanel"
+            ]
+          }
+        },
+        "(844.0, 390.0)": {
+          "campaign": {
+            "dock": {
+              "buttons": 19,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "fleet": {
+              "buttons": 20,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "FleetPanel",
+                "TimelinePanel"
+              ]
+            },
+            "fuel": {
+              "buttons": 21,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "plan": {
+              "buttons": 14,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            }
+          },
+          "mission_list": {
+            "buttons": 21,
+            "min_target_px": 88.0,
+            "panels": [
+              "HeaderPanel",
+              "TabsPanel",
+              "MissionListPanel",
+              "TimelinePanel"
+            ]
+          },
+          "results": {
+            "buttons": 3,
+            "min_target_px": 88.0,
+            "panels": [
+              "ResultsPanel"
+            ]
+          }
+        }
+      },
+      "menu_entry": "BtnInterplanetary",
+      "result_text": {
+        "arrival_card": "M05 Mars Orbit — Aerocapture. Arrival resolved on rails.",
+        "boiloff": "Boil-off 35.0 t",
+        "dock_error": "Max docking error 0.03 m lateral · 0.40 deg",
+        "objective": "Objective: M05 Mars Orbit — Aerocapture",
+        "outcome": "MISSION SUCCESS",
+        "propellant": "Propellant remaining 30.0 t · reserve 30.0 t",
+        "realism": "Realism: Mission profile",
+        "tankers": "Tankers launched 8 · lost 0 · damaged 0 · delivered 281.2 t",
+        "transfer_rate": "Max transfer rate 1.0 t/s"
+      }
+    }
+  },
+  "on_rails_arrivals": [
+    "I01",
+    "I02",
+    "I03",
+    "I04",
+    "I05",
+    "I06",
+    "I07",
+    "I08",
+    "I09",
+    "I10",
+    "I11",
+    "I12"
+  ],
+  "pass": true,
+  "round": 10,
+  "sections": {
+    "1_formula": {
+      "checks": 938,
+      "numbers": {
+        "designs": {
+          "Interplanetary Heavy": {
+            "cannot_reach_orbit": 0,
+            "feasible": 10,
+            "needs_bigger_tank": 14,
+            "needs_more_tankers": 0
+          },
+          "Orbit Runner": {
+            "cannot_reach_orbit": 0,
+            "feasible": 13,
+            "needs_bigger_tank": 11,
+            "needs_more_tankers": 0
+          },
+          "Tanker XL": {
+            "cannot_reach_orbit": 24,
+            "feasible": 0,
+            "needs_bigger_tank": 0,
+            "needs_more_tankers": 0
+          }
+        },
+        "heavy_m03_100t_message": "Tank too small: need 350.9 t, ship holds 300.0 t",
+        "heavy_tanker_m03_n": 17,
+        "orbit_runner_m03_100t": {
+          "n": 10,
+          "p_req_t": 404.23
+        },
+        "orbit_runner_m05_0t": {
+          "n": 8,
+          "p_req_t": 350.97
+        },
+        "rows": [
+          {
+            "deficit_t": 38.51,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M01",
+            "n": 1,
+            "p_req_t": 108.27,
+            "payload_t": 100.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 38.51,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M02",
+            "n": 1,
+            "p_req_t": 108.27,
+            "payload_t": 100.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 334.47,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M03",
+            "n": 10,
+            "p_req_t": 404.23,
+            "payload_t": 100.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 576.12,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 645.9 t, ship holds 600.0 t",
+            "mission": "M04",
+            "n": 255,
+            "p_req_t": 645.87,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 723.62,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 793.4 t, ship holds 600.0 t",
+            "mission": "M05",
+            "n": 255,
+            "p_req_t": 793.38,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 964.04,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 1033.8 t, ship holds 600.0 t",
+            "mission": "M06",
+            "n": 255,
+            "p_req_t": 1033.79,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 660.48,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 730.2 t, ship holds 600.0 t",
+            "mission": "M07",
+            "n": 255,
+            "p_req_t": 730.24,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 839.78,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 909.5 t, ship holds 600.0 t",
+            "mission": "M08",
+            "n": 255,
+            "p_req_t": 909.53,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 802.22,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 872.0 t, ship holds 600.0 t",
+            "mission": "M09",
+            "n": 255,
+            "p_req_t": 871.98,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 1132.18,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 1201.9 t, ship holds 600.0 t",
+            "mission": "M10",
+            "n": 255,
+            "p_req_t": 1201.93,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 2584.01,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 2653.8 t, ship holds 600.0 t",
+            "mission": "M11",
+            "n": 255,
+            "p_req_t": 2653.77,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 1544.6,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 1614.4 t, ship holds 600.0 t",
+            "mission": "M12",
+            "n": 255,
+            "p_req_t": 1614.35,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 38.51,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M01",
+            "n": 1,
+            "p_req_t": 108.27,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 38.51,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M02",
+            "n": 1,
+            "p_req_t": 108.27,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 116.67,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M03",
+            "n": 4,
+            "p_req_t": 186.43,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 217.66,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M04",
+            "n": 6,
+            "p_req_t": 287.42,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 281.21,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M05",
+            "n": 8,
+            "p_req_t": 350.97,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 381.69,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M06",
+            "n": 11,
+            "p_req_t": 451.45,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 254.54,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M07",
+            "n": 7,
+            "p_req_t": 324.29,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 329.19,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M08",
+            "n": 9,
+            "p_req_t": 398.94,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 312.13,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M09",
+            "n": 9,
+            "p_req_t": 381.89,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 450.03,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": true,
+            "message": "",
+            "mission": "M10",
+            "n": 13,
+            "p_req_t": 519.78,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 1056.79,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 1126.5 t, ship holds 600.0 t",
+            "mission": "M11",
+            "n": 255,
+            "p_req_t": 1126.55,
+            "payload_t": 0.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 622.39,
+            "delivery_t": 38.51,
+            "design": "Orbit Runner",
+            "feasible": false,
+            "message": "Tank too small: need 692.1 t, ship holds 600.0 t",
+            "mission": "M12",
+            "n": 255,
+            "p_req_t": 692.15,
+            "payload_t": 0.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 20.85,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M01",
+            "n": 1,
+            "p_req_t": 57.54,
+            "payload_t": 100.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 20.85,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M02",
+            "n": 1,
+            "p_req_t": 57.54,
+            "payload_t": 100.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 314.18,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 350.9 t, ship holds 300.0 t",
+            "mission": "M03",
+            "n": 255,
+            "p_req_t": 350.87,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 531.07,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 567.8 t, ship holds 300.0 t",
+            "mission": "M04",
+            "n": 255,
+            "p_req_t": 567.76,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 662.16,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 698.9 t, ship holds 300.0 t",
+            "mission": "M05",
+            "n": 255,
+            "p_req_t": 698.85,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 877.95,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 914.6 t, ship holds 300.0 t",
+            "mission": "M06",
+            "n": 255,
+            "p_req_t": 914.64,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 605.69,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 642.4 t, ship holds 300.0 t",
+            "mission": "M07",
+            "n": 255,
+            "p_req_t": 642.38,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 766.81,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 803.5 t, ship holds 300.0 t",
+            "mission": "M08",
+            "n": 255,
+            "p_req_t": 803.5,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 734.03,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 770.7 t, ship holds 300.0 t",
+            "mission": "M09",
+            "n": 255,
+            "p_req_t": 770.72,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 1030.18,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 1066.9 t, ship holds 300.0 t",
+            "mission": "M10",
+            "n": 255,
+            "p_req_t": 1066.87,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 2333.29,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 2370.0 t, ship holds 300.0 t",
+            "mission": "M11",
+            "n": 255,
+            "p_req_t": 2369.98,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 1400.35,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 1437.0 t, ship holds 300.0 t",
+            "mission": "M12",
+            "n": 255,
+            "p_req_t": 1437.05,
+            "payload_t": 100.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 20.85,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M01",
+            "n": 1,
+            "p_req_t": 57.54,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 20.85,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M02",
+            "n": 1,
+            "p_req_t": 57.54,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 96.38,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M03",
+            "n": 5,
+            "p_req_t": 133.07,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 172.61,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M04",
+            "n": 9,
+            "p_req_t": 209.31,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 219.75,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M05",
+            "n": 12,
+            "p_req_t": 256.45,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 295.6,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 332.3 t, ship holds 300.0 t",
+            "mission": "M06",
+            "n": 255,
+            "p_req_t": 332.29,
+            "payload_t": 0.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 199.74,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M07",
+            "n": 11,
+            "p_req_t": 236.43,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 256.22,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M08",
+            "n": 13,
+            "p_req_t": 292.91,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 243.94,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": true,
+            "message": "",
+            "mission": "M09",
+            "n": 13,
+            "p_req_t": 280.63,
+            "payload_t": 0.0,
+            "status": "feasible"
+          },
+          {
+            "deficit_t": 348.03,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 384.7 t, ship holds 300.0 t",
+            "mission": "M10",
+            "n": 255,
+            "p_req_t": 384.72,
+            "payload_t": 0.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 806.06,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 842.8 t, ship holds 300.0 t",
+            "mission": "M11",
+            "n": 255,
+            "p_req_t": 842.76,
+            "payload_t": 0.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 478.14,
+            "delivery_t": 20.85,
+            "design": "Interplanetary Heavy",
+            "feasible": false,
+            "message": "Tank too small: need 514.8 t, ship holds 300.0 t",
+            "mission": "M12",
+            "n": 255,
+            "p_req_t": 514.84,
+            "payload_t": 0.0,
+            "status": "needs_bigger_tank"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M01",
+            "n": 255,
+            "p_req_t": 0.0,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M02",
+            "n": 255,
+            "p_req_t": 0.0,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M03",
+            "n": 255,
+            "p_req_t": 501.36,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M04",
+            "n": 255,
+            "p_req_t": 792.8,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M05",
+            "n": 255,
+            "p_req_t": 972.2,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M06",
+            "n": 255,
+            "p_req_t": 1262.16,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M07",
+            "n": 255,
+            "p_req_t": 895.83,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M08",
+            "n": 255,
+            "p_req_t": 1111.84,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M09",
+            "n": 255,
+            "p_req_t": 1065.47,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M10",
+            "n": 255,
+            "p_req_t": 1463.41,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M11",
+            "n": 255,
+            "p_req_t": 3214.41,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M12",
+            "n": 255,
+            "p_req_t": 1960.82,
+            "payload_t": 100.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M01",
+            "n": 255,
+            "p_req_t": 0.0,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M02",
+            "n": 255,
+            "p_req_t": 0.0,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M03",
+            "n": 255,
+            "p_req_t": 283.56,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M04",
+            "n": 255,
+            "p_req_t": 434.34,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M05",
+            "n": 255,
+            "p_req_t": 529.8,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M06",
+            "n": 255,
+            "p_req_t": 679.81,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M07",
+            "n": 255,
+            "p_req_t": 489.88,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M08",
+            "n": 255,
+            "p_req_t": 601.25,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M09",
+            "n": 255,
+            "p_req_t": 575.38,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M10",
+            "n": 255,
+            "p_req_t": 781.26,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M11",
+            "n": 255,
+            "p_req_t": 1687.18,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          },
+          {
+            "deficit_t": 0.0,
+            "delivery_t": 0.0,
+            "design": "Tanker XL",
+            "feasible": false,
+            "message": "Cannot reach orbit with this rocket",
+            "mission": "M12",
+            "n": 255,
+            "p_req_t": 1038.61,
+            "payload_t": 0.0,
+            "status": "cannot_reach_orbit"
+          }
+        ],
+        "samples": [
+          {
+            "delivery_t": 38.51,
+            "mission": "M03",
+            "n": 10,
+            "p_req_t": 404.23,
+            "payload_t": 100.0
+          }
+        ],
+        "status_totals": {
+          "cannot_reach_orbit": 24,
+          "feasible": 23,
+          "needs_bigger_tank": 25,
+          "needs_more_tankers": 0
+        },
+        "tanker_xl_as_tanker_message": "Needs more than 20 tankers",
+        "tanker_xl_message": "Cannot reach orbit with this rocket",
+        "tutorial_m01_n": 1
+      },
+      "pass": true
+    },
+    "2_transfer": {
+      "checks": 1006,
+      "numbers": {
+        "campaign_log": "T-01 transferred 38.5 t (30.1 LOX + 8.4 CH4); reserve 31.2 t",
+        "eta_s": {
+          "pump_0.5": 200.0,
+          "pump_1.0": 100.0,
+          "pump_2.0": 50.0,
+          "warp5": 20.0
+        },
+        "leak_kind": "Freeze",
+        "leak_loss_t": 15.78,
+        "leak_seed": 11,
+        "log_example": "T-07 transferred 106.2 t (83.1 LOX + 23.1 CH4); reserve 25.0 t",
+        "overfill_vented_t": 70.0,
+        "reserve_cap_transferred_t": 75.0,
+        "reserve_left_t": 25.0
+      },
+      "pass": true
+    },
+    "3_docking": {
+      "checks": 1068,
+      "numbers": {
+        "auto_hold_s": 30.0,
+        "bounce_angle_deg": 6.0,
+        "bounce_closing_mps": 0.35,
+        "bounce_retry_hours": 1.5,
+        "damage_angle_deg": 10.0,
+        "damage_closing_mps": 0.5,
+        "hard_dock_s": 2.0,
+        "manual_hold_s": 1.5,
+        "port_states": [
+          "Ready",
+          "Soft capture",
+          "Hard dock",
+          "Damaged"
+        ],
+        "tanker_damage_replace_days": 6.0
+      },
+      "pass": true
+    },
+    "4_boiloff_warp": {
+      "checks": 1116,
+      "numbers": {
+        "active_loss_1_100_1000_days_t": {
+          "1": 49.99,
+          "100": 4877.06,
+          "1000": 39346.93
+        },
+        "m05_active_boiloff_t": 34.98,
+        "m05_remaining_t": 30.0,
+        "m09_outer_boiloff_t": 0.0,
+        "m09_tankers": 9,
+        "outer_rate": 0.0,
+        "overrun_text": "Boil-off overrun: add one tanker or active cooling",
+        "passive_loss_1_100_1000_days_t": {
+          "1": 498.75,
+          "100": 39346.93,
+          "1000": 99326.21
+        },
+        "warp_ladder": [
+          1.0,
+          10.0,
+          100.0,
+          1000.0,
+          10000.0,
+          100000.0,
+          1000000.0,
+          10000000.0
+        ]
+      },
+      "pass": true
+    },
+    "5_cadence_failures": {
+      "checks": 1187,
+      "numbers": {
+        "counts_per_1000_seed42": {
+          "launch_2pct_1000": 26,
+          "launch_5pct_1000": 59,
+          "transfer_10pct_manual_1000": 97,
+          "transfer_2pct_1000": 14
+        },
+        "fast_failure_rate": 0.05,
+        "fast_seed": 9,
+        "launch_days": [
+          6.0,
+          12.0,
+          18.0
+        ],
+        "manual_2t_30s_rate": 0.1,
+        "normal_failure_rate": 0.02,
+        "spacing_days": 6.0
+      },
+      "pass": true
+    },
+    "6_missions_trial": {
+      "checks": 1326,
+      "numbers": {
+        "arrivals": [
+          {
+            "arrival_mode": "Orbit insertion + return",
+            "card": "M01 Earth Orbit — Orbit insertion + return. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I01",
+            "label": "M01",
+            "name": "Earth Orbit",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "2-day coast + return",
+            "card": "M02 Earth Hop — 2-day coast + return. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I02",
+            "label": "M02",
+            "name": "Earth Hop",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Propulsive orbit insertion",
+            "card": "M03 Moon Orbit — Propulsive orbit insertion. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I03",
+            "label": "M03",
+            "name": "Moon Orbit",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Propulsive LOI + descent",
+            "card": "M04 Moon Landing — Propulsive LOI + descent. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I04",
+            "label": "M04",
+            "name": "Moon Landing",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Aerocapture",
+            "card": "M05 Mars Orbit — Aerocapture. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I05",
+            "label": "M05",
+            "name": "Mars Orbit",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Direct EDL",
+            "card": "M06 Mars Landing — Direct EDL. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I06",
+            "label": "M06",
+            "name": "Mars Landing",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Flyby only",
+            "card": "M07 Mercury Flyby — Flyby only. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I07",
+            "label": "M07",
+            "name": "Mercury Flyby",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Propulsive only",
+            "card": "M08 Venus Orbit — Propulsive only. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I08",
+            "label": "M08",
+            "name": "Venus Orbit",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Flyby",
+            "card": "M09 Jupiter Flyby — Flyby. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I09",
+            "label": "M09",
+            "name": "Jupiter Flyby",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Flyby + uncrewed Titan lander",
+            "card": "M10 Saturn Flyby — Flyby + uncrewed Titan lander. Arrival resolved on rails. Uncrewed Titan lander beat included.",
+            "flown": false,
+            "id": "I10",
+            "label": "M10",
+            "name": "Saturn Flyby",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "High ellipse + probe",
+            "card": "Simulation extrapolation · M11 Uranus Orbiter — High ellipse + probe. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I11",
+            "label": "M11",
+            "name": "Uranus Orbiter",
+            "on_rails": true
+          },
+          {
+            "arrival_mode": "Flyby",
+            "card": "Simulation extrapolation · M12 Neptune Flyby — Flyby. Arrival resolved on rails.",
+            "flown": false,
+            "id": "I12",
+            "label": "M12",
+            "name": "Neptune Flyby",
+            "on_rails": true
+          }
+        ],
+        "arrivals_flown": 0,
+        "arrivals_on_rails": 12,
+        "extrapolation_ids": [
+          "I11",
+          "I12"
+        ],
+        "full_unlocked_count": 12,
+        "leo_altitude_m": {
+          "M01": 100000.0,
+          "M02_to_M12": 200000.0
+        },
+        "mission_count": 12,
+        "trial_locked_count": 11,
+        "trial_maps_to": "earth_orbit_01",
+        "trial_unlocked_count": 1,
+        "trial_unlocked_id": "I01"
+      },
+      "pass": true
+    },
+    "7_save_resume": {
+      "checks": 1375,
+      "numbers": {
+        "arrival_checkpoint_phase": "results",
+        "departure_checkpoint_phase": "cruise",
+        "fleet_version": 1,
+        "restored_arrival_met_s": 604832.0,
+        "restored_arrival_success": true,
+        "retry_checkpoint_phase": "ready_departure",
+        "top_level_version": 1,
+        "transfer_checkpoint_phase": "transfer_complete",
+        "unknown_design_skipped": 1
+      },
+      "pass": true
+    },
+    "8_ui": {
+      "checks": 2131,
+      "numbers": {
+        "layout": {
+          "(1280.0, 720.0)": {
+            "campaign": {
+              "dock": {
+                "buttons": 30,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "fleet": {
+                "buttons": 20,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "fuel": {
+                "buttons": 32,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "plan": {
+                "buttons": 25,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              }
+            },
+            "mission_list": {
+              "buttons": 21,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "MissionListPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "results": {
+              "buttons": 3,
+              "min_target_px": 88.0,
+              "panels": [
+                "ResultsPanel"
+              ]
+            }
+          },
+          "(1565.0, 720.0)": {
+            "campaign": {
+              "dock": {
+                "buttons": 30,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "fleet": {
+                "buttons": 20,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "fuel": {
+                "buttons": 32,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "plan": {
+                "buttons": 25,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              }
+            },
+            "mission_list": {
+              "buttons": 21,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "MissionListPanel",
+                "RightPanel",
+                "TimelinePanel"
+              ]
+            },
+            "results": {
+              "buttons": 3,
+              "min_target_px": 88.0,
+              "panels": [
+                "ResultsPanel"
+              ]
+            }
+          },
+          "(844.0, 390.0)": {
+            "campaign": {
+              "dock": {
+                "buttons": 19,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "fleet": {
+                "buttons": 20,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "FleetPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "fuel": {
+                "buttons": 21,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              },
+              "plan": {
+                "buttons": 14,
+                "min_target_px": 88.0,
+                "panels": [
+                  "HeaderPanel",
+                  "TabsPanel",
+                  "RightPanel",
+                  "TimelinePanel"
+                ]
+              }
+            },
+            "mission_list": {
+              "buttons": 21,
+              "min_target_px": 88.0,
+              "panels": [
+                "HeaderPanel",
+                "TabsPanel",
+                "MissionListPanel",
+                "TimelinePanel"
+              ]
+            },
+            "results": {
+              "buttons": 3,
+              "min_target_px": 88.0,
+              "panels": [
+                "ResultsPanel"
+              ]
+            }
+          }
+        },
+        "menu_entry": "BtnInterplanetary",
+        "result_text": {
+          "arrival_card": "M05 Mars Orbit — Aerocapture. Arrival resolved on rails.",
+          "boiloff": "Boil-off 35.0 t",
+          "dock_error": "Max docking error 0.03 m lateral · 0.40 deg",
+          "objective": "Objective: M05 Mars Orbit — Aerocapture",
+          "outcome": "MISSION SUCCESS",
+          "propellant": "Propellant remaining 30.0 t · reserve 30.0 t",
+          "realism": "Realism: Mission profile",
+          "tankers": "Tankers launched 8 · lost 0 · damaged 0 · delivered 281.2 t",
+          "transfer_rate": "Max transfer rate 1.0 t/s"
+        }
+      },
+      "pass": true
+    }
+  },
+  "unverified": [
+    "Real touch feel and physical target comfort on iPhone 17",
+    "Real frame rate and 3D visual look on iPhone 17 and Intel Air",
+    "Real StoreKit/TestFlight/App Store Connect behaviour (unchanged)",
+    "Esc/typing interaction on a physical hardware keyboard and real on-device text input beyond headless checks",
+    "Runtime font loading inside an exported macOS or iOS app on real device hardware (ResourceLoader/remap path and raw .ttf export include are fixed and checked statically/headlessly)"
+  ]
+}

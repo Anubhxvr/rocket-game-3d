@@ -60,6 +60,14 @@ static var _font_cache: Dictionary = {}
 static func _load_font(path: String) -> FontFile:
 	if _font_cache.has(path):
 		return _font_cache[path] as FontFile
+	# Exported builds pack the imported .fontdata and remap the .ttf path to it,
+	# so prefer ResourceLoader; fall back to the raw .ttf for editor/headless runs
+	# without an import cache (and when the raw file is included as a fallback).
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is FontFile:
+			_font_cache[path] = res
+			return res as FontFile
 	var f := FontFile.new()
 	var err := f.load_dynamic_font(path)
 	if err != OK:

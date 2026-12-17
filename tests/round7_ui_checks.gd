@@ -62,6 +62,19 @@ func run() -> void:
 	check(FileAccess.file_exists(InterfaceStyle.FONT_BODY), "Inter font missing")
 	check(FileAccess.file_exists(InterfaceStyle.FONT_MONO), "JetBrains Mono font missing")
 	check(InterfaceStyle.display_font(600) != null and InterfaceStyle.body_font(400) != null and InterfaceStyle.mono_font(500) != null, "Fonts did not load")
+	# Exported builds pack imported .fontdata only: fonts must load via ResourceLoader
+	# (remapped .ttf path), and raw .ttf files are kept as a non-resource fallback.
+	var style_source := FileAccess.get_file_as_string("res://scripts/interface_style.gd")
+	check(style_source.contains("ResourceLoader.load(path)"), "Font loader must prefer ResourceLoader for exported builds")
+	var presets_text := FileAccess.get_file_as_string("res://export_presets.cfg")
+	check(presets_text.contains("include_filter=\"assets/fonts/*.ttf\""), "Export presets must include raw .ttf fonts as non-resource fallback")
+	for font_path in [InterfaceStyle.FONT_DISPLAY, InterfaceStyle.FONT_BODY, InterfaceStyle.FONT_MONO]:
+		var loaded_font: FontFile = InterfaceStyle._load_font(font_path)
+		check(loaded_font != null, "Font resource failed to load: " + font_path)
+		if loaded_font != null:
+			check(not loaded_font.get_font_name().is_empty(), "Font resource has no family name: " + font_path)
+			check(loaded_font.get_font_name().length() > 0 and loaded_font.has_char("A".unicode_at(0)), "Font resource cannot render text: " + font_path)
+		check(InterfaceStyle._load_font(font_path) == loaded_font, "Font resource must be cached: " + font_path)
 	var scale_expected := {
 		"DISPLAY_XL": 44, "DISPLAY_XL_LH": 64, "DISPLAY_L": 32, "DISPLAY_L_LH": 40,
 		"DISPLAY_M": 24, "DISPLAY_M_LH": 28, "TITLE": 20, "TITLE_LH": 22,

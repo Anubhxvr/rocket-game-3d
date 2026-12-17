@@ -18,6 +18,13 @@ const PATH := "user://save.cfg"
 const TMP_PATH := "user://save.cfg.tmp"
 const SECTION := "save"
 const VERSION := 1
+## Round 10 fleet campaign schema version lives beside the top-level v1 save
+## so R8 v1 checks keep passing while fleet saves migrate independently.
+const FLEET_VERSION := 1
+const FLEET_MISSION_IDS := [
+	"I01", "I02", "I03", "I04", "I05", "I06",
+	"I07", "I08", "I09", "I10", "I11", "I12",
+]
 const DEFAULT_MISSION_ID := "earth_orbit_01"
 const DEFAULT_ROCKET_NAME := "Coastal Standard"
 const FULL_UNLOCK_PRODUCT_ID := "com.aetherspaceprogram.fullunlock"
@@ -53,6 +60,8 @@ static func default_data() -> Dictionary:
 		"selected_rocket_name": DEFAULT_ROCKET_NAME,
 		"designs": {},
 		"hints_seen": [],
+		"fleet_version": FLEET_VERSION,
+		"fleet": {},
 		"created_at": 0,
 		"last_played_at": 0,
 	}
@@ -131,6 +140,122 @@ static func sanitize_design(raw, fallback_name: String = "") -> Dictionary:
 	return out
 
 
+static func sanitize_fleet_ship(raw) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	var src: Dictionary = raw
+	var sid := str(src.get("id", "")).strip_edges()
+	if sid == "":
+		return {}
+	var role := str(src.get("role", "tanker")).strip_edges().to_lower()
+	if role == "ship" or role == "crew":
+		role = "crewed"
+	if role != "crewed" and role != "tanker":
+		role = "tanker"
+	var ids: Array = _sanitize_list(src.get("ids", []))
+	return {
+		"id": sid,
+		"role": role,
+		"design_id": str(src.get("design_id", "")).strip_edges(),
+		"ids": ids,
+		"location": str(src.get("location", "")).strip_edges(),
+		"state": str(src.get("state", "")).strip_edges(),
+		"propellant_kg": maxf(0.0, _to_float(src.get("propellant_kg", 0.0), 0.0)),
+		"propellant_max_kg": maxf(0.0, _to_float(src.get("propellant_max_kg", 0.0), 0.0)),
+		"propellant_lox_kg": maxf(0.0, _to_float(src.get("propellant_lox_kg", 0.0), 0.0)),
+		"propellant_ch4_kg": maxf(0.0, _to_float(src.get("propellant_ch4_kg", 0.0), 0.0)),
+		"deliverable_kg": maxf(0.0, _to_float(src.get("deliverable_kg", 0.0), 0.0)),
+		"reserve_kg": maxf(0.0, _to_float(src.get("reserve_kg", 0.0), 0.0)),
+		"dry_kg": maxf(0.0, _to_float(src.get("dry_kg", 0.0), 0.0)),
+		"docked_with": str(src.get("docked_with", "")).strip_edges(),
+		"index": maxi(0, _to_int(src.get("index", 0), 0)),
+		"damaged": true if src.get("damaged", false) else false,
+		"launch_day": _to_float(src.get("launch_day", 0.0), 0.0),
+	}
+
+
+## Legacy fleet saves (v0 or bare fleet dictionaries) migrate to fleet v1 here.
+static func migrate_fleet(raw) -> Dictionary:
+	if raw is Dictionary:
+		var src: Dictionary = raw
+		if src.has("campaign") and src["campaign"] is Dictionary and not src.has("mission_id"):
+			return (src["campaign"] as Dictionary).duplicate(true)
+		return src.duplicate(true)
+	return {}
+
+
+static func sanitize_fleet(raw) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	var src: Dictionary = raw
+	if src.is_empty():
+		return {}
+	var mid := str(src.get("mission_id", "")).strip_edges().to_upper()
+	if not FLEET_MISSION_IDS.has(mid):
+		# Unknown mission ids are skipped calmly instead of breaking the save.
+		return {}
+	var out: Dictionary = {}
+	out["fleet_version"] = FLEET_VERSION
+	out["mission_id"] = mid
+	out["ship_design_id"] = str(src.get("ship_design_id", "")).strip_edges()
+	out["tanker_design_id"] = str(src.get("tanker_design_id", "")).strip_edges()
+	out["ship_ids"] = _sanitize_list(src.get("ship_ids", []))
+	out["tanker_ids"] = _sanitize_list(src.get("tanker_ids", []))
+	out["payload_kg"] = maxf(0.0, _to_float(src.get("payload_kg", 100000.0), 100000.0))
+	out["boiloff_profile"] = str(src.get("boiloff_profile", "active")).strip_edges()
+	out["seed_value"] = _to_int(src.get("seed_value", 1001), 1001)
+	out["day"] = maxf(0.0, _to_float(src.get("day", 0.0), 0.0))
+	out["met_s"] = maxf(0.0, _to_float(src.get("met_s", 0.0), 0.0))
+	out["phase"] = str(src.get("phase", "idle")).strip_edges()
+	var plan_src = src.get("plan", {})
+	out["plan"] = (plan_src as Dictionary).duplicate(true) if plan_src is Dictionary else {}
+	var ships: Array = []
+	var ships_src = src.get("ships", [])
+	if ships_src is Array:
+		for entry in (ships_src as Array):
+			var ship := sanitize_fleet_ship(entry)
+			if not ship.is_empty():
+				ships.append(ship)
+	out["ships"] = ships
+	out["tankers_planned"] = maxi(0, _to_int(src.get("tankers_planned", 0), 0))
+	out["tankers_launched"] = maxi(0, _to_int(src.get("tankers_launched", 0), 0))
+	out["tankers_lost"] = maxi(0, _to_int(src.get("tankers_lost", 0), 0))
+	out["tankers_damaged"] = maxi(0, _to_int(src.get("tankers_damaged", 0), 0))
+	out["delivered_kg"] = maxf(0.0, _to_float(src.get("delivered_kg", 0.0), 0.0))
+	out["boiloff_kg"] = maxf(0.0, _to_float(src.get("boiloff_kg", 0.0), 0.0))
+	out["next_tanker_day"] = _to_float(src.get("next_tanker_day", 0.0), 0.0)
+	out["last_tanker_launch_day"] = _to_float(src.get("last_tanker_launch_day", 0.0), 0.0)
+	out["active_tanker_index"] = _to_int(src.get("active_tanker_index", -1), -1)
+	var events_src = src.get("events", [])
+	out["events"] = (events_src as Array).duplicate(true) if events_src is Array else []
+	out["transfer_log"] = _sanitize_list(src.get("transfer_log", []))
+	var dock_src = src.get("dock_state", {})
+	out["dock_state"] = (dock_src as Dictionary).duplicate(true) if dock_src is Dictionary else {}
+	var transfer_src = src.get("transfer_state", {})
+	out["transfer_state"] = (transfer_src as Dictionary).duplicate(true) if transfer_src is Dictionary else {}
+	var results_src = src.get("results", {})
+	out["results"] = (results_src as Dictionary).duplicate(true) if results_src is Dictionary else {}
+	out["arrival_card"] = str(src.get("arrival_card", ""))
+	out["max_docking_error_m"] = maxf(0.0, _to_float(src.get("max_docking_error_m", 0.0), 0.0))
+	out["max_docking_error_deg"] = maxf(0.0, _to_float(src.get("max_docking_error_deg", 0.0), 0.0))
+	out["max_transfer_rate_tps"] = maxf(0.0, _to_float(src.get("max_transfer_rate_tps", 0.0), 0.0))
+	out["window_remaining_days"] = maxf(0.0, _to_float(src.get("window_remaining_days", 0.0), 0.0))
+	out["autopilot_enabled"] = true if src.get("autopilot_enabled", true) else false
+	out["unknown_skipped"] = maxi(0, _to_int(src.get("unknown_skipped", 0), 0))
+	out["calm_note"] = str(src.get("calm_note", ""))
+	out["departure_day"] = _to_float(src.get("departure_day", -1.0), -1.0)
+	out["arrival_day"] = _to_float(src.get("arrival_day", -1.0), -1.0)
+	out["payload_loaded"] = true if src.get("payload_loaded", false) else false
+	out["burn_duration_s"] = maxf(0.0, _to_float(src.get("burn_duration_s", 0.0), 0.0))
+	out["departure_load_kg"] = maxf(0.0, _to_float(src.get("departure_load_kg", 0.0), 0.0))
+	out["transfer_index"] = maxi(0, _to_int(src.get("transfer_index", 0), 0))
+	out["checkpoint_reason"] = str(src.get("checkpoint_reason", ""))
+	var retry_src = src.get("retry_state", {})
+	out["retry_state"] = (retry_src as Dictionary).duplicate(true) if retry_src is Dictionary else {}
+	out["finished"] = true if src.get("finished", false) else false
+	return out
+
+
 static func sanitize_data(raw) -> Dictionary:
 	var d := default_data()
 	var now := _now()
@@ -180,6 +305,13 @@ static func sanitize_data(raw) -> Dictionary:
 	var played := _to_int(src.get("last_played_at", 0), 0)
 	d["created_at"] = created if created > 0 else now
 	d["last_played_at"] = played if played > 0 else now
+	# Round 10 fleet campaign schema (independent of top-level save version 1).
+	var fleet_ver := _to_int(src.get("fleet_version", 0), 0)
+	var raw_fleet = src.get("fleet", src.get("fleet_campaign", {}))
+	if fleet_ver < FLEET_VERSION:
+		raw_fleet = migrate_fleet(raw_fleet)
+	d["fleet_version"] = FLEET_VERSION
+	d["fleet"] = sanitize_fleet(raw_fleet)
 	return d
 
 
@@ -205,6 +337,11 @@ static func migrate(old_version: int, data) -> Dictionary:
 			raw["missions"] = {}
 		if not raw.has("hints_seen"):
 			raw["hints_seen"] = []
+	# Fleet v0/legacy -> v1 migration path, preserving the top-level v1 version.
+	var fleet_ver := _to_int(raw.get("fleet_version", 0), 0)
+	if fleet_ver < FLEET_VERSION:
+		raw["fleet"] = sanitize_fleet(migrate_fleet(raw.get("fleet", raw.get("fleet_campaign", {}))))
+		raw["fleet_version"] = FLEET_VERSION
 	var out := sanitize_data(raw)
 	out["version"] = VERSION
 	return out
@@ -563,6 +700,45 @@ static func delete_design(name: String) -> bool:
 		save_data(d)
 	RocketDesignScript.delete_saved_design(dname)
 	return true
+
+
+## Round 10 fleet campaign checkpoint APIs. Keeps one saved fleet in save.cfg.
+static func get_fleet_campaign() -> Dictionary:
+	var d := load_data()
+	return sanitize_fleet(d.get("fleet", {}))
+
+
+static func save_fleet_campaign(fleet_dict: Dictionary) -> bool:
+	var clean := sanitize_fleet(fleet_dict)
+	var d := load_data().duplicate(true)
+	d["fleet_version"] = FLEET_VERSION
+	d["fleet"] = clean
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func save_fleet_state(fleet_dict: Dictionary) -> bool:
+	return save_fleet_campaign(fleet_dict)
+
+
+static func has_fleet_campaign() -> bool:
+	return not get_fleet_campaign().is_empty()
+
+
+static func clear_fleet_campaign() -> bool:
+	var d := load_data().duplicate(true)
+	d["fleet_version"] = FLEET_VERSION
+	d["fleet"] = {}
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func fleet_version() -> int:
+	return _to_int(load_data().get("fleet_version", FLEET_VERSION), FLEET_VERSION)
+
+
+static func migrate_fleet_campaign(raw) -> Dictionary:
+	return migrate_fleet(raw)
 
 
 static func hints_seen() -> Array:

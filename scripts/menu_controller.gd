@@ -16,6 +16,7 @@ const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
+const InterplanetaryUIScript = preload("res://scripts/interplanetary_ui.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 const StagingManagerScript = preload("res://scripts/staging_manager.gd")
@@ -121,6 +122,8 @@ var _lbl_rocket_compat: Label = null
 # Builder overlay state
 var _builder: RocketBuilder = null
 var _builder_return_screen: String = "title"
+# Round 10 interplanetary fleet overlay (hidden until opened from Mission Control).
+var _interplanetary_ui: Control = null
 
 var _result_context: Dictionary = {}
 var _next_action: String = "next_mission"
@@ -580,6 +583,12 @@ func show_controls(visible_state: bool) -> void:
 func handle_escape() -> bool:
 	if not is_node_ready():
 		return false
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible:
+		if _interplanetary_ui.has_method("handle_escape"):
+			_interplanetary_ui.handle_escape()
+		else:
+			_interplanetary_ui.visible = false
+		return true
 	if _builder != null and is_instance_valid(_builder) and _builder.visible:
 		if _builder.has_method("handle_escape"):
 			_builder.handle_escape()
@@ -603,6 +612,8 @@ func handle_escape() -> bool:
 func is_modal_overlay_open() -> bool:
 	if not is_node_ready():
 		return false
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible:
+		return true
 	if _builder != null and is_instance_valid(_builder) and _builder.visible:
 		return true
 	if _mission_control != null and _mission_control.visible:
@@ -1009,6 +1020,34 @@ func _open_builder(return_screen: String) -> void:
 		move_child(_builder, get_child_count() - 1)
 	_builder.open_builder()
 
+func _ensure_interplanetary() -> void:
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
+		return
+	_interplanetary_ui = InterplanetaryUIScript.new()
+	_interplanetary_ui.name = "InterplanetaryUI"
+	add_child(_interplanetary_ui)
+	_interplanetary_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if is_instance_valid(game_manager):
+		_interplanetary_ui.set("game_manager", game_manager)
+	if _interplanetary_ui.has_signal("closed") and not _interplanetary_ui.is_connected("closed", Callable(self, "_on_interplanetary_closed")):
+		_interplanetary_ui.connect("closed", Callable(self, "_on_interplanetary_closed"))
+
+func _open_interplanetary(mission_id: String = "I01") -> void:
+	_ensure_interplanetary()
+	if _interplanetary_ui == null:
+		return
+	if _interplanetary_ui.get_parent() == self:
+		move_child(_interplanetary_ui, get_child_count() - 1)
+	_interplanetary_ui.set("game_manager", game_manager if is_instance_valid(game_manager) else null)
+	if _interplanetary_ui.has_method("open"):
+		_interplanetary_ui.open(mission_id)
+
+func open_interplanetary(mission_id: String = "I01") -> void:
+	_open_interplanetary(mission_id)
+
+func _on_interplanetary_closed() -> void:
+	_refresh_all()
+
 func _on_builder_closed() -> void:
 	_refresh_all()
 	if title_scene != null and title_scene.has_method("set_active"):
@@ -1283,6 +1322,12 @@ func _build_mission_control() -> void:
 	_apply_primary_button(btn_launch)
 	btn_launch.pressed.connect(_on_launch_pressed)
 	actions.add_child(btn_launch)
+	var btn_interplanetary := _make_button("BtnInterplanetary", "INTERPLANETARY", 0.0, 48.0)
+	btn_interplanetary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_interplanetary.add_theme_font_size_override("font_size", 12)
+	btn_interplanetary.pressed.connect(func() -> void: _open_interplanetary("I01"))
+	_style_muted_button(btn_interplanetary)
+	actions.add_child(btn_interplanetary)
 
 func _mc_launch_button() -> Button:
 	if _mission_control == null:
@@ -1333,6 +1378,8 @@ func _hide_overlays_for_flight() -> void:
 	_mc_open = false
 	if _mission_control != null:
 		_mission_control.visible = false
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
+		_interplanetary_ui.visible = false
 	if _builder != null and is_instance_valid(_builder):
 		_builder.visible = false
 	if title_scene != null and title_scene.has_method("set_active"):
@@ -2249,6 +2296,9 @@ func _layout_responsive() -> void:
 	# Rebuild title cards with compact sizing.
 	if _title_cards_built:
 		_refresh_title_cards()
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
+		if _interplanetary_ui.has_method("apply_layout"):
+			_interplanetary_ui.apply_layout(vp)
 
 func _set_quality(index: int) -> void:
 	_set_tier(QualityTier.tier_for_option(index))
