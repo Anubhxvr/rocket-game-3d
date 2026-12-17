@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="RocketSpec" format=3]
+
+[ext_resource type="Script" path="res://scripts/rocket_spec.gd" id="1_2kiqi"]
+
+[resource]
+resource_name = "RocketSpec_vector_3"
+script = ExtResource("1_2kiqi")
+engine_id = "vector_3"
+engine_type = "mixed"
+bell_count = 6
+ring_layout = [{
+"bell_radius": 0.66,
+"count": 1,
+"phase_rad": 0.0,
+"radius": 0.0,
+"ring": 0,
+"type": "sl"
+}, {
+"bell_radius": 0.66,
+"count": 2,
+"phase_rad": 1.5707963267948966,
+"radius": 1.1,
+"ring": 1,
+"type": "sl"
+}, {
+"bell_radius": 1.15,
+"count": 3,
+"phase_rad": 0.0,
+"radius": 2.55,
+"ring": 2,
+"type": "vac"
+}]
+engine_positions = Array[Vector3]([Vector3(0, 0, 0), Vector3(6.735558e-17, 0, 1.1), Vector3(-2.0206672e-16, 0, -1.1), Vector3(2.55, 0, 0), Vector3(-1.275, 0, 2.2083647), Vector3(-1.275, 0, -2.2083647)])
+socket_height_m = 4.4
+bell_height_m = 4.4
+layout_name = "Vector Three 3 SL + 3 RVac"
+category = "ship_engine"

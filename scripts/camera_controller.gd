@@ -41,9 +41,18 @@ var mouse_sensitivity: float = 0.005
 # Last valid up vector, used as a roll fallback at exact vertical look angles.
 var _view_up: Vector3 = Vector3.UP
 
-# Screen shake
+# Screen shake (Round 6 trauma model: trauma^2 decay 1.2/s, 12-25 Hz,
+# +-0.06 m and 0.15-0.4 deg at full trauma). shake_intensity is kept as an alias.
 var shake_intensity: float = 0.0
 var shake_enabled: bool = true
+var trauma: float = 0.0
+var trauma_time: float = 0.0
+var last_shake_offset: Vector3 = Vector3.ZERO
+var last_shake_angle_rad: float = 0.0
+const TRAUMA_DECAY_PER_S := 1.2
+const TRAUMA_MAX_OFFSET_M := 0.06
+const TRAUMA_MAX_ANGLE_DEG := 0.4
+const TRAUMA_FREQ_HZ := 18.0
 
 func _ready() -> void:
 	current = true
@@ -83,8 +92,21 @@ func cycle_camera_mode() -> void:
 	current_mode = next_idx as CameraMode
 
 func add_camera_shake(amount: float) -> void:
+	add_trauma(amount)
+
+## Add trauma (liftoff +0.35, Max-Q +0.30, MECO +0.20, engine +0.15,
+## touchdown +0.40, plasma +0.08). Shake amplitude uses trauma^2.
+func add_trauma(amount: float) -> void:
 	if shake_enabled:
-		shake_intensity = clampf(shake_intensity + amount, 0.0, 1.5)
+		trauma = clampf(trauma + amount, 0.0, 1.5)
+		shake_intensity = trauma
+
+func reset_shake() -> void:
+	trauma = 0.0
+	shake_intensity = 0.0
+	trauma_time = 0.0
+	last_shake_offset = Vector3.ZERO
+	last_shake_angle_rad = 0.0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if current_mode == CameraMode.ORBIT:
@@ -101,9 +123,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			orbit_pitch = clampf(orbit_pitch - event.relative.y * mouse_sensitivity, -deg_to_rad(80.0), deg_to_rad(85.0))
 
 func _process(delta: float) -> void:
-	# Decay screen shake
-	if shake_intensity > 0.001:
-		shake_intensity = move_toward(shake_intensity, 0.0, delta * 2.5)
+	# Decay trauma at 1.2/s; shake amplitude is trauma^2.
+	if not shake_enabled:
+		trauma = 0.0
+		shake_intensity = 0.0
+	elif trauma > 0.001:
+		trauma = move_toward(trauma, 0.0, delta * TRAUMA_DECAY_PER_S)
+		shake_intensity = trauma
+	else:
+		trauma = 0.0
+		shake_intensity = 0.0
+	trauma_time += delta
 
 	if not is_instance_valid(tracked_vehicle):
 		return
@@ -185,14 +215,24 @@ func _process(delta: float) -> void:
 				global_position = global_position.lerp(desired_pos, dt_factor)
 				_smooth_look_at(look_target, look_factor)
 
-	# Apply subtle screen shake
-	if shake_intensity > 0.001:
+	# Apply trauma^2 screen shake: 12-25 Hz, +-0.06 m and 0.15-0.4 deg at full trauma.
+	if shake_enabled and trauma > 0.001:
+		var amp := trauma * trauma
+		var freq := TRAUMA_FREQ_HZ
 		var shake_offset := Vector3(
-			randf_range(-1.0, 1.0) * shake_intensity * 0.4,
-			randf_range(-1.0, 1.0) * shake_intensity * 0.4,
-			randf_range(-1.0, 1.0) * shake_intensity * 0.2
+			sin(trauma_time * TAU * freq) * TRAUMA_MAX_OFFSET_M * amp,
+			sin(trauma_time * TAU * (freq * 1.17) + 1.3) * TRAUMA_MAX_OFFSET_M * amp,
+			sin(trauma_time * TAU * (freq * 0.83) + 2.1) * TRAUMA_MAX_OFFSET_M * 0.5 * amp
 		)
+		var shake_angle := deg_to_rad(TRAUMA_MAX_ANGLE_DEG) * amp
 		global_position += shake_offset
+		rotate_object_local(Vector3.RIGHT, sin(trauma_time * TAU * freq + 0.7) * shake_angle)
+		rotate_object_local(Vector3.UP, sin(trauma_time * TAU * (freq * 1.31) + 1.9) * shake_angle * 0.7)
+		last_shake_offset = shake_offset
+		last_shake_angle_rad = shake_angle
+	else:
+		last_shake_offset = Vector3.ZERO
+		last_shake_angle_rad = 0.0
 	# Safety floor: never let the camera fall below sea level.
 	global_position.y = maxf(global_position.y, 1.0)
 

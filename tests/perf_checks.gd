@@ -118,9 +118,9 @@ func run() -> void:
 
 	# --- Preset contracts (Low / Balanced / High) -----------------------------
 	var expect := {
-		QualityTier.Tier.LOW: {"scale": 0.70, "mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_FILMIC, "glow": false, "rad": Sky.RADIANCE_SIZE_64, "ambient": Environment.AMBIENT_SOURCE_COLOR, "reflect": Environment.REFLECTION_SOURCE_DISABLED, "rings": 32, "segs": 64, "oct": 2.0, "cirrus": 0.0, "detail": 0.0, "low": 1.0, "gpu": false, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
-		QualityTier.Tier.BALANCED: {"scale": 0.75, "mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_FILMIC, "glow": false, "rad": Sky.RADIANCE_SIZE_128, "ambient": Environment.AMBIENT_SOURCE_COLOR, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 32, "segs": 64, "oct": 2.0, "cirrus": 0.0, "detail": 1.0, "low": 0.0, "gpu": false, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
-		QualityTier.Tier.HIGH: {"scale": 1.0, "mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "atlas": 2048, "tonemap": Environment.TONE_MAPPER_AGX, "glow": true, "rad": Sky.RADIANCE_SIZE_256, "ambient": Environment.AMBIENT_SOURCE_SKY, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 64, "segs": 128, "oct": 4.0, "cirrus": 1.0, "detail": 3.0, "low": 0.0, "gpu": true, "msaa": Viewport.MSAA_2X, "highfx": true},
+		QualityTier.Tier.LOW: {"scale": 0.70, "mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_ACES, "glow": false, "fog": false, "rad": Sky.RADIANCE_SIZE_64, "ambient": Environment.AMBIENT_SOURCE_COLOR, "reflect": Environment.REFLECTION_SOURCE_DISABLED, "rings": 32, "segs": 64, "oct": 2.0, "cirrus": 0.0, "detail": 0.0, "low": 1.0, "gpu": false, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
+		QualityTier.Tier.BALANCED: {"scale": 0.75, "mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "atlas": 1024, "tonemap": Environment.TONE_MAPPER_ACES, "glow": true, "fog": true, "rad": Sky.RADIANCE_SIZE_128, "ambient": Environment.AMBIENT_SOURCE_COLOR, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 32, "segs": 64, "oct": 2.0, "cirrus": 0.0, "detail": 1.0, "low": 0.0, "gpu": true, "msaa": Viewport.MSAA_DISABLED, "highfx": false},
+		QualityTier.Tier.HIGH: {"scale": 1.0, "mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "atlas": 2048, "tonemap": Environment.TONE_MAPPER_ACES, "glow": true, "fog": true, "rad": Sky.RADIANCE_SIZE_256, "ambient": Environment.AMBIENT_SOURCE_SKY, "reflect": Environment.REFLECTION_SOURCE_SKY, "rings": 64, "segs": 128, "oct": 4.0, "cirrus": 1.0, "detail": 3.0, "low": 0.0, "gpu": true, "msaa": Viewport.MSAA_2X, "highfx": true},
 	}
 	for tier in [QualityTier.Tier.LOW, QualityTier.Tier.BALANCED, QualityTier.Tier.HIGH]:
 		var e: Dictionary = expect[tier]
@@ -134,7 +134,8 @@ func run() -> void:
 		check(QualityTier.last_shadow_atlas_size == int(e.atlas), tag + ": shadow atlas wrong")
 		check(env.tonemap_mode == int(e.tonemap), tag + ": tonemap wrong")
 		check(env.glow_enabled == _b(e.glow), tag + ": glow wrong")
-		check(env.ssr_enabled == false and env.volumetric_fog_enabled == false and env.fog_enabled == false, tag + ": SSR/volumetric fog/fog must be off")
+		check(env.ssr_enabled == false and env.volumetric_fog_enabled == false, tag + ": SSR/volumetric fog must be off")
+		check(env.fog_enabled == _b(e.fog), tag + ": fog wrong")
 		check(env.ambient_light_source == int(e.ambient), tag + ": ambient source wrong")
 		check(env.reflected_light_source == int(e.reflect), tag + ": reflection source wrong")
 		check(env.sky.radiance_size == int(e.rad), tag + ": radiance size wrong")

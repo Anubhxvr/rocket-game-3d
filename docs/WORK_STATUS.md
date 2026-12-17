@@ -1,3 +1,11 @@
+# Round 6 work status — 17 December 2026
+
+Round 6 shipped: per-engine overlapping plumes, engine underside detail, Raptor meshes, rocket silhouette/materials, landing legs, Max-Q collar + camera shake, staging/pad effects, booster entry burn, ship belly plasma + flap glow, plasma trail and touchdown dust; QA M4 seam heights and QA M5 livery/nose/fins in 3D pass. All R1–5b tests plus new Round 6 checks pass headless (see `docs/FINAL_VERIFICATION.md` and `docs/visuals_results.json`). No preview/production deploy; no browser/iPhone/Mac hardware.
+
+Unverified: real-device FPS, Metal compile, fill-rate/thermal, real-device High look, haptics and audio sync. Screenshots are offline numpy software renders marked `OFFLINE RENDER - NO GPU CAPTURE`, not Godot captures.
+
+---
+
 # Round 5b work status — 17 December 2026
 
 Round 5b shipped: corrected 30-ID catalog + RocketMath + ComboTable v2 (6,400 rows, 408 B, catalog hash 7668225855351651724), 37 MissionDefs, 9 corrected presets (Orbital Clipper removed), 5% reserve staging, builder/menu surfaces, docs JSON and tests. All headless checks pass (see `docs/FINAL_VERIFICATION.md` and `docs/flight_numbers_results.json`). No preview/production deploy; no browser/iPhone/Mac hardware.

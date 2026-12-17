@@ -57,7 +57,7 @@ func run() -> void:
 	check(QualityTier.option_labels() == ["Graphics: Low", "Graphics: Balanced", "Graphics: High"], "Native option labels wrong: " + str(QualityTier.option_labels()))
 	check(QualityTier.renderer_label() == "Mobile", "Native renderer label must be Mobile")
 	check(QualityTier.grid_rings(QualityTier.Tier.HIGH) == 64 and QualityTier.grid_segments(QualityTier.Tier.HIGH) == 128, "High grid must be 64x128")
-	check(QualityTier.is_gpu_particle_tier(QualityTier.Tier.HIGH) and not QualityTier.is_gpu_particle_tier(QualityTier.Tier.BALANCED) and not QualityTier.is_gpu_particle_tier(QualityTier.Tier.LOW), "GPU particles must be High only")
+	check(QualityTier.is_gpu_particle_tier(QualityTier.Tier.HIGH) and QualityTier.is_gpu_particle_tier(QualityTier.Tier.BALANCED) and not QualityTier.is_gpu_particle_tier(QualityTier.Tier.LOW), "GPU particles must be Balanced/High only")
 
 	# --- macOS preset and exported zip ---
 	var presets_text := FileAccess.get_file_as_string("res://export_presets.cfg")

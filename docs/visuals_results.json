@@ -1,0 +1,865 @@
+{
+  "round": 6,
+  "date": "2026-12-17",
+  "pass": true,
+  "summary": "Round 6 flight visuals, rocket/engine art and effects implemented; all R1-5b tests plus new Round 6 checks pass headless.",
+  "renderer": {
+    "engine": "Godot 4.7.2.stable.official.ed1daf0bf",
+    "project_renderer": "Mobile",
+    "web_renderer": "GL Compatibility",
+    "forward_plus": false,
+    "metal_shader_compile": "not measured in VM (no macOS/Metal device)",
+    "headless_log_line": "AETHER_RENDERER platform=linux renderer=Mobile driver=Vulkan",
+    "post": {
+      "tonemap": "ACES all tiers",
+      "glow": "Balanced + High",
+      "fog": "Balanced + High",
+      "ssr": false,
+      "volumetric_fog": false,
+      "anisotropic_requirement": false,
+      "ssao_ssil": "optional only; off in VM"
+    }
+  },
+  "tiers": {
+    "Low": {
+      "plume_segments": 12,
+      "plume_lights": 0,
+      "particle_budget": 300,
+      "maxq_puffs": 0,
+      "trail_particles": 0,
+      "dust_particles": 0,
+      "gpu_particles": false,
+      "cpu_particles": true,
+      "dust": "decal",
+      "glow": false,
+      "fog": false,
+      "render_scale": 0.7,
+      "tonemap": "ACES",
+      "shadow_mode": "Orthogonal",
+      "shadow_atlas": 1024
+    },
+    "Balanced": {
+      "plume_segments": 16,
+      "plume_lights": 2,
+      "particle_budget": 1500,
+      "maxq_puffs": 8,
+      "trail_particles": 60,
+      "dust_particles": 60,
+      "gpu_particles": true,
+      "cpu_particles": false,
+      "dust": "ring + particles",
+      "glow": true,
+      "fog": true,
+      "render_scale": 0.75,
+      "tonemap": "ACES",
+      "shadow_mode": "Orthogonal",
+      "shadow_atlas": 1024
+    },
+    "High": {
+      "plume_segments": 24,
+      "plume_lights": 2,
+      "particle_budget": 6000,
+      "maxq_puffs": 24,
+      "trail_particles": 300,
+      "dust_particles": 400,
+      "gpu_particles": true,
+      "cpu_particles": false,
+      "dust": "sky + glow + particles",
+      "glow": true,
+      "fog": true,
+      "render_scale": 1.0,
+      "tonemap": "ACES",
+      "shadow_mode": "PSSM 2 splits",
+      "shadow_atlas": 2048
+    },
+    "slow_intel_air": {
+      "tier": "High",
+      "render_scale": 0.8,
+      "plume_tessellation": 16,
+      "ssao": false,
+      "volumetric_fog": false,
+      "effects": "full",
+      "effects_cut": false
+    }
+  },
+  "counts": {
+    "method": "Headless scene-graph estimate: triangles from Mesh.get_faces()/mesh arrays, draw_calls_estimate = visible MeshInstance3D + MultiMeshInstance3D + visible particle nodes (not a GPU draw-call capture), active particles = visible GPUParticles3D/CPUParticles3D amounts. GPU frame timings and actual draw calls were not measured in this VM.",
+    "particle_node_totals_by_tier_stack": {
+      "Low": 212,
+      "Balanced": 376,
+      "High": 1012
+    },
+    "stack_idle": {
+      "Low": {
+        "triangles": 13260,
+        "draw_calls_estimate": 131,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      },
+      "Balanced": {
+        "triangles": 16692,
+        "draw_calls_estimate": 131,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      },
+      "High": {
+        "triangles": 33060,
+        "draw_calls_estimate": 131,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      }
+    },
+    "stack_liftoff": {
+      "High": {
+        "triangles": 93540,
+        "draw_calls_estimate": 203,
+        "active_gpu_particles": 400,
+        "active_cpu_particles": 8,
+        "active_particles": 408
+      }
+    },
+    "stack_maxq": {
+      "High": {
+        "triangles": 93684,
+        "draw_calls_estimate": 205,
+        "active_gpu_particles": 424,
+        "active_cpu_particles": 8,
+        "active_particles": 432
+      }
+    },
+    "staging_separation": {
+      "High": {
+        "triangles": 40248,
+        "draw_calls_estimate": 215,
+        "active_gpu_particles": 160,
+        "active_cpu_particles": 16,
+        "active_particles": 176,
+        "note": "booster + ship immediately after separation, including staging vents"
+      }
+    },
+    "booster_idle": {
+      "Low": {
+        "triangles": 11340,
+        "draw_calls_estimate": 120,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      },
+      "Balanced": {
+        "triangles": 14772,
+        "draw_calls_estimate": 120,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      },
+      "High": {
+        "triangles": 31140,
+        "draw_calls_estimate": 120,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      }
+    },
+    "booster_liftoff": {
+      "High": {
+        "triangles": 41892,
+        "draw_calls_estimate": 136,
+        "active_gpu_particles": 400,
+        "active_cpu_particles": 8,
+        "active_particles": 408
+      }
+    },
+    "ship_idle": {
+      "Low": {
+        "triangles": 5508,
+        "draw_calls_estimate": 93,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      },
+      "Balanced": {
+        "triangles": 6132,
+        "draw_calls_estimate": 93,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      },
+      "High": {
+        "triangles": 9108,
+        "draw_calls_estimate": 93,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      }
+    },
+    "ship_liftoff": {
+      "High": {
+        "triangles": 16308,
+        "draw_calls_estimate": 105,
+        "active_gpu_particles": 400,
+        "active_cpu_particles": 8,
+        "active_particles": 408
+      }
+    },
+    "ship_reentry": {
+      "High": {
+        "triangles": 16344,
+        "draw_calls_estimate": 109,
+        "active_gpu_particles": 900,
+        "active_cpu_particles": 8,
+        "active_particles": 908
+      },
+      "Balanced": {
+        "triangles": 11336,
+        "draw_calls_estimate": 102,
+        "active_gpu_particles": 120,
+        "active_cpu_particles": 8,
+        "active_particles": 128
+      },
+      "Low": {
+        "triangles": 8330,
+        "draw_calls_estimate": 100,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      }
+    },
+    "ship_landing_burn_legs_dust": {
+      "High": {
+        "triangles": 16212,
+        "draw_calls_estimate": 97,
+        "active_gpu_particles": 400,
+        "active_cpu_particles": 8,
+        "active_particles": 408
+      },
+      "Balanced": {
+        "triangles": 11204,
+        "draw_calls_estimate": 92,
+        "active_gpu_particles": 60,
+        "active_cpu_particles": 8,
+        "active_particles": 68
+      },
+      "Low": {
+        "triangles": 8134,
+        "draw_calls_estimate": 90,
+        "active_gpu_particles": 0,
+        "active_cpu_particles": 8,
+        "active_particles": 8
+      }
+    }
+  },
+  "fps": {
+    "measured": false,
+    "status": "not_measured_in_vm",
+    "note": "No display, Xvfb, browser or GPU/Metal device in this VM. Headless tests use --fixed-fps 60 as a simulation step, not a performance measurement. Do not read 60 fps from this file.",
+    "targets": {
+      "browser_low": "60 fps target",
+      "iphone_17_balanced_high": "60 fps target",
+      "apple_silicon_high": "60 fps target",
+      "slow_intel_mac_high": "30+ fps target"
+    },
+    "devices": {
+      "iPhone 17": {
+        "tier": "High",
+        "events": {
+          "pad": null,
+          "liftoff": null,
+          "maxq": null,
+          "staging": null,
+          "reentry": null,
+          "landing": null
+        }
+      },
+      "Mac Apple Silicon": {
+        "tier": "High",
+        "events": {
+          "pad": null,
+          "liftoff": null,
+          "maxq": null,
+          "staging": null,
+          "reentry": null,
+          "landing": null
+        }
+      },
+      "slow Intel Mac": {
+        "tier": "High",
+        "events": {
+          "pad": null,
+          "liftoff": null,
+          "maxq": null,
+          "staging": null,
+          "reentry": null,
+          "landing": null
+        }
+      },
+      "browser": {
+        "tier": "Low",
+        "events": {
+          "pad": null,
+          "liftoff": null,
+          "maxq": null,
+          "staging": null,
+          "reentry": null,
+          "landing": null
+        }
+      }
+    }
+  },
+  "engine_layouts": {
+    "raptor_cluster": {
+      "category": "booster_engine",
+      "engine_type": "raptor_sl",
+      "bell_count": 33,
+      "positions": 33,
+      "nozzle_exit_radius_m": 0.66,
+      "exit_local_z": 0.0,
+      "socket_height_m": 2.91,
+      "bell_height_m": 3.1,
+      "max_reach_m": 5.06,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": false,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 3,
+          "radius_m": 1.1,
+          "type": "sl",
+          "bell_radius_m": 0.66
+        },
+        {
+          "ring": 1,
+          "count": 10,
+          "radius_m": 2.5,
+          "type": "sl",
+          "bell_radius_m": 0.66
+        },
+        {
+          "ring": 2,
+          "count": 20,
+          "radius_m": 4.4,
+          "type": "sl",
+          "bell_radius_m": 0.66
+        }
+      ]
+    },
+    "kestrel_light": {
+      "category": "booster_engine",
+      "engine_type": "raptor_sl",
+      "bell_count": 9,
+      "positions": 9,
+      "nozzle_exit_radius_m": 0.55,
+      "exit_local_z": 0.0,
+      "socket_height_m": 1.85,
+      "bell_height_m": 2.0,
+      "max_reach_m": 2.45,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": false,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 1,
+          "radius_m": 0.0,
+          "type": "sl",
+          "bell_radius_m": 0.55
+        },
+        {
+          "ring": 1,
+          "count": 8,
+          "radius_m": 1.9,
+          "type": "sl",
+          "bell_radius_m": 0.55
+        }
+      ]
+    },
+    "merlin_heavy": {
+      "category": "booster_engine",
+      "engine_type": "raptor_sl",
+      "bell_count": 24,
+      "positions": 24,
+      "nozzle_exit_radius_m": 0.6,
+      "exit_local_z": 0.0,
+      "socket_height_m": 2.4,
+      "bell_height_m": 2.6,
+      "max_reach_m": 4.45,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": false,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 1,
+          "radius_m": 0.0,
+          "type": "sl",
+          "bell_radius_m": 0.6
+        },
+        {
+          "ring": 1,
+          "count": 7,
+          "radius_m": 1.6,
+          "type": "sl",
+          "bell_radius_m": 0.6
+        },
+        {
+          "ring": 2,
+          "count": 16,
+          "radius_m": 3.85,
+          "type": "sl",
+          "bell_radius_m": 0.6
+        }
+      ]
+    },
+    "titan_cluster": {
+      "category": "booster_engine",
+      "engine_type": "raptor_sl",
+      "bell_count": 46,
+      "positions": 46,
+      "nozzle_exit_radius_m": 0.5,
+      "exit_local_z": 0.0,
+      "socket_height_m": 2.75,
+      "bell_height_m": 3.0,
+      "max_reach_m": 4.85,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": false,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 1,
+          "radius_m": 0.0,
+          "type": "sl",
+          "bell_radius_m": 0.5
+        },
+        {
+          "ring": 1,
+          "count": 6,
+          "radius_m": 1.2,
+          "type": "sl",
+          "bell_radius_m": 0.5
+        },
+        {
+          "ring": 2,
+          "count": 14,
+          "radius_m": 2.7,
+          "type": "sl",
+          "bell_radius_m": 0.5
+        },
+        {
+          "ring": 3,
+          "count": 25,
+          "radius_m": 4.35,
+          "type": "sl",
+          "bell_radius_m": 0.5
+        }
+      ]
+    },
+    "jupiter_array": {
+      "category": "booster_engine",
+      "engine_type": "raptor_sl",
+      "bell_count": 58,
+      "positions": 58,
+      "nozzle_exit_radius_m": 0.45,
+      "exit_local_z": 0.0,
+      "socket_height_m": 2.8,
+      "bell_height_m": 3.0,
+      "max_reach_m": 4.75,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": false,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 1,
+          "radius_m": 0.0,
+          "type": "sl",
+          "bell_radius_m": 0.45
+        },
+        {
+          "ring": 1,
+          "count": 5,
+          "radius_m": 1.1,
+          "type": "sl",
+          "bell_radius_m": 0.45
+        },
+        {
+          "ring": 2,
+          "count": 10,
+          "radius_m": 2.2,
+          "type": "sl",
+          "bell_radius_m": 0.45
+        },
+        {
+          "ring": 3,
+          "count": 16,
+          "radius_m": 3.25,
+          "type": "sl",
+          "bell_radius_m": 0.45
+        },
+        {
+          "ring": 4,
+          "count": 26,
+          "radius_m": 4.3,
+          "type": "sl",
+          "bell_radius_m": 0.45
+        }
+      ]
+    },
+    "vector_3": {
+      "category": "ship_engine",
+      "engine_type": "mixed",
+      "bell_count": 6,
+      "positions": 6,
+      "nozzle_exit_radius_m": 0.66,
+      "exit_local_z": 0.0,
+      "socket_height_m": 4.4,
+      "bell_height_m": 4.4,
+      "max_reach_m": 3.7,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": true,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 1,
+          "radius_m": 0.0,
+          "type": "sl",
+          "bell_radius_m": 0.66
+        },
+        {
+          "ring": 1,
+          "count": 2,
+          "radius_m": 1.1,
+          "type": "sl",
+          "bell_radius_m": 0.66
+        },
+        {
+          "ring": 2,
+          "count": 3,
+          "radius_m": 2.55,
+          "type": "vac",
+          "bell_radius_m": 1.15
+        }
+      ]
+    },
+    "mini_vac": {
+      "category": "ship_engine",
+      "engine_type": "rvac",
+      "bell_count": 1,
+      "positions": 1,
+      "nozzle_exit_radius_m": 1.15,
+      "exit_local_z": 0.0,
+      "socket_height_m": 4.4,
+      "bell_height_m": 4.4,
+      "max_reach_m": 1.15,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": true,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 1,
+          "radius_m": 0.0,
+          "type": "vac",
+          "bell_radius_m": 1.15
+        }
+      ]
+    },
+    "vacuum_9": {
+      "category": "ship_engine",
+      "engine_type": "rvac",
+      "bell_count": 9,
+      "positions": 9,
+      "nozzle_exit_radius_m": 1.15,
+      "exit_local_z": 0.0,
+      "socket_height_m": 4.4,
+      "bell_height_m": 4.4,
+      "max_reach_m": 3.65,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": true,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 1,
+          "radius_m": 0.0,
+          "type": "vac",
+          "bell_radius_m": 1.15
+        },
+        {
+          "ring": 1,
+          "count": 8,
+          "radius_m": 2.5,
+          "type": "vac",
+          "bell_radius_m": 1.15
+        }
+      ]
+    },
+    "titan_ship": {
+      "category": "ship_engine",
+      "engine_type": "mixed",
+      "bell_count": 9,
+      "positions": 9,
+      "nozzle_exit_radius_m": 0.66,
+      "exit_local_z": 0.0,
+      "socket_height_m": 4.4,
+      "bell_height_m": 4.4,
+      "max_reach_m": 4.15,
+      "ring_gap_m": 0.08,
+      "has_vacuum_bells": true,
+      "ring_layout": [
+        {
+          "ring": 0,
+          "count": 1,
+          "radius_m": 0.0,
+          "type": "sl",
+          "bell_radius_m": 0.66
+        },
+        {
+          "ring": 1,
+          "count": 2,
+          "radius_m": 1.2,
+          "type": "sl",
+          "bell_radius_m": 0.66
+        },
+        {
+          "ring": 2,
+          "count": 6,
+          "radius_m": 3.0,
+          "type": "vac",
+          "bell_radius_m": 1.15
+        }
+      ]
+    }
+  },
+  "height_tests": [
+    {
+      "booster_height_m": 70.0,
+      "ship_height_m": 50.0,
+      "stack_height_m": 120.0,
+      "booster_section_y": 35.0,
+      "booster_section_scale_y": 1.0,
+      "ship_section_y": 95.0,
+      "ship_section_scale_y": 1.0,
+      "seam_y": 70.0,
+      "leg_foot_world_y": 0.15,
+      "pass": true
+    },
+    {
+      "booster_height_m": 32.0,
+      "ship_height_m": 18.0,
+      "stack_height_m": 50.0,
+      "booster_section_y": 16.0,
+      "booster_section_scale_y": 0.457142857,
+      "ship_section_y": 41.0,
+      "ship_section_scale_y": 0.36,
+      "seam_y": 32.0,
+      "leg_foot_world_y": 0.15,
+      "pass": true
+    },
+    {
+      "booster_height_m": 112.0,
+      "ship_height_m": 62.0,
+      "stack_height_m": 174.0,
+      "booster_section_y": 56.0,
+      "booster_section_scale_y": 1.6,
+      "ship_section_y": 143.0,
+      "ship_section_scale_y": 1.24,
+      "seam_y": 112.0,
+      "leg_foot_world_y": 0.15,
+      "pass": true
+    },
+    {
+      "booster_height_m": 90.0,
+      "ship_height_m": 40.0,
+      "stack_height_m": 130.0,
+      "booster_section_y": 45.0,
+      "booster_section_scale_y": 1.285714286,
+      "ship_section_y": 110.0,
+      "ship_section_scale_y": 0.8,
+      "seam_y": 90.0,
+      "leg_foot_world_y": 0.15,
+      "pass": true
+    }
+  ],
+  "qa_m4": {
+    "pass": true,
+    "test": "tests/qa_round4b_checks.gd section 4_M4_height_scaling",
+    "note": "Independent BoosterSection/ShipSection scale+position; seam == booster geometry height; legs parented to body; foot world Y 0.15 m across 4 height combos; spawn offsets follow real heights."
+  },
+  "qa_m5": {
+    "pass": true,
+    "test": "tests/qa_round4b_checks.gd section 5_M5_design_visuals",
+    "note": "RocketDesign passed as 4th arg to configure_visual_design()/VehicleVisuals.build(); livery primary/secondary colours, nose mesh heights/top radii and fin/flap lengths/colours change on stack, booster and ship; pad stack and staged ship/booster receive the design."
+  },
+  "screenshots": [
+    {
+      "file": "docs/screenshots/round6/pad_underside.png",
+      "shows": "pad underside: 33-bell Raptor cluster, thrust cone, tiled dome, conduit tori, TVC struts"
+    },
+    {
+      "file": "docs/screenshots/round6/stack_on_pad.png",
+      "shows": "stack on pad with silhouette, black skirt, chines, grid fins, flaps, nose"
+    },
+    {
+      "file": "docs/screenshots/round6/liftoff_plumes.png",
+      "shows": "liftoff per-engine overlapping plumes + cluster + pad mist/dust"
+    },
+    {
+      "file": "docs/screenshots/round6/maxq_collar.png",
+      "shows": "Max-Q collar at nose shoulder with puffs"
+    },
+    {
+      "file": "docs/screenshots/round6/staging_separation.png",
+      "shows": "hot-stage separation with booster/ship vents"
+    },
+    {
+      "file": "docs/screenshots/round6/booster_entry_burn.png",
+      "shows": "booster entry burn on 3 centre engines"
+    },
+    {
+      "file": "docs/screenshots/round6/ship_belly_plasma_flap_glow.png",
+      "shows": "ship belly plasma shell + flap glow + trail"
+    },
+    {
+      "file": "docs/screenshots/round6/belly_flop_flip.png",
+      "shows": "belly-flop/flip attitude with plasma and flaps"
+    },
+    {
+      "file": "docs/screenshots/round6/landing_burn_legs.png",
+      "shows": "landing burn with legs deployed and dust"
+    },
+    {
+      "file": "docs/screenshots/round6/touchdown_dust.png",
+      "shows": "touchdown dust fan/ring/decal and ground light"
+    },
+    {
+      "file": "docs/screenshots/round6/low_vs_high.png",
+      "shows": "Low vs High tier comparison"
+    },
+    {
+      "file": "docs/screenshots/round6/orbit_100km.png",
+      "shows": "100 km orbit sky/limb"
+    },
+    {
+      "file": "docs/screenshots/round6/orbit_200km.png",
+      "shows": "200 km orbit sky/limb"
+    }
+  ],
+  "screenshots_are_offline_renders": true,
+  "screenshots_note": "All 13 PNGs were generated by tools/render_round6_screenshots.py with a numpy software renderer because the VM has no display/Xvfb/browser/PIL. Each PNG carries the text 'OFFLINE RENDER - NO GPU CAPTURE'. They are illustrative, not Godot framebuffer captures; real-device High look is unverified.",
+  "tests": {
+    "rocket_spec_checks": {
+      "pass": true,
+      "checks": 374
+    },
+    "round6_visuals_checks": {
+      "pass": true,
+      "checks": 841
+    },
+    "qa_round4b_checks": {
+      "pass": true,
+      "sections": 14
+    },
+    "visual_checks": {
+      "pass": true
+    },
+    "perf_checks": {
+      "pass": true
+    },
+    "round2_checks_mobile": {
+      "pass": true
+    },
+    "round2_checks_gl_compatibility": {
+      "pass": true
+    },
+    "round3_checks": {
+      "pass": true
+    },
+    "world_checks": {
+      "pass": true,
+      "checks": 84
+    },
+    "worlds_checks": {
+      "pass": true,
+      "checks": 1078
+    },
+    "staging_checks": {
+      "pass": true
+    },
+    "builder_checks": {
+      "pass": true
+    },
+    "rocket_design_checks": {
+      "pass": true,
+      "checks": 654
+    },
+    "menu_checks": {
+      "pass": true
+    },
+    "flight_numbers_checks": {
+      "pass": true,
+      "checks": 208
+    },
+    "audio": {
+      "pass": true
+    },
+    "contracts": {
+      "pass": true
+    },
+    "edge_contracts": {
+      "pass": true
+    },
+    "camera_checks": {
+      "pass": true
+    },
+    "touch_checks": {
+      "pass": true
+    },
+    "hud_checks": {
+      "pass": true
+    },
+    "settings_checks": {
+      "pass": true
+    },
+    "profile_checks": {
+      "pass": true
+    },
+    "planet_theme_checks": {
+      "pass": true
+    },
+    "orbit_checks": {
+      "pass": true,
+      "passed": 98,
+      "runs": 3
+    },
+    "orbit_math_checks": {
+      "pass": true,
+      "passed": 68
+    },
+    "orbit_return_checks": {
+      "pass": true,
+      "passed": 41
+    },
+    "orbit_session_checks": {
+      "pass": true,
+      "passed": 74
+    },
+    "planet_missions_checks": {
+      "pass": true,
+      "passed": "12/12"
+    },
+    "scenario_sweep": {
+      "pass": true,
+      "scenarios": 21
+    },
+    "regression": {
+      "pass": true
+    }
+  },
+  "notes": [
+    "No orbital math, part stats, RocketMath/ComboTable values, mission rules, audio buses/events or UI layout were changed.",
+    "Booster entry burn and ship 300 ms ignition hold are visual-only; flight physics and mission results are unchanged.",
+    "Raptor 33-bell 3-10-20 layout is used only for raptor_cluster; the other 8 catalog engines use their own RocketSpec layouts (9/24/46/58/6/1/9/9 bells).",
+    "QA M4 and QA M5 pass unchanged in tests/qa_round4b_checks.gd.",
+    "Tier contract intentionally changes old Round 2/3 expectations: Balanced now uses GPU particles, glow and fog; all tiers use ACES; Low uses CPU particles, no glow/fog, 12-seg bells and MultiMesh plume.",
+    "Unmeasurable in this VM: real iPhone 17/Mac GPU FPS, Metal shader compile, fill-rate/thermal behavior, real-device High look, haptics/touch, audio sync. FPS fields are null; no 60 fps claim is made.",
+    "Screenshots are offline software renders, not GPU captures; see screenshots_note.",
+    "No preview deploy and no production deploy were performed."
+  ]
+}

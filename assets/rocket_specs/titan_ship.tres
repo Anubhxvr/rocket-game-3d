@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="RocketSpec" format=3]
+
+[ext_resource type="Script" path="res://scripts/rocket_spec.gd" id="1_h6e3g"]
+
+[resource]
+resource_name = "RocketSpec_titan_ship"
+script = ExtResource("1_h6e3g")
+engine_id = "titan_ship"
+engine_type = "mixed"
+bell_count = 9
+ring_layout = [{
+"bell_radius": 0.66,
+"count": 1,
+"phase_rad": 0.0,
+"radius": 0.0,
+"ring": 0,
+"type": "sl"
+}, {
+"bell_radius": 0.66,
+"count": 2,
+"phase_rad": 1.5707963267948966,
+"radius": 1.2,
+"ring": 1,
+"type": "sl"
+}, {
+"bell_radius": 1.15,
+"count": 6,
+"phase_rad": 0.0,
+"radius": 3.0,
+"ring": 2,
+"type": "vac"
+}]
+engine_positions = Array[Vector3]([Vector3(0, 0, 0), Vector3(7.347881e-17, 0, 1.2), Vector3(-2.2043642e-16, 0, -1.2), Vector3(3, 0, 0), Vector3(1.5, 0, 2.598076), Vector3(-1.5, 0, 2.598076), Vector3(-3, 0, 3.6739403e-16), Vector3(-1.5, 0, -2.598076), Vector3(1.5, 0, -2.598076)])
+socket_height_m = 4.4
+bell_height_m = 4.4
+layout_name = "Titan Ship 3 SL + 6 RVac"
+category = "ship_engine"

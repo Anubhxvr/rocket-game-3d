@@ -1,3 +1,22 @@
+# Round 6 verification — 17 December 2026
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no browser, no Mac/iPhone. No preview or production deploy.
+
+| Check | Latest result |
+|---|---|
+| `tests/rocket_spec_checks.gd` | `ROCKET_SPEC_CHECKS PASS checks=374 failures=[]` |
+| `tests/round6_visuals_checks.gd` | `ROUND6_VISUALS_CHECKS PASS checks=841 failures=[]` (particle node totals Low 212 / Balanced 376 / High 1012; draws 133/165/200) |
+| `tests/qa_round4b_checks.gd` | `QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]` (M4/M5 unchanged) |
+| `tests/visual_checks.gd` | PASS (33/33/6 bells, 5 socket children, 2 engine lights, Low MultiMesh, High inner/shock/afterburn, 2.8 s legs) |
+| `tests/perf_checks.gd` | PASS (Round 6 tier contract) |
+| `tests/round2_checks.gd` | PASS on Mobile and with `--rendering-method gl_compatibility` |
+| `tests/round3_checks.gd` | PASS |
+| Existing suite | contracts, edge_contracts, camera, touch, hud, settings, profile, planet_theme, world (84), worlds (1078), staging, builder, rocket_design (654), menu, flight_numbers (208), audio, orbit (98, 3 runs), orbit_math (68), orbit_return (41), orbit_session (74), planet_missions (12/12), scenario_sweep (21), regression: PASS |
+
+Docs written: `docs/visuals_results.json`; 13 screenshots in `docs/screenshots/round6/`; updated `docs/AGENT_BOARD.md`, `docs/ROUND_STATE.md`, `docs/FINAL_VERIFICATION.md`, `docs/WORK_STATUS.md`, `README.md`.
+
+Honest limits: the VM has no display/Xvfb/browser/GPU. Real iPhone 17/Mac FPS, Metal shader compile, fill-rate/thermal behavior, real-device High look, haptics/touch and audio sync were not measured; FPS fields in `docs/visuals_results.json` are null. The 13 PNGs are offline numpy software renders marked `OFFLINE RENDER - NO GPU CAPTURE`, not Godot framebuffer captures. Counts are headless scene-graph estimates, not GPU draw-call captures.
+
 # Round 5b verification — 17 December 2026
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no Mac/iPhone. No preview or production deploy.

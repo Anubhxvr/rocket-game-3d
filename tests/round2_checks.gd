@@ -242,18 +242,18 @@ func run() -> void:
 		check(near(float(ground_mat.get_shader_parameter("low_detail")), 1.0 if tier == QualityTier.Tier.LOW else 0.0), "Ground low_detail wrong for tier " + str(tier))
 		check(not env.ssr_enabled and not env.volumetric_fog_enabled, "SSR/volumetric fog must stay off on every tier")
 		var site := gm.launch_site
-		var gpu_expected: bool = tier == QualityTier.Tier.HIGH
+		var gpu_expected: bool = tier >= QualityTier.Tier.BALANCED
 		check(site.using_gpu_particles == gpu_expected, "Launch particle backend wrong for tier " + str(tier))
 		var pad_em := site.get_pad_emitter()
 		var dust_em := site.get_dust_emitter()
 		if gpu_expected:
-			check(pad_em is GPUParticles3D and dust_em is GPUParticles3D, "High must use GPUParticles3D pad steam + exhaust dust")
+			check(pad_em is GPUParticles3D and dust_em is GPUParticles3D, "Balanced/High must use GPUParticles3D pad steam + exhaust dust")
 		else:
-			check(pad_em is CPUParticles3D and dust_em is CPUParticles3D, "Low/Balanced must use CPUParticles3D pad steam + exhaust dust")
+			check(pad_em is CPUParticles3D and dust_em is CPUParticles3D, "Low must use CPUParticles3D pad steam + exhaust dust")
 		var stack := gm.current_stack
 		check(stack != null and stack.plume_high_detail == (tier == QualityTier.Tier.HIGH), "Plume inner/shock High-only flag wrong for tier " + str(tier))
-		var inner := stack.get_node_or_null("PlumeInner") as MeshInstance3D
-		var shocks := stack.get_node_or_null("ShockDiamonds") as MeshInstance3D
+		var inner := stack.find_child("PlumeInner", true, false) as MeshInstance3D
+		var shocks := stack.find_child("ShockDiamonds", true, false) as MeshInstance3D
 		check(inner != null and shocks != null, "Plume High-tier nodes missing")
 		if tier == QualityTier.Tier.HIGH:
 			stack.set_engine(true, 1.0)
@@ -270,16 +270,16 @@ func run() -> void:
 		check(sun.shadow_enabled, "Shadows must be on for rocket/pad/tower on tier " + str(tier))
 		if tier == QualityTier.Tier.LOW:
 			check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL, "Low shadow mode must be Orthogonal")
-			check(env.tonemap_mode == Environment.TONE_MAPPER_FILMIC and not env.glow_enabled, "Low must be Filmic without glow")
+			check(env.tonemap_mode == Environment.TONE_MAPPER_ACES and not env.glow_enabled and not env.fog_enabled, "Low must be ACES without glow or fog")
 			check(env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR, "Low must use colour ambient")
 			check(env.reflected_light_source == Environment.REFLECTION_SOURCE_DISABLED, "Low should skip the reflection cubemap")
 		elif tier == QualityTier.Tier.BALANCED:
 			check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL, "Balanced shadow mode must be Orthogonal")
-			check(env.tonemap_mode == Environment.TONE_MAPPER_FILMIC and not env.glow_enabled, "Balanced must be Filmic without glow")
+			check(env.tonemap_mode == Environment.TONE_MAPPER_ACES and env.glow_enabled and env.fog_enabled, "Balanced must be ACES with glow and fog")
 		else:
 			check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "High shadow mode must be PSSM 2 splits")
 			check(QualityTier.last_shadow_atlas_size == 2048, "High shadow atlas must be 2048")
-			check(env.tonemap_mode == Environment.TONE_MAPPER_AGX and env.glow_enabled, "High must be AgX with glow")
+			check(env.tonemap_mode == Environment.TONE_MAPPER_ACES and env.glow_enabled and env.fog_enabled, "High must be ACES with glow and fog")
 			check(env.sky.radiance_size == Sky.RADIANCE_SIZE_256, "High radiance must be 256")
 			check(root.msaa_3d == Viewport.MSAA_2X, "High should enable MSAA 2x")
 	menu._set_tier(QualityTier.resolve_default_tier(false))

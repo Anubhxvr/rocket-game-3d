@@ -108,13 +108,75 @@ var lights_enabled: bool = true
 var design_livery_id: String = "stainless"
 var design_nose_id: String = "starship_nose"
 var design_fins_id: String = "grid_fins"
+var design_booster_engine_id: String = "raptor_cluster"
+var design_ship_engine_id: String = "vector_3"
+var design_ref = null
+
+# Round 6 visual state (render-only; never read by physics/guidance).
+var visual_tier: int = 2
+var plume_tessellation: int = 24
+var engine_spec = null
+var engine_sockets: Array = []
+var engine_pivots: Array = []
+var engine_lights: Array = []
+var cluster_plume: MeshInstance3D = null
+var low_multimesh: MultiMeshInstance3D = null
+var plasma_shell: MeshInstance3D = null
+var reentry_trail: GPUParticles3D = null
+var reentry_ribbon: MeshInstance3D = null
+var landing_dust: Node3D = null
+var dust_fan: MeshInstance3D = null
+var dust_ring: MeshInstance3D = null
+var dust_particles: GPUParticles3D = null
+var dust_decal: MeshInstance3D = null
+var ground_light: OmniLight3D = null
+var staging_vent: GPUParticles3D = null
+var maxq_collar: MeshInstance3D = null
+var maxq_puffs: GPUParticles3D = null
+var hull_materials: Array = []
+var flap_nodes: Array = []
+var flap_materials: Array = []
+var soot_level: float = 0.0
+var heat_level: float = 0.0
+var tile_glow: float = 0.0
+var entry_heat: float = 0.0
+var entry_heat_override: float = 0.0
+var entry_burn_timer: float = 0.0
+var entry_burn_done: bool = false
+var entry_burn_active: bool = false
+var maxq_active: bool = false
+var maxq_timer: float = 0.0
+var staging_vent_timer: float = 0.0
+var startup_timer: float = 0.0
+var green_flash_timer: float = 0.0
+var visual_time: float = 0.0
+var visual_ignition_hold: float = 0.0
+var touchdown_compress: float = 0.0
+var _visual_engine_was_on: bool = false
+var _visual_base_y: float = 0.0
+var refuel_count: int = 0
 
 ## Apply the selected RocketDesign's livery, nose and fins to the 3D visuals.
 ## Call before add_child() so _ready() builds the visuals with the design.
-func configure_visual_design(livery_id: String, nose_id: String, fins_id: String) -> void:
+## QA M5: pass the RocketDesign object as the optional fourth argument so
+## VehicleVisuals.build() receives livery_id, nose_id and fins_id directly.
+func configure_visual_design(livery_id: String, nose_id: String, fins_id: String, design = null) -> void:
 	design_livery_id = livery_id if livery_id != "" else "stainless"
 	design_nose_id = nose_id if nose_id != "" else "starship_nose"
 	design_fins_id = fins_id if fins_id != "" else "grid_fins"
+	if design != null:
+		design_ref = design
+		var be = design.get("booster_engine_id")
+		var se = design.get("ship_engine_id")
+		if be != null and str(be) != "":
+			design_booster_engine_id = str(be)
+		if se != null and str(se) != "":
+			design_ship_engine_id = str(se)
+
+func configure_rocket_design(design) -> void:
+	if design == null:
+		return
+	configure_visual_design(str(design.get("livery_id")), str(design.get("nose_id")), str(design.get("fins_id")), design)
 
 func _ready() -> void:
 	# Disable engine-level default gravity so we can apply precise altitude-dependent gravity
@@ -133,15 +195,42 @@ func _ready() -> void:
 	_update_mass_properties()
 	_apply_geometry_scaling()
 	_setup_internal_sensors()
-	preload("res://scripts/vehicle_visuals.gd").build(self)
+	preload("res://scripts/vehicle_visuals.gd").build(self, design_ref)
 	# Resolve plume/core/jet/light/leg nodes after build() has created its meshes.
 	_find_visual_components()
 
 func _find_visual_components() -> void:
-	engine_light = get_node_or_null("EngineLight") as OmniLight3D
-	exhaust_core = get_node_or_null("ExhaustCore") as MeshInstance3D
-	plume_inner = get_node_or_null("PlumeInner") as MeshInstance3D
-	shock_diamonds = get_node_or_null("ShockDiamonds") as MeshInstance3D
+	engine_spec = get_meta("engine_spec", null)
+	engine_sockets = get_meta("engine_sockets", [])
+	engine_pivots = get_meta("engine_pivots", [])
+	engine_lights = get_meta("engine_lights", [])
+	engine_light = engine_lights[0] as OmniLight3D if engine_lights.size() > 0 else get_node_or_null("EngineLight") as OmniLight3D
+	exhaust_core = get_meta("cluster_plume", null) as MeshInstance3D
+	if exhaust_core == null:
+		exhaust_core = get_node_or_null("ExhaustCore") as MeshInstance3D
+	cluster_plume = exhaust_core
+	plume_inner = get_meta("plume_inner", null) as MeshInstance3D
+	if plume_inner == null:
+		plume_inner = get_node_or_null("PlumeInner") as MeshInstance3D
+	shock_diamonds = get_meta("shock_diamonds", null) as MeshInstance3D
+	if shock_diamonds == null:
+		shock_diamonds = get_node_or_null("ShockDiamonds") as MeshInstance3D
+	low_multimesh = get_meta("low_multimesh", null) as MultiMeshInstance3D
+	plasma_shell = get_meta("plasma_shell", null) as MeshInstance3D
+	reentry_trail = get_meta("reentry_trail", null) as GPUParticles3D
+	reentry_ribbon = get_meta("reentry_ribbon", null) as MeshInstance3D
+	landing_dust = get_meta("landing_dust", null) as Node3D
+	dust_fan = get_meta("dust_fan", null) as MeshInstance3D
+	dust_ring = get_meta("dust_ring", null) as MeshInstance3D
+	dust_particles = get_meta("dust_particles", null) as GPUParticles3D
+	dust_decal = get_meta("dust_decal", null) as MeshInstance3D
+	ground_light = get_meta("ground_light", null) as OmniLight3D
+	staging_vent = get_meta("staging_vent", null) as GPUParticles3D
+	maxq_collar = get_meta("maxq_collar", null) as MeshInstance3D
+	maxq_puffs = get_meta("maxq_puffs", null) as GPUParticles3D
+	hull_materials = get_meta("hull_materials", [])
+	flap_nodes = get_meta("flap_nodes", [])
+	flap_materials = get_meta("flap_materials", [])
 	rcs_jets_particles = get_node_or_null("RCSJets") as CPUParticles3D
 	if plume_inner != null:
 		plume_inner.visible = false
@@ -151,11 +240,17 @@ func _find_visual_components() -> void:
 	if legs_visual == null:
 		legs_visual = get_node_or_null("Visuals/LandingLegs") as Node3D
 	gimbal_bell_pivots.clear()
-	var visuals := get_node_or_null("Visuals") as Node3D
-	if visuals:
-		for node in visuals.find_children("GimbalPivot_*", "Node3D", true, false):
-			if node is Node3D:
-				gimbal_bell_pivots.append(node as Node3D)
+	for p in engine_pivots:
+		if p is Node3D:
+			gimbal_bell_pivots.append(p as Node3D)
+	if gimbal_bell_pivots.is_empty():
+		var visuals := get_node_or_null("Visuals") as Node3D
+		if visuals:
+			for node in visuals.find_children("GimbalPivot_*", "Node3D", true, false):
+				if node is Node3D:
+					gimbal_bell_pivots.append(node as Node3D)
+	var visuals_root := get_node_or_null("Visuals") as Node3D
+	_visual_base_y = visuals_root.position.y if visuals_root != null else 0.0
 
 func _setup_internal_sensors() -> void:
 	if not ground_ray:
@@ -175,7 +270,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_visual_effects(delta)
-	_update_leg_visuals()
+	_update_leg_visuals(delta)
 
 func _update_telemetry(_delta: float) -> void:
 	altitude_asl = global_position.y
@@ -364,15 +459,56 @@ func _update_mass_properties() -> void:
 		inertia = next_inertia
 
 func _update_landing_gear(delta: float) -> void:
-	var target_ext := 1.0 if legs_deployed else 0.0
-	leg_extension = move_toward(leg_extension, target_ext, leg_extension_speed * delta)
+	# Round 6: 2.8 s deploy (0.25 s latch, 2.05 s swing 2->34 deg, 0.5 s lock
+	# 36->35 deg + bounce) and 1.5 s retract. Never scale from zero.
+	if legs_deployed:
+		leg_extension = move_toward(leg_extension, 1.0, delta / 2.8)
+	else:
+		leg_extension = move_toward(leg_extension, 0.0, delta / 1.5)
 
 # Render-only: reads physical leg_extension, writes visual node state. Never called from physics.
-func _update_leg_visuals() -> void:
+func _update_leg_visuals(delta: float = 0.0) -> void:
 	if not is_instance_valid(legs_visual):
 		return
-	legs_visual.visible = leg_extension > 0.05
-	legs_visual.scale = Vector3(lerpf(0.55,1.0,leg_extension), 1.0, lerpf(0.55,1.0,leg_extension))
+	legs_visual.visible = true
+	legs_visual.scale = Vector3.ONE
+	var ext := clampf(leg_extension, 0.0, 1.0)
+	var t := ext * 2.8
+	var swing_deg := 2.0
+	var bounce := 0.0
+	if t >= 2.3:
+		var u := clampf((t - 2.3) / 0.5, 0.0, 1.0)
+		swing_deg = lerpf(36.0, 35.0, u) + sin(u * PI) * 1.5
+		bounce = sin(u * PI) * 0.02
+	elif t > 0.25:
+		swing_deg = lerpf(2.0, 34.0, (t - 0.25) / 2.05)
+	var foot_r := lerpf(4.8, 7.5, clampf((swing_deg - 2.0) / 33.0, 0.0, 1.0))
+	var latch_visible := t < 0.25
+	for pivot in legs_visual.get_children():
+		if not (pivot is Node3D):
+			continue
+		var p := pivot as Node3D
+		var foot := p.get_node_or_null("Foot") as MeshInstance3D
+		if foot != null:
+			foot.position = Vector3(foot_r, 0.15 + bounce, 0.0)
+		var dx := foot_r - 4.6
+		var dy := 0.15 - 1.8
+		var strut := p.get_node_or_null("Strut") as MeshInstance3D
+		if strut != null:
+			strut.position = Vector3(4.6 + dx * 0.5, 1.8 + dy * 0.5, 0.0)
+			strut.rotation.z = -atan2(dx, -dy)
+		var piston := p.get_node_or_null("Piston") as MeshInstance3D
+		if piston != null:
+			piston.position = Vector3(4.6 + dx * 0.35, 1.8 + dy * 0.35, 0.0)
+			piston.rotation.z = -atan2(dx, -dy)
+		for latch_name in ["Latch1", "Latch2"]:
+			var latch := p.get_node_or_null(latch_name) as MeshInstance3D
+			if latch != null:
+				latch.visible = latch_visible
+	touchdown_compress = move_toward(touchdown_compress, 0.0, delta * 0.16)
+	var visuals := get_node_or_null("Visuals") as Node3D
+	if visuals != null:
+		visuals.position.y = _visual_base_y - touchdown_compress
 
 func _apply_physics_forces(delta: float) -> void:
 	# 1. Custom Altitude-dependent Gravity (applied at center of mass)
@@ -495,45 +631,63 @@ static func attitude_error(current_up: Vector3, desired_up: Vector3, fallback_ax
 
 # Render-only: reads simulation state (throttle, fuel, rcs_activity), writes visuals.
 # Uses cached references; is_instance_valid() tolerates a node freed with its parent.
-func _update_visual_effects(_delta: float) -> void:
+func _update_visual_effects(delta: float) -> void:
 	if is_instance_valid(rcs_jets_particles):
 		rcs_jets_particles.emitting = rcs_activity > 0.15 and recovery_result == ""
-	var engine_on := current_throttle > 0.01 and propellant_mass > 0.0
-	# Engine gimbal visuals: bells, exhaust core and plume tilt with the steering command.
-	# gimbal_pitch tilts thrust toward +Z (rotation about +X); gimbal_yaw tilts thrust toward
-	# +X (negative rotation about +Z). No tilt when the engine is off.
-	var pitch_cmd := clampf(gimbal_pitch, -1.0, 1.0) if engine_on else 0.0
-	var yaw_cmd := clampf(gimbal_yaw, -1.0, 1.0) if engine_on else 0.0
-	var range_rad := deg_to_rad(clampf(gimbal_range_deg, 0.0, 45.0))
-	var gimbal_rot := Vector3(pitch_cmd * range_rad, 0.0, -yaw_cmd * range_rad)
-	for pivot in gimbal_bell_pivots:
-		if is_instance_valid(pivot):
-			pivot.rotation = gimbal_rot
-	var core_basis := Basis.from_euler(gimbal_rot)
-	var core_scale_y := maxf(0.05, current_throttle)
-	var expansion := clampf(1.0 + (altitude_asl / 18000.0) * 0.75, 1.0, 2.0)
-	if is_instance_valid(exhaust_core):
-		exhaust_core.visible = engine_on
-		# Keep the cone's top at the engine mount (body origin) while it tilts and stretches.
-		exhaust_core.transform = Transform3D(core_basis * Basis.from_scale(Vector3(expansion, core_scale_y, expansion)), -(core_basis * Vector3(0.0, 7.0 * core_scale_y, 0.0)))
-	if is_instance_valid(plume_inner):
-		var high_on := engine_on and plume_high_detail
-		plume_inner.visible = high_on
-		var inner_scale_y := maxf(0.05, current_throttle * 0.92)
-		plume_inner.transform = Transform3D(core_basis * Basis.from_scale(Vector3(expansion, inner_scale_y, expansion)), -(core_basis * Vector3(0.0, 4.5 * inner_scale_y, 0.0)))
-	if is_instance_valid(shock_diamonds):
-		var shock_on := engine_on and plume_high_detail
-		shock_diamonds.visible = shock_on
-		shock_diamonds.transform = Transform3D(core_basis * Basis.from_scale(Vector3(expansion, core_scale_y, expansion)), core_basis * Vector3(0.0, -0.6 * core_scale_y, 0.0))
-
-	if is_instance_valid(engine_light):
-		engine_light.visible = engine_on and lights_enabled
-		if engine_light.visible:
-			engine_light.light_energy = current_throttle * 5.5
+	preload("res://scripts/vehicle_visuals.gd").update_visuals(self, delta)
+	entry_burn_active = entry_burn_timer > 0.0
 
 ## QualityTier calls this: High shows the inner cone and shock diamonds.
 func set_high_detail_plume(enabled: bool) -> void:
 	plume_high_detail = enabled
+	_update_visual_effects(0.0)
+
+## Round 6 tier switch: Low 12-seg/MultiMesh/no lights, Balanced 16-seg/core+cluster,
+## High 24-seg/ribs/torus/afterburn/trail/sparks/smoke.
+func set_visual_tier(tier: int) -> void:
+	visual_tier = clampi(tier, 0, 2)
+	plume_high_detail = visual_tier == 2
+	preload("res://scripts/vehicle_visuals.gd").apply_tier(self, visual_tier)
+
+func set_plume_tessellation(segments: int) -> void:
+	plume_tessellation = segments
+	preload("res://scripts/vehicle_visuals.gd").set_plume_tessellation(self, segments)
+
+func trigger_maxq() -> void:
+	maxq_active = true
+	maxq_timer = 0.0
+	_update_visual_effects(0.0)
+
+func trigger_entry_burn(duration: float = 10.0) -> void:
+	entry_burn_timer = maxf(0.1, duration)
+	entry_burn_done = true
+	_update_visual_effects(0.0)
+
+func trigger_staging_vent() -> void:
+	staging_vent_timer = 1.5
+	_update_visual_effects(0.0)
+
+func set_reentry_heat_override(heat: float) -> void:
+	entry_heat_override = clampf(heat, 0.0, 1.0)
+	_update_visual_effects(0.0)
+
+func reset_soot() -> void:
+	soot_level = 0.0
+	for hm in hull_materials:
+		var sm := hm as ShaderMaterial
+		if sm != null:
+			sm.set_shader_parameter("soot", 0.0)
+	_update_visual_effects(0.0)
+
+## Refuel resets soot and refills propellant (visual soot reset on refuel).
+func refuel() -> void:
+	propellant_mass = max_propellant
+	mass = dry_mass + propellant_mass
+	refuel_count += 1
+	reset_soot()
+
+func trigger_touchdown_fx() -> void:
+	touchdown_compress = 0.08
 	_update_visual_effects(0.0)
 
 func set_engine(ignite: bool, throttle_level: float = 1.0) -> void:
@@ -632,5 +786,6 @@ func finish_recovery(result: String) -> void:
 	if is_touchdown:
 		# Secure the vehicle only after measured stable physical contact, without moving it.
 		freeze = true
+		touchdown_compress = 0.08
 	if is_instance_valid(contact_body) and contact_body.has_signal("vehicle_touchdown"):
 		contact_body.vehicle_touchdown.emit(vehicle_name, result, recovery_details)

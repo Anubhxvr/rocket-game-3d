@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="RocketSpec" format=3]
+
+[ext_resource type="Script" path="res://scripts/rocket_spec.gd" id="1_1rhqv"]
+
+[resource]
+resource_name = "RocketSpec_vacuum_9"
+script = ExtResource("1_1rhqv")
+engine_id = "vacuum_9"
+engine_type = "rvac"
+nozzle_exit_radius = 1.15
+bell_count = 9
+ring_layout = [{
+"bell_radius": 1.15,
+"count": 1,
+"phase_rad": 0.0,
+"radius": 0.0,
+"ring": 0,
+"type": "vac"
+}, {
+"bell_radius": 1.15,
+"count": 8,
+"phase_rad": 0.0,
+"radius": 2.5,
+"ring": 1,
+"type": "vac"
+}]
+engine_positions = Array[Vector3]([Vector3(0, 0, 0), Vector3(2.5, 0, 0), Vector3(1.767767, 0, 1.767767), Vector3(1.5308085e-16, 0, 2.5), Vector3(-1.767767, 0, 1.767767), Vector3(-2.5, 0, 3.061617e-16), Vector3(-1.767767, 0, -1.767767), Vector3(-4.592425e-16, 0, -2.5), Vector3(1.767767, 0, -1.767767)])
+socket_height_m = 4.4
+bell_height_m = 4.4
+layout_name = "Vacuum Nine 1-8"
+category = "ship_engine"

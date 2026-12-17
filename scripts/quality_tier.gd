@@ -28,11 +28,24 @@ const SHADOW_MODE := {
 	Tier.HIGH: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 }
 const SHADOW_MAX_DISTANCE := { Tier.LOW: 170.0, Tier.BALANCED: 200.0, Tier.HIGH: 300.0 }
+# Round 6 visual budgets. Low = 12-seg core only, no lights, dust decal, <=300 CPU
+# particles. Balanced = 16-seg core + cluster, 2 lights, 8 puffs, <=1500 GPU
+# particles. High = 24-seg ribs/torus/afterburn, 2-3 lights, 24 puffs, trail/sparks/
+# smoke, <=6000 GPU particles. Slow Intel Air keeps High and lowers render scale
+# to 0.80 (never cuts effects).
+const PLUME_SEGMENTS := { Tier.LOW: 12, Tier.BALANCED: 16, Tier.HIGH: 24 }
+const PLUME_LIGHTS := { Tier.LOW: 0, Tier.BALANCED: 2, Tier.HIGH: 2 }
+const MAX_PARTICLES := { Tier.LOW: 300, Tier.BALANCED: 1500, Tier.HIGH: 6000 }
+const MAX_PUFFS := { Tier.LOW: 0, Tier.BALANCED: 8, Tier.HIGH: 24 }
+const TRAIL_PARTICLES := { Tier.LOW: 0, Tier.BALANCED: 60, Tier.HIGH: 300 }
+const DUST_PARTICLES := { Tier.LOW: 0, Tier.BALANCED: 60, Tier.HIGH: 400 }
+const SLOW_INTEL_RENDER_SCALE := 0.80
 
 static var current_tier: int = Tier.HIGH
 static var last_shadow_atlas_size: int = 2048
 static var applied_count: int = 0
 static var _renderer_logged: bool = false
+static var slow_intel_mode: bool = false
 
 static func is_web() -> bool:
 	return OS.has_feature("web")
@@ -125,9 +138,46 @@ static func log_renderer_once() -> String:
 	print(line)
 	return line
 
+## Round 6: Balanced and High use GPUParticles3D; Low uses CPUParticles3D.
 static func is_gpu_particle_tier(tier: int = -1) -> bool:
 	var t := current_tier if tier < 0 else int(tier)
-	return t == Tier.HIGH
+	return t >= Tier.BALANCED
+
+static func plume_segments(tier: int = -1) -> int:
+	var t := current_tier if tier < 0 else int(tier)
+	return int(PLUME_SEGMENTS.get(t, 24))
+
+static func plume_lights(tier: int = -1) -> int:
+	var t := current_tier if tier < 0 else int(tier)
+	return int(PLUME_LIGHTS.get(t, 2))
+
+static func max_particles(tier: int = -1) -> int:
+	var t := current_tier if tier < 0 else int(tier)
+	return int(MAX_PARTICLES.get(t, 6000))
+
+static func max_puffs(tier: int = -1) -> int:
+	var t := current_tier if tier < 0 else int(tier)
+	return int(MAX_PUFFS.get(t, 24))
+
+static func trail_particles(tier: int = -1) -> int:
+	var t := current_tier if tier < 0 else int(tier)
+	return int(TRAIL_PARTICLES.get(t, 300))
+
+static func dust_particles(tier: int = -1) -> int:
+	var t := current_tier if tier < 0 else int(tier)
+	return int(DUST_PARTICLES.get(t, 400))
+
+## Slow Intel Mac Air profile: stays on High, lowers 3D render scale to 0.80 and
+## turns off optional SSAO/volumetric fog (already off); never cuts effects.
+static func slow_intel_profile() -> Dictionary:
+	return {
+		"tier": Tier.HIGH,
+		"render_scale": SLOW_INTEL_RENDER_SCALE,
+		"plume_tessellation": 16,
+		"ssao": false,
+		"volumetric_fog": false,
+		"effects": "full",
+	}
 
 static func grid_rings(tier: int = -1) -> int:
 	var t := current_tier if tier < 0 else int(tier)
@@ -152,6 +202,7 @@ static func shadow_mode(tier: int = -1) -> int:
 ## Applies one preset to the live scene. main_node is the Main scene root (parent of GameManager).
 static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 	current_tier = int(clamp(tier, Tier.LOW, Tier.HIGH))
+	slow_intel_mode = false
 	applied_count += 1
 	if main_node == null:
 		return
@@ -183,8 +234,10 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 	# --- Environment: tonemap, glow, ambient and reflections ---
 	if env_node != null and env_node.environment != null:
 		var env: Environment = env_node.environment
-		env.tonemap_mode = Environment.TONE_MAPPER_AGX if t == Tier.HIGH else Environment.TONE_MAPPER_FILMIC
-		env.glow_enabled = t == Tier.HIGH
+		# Round 6 post: ACES on every tier, glow on Balanced/High, light distance fog
+		# on Balanced/High. SSR and volumetric fog stay off on every tier.
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.glow_enabled = t >= Tier.BALANCED
 		if env.glow_enabled:
 			env.glow_intensity = 0.55
 			env.glow_strength = 0.95
@@ -192,7 +245,12 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 			env.glow_hdr_threshold = 1.0
 		env.ssr_enabled = false
 		env.volumetric_fog_enabled = false
-		env.fog_enabled = false
+		env.fog_enabled = t >= Tier.BALANCED
+		if env.fog_enabled:
+			env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+			env.fog_density = 0.000012
+			env.fog_light_color = Color(0.55, 0.68, 0.82)
+			env.fog_sky_affect = 0.0
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if t == Tier.HIGH else Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_sky_contribution = 0.65 if t == Tier.HIGH else 0.0
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if t == Tier.LOW else Environment.REFLECTION_SOURCE_SKY
@@ -251,17 +309,38 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 		cam.near = 0.5
 		cam.far = 600000.0
 
-	# --- Vehicles: High-only inner cone + shock diamonds; rocket shadows ---
+	# --- Vehicles: tier-specific plume detail, lights, particles and effects ---
 	for node in main_node.find_children("*", "RigidBody3D", true, false):
-		if "set_high_detail_plume" in node:
+		if "set_visual_tier" in node:
+			node.set_visual_tier(t)
+		elif "set_high_detail_plume" in node:
 			node.set_high_detail_plume(t == Tier.HIGH)
 
 ## Called by GameManager after spawning a vehicle so new rockets get the preset look.
 static func configure_vehicle(body: Node) -> void:
 	if body == null:
 		return
-	if "set_high_detail_plume" in body:
+	if "set_visual_tier" in body:
+		body.set_visual_tier(current_tier)
+	elif "set_high_detail_plume" in body:
 		body.set_high_detail_plume(current_tier == Tier.HIGH)
+
+## Slow Intel Air mitigation: keep High and all effects, lower 3D render scale to
+## 0.80 and use 16-segment plumes. Never auto-cuts High.
+static func apply_slow_intel_mitigation(main_node: Node) -> Dictionary:
+	var profile := slow_intel_profile()
+	slow_intel_mode = true
+	current_tier = Tier.HIGH
+	if main_node != null:
+		var vp: Viewport = main_node.get_viewport()
+		if vp != null:
+			vp.scaling_3d_scale = float(profile["render_scale"])
+		for node in main_node.find_children("*", "RigidBody3D", true, false):
+			if "set_visual_tier" in node:
+				node.set_visual_tier(Tier.HIGH)
+			if "set_plume_tessellation" in node:
+				node.set_plume_tessellation(int(profile["plume_tessellation"]))
+	return profile
 
 ## Only rocket meshes and meshes under LaunchSite/Mount or LaunchSite/Tower cast shadows.
 static func apply_shadow_casters(main_node: Node) -> void:
@@ -275,8 +354,14 @@ static func apply_shadow_casters(main_node: Node) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if caster else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _is_allowed_caster(mi: MeshInstance3D) -> bool:
+	if mi.is_in_group("no_shadow"):
+		return false
 	if mi.name in ["ExhaustCore", "PlumeInner", "ShockDiamonds", "TowerBeacon"]:
 		return false
+	var n := str(mi.name)
+	for prefix in ["Core", "Afterburn", "Diamonds", "Glow", "ClusterPlume", "GroundFan", "PlasmaShell", "Reentry", "LandingDust", "DustFan", "DustRing", "DustDecal", "StagingVent", "MaxQCollar", "MaxQPuffs", "LoxMist", "Frost", "PadGroundFan"]:
+		if n.begins_with(prefix):
+			return false
 	if mi.is_in_group("shadow_caster"):
 		return true
 	var path := str(mi.get_path())

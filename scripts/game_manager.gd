@@ -75,6 +75,13 @@ const TIME_WARP_MULTIPLIERS := [1.0, 2.0, 4.0]
 var _orbit_deorbit_auto: bool = false
 var _orbit_stable_voice_done: bool = false
 var orbit_entry_active: bool = false
+# Round 6 visual-only hooks (never read by physics/guidance).
+signal maxq_rumble_triggered()
+var maxq_rumble_events: int = 0
+var _maxq_triggered: bool = false
+var _engine_shake_done: bool = false
+var _booster_entry_burn_triggered: bool = false
+var _plasma_shake_done: bool = false
 
 func _ready() -> void:
 	# Jolt clamps body speeds to 500 m/s by default; orbital-class ascents need more.
@@ -332,7 +339,7 @@ func _configure_stack_design(stack) -> void:
 	stack.drag_cross_section_side = 450.0 * (design.stack_height_m() / 120.0)
 	stack.configure_mass_model(design.booster_height_m(), design.ship_height_m(),
 		design.ship_dry_mass_kg(), design.ship_propellant_kg(), design.booster_propellant_kg())
-	stack.configure_visual_design(str(design.livery_id), str(design.nose_id), str(design.fins_id))
+	stack.configure_visual_design(str(design.livery_id), str(design.nose_id), str(design.fins_id), design)
 
 ## Apply mission world, platforms, staging profile and rocket before flight/restart.
 func _apply_selected_mission_for_flight() -> void:
@@ -425,6 +432,11 @@ func _spawn_initial_stack() -> void:
 	orbit_entry_active = false
 	_orbit_deorbit_auto = false
 	_orbit_stable_voice_done = false
+	_maxq_triggered = false
+	_engine_shake_done = false
+	_booster_entry_burn_triggered = false
+	_plasma_shake_done = false
+	maxq_rumble_events = 0
 
 	var mission := _current_mission()
 	var design := _current_design()
@@ -456,7 +468,10 @@ func _spawn_initial_stack() -> void:
 	QualityTier.apply_shadow_casters(get_parent())
 
 	if camera_controller:
-		camera_controller.shake_intensity = 0.0
+		if camera_controller.has_method("reset_shake"):
+			camera_controller.reset_shake()
+		else:
+			camera_controller.shake_intensity = 0.0
 		camera_controller.set_target_vehicle(current_stack, "Stack")
 		_update_camera_platform_views()
 	if hud_controller:
@@ -713,6 +728,42 @@ func _physics_process(delta: float) -> void:
 		hud_controller.lbl_flight_phase.text = phase.replace("_", " ")
 		if hud_controller.has_method("set_orbit_session"):
 			hud_controller.set_orbit_session(orbit_session_now)
+	_update_round6_visual_hooks(delta)
+
+## Round 6 visual-only hooks: Max-Q collar/shake/rumble, engine rumble,
+## booster entry burn, plasma shake. These never change physics or guidance.
+func _update_round6_visual_hooks(delta: float) -> void:
+	if camera_controller == null:
+		return
+	var elapsed := staging_manager.mission_elapsed_time if staging_manager != null else 0.0
+	# Engine ignition rumble (+0.15 once).
+	if is_instance_valid(current_stack) and current_stack.engine_ignited and current_stack.current_throttle > 0.1 and not _engine_shake_done:
+		_engine_shake_done = true
+		camera_controller.add_trauma(0.15)
+	# Max-Q: T+50-75 s, 10-14 km, Mach 1.0-1.5 (340-510 m/s).
+	if is_instance_valid(current_stack) and not _maxq_triggered and elapsed >= 50.0 and elapsed <= 75.0:
+		var alt := current_stack.altitude_asl
+		var spd := current_stack.total_speed
+		if alt >= 10000.0 and alt <= 14000.0 and spd >= 340.0 and spd <= 510.0:
+			_maxq_triggered = true
+			maxq_rumble_events += 1
+			current_stack.trigger_maxq()
+			camera_controller.add_trauma(0.30)
+			maxq_rumble_triggered.emit()
+	# Booster entry burn: 30-60 km descending, visual-only 8 s burn.
+	if is_instance_valid(current_booster) and not _booster_entry_burn_triggered:
+		var balt := current_booster.altitude_asl
+		if balt >= 30000.0 and balt <= 60000.0 and current_booster.vertical_speed < -250.0 and current_booster.total_speed > 500.0:
+			_booster_entry_burn_triggered = true
+			current_booster.trigger_entry_burn(8.0)
+			camera_controller.add_trauma(0.08)
+	# Plasma shake (+0.08 once per entry).
+	if is_instance_valid(selected_vehicle):
+		if selected_vehicle.entry_heat > 0.5 and not _plasma_shake_done:
+			_plasma_shake_done = true
+			camera_controller.add_trauma(0.08)
+		elif selected_vehicle.entry_heat < 0.1:
+			_plasma_shake_done = false
 
 func _update_environment_atmosphere() -> void:
 	if not environment_world or not environment_world.environment:
@@ -801,6 +852,8 @@ func _on_liftoff_occurred() -> void:
 	if AudioManagerScript.instance:
 		AudioManagerScript.instance.play_event("clamps.release")
 		AudioManagerScript.instance.notify_voice("liftoff")
+	if camera_controller:
+		camera_controller.add_trauma(0.35)
 
 func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	current_stack = null
@@ -819,6 +872,13 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	QualityTier.configure_vehicle(current_booster)
 	QualityTier.configure_vehicle(current_ship)
 	QualityTier.apply_shadow_casters(get_parent())
+	if is_instance_valid(current_ship):
+		current_ship.visual_ignition_hold = 0.3
+		current_ship.trigger_staging_vent()
+	if is_instance_valid(current_booster):
+		current_booster.trigger_staging_vent()
+	if camera_controller:
+		camera_controller.add_trauma(0.20)
 	# Stay on the ship after staging. The booster view is one V press away.
 	selected_vehicle = current_ship
 	if AudioManagerScript.instance:
@@ -865,6 +925,7 @@ func _on_orbit_entry_handoff(handoff: Dictionary) -> void:
 		old_gs.queue_free()
 	ship.recovery_result = ""
 	ship.is_touchdown = false
+	ship.set_reentry_heat_override(0.9)
 	ship.set_engine(false)
 	ship.freeze = false
 	ship.collision_layer = 1
@@ -897,7 +958,10 @@ func _on_platform_touchdown(v_name: String, result: String, details: Dictionary)
 		hud_controller.show_notification(msg, 6.0)
 		if hud_controller.has_method("play_beat"):
 			hud_controller.play_beat("touchdown")
-	if camera_controller: camera_controller.add_camera_shake(0.4)
+	if camera_controller: camera_controller.add_trauma(0.40)
+	for body in [current_booster, current_ship]:
+		if is_instance_valid(body) and body.vehicle_name == v_name and body.has_method("trigger_touchdown_fx"):
+			body.trigger_touchdown_fx()
 	# Round 4 audio: one-shot SFX per real touchdown; landing callouts only for a
 	# safe landing. "Ship landed" is for landing missions only (orbit missions
 	# replace it with "orbit reached" in round 5). Success/failure waits for the
@@ -917,7 +981,12 @@ func _on_stage_notification(msg: String) -> void:
 		hud_controller.show_notification(msg, 5.0)
 		if hud_controller.has_method("play_beat") and msg.to_lower().contains("liftoff"):
 			hud_controller.play_beat("launch")
-	if camera_controller: camera_controller.add_camera_shake(0.2)
+	if camera_controller:
+		var lower_msg := msg.to_lower()
+		if lower_msg.contains("liftoff"):
+			camera_controller.add_trauma(0.35)
+		elif lower_msg.contains("meco") or lower_msg.contains("staging"):
+			camera_controller.add_trauma(0.20)
 
 ## Stage button (0.35 s hold): separate only when the ascent targets are met.
 func request_stage() -> bool:
@@ -1118,7 +1187,8 @@ func apply_lights_state() -> void:
 			if node == directional_sun:
 				continue
 			if node is Light3D:
-				if str(node.name) == "EngineLight":
+				var lname := str(node.name)
+				if lname.begins_with("EngineLight") or lname == "GroundLight":
 					continue
 				(node as Light3D).visible = _lights_enabled
 	for body in [current_stack, current_booster, current_ship]:

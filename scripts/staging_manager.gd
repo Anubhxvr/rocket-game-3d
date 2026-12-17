@@ -410,9 +410,11 @@ func perform_stage_separation() -> void:
 	booster_vehicle.drag_cross_section_side = 450.0 * (booster_height / 70.0)
 	booster_vehicle.configure_mass_model(booster_height)
 	if _has_design():
-		booster_vehicle.configure_visual_design(str(rocket_design.livery_id), str(rocket_design.nose_id), str(rocket_design.fins_id))
+		booster_vehicle.configure_visual_design(str(rocket_design.livery_id), str(rocket_design.nose_id), str(rocket_design.fins_id), rocket_design)
 	booster_vehicle.rcs_torque = _rcs_budget_for(booster_dry + booster_cap, booster_height)
 	rocket_parent.add_child(booster_vehicle)
+	booster_vehicle.reset_soot()
+	booster_vehicle.trigger_staging_vent()
 	booster_vehicle.global_position = stack_pos
 	booster_vehicle.global_transform.basis = stack_basis
 	booster_vehicle.linear_velocity = stack_lin_vel + stack_ang_vel.cross(stack_basis.y * (booster_pivot - stack_com))
@@ -437,9 +439,12 @@ func perform_stage_separation() -> void:
 	ship_vehicle.drag_cross_section_side = 450.0 * (ship_height / 50.0)
 	ship_vehicle.configure_mass_model(70.0, ship_height)
 	if _has_design():
-		ship_vehicle.configure_visual_design(str(rocket_design.livery_id), str(rocket_design.nose_id), str(rocket_design.fins_id))
+		ship_vehicle.configure_visual_design(str(rocket_design.livery_id), str(rocket_design.nose_id), str(rocket_design.fins_id), rocket_design)
 	ship_vehicle.rcs_torque = _rcs_budget_for(ship_dry + ship_cap, ship_height)
 	rocket_parent.add_child(ship_vehicle)
+	ship_vehicle.reset_soot()
+	ship_vehicle.visual_ignition_hold = 0.3
+	ship_vehicle.trigger_staging_vent()
 	ship_vehicle.global_position = stack_pos + stack_basis.y * booster_height
 	ship_vehicle.global_transform.basis = stack_basis
 	# Separation impulse (+15 m/s along vehicle axis) so the stages clear each other
