@@ -1,0 +1,1614 @@
+{
+  "checks_run": 3275,
+  "failures": [],
+  "files": [
+    "scripts/rocket_design.gd",
+    "scripts/rocket_math.gd",
+    "scripts/save_store.gd",
+    "scripts/rocket_builder.gd",
+    "scripts/game_manager.gd",
+    "scripts/staging_manager.gd",
+    "scripts/menu_controller.gd",
+    "scripts/hud_controller.gd",
+    "tests/round9_builder_checks.gd",
+    "docs/round9_results.json",
+    "docs/AGENT_BOARD.md",
+    "docs/ROUND_STATE.md",
+    "docs/FINAL_VERIFICATION.md",
+    "docs/WORK_STATUS.md",
+    "README.md"
+  ],
+  "notes": [
+    "All numbers come from RocketMath/ComboTable rows; no part stats, math values, MissionDefs numbers, physics/orbit code, audio, R6 visual tuning or R7 design tokens were changed.",
+    "Menu compatibility and RocketDesign.validate() delegate to RocketMath/ComboTable; Launch buttons add the MissionDefs capability block while programmatic flight checks keep the shared TWR guard.",
+    "Flight smoke: a custom design built through the builder place_part/save/use path flies a full headless earth_coastal_01 mission with real staging events and 5% booster reserve."
+  ],
+  "numbers": {
+    "esc": {
+      "exact_return_mission_control": true,
+      "exact_return_title": true,
+      "mission_control_palette_first": true,
+      "title_palette_first": true,
+      "typing_safe": true
+    },
+    "flight_smoke": {
+      "booster_result": "SAFE_TOUCHDOWN",
+      "complete": true,
+      "design": "Round9 Coastal Custom",
+      "elapsed_s": 418.7,
+      "expected": {
+        "booster_dry": 72000.0,
+        "booster_isp": 330.0,
+        "booster_tank": 850000.0,
+        "booster_thrust": 18000000.0,
+        "ship_dry": 28000.0,
+        "ship_isp": 345.0,
+        "ship_tank": 300000.0,
+        "ship_thrust": 13000000.0
+      },
+      "frames": 25368,
+      "full_success": true,
+      "ids": [
+        "raptor_cluster",
+        "standard_850",
+        "vector_3",
+        "standard_300",
+        "starship_nose",
+        "grid_fins"
+      ],
+      "livery": "midnight",
+      "mission": "earth_coastal_01",
+      "ship_result": "SAFE_TOUCHDOWN",
+      "staged": {
+        "booster_dry": 72000.0,
+        "booster_engine": "raptor_cluster",
+        "booster_fins": "grid_fins",
+        "booster_height": 70.0,
+        "booster_isp": 330.0,
+        "booster_legs": true,
+        "booster_livery": "midnight",
+        "booster_max_propellant": 850000.0,
+        "booster_nose": "starship_nose",
+        "booster_propellant": 299120.735614405,
+        "booster_sockets": 33,
+        "booster_thrust": 18000000.0,
+        "ship_dry": 28000.0,
+        "ship_engine": "vector_3",
+        "ship_height": 50.0,
+        "ship_isp": 345.0,
+        "ship_livery": "midnight",
+        "ship_max_propellant": 300000.0,
+        "ship_nose": "starship_nose",
+        "ship_propellant": 300000.0,
+        "ship_sockets": 6,
+        "ship_thrust": 13000000.0,
+        "staging_altitude": 32944.7734375,
+        "staging_speed": 900.226867675781,
+        "staging_time": 98.1166666666624
+      },
+      "staging_events": 1
+    },
+    "layout": [
+      {
+        "builder_min": [
+          0.0,
+          0.0
+        ],
+        "buttons_checked": 36,
+        "compact": true,
+        "labels_checked": 18,
+        "max_text_overflow": 0.0,
+        "min_button_target": 88.0,
+        "palette": [
+          6.0,
+          260.0,
+          832.0,
+          126.0
+        ],
+        "size": [
+          844,
+          390
+        ],
+        "stack": [
+          6.0,
+          96.0,
+          331.0,
+          160.0
+        ],
+        "stats": [
+          341.0,
+          96.0,
+          497.0,
+          160.0
+        ]
+      },
+      {
+        "builder_min": [
+          0.0,
+          0.0
+        ],
+        "buttons_checked": 68,
+        "compact": false,
+        "labels_checked": 20,
+        "max_text_overflow": 0.0,
+        "min_button_target": 88.0,
+        "palette": [
+          6.0,
+          96.0,
+          288.0,
+          620.0
+        ],
+        "size": [
+          1280,
+          720
+        ],
+        "stack": [
+          300.0,
+          96.0,
+          528.0,
+          620.0
+        ],
+        "stats": [
+          834.0,
+          96.0,
+          440.0,
+          620.0
+        ]
+      },
+      {
+        "builder_min": [
+          0.0,
+          0.0
+        ],
+        "buttons_checked": 68,
+        "compact": false,
+        "labels_checked": 20,
+        "max_text_overflow": 0.0,
+        "min_button_target": 88.0,
+        "palette": [
+          6.0,
+          96.0,
+          288.0,
+          620.0
+        ],
+        "size": [
+          1565,
+          720
+        ],
+        "stack": [
+          300.0,
+          96.0,
+          813.0,
+          620.0
+        ],
+        "stats": [
+          1119.0,
+          96.0,
+          440.0,
+          620.0
+        ]
+      }
+    ],
+    "numbers": {
+      "all_ok": true,
+      "evaluate_ms_avg": 0.0725,
+      "evaluate_ms_best": 0.0694,
+      "evaluate_us_per_call": 72.5,
+      "presets": [
+        {
+          "burn1": 145.18,
+          "burn2": 74.17,
+          "dry_kg": 100000.0,
+          "dv1": 3360.7,
+          "dv2_0kg": 6874.2,
+          "dv2_100t": 3709.0,
+          "name": "Coastal Standard",
+          "prop_kg": 1150000.0,
+          "tankers": 255,
+          "twr_launch": 1.468,
+          "wet_kg": 1250000.0
+        },
+        {
+          "burn1": 134.57,
+          "burn2": 26.55,
+          "dry_kg": 58300.0,
+          "dv1": 3123.4,
+          "dv2_0kg": 6388.3,
+          "dv2_100t": 2738.7,
+          "name": "Lunar Scout",
+          "prop_kg": 550000.0,
+          "tankers": 255,
+          "twr_launch": 1.509,
+          "wet_kg": 608300.0
+        },
+        {
+          "burn1": 142.48,
+          "burn2": 53.1,
+          "dry_kg": 217200.0,
+          "dv1": 4719.6,
+          "dv2_0kg": 6834.1,
+          "dv2_100t": 3900.6,
+          "name": "Interplanetary Heavy",
+          "prop_kg": 2400000.0,
+          "tankers": 13,
+          "twr_launch": 1.792,
+          "wet_kg": 2617200.0
+        },
+        {
+          "burn1": 88.2,
+          "burn2": 110.24,
+          "dry_kg": 195200.0,
+          "dv1": 2244.1,
+          "dv2_0kg": 7535.7,
+          "dv2_100t": 5777.0,
+          "name": "Cargo Hauler",
+          "prop_kg": 2300000.0,
+          "tankers": 255,
+          "twr_launch": 1.88,
+          "wet_kg": 2495200.0
+        },
+        {
+          "burn1": 71.0,
+          "burn2": 33.07,
+          "dry_kg": 166800.0,
+          "dv1": 4003.3,
+          "dv2_0kg": 6575.0,
+          "dv2_100t": 3694.5,
+          "name": "Titan Ultra",
+          "prop_kg": 1600000.0,
+          "tankers": 255,
+          "twr_launch": 3.347,
+          "wet_kg": 1766800.0
+        },
+        {
+          "burn1": 134.57,
+          "burn2": 78.47,
+          "dry_kg": 48700.0,
+          "dv1": 3209.7,
+          "dv2_0kg": 7243.9,
+          "dv2_100t": 2774.6,
+          "name": "Lightest",
+          "prop_kg": 550000.0,
+          "tankers": 255,
+          "twr_launch": 1.533,
+          "wet_kg": 598700.0
+        },
+        {
+          "burn1": 114.69,
+          "burn2": 110.24,
+          "dry_kg": 260200.0,
+          "dv1": 3003.2,
+          "dv2_0kg": 7535.7,
+          "dv2_100t": 5777.0,
+          "name": "Heaviest",
+          "prop_kg": 3100000.0,
+          "tankers": 255,
+          "twr_launch": 1.76,
+          "wet_kg": 3360200.0
+        },
+        {
+          "burn1": 142.48,
+          "burn2": 106.21,
+          "dry_kg": 219800.0,
+          "dv1": 3777.0,
+          "dv2_0kg": 8162.6,
+          "dv2_100t": 5451.0,
+          "name": "Orbit Runner",
+          "prop_kg": 2700000.0,
+          "tankers": 14,
+          "twr_launch": 1.607,
+          "wet_kg": 2919800.0
+        },
+        {
+          "burn1": 145.18,
+          "burn2": 177.01,
+          "dry_kg": 129200.0,
+          "dv1": 1696.5,
+          "dv2_0kg": 8528.8,
+          "dv2_100t": 6409.9,
+          "name": "Tanker XL",
+          "prop_kg": 1850000.0,
+          "tankers": 255,
+          "twr_launch": 0.927,
+          "wet_kg": 1979200.0
+        }
+      ],
+      "random_combos": [
+        {
+          "burn1": 706.49,
+          "burn2": 523.15,
+          "dv1": 2953.4,
+          "dv2_0kg": 8455.7,
+          "dv2_100t": 6278.9,
+          "ids": [
+            "kestrel_light",
+            "orbital_1800",
+            "mini_vac",
+            "xl_1000",
+            "needle_nose",
+            "delta_fins"
+          ],
+          "index": 2165,
+          "tankers": 255,
+          "twr_launch": 0.278
+        },
+        {
+          "burn1": 108.22,
+          "burn2": 33.07,
+          "dv1": 3285.9,
+          "dv2_0kg": 6575.0,
+          "dv2_100t": 3694.5,
+          "ids": [
+            "merlin_heavy",
+            "standard_850",
+            "titan_ship",
+            "standard_300",
+            "needle_nose",
+            "delta_fins"
+          ],
+          "index": 3029,
+          "tankers": 255,
+          "twr_launch": 1.94
+        },
+        {
+          "burn1": 71.0,
+          "burn2": 33.07,
+          "dv1": 3979.8,
+          "dv2_0kg": 6278.8,
+          "dv2_100t": 3614.9,
+          "ids": [
+            "jupiter_array",
+            "heavy_1300",
+            "titan_ship",
+            "standard_300",
+            "starship_nose",
+            "heavy_fins"
+          ],
+          "index": 5842,
+          "tankers": 255,
+          "twr_launch": 3.337
+        },
+        {
+          "burn1": 145.18,
+          "burn2": 247.24,
+          "dv1": 1699.2,
+          "dv2_0kg": 7812.2,
+          "dv2_100t": 5851.9,
+          "ids": [
+            "raptor_cluster",
+            "standard_850",
+            "vector_3",
+            "xl_1000",
+            "starship_nose",
+            "delta_fins"
+          ],
+          "index": 305,
+          "tankers": 255,
+          "twr_launch": 0.929
+        },
+        {
+          "burn1": 98.3,
+          "burn2": 148.34,
+          "dv1": 3557.3,
+          "dv2_0kg": 7444.4,
+          "dv2_100t": 4961.0,
+          "ids": [
+            "jupiter_array",
+            "mega_1800",
+            "vector_3",
+            "long_600",
+            "orbital_cap",
+            "grid_fins"
+          ],
+          "index": 6188,
+          "tankers": 255,
+          "twr_launch": 2.269
+        },
+        {
+          "burn1": 71.0,
+          "burn2": 313.89,
+          "dv1": 3024.7,
+          "dv2_0kg": 7921.2,
+          "dv2_100t": 5264.8,
+          "ids": [
+            "jupiter_array",
+            "heavy_1300",
+            "mini_vac",
+            "long_600",
+            "cargo_blunt",
+            "grid_fins"
+          ],
+          "index": 5736,
+          "tankers": 255,
+          "twr_launch": 2.856
+        },
+        {
+          "burn1": 68.32,
+          "burn2": 33.07,
+          "dv1": 2168.3,
+          "dv2_0kg": 6439.1,
+          "dv2_100t": 3658.7,
+          "ids": [
+            "raptor_cluster",
+            "scout_400",
+            "titan_ship",
+            "standard_300",
+            "orbital_cap",
+            "stub_fins"
+          ],
+          "index": 223,
+          "tankers": 255,
+          "twr_launch": 2.359
+        },
+        {
+          "burn1": 605.56,
+          "burn2": 106.21,
+          "dv1": 3472.6,
+          "dv2_0kg": 8053.9,
+          "dv2_100t": 5411.3,
+          "ids": [
+            "kestrel_light",
+            "mega_1800",
+            "vacuum_9",
+            "long_600",
+            "orbital_cap",
+            "stub_fins"
+          ],
+          "index": 2479,
+          "tankers": 255,
+          "twr_launch": 0.356
+        },
+        {
+          "burn1": 437.35,
+          "burn2": 78.47,
+          "dv1": 4970.9,
+          "dv2_0kg": 6971.7,
+          "dv2_100t": 2743.2,
+          "ids": [
+            "kestrel_light",
+            "heavy_1300",
+            "mini_vac",
+            "short_150",
+            "starship_nose",
+            "stub_fins"
+          ],
+          "index": 1859,
+          "tankers": 255,
+          "twr_launch": 0.587
+        },
+        {
+          "burn1": 358.68,
+          "burn2": 247.24,
+          "dv1": 2976.7,
+          "dv2_0kg": 7715.1,
+          "dv2_100t": 5806.1,
+          "ids": [
+            "raptor_cluster",
+            "orbital_1800",
+            "vector_3",
+            "xl_1000",
+            "cargo_blunt",
+            "stub_fins"
+          ],
+          "index": 827,
+          "tankers": 255,
+          "twr_launch": 0.553
+        },
+        {
+          "burn1": 285.96,
+          "burn2": 110.24,
+          "dv1": 1667.4,
+          "dv2_0kg": 7727.3,
+          "dv2_100t": 5872.4,
+          "ids": [
+            "kestrel_light",
+            "standard_850",
+            "titan_ship",
+            "xl_1000",
+            "starship_nose",
+            "delta_fins"
+          ],
+          "index": 1777,
+          "tankers": 255,
+          "twr_launch": 0.463
+        },
+        {
+          "burn1": 88.2,
+          "burn2": 78.47,
+          "dv1": 4927.2,
+          "dv2_0kg": 6772.2,
+          "dv2_100t": 2718.7,
+          "ids": [
+            "titan_cluster",
+            "heavy_1300",
+            "mini_vac",
+            "short_150",
+            "orbital_cap",
+            "delta_fins"
+          ],
+          "index": 4429,
+          "tankers": 10,
+          "twr_launch": 2.95
+        },
+        {
+          "burn1": 706.49,
+          "burn2": 33.07,
+          "dv1": 4668.5,
+          "dv2_0kg": 6278.8,
+          "dv2_100t": 3614.9,
+          "ids": [
+            "kestrel_light",
+            "orbital_1800",
+            "titan_ship",
+            "standard_300",
+            "starship_nose",
+            "heavy_fins"
+          ],
+          "index": 2258,
+          "tankers": 255,
+          "twr_launch": 0.354
+        },
+        {
+          "burn1": 229.18,
+          "burn2": 313.89,
+          "dv1": 3504.5,
+          "dv2_0kg": 8168.3,
+          "dv2_100t": 5350.8,
+          "ids": [
+            "merlin_heavy",
+            "mega_1800",
+            "mini_vac",
+            "long_600",
+            "starship_nose",
+            "delta_fins"
+          ],
+          "index": 3681,
+          "tankers": 255,
+          "twr_launch": 0.95
+        },
+        {
+          "burn1": 88.2,
+          "burn2": 177.01,
+          "dv1": 2261.0,
+          "dv2_0kg": 8436.5,
+          "dv2_100t": 6366.0,
+          "ids": [
+            "titan_cluster",
+            "heavy_1300",
+            "vacuum_9",
+            "xl_1000",
+            "orbital_cap",
+            "stub_fins"
+          ],
+          "index": 4543,
+          "tankers": 255,
+          "twr_launch": 1.89
+        },
+        {
+          "burn1": 145.18,
+          "burn2": 156.94,
+          "dv1": 3369.2,
+          "dv2_0kg": 7406.1,
+          "dv2_100t": 3954.3,
+          "ids": [
+            "raptor_cluster",
+            "standard_850",
+            "mini_vac",
+            "standard_300",
+            "starship_nose",
+            "heavy_fins"
+          ],
+          "index": 338,
+          "tankers": 255,
+          "twr_launch": 1.471
+        },
+        {
+          "burn1": 706.49,
+          "burn2": 156.94,
+          "dv1": 4753.7,
+          "dv2_0kg": 7849.2,
+          "dv2_100t": 4048.2,
+          "ids": [
+            "kestrel_light",
+            "orbital_1800",
+            "mini_vac",
+            "standard_300",
+            "needle_nose",
+            "delta_fins"
+          ],
+          "index": 2133,
+          "tankers": 255,
+          "twr_launch": 0.357
+        },
+        {
+          "burn1": 605.56,
+          "burn2": 26.55,
+          "dv1": 5328.1,
+          "dv2_0kg": 6447.6,
+          "dv2_100t": 2747.6,
+          "ids": [
+            "kestrel_light",
+            "mega_1800",
+            "vacuum_9",
+            "short_150",
+            "needle_nose",
+            "stub_fins"
+          ],
+          "index": 2439,
+          "tankers": 255,
+          "twr_launch": 0.436
+        },
+        {
+          "burn1": 165.52,
+          "burn2": 523.15,
+          "dv1": 2243.7,
+          "dv2_0kg": 8346.2,
+          "dv2_100t": 6228.8,
+          "ids": [
+            "merlin_heavy",
+            "heavy_1300",
+            "mini_vac",
+            "xl_1000",
+            "needle_nose",
+            "heavy_fins"
+          ],
+          "index": 3190,
+          "tankers": 255,
+          "twr_launch": 0.995
+        },
+        {
+          "burn1": 71.0,
+          "burn2": 177.01,
+          "dv1": 2281.8,
+          "dv2_0kg": 8412.4,
+          "dv2_100t": 6354.4,
+          "ids": [
+            "jupiter_array",
+            "heavy_1300",
+            "vacuum_9",
+            "xl_1000",
+            "starship_nose",
+            "grid_fins"
+          ],
+          "index": 5808,
+          "tankers": 255,
+          "twr_launch": 2.373
+        }
+      ],
+      "validate_matches_rocketmath": true
+    },
+    "payload": {
+      "dv2_0kg": 6874.2,
+      "dv2_100t": 3709.0,
+      "flip_combo": "Interplanetary Heavy",
+      "orbit_available_0kg": 9484.3,
+      "orbit_available_100t": 6327.2,
+      "orbit_ok_0kg_coastal": false,
+      "orbit_ok_100t_coastal": false,
+      "orbit_required": 9793.4
+    },
+    "saves": {
+      "custom_ids": [
+        "kestrel_light",
+        "scout_400",
+        "vacuum_9",
+        "short_150",
+        "needle_nose",
+        "delta_fins"
+      ],
+      "preset_protected": true,
+      "restart_loaded": true,
+      "saved_names": [
+        "Legacy cfg Scout",
+        "Legacy Ghost",
+        "Lunar Scout Custom",
+        "R9 Coastal Livery",
+        "R9 Custom Scout",
+        "Trial Carry Rocket"
+      ],
+      "trial_full_carry_over": true,
+      "unknown_skipped": true
+    },
+    "stack_edit": {
+      "combos_ms": 4682.45,
+      "combos_ok": 6400,
+      "parts_tested": 31,
+      "remove_per_category": 7,
+      "replace_per_category": 7
+    },
+    "trial": {
+      "free_parts": 15,
+      "locked_parts": 15,
+      "locked_refused_ui": 15,
+      "lunar_scout_free": true,
+      "orbit_runner_free": true,
+      "orbit_runner_leo_code": 0,
+      "orbit_runner_orbit_ok": true,
+      "palette_locked": 15,
+      "trial_combos": 108
+    },
+    "world_strip": {
+      "codes_seen": {
+        "0": 3,
+        "3": 11,
+        "4": 3,
+        "5": 10
+      },
+      "combos": [
+        {
+          "caps": 9,
+          "design": "Coastal Standard",
+          "ids": [
+            "raptor_cluster",
+            "standard_850",
+            "vector_3",
+            "standard_300",
+            "starship_nose",
+            "grid_fins"
+          ]
+        },
+        {
+          "caps": 9,
+          "design": "Orbit Runner",
+          "ids": [
+            "titan_cluster",
+            "orbital_1800",
+            "vacuum_9",
+            "long_600",
+            "needle_nose",
+            "delta_fins"
+          ]
+        },
+        {
+          "caps": 9,
+          "design": "Interplanetary Heavy",
+          "ids": [
+            "titan_cluster",
+            "orbital_1800",
+            "vacuum_9",
+            "standard_300",
+            "cargo_blunt",
+            "heavy_fins"
+          ]
+        }
+      ],
+      "mission_rows_total": 111,
+      "missions_checked": 27
+    }
+  },
+  "pass": true,
+  "round": 9,
+  "sections": {
+    "1_stack_edit": {
+      "checks": 454,
+      "numbers": {
+        "combos_ms": 4682.45,
+        "combos_ok": 6400,
+        "parts_tested": 31,
+        "remove_per_category": 7,
+        "replace_per_category": 7
+      },
+      "pass": true
+    },
+    "2_numbers": {
+      "checks": 1443,
+      "numbers": {
+        "all_ok": true,
+        "evaluate_ms_avg": 0.0725,
+        "evaluate_ms_best": 0.0694,
+        "evaluate_us_per_call": 72.5,
+        "presets": [
+          {
+            "burn1": 145.18,
+            "burn2": 74.17,
+            "dry_kg": 100000.0,
+            "dv1": 3360.7,
+            "dv2_0kg": 6874.2,
+            "dv2_100t": 3709.0,
+            "name": "Coastal Standard",
+            "prop_kg": 1150000.0,
+            "tankers": 255,
+            "twr_launch": 1.468,
+            "wet_kg": 1250000.0
+          },
+          {
+            "burn1": 134.57,
+            "burn2": 26.55,
+            "dry_kg": 58300.0,
+            "dv1": 3123.4,
+            "dv2_0kg": 6388.3,
+            "dv2_100t": 2738.7,
+            "name": "Lunar Scout",
+            "prop_kg": 550000.0,
+            "tankers": 255,
+            "twr_launch": 1.509,
+            "wet_kg": 608300.0
+          },
+          {
+            "burn1": 142.48,
+            "burn2": 53.1,
+            "dry_kg": 217200.0,
+            "dv1": 4719.6,
+            "dv2_0kg": 6834.1,
+            "dv2_100t": 3900.6,
+            "name": "Interplanetary Heavy",
+            "prop_kg": 2400000.0,
+            "tankers": 13,
+            "twr_launch": 1.792,
+            "wet_kg": 2617200.0
+          },
+          {
+            "burn1": 88.2,
+            "burn2": 110.24,
+            "dry_kg": 195200.0,
+            "dv1": 2244.1,
+            "dv2_0kg": 7535.7,
+            "dv2_100t": 5777.0,
+            "name": "Cargo Hauler",
+            "prop_kg": 2300000.0,
+            "tankers": 255,
+            "twr_launch": 1.88,
+            "wet_kg": 2495200.0
+          },
+          {
+            "burn1": 71.0,
+            "burn2": 33.07,
+            "dry_kg": 166800.0,
+            "dv1": 4003.3,
+            "dv2_0kg": 6575.0,
+            "dv2_100t": 3694.5,
+            "name": "Titan Ultra",
+            "prop_kg": 1600000.0,
+            "tankers": 255,
+            "twr_launch": 3.347,
+            "wet_kg": 1766800.0
+          },
+          {
+            "burn1": 134.57,
+            "burn2": 78.47,
+            "dry_kg": 48700.0,
+            "dv1": 3209.7,
+            "dv2_0kg": 7243.9,
+            "dv2_100t": 2774.6,
+            "name": "Lightest",
+            "prop_kg": 550000.0,
+            "tankers": 255,
+            "twr_launch": 1.533,
+            "wet_kg": 598700.0
+          },
+          {
+            "burn1": 114.69,
+            "burn2": 110.24,
+            "dry_kg": 260200.0,
+            "dv1": 3003.2,
+            "dv2_0kg": 7535.7,
+            "dv2_100t": 5777.0,
+            "name": "Heaviest",
+            "prop_kg": 3100000.0,
+            "tankers": 255,
+            "twr_launch": 1.76,
+            "wet_kg": 3360200.0
+          },
+          {
+            "burn1": 142.48,
+            "burn2": 106.21,
+            "dry_kg": 219800.0,
+            "dv1": 3777.0,
+            "dv2_0kg": 8162.6,
+            "dv2_100t": 5451.0,
+            "name": "Orbit Runner",
+            "prop_kg": 2700000.0,
+            "tankers": 14,
+            "twr_launch": 1.607,
+            "wet_kg": 2919800.0
+          },
+          {
+            "burn1": 145.18,
+            "burn2": 177.01,
+            "dry_kg": 129200.0,
+            "dv1": 1696.5,
+            "dv2_0kg": 8528.8,
+            "dv2_100t": 6409.9,
+            "name": "Tanker XL",
+            "prop_kg": 1850000.0,
+            "tankers": 255,
+            "twr_launch": 0.927,
+            "wet_kg": 1979200.0
+          }
+        ],
+        "random_combos": [
+          {
+            "burn1": 706.49,
+            "burn2": 523.15,
+            "dv1": 2953.4,
+            "dv2_0kg": 8455.7,
+            "dv2_100t": 6278.9,
+            "ids": [
+              "kestrel_light",
+              "orbital_1800",
+              "mini_vac",
+              "xl_1000",
+              "needle_nose",
+              "delta_fins"
+            ],
+            "index": 2165,
+            "tankers": 255,
+            "twr_launch": 0.278
+          },
+          {
+            "burn1": 108.22,
+            "burn2": 33.07,
+            "dv1": 3285.9,
+            "dv2_0kg": 6575.0,
+            "dv2_100t": 3694.5,
+            "ids": [
+              "merlin_heavy",
+              "standard_850",
+              "titan_ship",
+              "standard_300",
+              "needle_nose",
+              "delta_fins"
+            ],
+            "index": 3029,
+            "tankers": 255,
+            "twr_launch": 1.94
+          },
+          {
+            "burn1": 71.0,
+            "burn2": 33.07,
+            "dv1": 3979.8,
+            "dv2_0kg": 6278.8,
+            "dv2_100t": 3614.9,
+            "ids": [
+              "jupiter_array",
+              "heavy_1300",
+              "titan_ship",
+              "standard_300",
+              "starship_nose",
+              "heavy_fins"
+            ],
+            "index": 5842,
+            "tankers": 255,
+            "twr_launch": 3.337
+          },
+          {
+            "burn1": 145.18,
+            "burn2": 247.24,
+            "dv1": 1699.2,
+            "dv2_0kg": 7812.2,
+            "dv2_100t": 5851.9,
+            "ids": [
+              "raptor_cluster",
+              "standard_850",
+              "vector_3",
+              "xl_1000",
+              "starship_nose",
+              "delta_fins"
+            ],
+            "index": 305,
+            "tankers": 255,
+            "twr_launch": 0.929
+          },
+          {
+            "burn1": 98.3,
+            "burn2": 148.34,
+            "dv1": 3557.3,
+            "dv2_0kg": 7444.4,
+            "dv2_100t": 4961.0,
+            "ids": [
+              "jupiter_array",
+              "mega_1800",
+              "vector_3",
+              "long_600",
+              "orbital_cap",
+              "grid_fins"
+            ],
+            "index": 6188,
+            "tankers": 255,
+            "twr_launch": 2.269
+          },
+          {
+            "burn1": 71.0,
+            "burn2": 313.89,
+            "dv1": 3024.7,
+            "dv2_0kg": 7921.2,
+            "dv2_100t": 5264.8,
+            "ids": [
+              "jupiter_array",
+              "heavy_1300",
+              "mini_vac",
+              "long_600",
+              "cargo_blunt",
+              "grid_fins"
+            ],
+            "index": 5736,
+            "tankers": 255,
+            "twr_launch": 2.856
+          },
+          {
+            "burn1": 68.32,
+            "burn2": 33.07,
+            "dv1": 2168.3,
+            "dv2_0kg": 6439.1,
+            "dv2_100t": 3658.7,
+            "ids": [
+              "raptor_cluster",
+              "scout_400",
+              "titan_ship",
+              "standard_300",
+              "orbital_cap",
+              "stub_fins"
+            ],
+            "index": 223,
+            "tankers": 255,
+            "twr_launch": 2.359
+          },
+          {
+            "burn1": 605.56,
+            "burn2": 106.21,
+            "dv1": 3472.6,
+            "dv2_0kg": 8053.9,
+            "dv2_100t": 5411.3,
+            "ids": [
+              "kestrel_light",
+              "mega_1800",
+              "vacuum_9",
+              "long_600",
+              "orbital_cap",
+              "stub_fins"
+            ],
+            "index": 2479,
+            "tankers": 255,
+            "twr_launch": 0.356
+          },
+          {
+            "burn1": 437.35,
+            "burn2": 78.47,
+            "dv1": 4970.9,
+            "dv2_0kg": 6971.7,
+            "dv2_100t": 2743.2,
+            "ids": [
+              "kestrel_light",
+              "heavy_1300",
+              "mini_vac",
+              "short_150",
+              "starship_nose",
+              "stub_fins"
+            ],
+            "index": 1859,
+            "tankers": 255,
+            "twr_launch": 0.587
+          },
+          {
+            "burn1": 358.68,
+            "burn2": 247.24,
+            "dv1": 2976.7,
+            "dv2_0kg": 7715.1,
+            "dv2_100t": 5806.1,
+            "ids": [
+              "raptor_cluster",
+              "orbital_1800",
+              "vector_3",
+              "xl_1000",
+              "cargo_blunt",
+              "stub_fins"
+            ],
+            "index": 827,
+            "tankers": 255,
+            "twr_launch": 0.553
+          },
+          {
+            "burn1": 285.96,
+            "burn2": 110.24,
+            "dv1": 1667.4,
+            "dv2_0kg": 7727.3,
+            "dv2_100t": 5872.4,
+            "ids": [
+              "kestrel_light",
+              "standard_850",
+              "titan_ship",
+              "xl_1000",
+              "starship_nose",
+              "delta_fins"
+            ],
+            "index": 1777,
+            "tankers": 255,
+            "twr_launch": 0.463
+          },
+          {
+            "burn1": 88.2,
+            "burn2": 78.47,
+            "dv1": 4927.2,
+            "dv2_0kg": 6772.2,
+            "dv2_100t": 2718.7,
+            "ids": [
+              "titan_cluster",
+              "heavy_1300",
+              "mini_vac",
+              "short_150",
+              "orbital_cap",
+              "delta_fins"
+            ],
+            "index": 4429,
+            "tankers": 10,
+            "twr_launch": 2.95
+          },
+          {
+            "burn1": 706.49,
+            "burn2": 33.07,
+            "dv1": 4668.5,
+            "dv2_0kg": 6278.8,
+            "dv2_100t": 3614.9,
+            "ids": [
+              "kestrel_light",
+              "orbital_1800",
+              "titan_ship",
+              "standard_300",
+              "starship_nose",
+              "heavy_fins"
+            ],
+            "index": 2258,
+            "tankers": 255,
+            "twr_launch": 0.354
+          },
+          {
+            "burn1": 229.18,
+            "burn2": 313.89,
+            "dv1": 3504.5,
+            "dv2_0kg": 8168.3,
+            "dv2_100t": 5350.8,
+            "ids": [
+              "merlin_heavy",
+              "mega_1800",
+              "mini_vac",
+              "long_600",
+              "starship_nose",
+              "delta_fins"
+            ],
+            "index": 3681,
+            "tankers": 255,
+            "twr_launch": 0.95
+          },
+          {
+            "burn1": 88.2,
+            "burn2": 177.01,
+            "dv1": 2261.0,
+            "dv2_0kg": 8436.5,
+            "dv2_100t": 6366.0,
+            "ids": [
+              "titan_cluster",
+              "heavy_1300",
+              "vacuum_9",
+              "xl_1000",
+              "orbital_cap",
+              "stub_fins"
+            ],
+            "index": 4543,
+            "tankers": 255,
+            "twr_launch": 1.89
+          },
+          {
+            "burn1": 145.18,
+            "burn2": 156.94,
+            "dv1": 3369.2,
+            "dv2_0kg": 7406.1,
+            "dv2_100t": 3954.3,
+            "ids": [
+              "raptor_cluster",
+              "standard_850",
+              "mini_vac",
+              "standard_300",
+              "starship_nose",
+              "heavy_fins"
+            ],
+            "index": 338,
+            "tankers": 255,
+            "twr_launch": 1.471
+          },
+          {
+            "burn1": 706.49,
+            "burn2": 156.94,
+            "dv1": 4753.7,
+            "dv2_0kg": 7849.2,
+            "dv2_100t": 4048.2,
+            "ids": [
+              "kestrel_light",
+              "orbital_1800",
+              "mini_vac",
+              "standard_300",
+              "needle_nose",
+              "delta_fins"
+            ],
+            "index": 2133,
+            "tankers": 255,
+            "twr_launch": 0.357
+          },
+          {
+            "burn1": 605.56,
+            "burn2": 26.55,
+            "dv1": 5328.1,
+            "dv2_0kg": 6447.6,
+            "dv2_100t": 2747.6,
+            "ids": [
+              "kestrel_light",
+              "mega_1800",
+              "vacuum_9",
+              "short_150",
+              "needle_nose",
+              "stub_fins"
+            ],
+            "index": 2439,
+            "tankers": 255,
+            "twr_launch": 0.436
+          },
+          {
+            "burn1": 165.52,
+            "burn2": 523.15,
+            "dv1": 2243.7,
+            "dv2_0kg": 8346.2,
+            "dv2_100t": 6228.8,
+            "ids": [
+              "merlin_heavy",
+              "heavy_1300",
+              "mini_vac",
+              "xl_1000",
+              "needle_nose",
+              "heavy_fins"
+            ],
+            "index": 3190,
+            "tankers": 255,
+            "twr_launch": 0.995
+          },
+          {
+            "burn1": 71.0,
+            "burn2": 177.01,
+            "dv1": 2281.8,
+            "dv2_0kg": 8412.4,
+            "dv2_100t": 6354.4,
+            "ids": [
+              "jupiter_array",
+              "heavy_1300",
+              "vacuum_9",
+              "xl_1000",
+              "starship_nose",
+              "grid_fins"
+            ],
+            "index": 5808,
+            "tankers": 255,
+            "twr_launch": 2.373
+          }
+        ],
+        "validate_matches_rocketmath": true
+      },
+      "pass": true
+    },
+    "3_world_strip": {
+      "checks": 2340,
+      "numbers": {
+        "codes_seen": {
+          "0": 3,
+          "3": 11,
+          "4": 3,
+          "5": 10
+        },
+        "combos": [
+          {
+            "caps": 9,
+            "design": "Coastal Standard",
+            "ids": [
+              "raptor_cluster",
+              "standard_850",
+              "vector_3",
+              "standard_300",
+              "starship_nose",
+              "grid_fins"
+            ]
+          },
+          {
+            "caps": 9,
+            "design": "Orbit Runner",
+            "ids": [
+              "titan_cluster",
+              "orbital_1800",
+              "vacuum_9",
+              "long_600",
+              "needle_nose",
+              "delta_fins"
+            ]
+          },
+          {
+            "caps": 9,
+            "design": "Interplanetary Heavy",
+            "ids": [
+              "titan_cluster",
+              "orbital_1800",
+              "vacuum_9",
+              "standard_300",
+              "cargo_blunt",
+              "heavy_fins"
+            ]
+          }
+        ],
+        "mission_rows_total": 111,
+        "missions_checked": 27
+      },
+      "pass": true
+    },
+    "4_payload": {
+      "checks": 2361,
+      "numbers": {
+        "dv2_0kg": 6874.2,
+        "dv2_100t": 3709.0,
+        "flip_combo": "Interplanetary Heavy",
+        "orbit_available_0kg": 9484.3,
+        "orbit_available_100t": 6327.2,
+        "orbit_ok_0kg_coastal": false,
+        "orbit_ok_100t_coastal": false,
+        "orbit_required": 9793.4
+      },
+      "pass": true
+    },
+    "5_trial": {
+      "checks": 2559,
+      "numbers": {
+        "free_parts": 15,
+        "locked_parts": 15,
+        "locked_refused_ui": 15,
+        "lunar_scout_free": true,
+        "orbit_runner_free": true,
+        "orbit_runner_leo_code": 0,
+        "orbit_runner_orbit_ok": true,
+        "palette_locked": 15,
+        "trial_combos": 108
+      },
+      "pass": true
+    },
+    "6_saves": {
+      "checks": 2617,
+      "numbers": {
+        "custom_ids": [
+          "kestrel_light",
+          "scout_400",
+          "vacuum_9",
+          "short_150",
+          "needle_nose",
+          "delta_fins"
+        ],
+        "preset_protected": true,
+        "restart_loaded": true,
+        "saved_names": [
+          "Legacy cfg Scout",
+          "Legacy Ghost",
+          "Lunar Scout Custom",
+          "R9 Coastal Livery",
+          "R9 Custom Scout",
+          "Trial Carry Rocket"
+        ],
+        "trial_full_carry_over": true,
+        "unknown_skipped": true
+      },
+      "pass": true
+    },
+    "7_esc_typing": {
+      "checks": 2646,
+      "numbers": {
+        "exact_return_mission_control": true,
+        "exact_return_title": true,
+        "mission_control_palette_first": true,
+        "title_palette_first": true,
+        "typing_safe": true
+      },
+      "pass": true
+    },
+    "8_layout": {
+      "checks": 3210,
+      "numbers": [
+        {
+          "builder_min": [
+            0.0,
+            0.0
+          ],
+          "buttons_checked": 36,
+          "compact": true,
+          "labels_checked": 18,
+          "max_text_overflow": 0.0,
+          "min_button_target": 88.0,
+          "palette": [
+            6.0,
+            260.0,
+            832.0,
+            126.0
+          ],
+          "size": [
+            844,
+            390
+          ],
+          "stack": [
+            6.0,
+            96.0,
+            331.0,
+            160.0
+          ],
+          "stats": [
+            341.0,
+            96.0,
+            497.0,
+            160.0
+          ]
+        },
+        {
+          "builder_min": [
+            0.0,
+            0.0
+          ],
+          "buttons_checked": 68,
+          "compact": false,
+          "labels_checked": 20,
+          "max_text_overflow": 0.0,
+          "min_button_target": 88.0,
+          "palette": [
+            6.0,
+            96.0,
+            288.0,
+            620.0
+          ],
+          "size": [
+            1280,
+            720
+          ],
+          "stack": [
+            300.0,
+            96.0,
+            528.0,
+            620.0
+          ],
+          "stats": [
+            834.0,
+            96.0,
+            440.0,
+            620.0
+          ]
+        },
+        {
+          "builder_min": [
+            0.0,
+            0.0
+          ],
+          "buttons_checked": 68,
+          "compact": false,
+          "labels_checked": 20,
+          "max_text_overflow": 0.0,
+          "min_button_target": 88.0,
+          "palette": [
+            6.0,
+            96.0,
+            288.0,
+            620.0
+          ],
+          "size": [
+            1565,
+            720
+          ],
+          "stack": [
+            300.0,
+            96.0,
+            813.0,
+            620.0
+          ],
+          "stats": [
+            1119.0,
+            96.0,
+            440.0,
+            620.0
+          ]
+        }
+      ],
+      "pass": true
+    },
+    "9_flight": {
+      "checks": 3275,
+      "numbers": {
+        "booster_result": "SAFE_TOUCHDOWN",
+        "complete": true,
+        "design": "Round9 Coastal Custom",
+        "elapsed_s": 418.7,
+        "expected": {
+          "booster_dry": 72000.0,
+          "booster_isp": 330.0,
+          "booster_tank": 850000.0,
+          "booster_thrust": 18000000.0,
+          "ship_dry": 28000.0,
+          "ship_isp": 345.0,
+          "ship_tank": 300000.0,
+          "ship_thrust": 13000000.0
+        },
+        "frames": 25368,
+        "full_success": true,
+        "ids": [
+          "raptor_cluster",
+          "standard_850",
+          "vector_3",
+          "standard_300",
+          "starship_nose",
+          "grid_fins"
+        ],
+        "livery": "midnight",
+        "mission": "earth_coastal_01",
+        "ship_result": "SAFE_TOUCHDOWN",
+        "staged": {
+          "booster_dry": 72000.0,
+          "booster_engine": "raptor_cluster",
+          "booster_fins": "grid_fins",
+          "booster_height": 70.0,
+          "booster_isp": 330.0,
+          "booster_legs": true,
+          "booster_livery": "midnight",
+          "booster_max_propellant": 850000.0,
+          "booster_nose": "starship_nose",
+          "booster_propellant": 299120.735614405,
+          "booster_sockets": 33,
+          "booster_thrust": 18000000.0,
+          "ship_dry": 28000.0,
+          "ship_engine": "vector_3",
+          "ship_height": 50.0,
+          "ship_isp": 345.0,
+          "ship_livery": "midnight",
+          "ship_max_propellant": 300000.0,
+          "ship_nose": "starship_nose",
+          "ship_propellant": 300000.0,
+          "ship_sockets": 6,
+          "ship_thrust": 13000000.0,
+          "staging_altitude": 32944.7734375,
+          "staging_speed": 900.226867675781,
+          "staging_time": 98.1166666666624
+        },
+        "staging_events": 1
+      },
+      "pass": true
+    }
+  },
+  "unverified": [
+    "Real touch feel and physical target comfort on iPhone 17",
+    "Real 3D preview look and frame rate on iPhone 17 and Intel Air",
+    "FPS stays unmeasured (no GPU screenshots this round)",
+    "Real StoreKit/TestFlight/App Store Connect behaviour (unchanged from Round 8)",
+    "Full 6,400-combo UI refresh frame pacing on device hardware (only slot API/expressibility and RocketMath evaluate timing are measured headless)"
+  ],
+  "base_commit": "659398806ee953a5fd1be8bf2b94b2420000adec",
+  "full_suite": {
+    "round9_builder_checks": "PASS sections=9/9 checks=3275 failures=[]",
+    "round8_checks": "PASS checks=921 failures=[] matrix=13",
+    "round7_ui_checks": "PASS failures=[]",
+    "builder_checks": "PASS failures=[]",
+    "rocket_design_checks": "PASS checks=654 failures=[]",
+    "flight_numbers_checks": "PASS checks=208 failures=[]",
+    "orbit_checks": "PASS passed=98 failures=0 runs=3",
+    "orbit_return_checks": "PASS passed=41 failures=0",
+    "orbit_math_checks": "PASS passed=68 failures=0",
+    "orbit_session_checks": "PASS passed=74 failures=0",
+    "qa_round4b_checks": "PASS failures=0 sections=14",
+    "round6_visuals_checks": "PASS checks=841 failures=[]",
+    "rocket_spec_checks": "PASS checks=374 failures=[]",
+    "world_checks": "PASS checks=84 failures=[]",
+    "worlds_checks": "PASS checks=1078 failures=[]",
+    "scenario_sweep": "PASS scenarios=21 failures=[]",
+    "regression": "PASS failures=[]",
+    "planet_missions_checks": "PASS passed=12/12 failures=[]",
+    "round2_checks": "PASS on Mobile and --rendering-method gl_compatibility",
+    "round3_checks": "PASS failures=[]",
+    "menu_checks": "PASS failures=[]",
+    "hud_checks": "PASS failures=[]",
+    "touch_checks": "PASS failures=[]",
+    "settings_checks": "PASS failures=[]",
+    "audio": "PASS failures=[]",
+    "contracts": "PASS[]",
+    "edge_contracts": "PASS failures=[]",
+    "camera_checks": "PASS",
+    "staging_checks": "PASS failures=[]",
+    "visual_checks": "PASS failures=[]",
+    "planet_theme_checks": "PASS failures=[]",
+    "profile_checks": "PASS failures=[]",
+    "perf_checks": "PASS failures=[]",
+    "script_errors": 0
+  }
+}

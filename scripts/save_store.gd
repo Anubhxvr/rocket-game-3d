@@ -8,6 +8,11 @@ extends RefCounted
 ## as save_bad_<n> and replaced with a fresh save.
 
 const ContentDB = preload("res://scripts/content_db.gd")
+const RocketDesignScript = preload("res://scripts/rocket_design.gd")
+const DESIGN_ID_FIELDS := [
+	"booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id",
+	"nose_id", "fins_id", "livery_id",
+]
 
 const PATH := "user://save.cfg"
 const TMP_PATH := "user://save.cfg.tmp"
@@ -46,6 +51,7 @@ static func default_data() -> Dictionary:
 		"missions": {},
 		"selected_mission_id": DEFAULT_MISSION_ID,
 		"selected_rocket_name": DEFAULT_ROCKET_NAME,
+		"designs": {},
 		"hints_seen": [],
 		"created_at": 0,
 		"last_played_at": 0,
@@ -111,6 +117,20 @@ static func _sanitize_list(value) -> Array:
 	return out
 
 
+## Round 9: custom rocket designs stored by name in save.cfg. Rocket ids stay
+## raw strings so the stack editor can skip unknown legacy ids calmly.
+static func sanitize_design(raw, fallback_name: String = "") -> Dictionary:
+	var src: Dictionary = raw if raw is Dictionary else {}
+	var out := {}
+	var dname := str(src.get("design_name", fallback_name)).strip_edges()
+	if dname == "":
+		dname = str(fallback_name).strip_edges()
+	out["design_name"] = dname
+	for field in DESIGN_ID_FIELDS:
+		out[str(field)] = str(src.get(str(field), "")).strip_edges()
+	return out
+
+
 static func sanitize_data(raw) -> Dictionary:
 	var d := default_data()
 	var now := _now()
@@ -144,6 +164,15 @@ static func sanitize_data(raw) -> Dictionary:
 	if sel_rocket == "":
 		sel_rocket = DEFAULT_ROCKET_NAME
 	d["selected_rocket_name"] = sel_rocket
+	var raw_designs = src.get("designs", {})
+	if raw_designs is Dictionary:
+		var clean_designs: Dictionary = {}
+		for key in (raw_designs as Dictionary).keys():
+			var dname := str(key).strip_edges()
+			if dname == "" or not ((raw_designs as Dictionary)[key] is Dictionary):
+				continue
+			clean_designs[dname] = sanitize_design((raw_designs as Dictionary)[key], dname)
+		d["designs"] = clean_designs
 	for item in _sanitize_list(src.get("hints_seen", [])):
 		if HINT_IDS.has(item) and not (d["hints_seen"] as Array).has(item):
 			(d["hints_seen"] as Array).append(item)
@@ -449,6 +478,91 @@ static func set_selected_rocket_name(rocket_name: String) -> bool:
 	d["selected_rocket_name"] = clean if clean != "" else DEFAULT_ROCKET_NAME
 	d["last_played_at"] = _now()
 	return save_data(d)
+
+
+## Round 9 custom design APIs. SaveStore owns save.cfg designs and mirrors each
+## save to user://rockets.cfg so R1-8 readers and older builds still load them.
+static func save_design(design) -> bool:
+	if design == null:
+		return false
+	var raw: Dictionary = {}
+	if design is Dictionary:
+		raw = (design as Dictionary).duplicate(true)
+	elif design.has_method("to_dict"):
+		raw = design.to_dict()
+	else:
+		return false
+	var dname := str(raw.get("design_name", "")).strip_edges()
+	if dname == "":
+		return false
+	var clean := sanitize_design(raw, dname)
+	clean["design_name"] = dname
+	var d := load_data().duplicate(true)
+	var designs: Dictionary = d.get("designs", {}) if d.get("designs", {}) is Dictionary else {}
+	designs[dname] = clean
+	d["designs"] = designs
+	d["selected_rocket_name"] = dname
+	var save_ok := save_data(d)
+	var cfg_ok := RocketDesignScript.save_design(RocketDesignScript.from_dict(clean))
+	return save_ok and cfg_ok
+
+
+static func save_rocket_design(design) -> bool:
+	return save_design(design)
+
+
+static func design_dicts() -> Array:
+	var out: Array = []
+	var seen: Dictionary = {}
+	var d := load_data()
+	var raw_designs = d.get("designs", {})
+	if raw_designs is Dictionary:
+		for key in (raw_designs as Dictionary).keys():
+			var clean := sanitize_design((raw_designs as Dictionary)[key], str(key))
+			var dname := str(clean.get("design_name", "")).strip_edges()
+			if dname == "" or seen.has(dname):
+				continue
+			seen[dname] = true
+			out.append(clean)
+	# Old rockets.cfg designs still load; save.cfg entries win on a name match.
+	for legacy in RocketDesignScript.load_saved_designs():
+		var dname := str(legacy.design_name).strip_edges()
+		if dname == "" or seen.has(dname):
+			continue
+		seen[dname] = true
+		out.append(legacy.to_dict())
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return str(a.get("design_name", "")).naturalnocasecmp_to(str(b.get("design_name", ""))) < 0)
+	return out
+
+
+static func load_designs() -> Array:
+	var out: Array = []
+	for raw in design_dicts():
+		out.append(RocketDesignScript.from_dict(raw))
+	return out
+
+
+static func load_rocket_designs() -> Array:
+	return load_designs()
+
+
+static func saved_designs() -> Array:
+	return load_designs()
+
+
+static func delete_design(name: String) -> bool:
+	var dname := str(name).strip_edges()
+	if dname == "":
+		return false
+	var d := load_data().duplicate(true)
+	var designs: Dictionary = d.get("designs", {}) if d.get("designs", {}) is Dictionary else {}
+	if designs.has(dname):
+		designs.erase(dname)
+		d["designs"] = designs
+		save_data(d)
+	RocketDesignScript.delete_saved_design(dname)
+	return true
 
 
 static func hints_seen() -> Array:

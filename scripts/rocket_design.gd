@@ -26,6 +26,68 @@ const SAVE_PATH := "user://rockets.cfg"
 const STANDARD_GRAVITY := 9.80665
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 
+const SLOT_CATEGORIES: Array[String] = [
+	"booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins", "livery",
+]
+const SLOT_FIELDS := {
+	"booster_engine": "booster_engine_id",
+	"booster_tank": "booster_tank_id",
+	"ship_engine": "ship_engine_id",
+	"ship_tank": "ship_tank_id",
+	"nose": "nose_id",
+	"fins": "fins_id",
+	"livery": "livery_id",
+}
+const SLOT_LABELS := {
+	"booster_engine": "Booster engine",
+	"booster_tank": "Booster tank",
+	"ship_engine": "Ship engine",
+	"ship_tank": "Ship tank",
+	"nose": "Nose",
+	"fins": "Fins",
+	"livery": "Livery",
+}
+
+
+func get_slot_id(category: String) -> String:
+	var field := str(SLOT_FIELDS.get(category, ""))
+	if field == "":
+		return ""
+	return str(get(field)).strip_edges()
+
+
+func set_slot_id(category: String, part_id: String) -> void:
+	var field := str(SLOT_FIELDS.get(category, ""))
+	if field != "":
+		set(field, str(part_id).strip_edges())
+
+
+## Empty stack slots in category order. Unknown non-empty ids are reported by
+## unknown_slots(); both make the stack incomplete.
+func missing_slots() -> Array[String]:
+	var out: Array[String] = []
+	for category in SLOT_CATEGORIES:
+		if get_slot_id(category) == "":
+			out.append(category)
+	return out
+
+
+func unknown_slots() -> Array[String]:
+	var out: Array[String] = []
+	for category in SLOT_CATEGORIES:
+		var pid := get_slot_id(category)
+		if pid != "" and PartCatalog.get_part(category, pid).is_empty():
+			out.append(category)
+	return out
+
+
+func is_complete() -> bool:
+	for category in SLOT_CATEGORIES:
+		var pid := get_slot_id(category)
+		if pid == "" or PartCatalog.get_part(category, pid).is_empty():
+			return false
+	return true
+
 ## Stat helpers fall back to the catalog default when an id is unknown so the
 ## hangar and headless checks never crash on bad input; validate() reports it.
 func _part(category: String, id: String) -> Dictionary:
@@ -126,7 +188,11 @@ func ship_delta_v() -> float:
 
 ## Compatibility wrapper; menu and builder use RocketMath + ComboTable directly.
 func validate(gravity: float) -> Array[String]:
-	return RocketMathScript.validate_design(self, gravity)
+	var warnings: Array[String] = RocketMathScript.validate_design(self, gravity)
+	for category in SLOT_CATEGORIES:
+		if get_slot_id(category) == "":
+			warnings.append("Missing %s part" % category)
+	return warnings
 
 
 func to_dict() -> Dictionary:
@@ -157,8 +223,12 @@ static func from_dict(d: Dictionary) -> RocketDesign:
 
 
 static func _id_or_default(d: Dictionary, key: String, fallback: String) -> String:
-	var value := str(d.get(key, fallback)).strip_edges()
-	return value if not value.is_empty() else fallback
+	# Missing keys keep the default so old partial dicts still load. An explicit
+	# empty or unknown id is preserved so the stack editor can show the empty
+	# slot and report it calmly instead of silently substituting a part.
+	if not d.has(key):
+		return fallback
+	return str(d.get(key, "")).strip_edges()
 
 
 static func default_design() -> RocketDesign:

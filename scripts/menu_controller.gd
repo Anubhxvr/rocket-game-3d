@@ -581,7 +581,10 @@ func handle_escape() -> bool:
 	if not is_node_ready():
 		return false
 	if _builder != null and is_instance_valid(_builder) and _builder.visible:
-		_builder.close_builder()
+		if _builder.has_method("handle_escape"):
+			_builder.handle_escape()
+		else:
+			_builder.close_builder()
 		return true
 	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible:
 		show_controls(false)
@@ -940,6 +943,21 @@ func _on_launch_pressed() -> void:
 	if not is_instance_valid(game_manager) or not game_manager.has_method("start_mission"):
 		_hide_overlays_for_flight()
 		return
+	# Base launch guard (entitlement, incomplete stack, locked parts, TWR) first:
+	# start_mission shows that calm reason and beat itself.
+	if game_manager.has_method("get_launch_block_reason") and str(game_manager.get_launch_block_reason()) != "":
+		game_manager.start_mission()
+		return
+	# Mission capability gate: block the Launch button when the rocket cannot
+	# complete the selected mission, with the MissionDefs reason.
+	if game_manager.has_method("get_mission_block_reason"):
+		var mission_block: String = str(game_manager.get_mission_block_reason())
+		if mission_block != "":
+			show_launch_blocked(mission_block)
+			var hud_node := _hud_node()
+			if hud_node != null and hud_node.has_method("play_beat"):
+				hud_node.play_beat("blocked")
+			return
 	var result = game_manager.start_mission()
 	if result == null or _b(result):
 		_hide_overlays_for_flight()
@@ -1374,15 +1392,25 @@ func _refresh_title() -> void:
 		lbl_title_summary.text = "MISSION: %s  ·  WORLD: %s" % [mission_name, planet_name]
 	if lbl_title_rocket != null:
 		var gravity := maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
-		var twr := design.twr(gravity)
 		var rec := float(planet.get("recommended_twr", 1.2))
-		lbl_title_rocket.text = "ROCKET: %s  ·  TWR %.2f at %s" % [str(design.design_name), twr, planet_name]
-		if twr < StagingManagerScript.LAUNCH_TWR_MIN:
+		if not design.is_complete():
+			lbl_title_rocket.text = "ROCKET: %s  ·  incomplete stack — finish in the Builder" % str(design.design_name)
 			lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.ALERT)
-		elif twr < rec:
-			lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.CAUTION)
 		else:
-			lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.PHOSPHOR)
+			var wi_title: int = RocketMathScript.world_index(str(planet.get("id", "earth")))
+			if wi_title < 0:
+				wi_title = 2
+			var ev_title: Dictionary = RocketMathScript.evaluate(design, wi_title, RocketMathScript.PAYLOAD_DEFAULT)
+			var twr := float(ev_title.get("twr_launch", 0.0))
+			var dv1 := float(ev_title.get("dv1_ideal", 0.0))
+			var dv2 := float(ev_title.get("dv2_ideal", 0.0))
+			lbl_title_rocket.text = "ROCKET: %s  ·  TWR %.2f at %s  ·  S1 %.0f / S2 %.0f m/s" % [str(design.design_name), twr, planet_name, dv1, dv2]
+			if twr < StagingManagerScript.LAUNCH_TWR_MIN:
+				lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.ALERT)
+			elif twr < rec:
+				lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.CAUTION)
+			else:
+				lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.PHOSPHOR)
 	if lbl_title_progress != null:
 		lbl_title_progress.text = "XP %d  ·  %s  ·  %d/%d missions stamped" % [ProfileScript.get_total_xp(), ProfileScript.get_rank(), ProfileScript.get_completed_count(), MissionCatalogScript.get_ids().size()]
 	if btn_launch != null:
@@ -1418,6 +1446,17 @@ func _mission_lock_info(mission: Dictionary) -> Dictionary:
 	if ent_reason != "":
 		return {"locked": true, "reason": "LOCKED · " + ent_reason.to_lower().trim_suffix("."), "detail": ent_reason}
 	var design_now := _current_design_safe()
+	if not design_now.is_complete():
+		var missing_labels: Array[String] = []
+		for cat in design_now.missing_slots():
+			missing_labels.append(str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+		for cat in design_now.unknown_slots():
+			missing_labels.append("%s (unknown part)" % str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+		return {
+			"locked": true,
+			"reason": "LOCKED · incomplete stack",
+			"detail": "Stack is incomplete: missing %s. Finish it in the Builder." % ", ".join(PackedStringArray(missing_labels)),
+		}
 	if not EntitlementsScript.is_design_unlocked(design_now):
 		var locked_parts: Array = EntitlementsScript.locked_parts_in_design(design_now)
 		return {
@@ -1475,11 +1514,11 @@ func _refresh_title_cards() -> void:
 		card.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(0, 76 if compact else 104)
+		card.custom_minimum_size = Vector2(0, 88 if compact else 120)
 		card.add_theme_font_override("font", InterfaceStyle.body_font(500))
 		card.add_theme_font_size_override("font_size", 10 if compact else 11)
 		var head := ("● " if selected else "") + str(mission.get("name", mid))
-		card.text = "%s\n%s\n%s\n%s\n%s" % [head, _mission_target_text(mission), _mission_vehicle_text(mission), _mission_best_text(mission), str(lock.get("reason", "READY"))]
+		card.text = "%s\n%s\n%s\n%s\n%s\n%s" % [head, _mission_target_text(mission), _mission_vehicle_text(mission), _mission_best_text(mission), _selected_rocket_line(mission), str(lock.get("reason", "READY"))]
 		card.tooltip_text = str(lock.get("detail", ""))
 		card.set_meta("mission_id", str(mid))
 		card.set_meta("active", selected)
@@ -1660,6 +1699,7 @@ func _build_mission_button(mission: Dictionary, planet: Dictionary, selected: bo
 		head = "● ACTIVE  ·  " + head
 	lines.append(head)
 	lines.append("%s  ·  %s" % [_mission_target_text(mission), _mission_vehicle_text(mission)])
+	lines.append(_selected_rocket_line(mission))
 	lines.append("%s  ·  %s" % [_mission_best_text(mission), str(lock.get("reason", "READY"))])
 	lines.append(_wrap_text(str(mission.get("brief", mission.get("description", ""))), 94))
 	var extra := ""
@@ -1697,6 +1737,25 @@ func _build_mission_button(mission: Dictionary, planet: Dictionary, selected: bo
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return btn
 
+func _selected_rocket_line(mission: Dictionary) -> String:
+	var design := _current_design_safe()
+	var planet_id := str(mission.get("planet_id", "earth"))
+	var wi: int = RocketMathScript.world_index(planet_id)
+	if wi < 0:
+		wi = 2
+	if not design.is_complete():
+		return "Selected: %s · incomplete stack" % str(design.design_name)
+	var ev: Dictionary = RocketMathScript.evaluate(design, wi, RocketMathScript.PAYLOAD_DEFAULT)
+	if not bool(ev.get("valid", false)):
+		return "Selected: %s · unknown part" % str(design.design_name)
+	return "Selected: %s · S1 Δv %.0f · S2 %.0f m/s · orbit %.0f/%.0f m/s" % [
+		str(design.design_name),
+		float(ev.get("dv1_ideal", 0.0)),
+		float(ev.get("dv2_ideal", 0.0)),
+		float(ev.get("orbit_available", 0.0)),
+		float(ev.get("orbit_required", 0.0)),
+	]
+
 func _update_rocket_compat(planet_id: String) -> void:
 	if _lbl_rocket_compat == null:
 		return
@@ -1704,17 +1763,24 @@ func _update_rocket_compat(planet_id: String) -> void:
 	var planet := PlanetCatalogScript.get_planet(planet_id)
 	var design := _current_design_safe()
 	var planet_name := str(planet.get("name", "this world"))
-	var gravity := maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
 	var rec := float(planet.get("recommended_twr", 1.2))
 	var wi: int = RocketMathScript.world_index(planet_id)
 	if wi < 0:
 		wi = 2
+	if not design.is_complete():
+		var missing_labels: Array[String] = []
+		for cat in design.missing_slots():
+			missing_labels.append(str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+		for cat in design.unknown_slots():
+			missing_labels.append("%s (unknown part)" % str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+		_lbl_rocket_compat.text = "Rocket: %s\nStack incomplete — missing %s." % [str(design.design_name), ", ".join(PackedStringArray(missing_labels))]
+		_lbl_rocket_compat.add_theme_color_override("font_color", InterfaceStyle.ALERT)
+		return
 	var ids: Array = RocketMathScript.combo_ids_from_design(design)
 	var c: Dictionary = RocketMathScript.combo_from_ids(ids)
-	var idx: int = ComboTableScript.index_from_ids(ids)
-	var ints: PackedInt32Array = ComboTableScript.row_ints(idx)
-	var twr: float = RocketMathScript.twr_launch(c, wi, 0.0)
-	var cap: int = int(ints[1 + wi])
+	var ev: Dictionary = RocketMathScript.evaluate(design, wi, RocketMathScript.PAYLOAD_DEFAULT)
+	var twr: float = float(ev.get("twr_launch", 0.0))
+	var cap: int = int(ev.get("world_cap", 0))
 	var text := "Rocket: %s\n" % str(design.design_name)
 	var severe := twr < StagingManagerScript.LAUNCH_TWR_MIN
 	if severe:
@@ -1723,6 +1789,11 @@ func _update_rocket_compat(planet_id: String) -> void:
 		text += "TWR %.2f at %s (recommended %.2f). Below the recommended thrust: build a stronger rocket or expect a hard ascent." % [twr, planet_name, rec]
 	else:
 		text += "TWR %.2f at %s (recommended %.2f). This rocket can lift off here." % [twr, planet_name, rec]
+	if bool(ev.get("valid", false)):
+		text += "\nStage 1 (booster): Δv ideal %.0f m/s · TWR %.2f · burn %.1f s" % [float(ev.get("dv1_ideal", 0.0)), twr, float(ev.get("burn1_s", 0.0))]
+		text += "\nStage 2 (ship, 100 t): Δv ideal %.0f m/s · TWR %.2f · burn %.1f s" % [float(ev.get("dv2_100t", 0.0)), float(ev.get("twr_stage2", 0.0)), float(ev.get("burn2_s", 0.0))]
+		var orbit_ok: bool = float(ev.get("orbit_available", 0.0)) + 0.0001 >= float(ev.get("orbit_required", 0.0))
+		text += "\nTo orbit: %.0f / %.0f m/s — %s" % [float(ev.get("orbit_available", 0.0)), float(ev.get("orbit_required", 0.0)), ("available" if orbit_ok else "required")]
 	var has_other_warning := false
 	var mdef: Dictionary = MissionDefsScript.get_def(_mc_selected_mission_id)
 	if not mdef.is_empty() and str(mdef.get("planet_id", "")) == planet_id:

@@ -1,3 +1,44 @@
+# Round 9 verification — 17 December 2026 (base 6593988)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no display, no browser, no iOS toolchain, no StoreKit plugin, no GPU/Metal. 0 kr, no paid plugins/accounts/network, no preview/production deploy. Full logs: `/tmp/r9_suite/` and `/tmp/r9_checks.log`.
+
+| Check | Latest result |
+|---|---|
+| `tests/round9_builder_checks.gd` | `ROUND9_BUILDER_CHECKS PASS sections=9/9 checks=3275 failures=[]` |
+| `tests/round8_checks.gd` | `ROUND8_CHECKS PASS checks=921 failures=[] matrix=13` |
+| `tests/round7_ui_checks.gd` | `ROUND7_UI_CHECKS PASS failures=[]` |
+| `tests/builder_checks.gd` | `BUILDER_CHECKS PASS failures=[]` |
+| `tests/menu_checks.gd` / `hud_checks.gd` / `touch_checks.gd` | PASS |
+| `tests/rocket_design_checks.gd` | `ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]` |
+| `tests/flight_numbers_checks.gd` | `FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[]` |
+| `tests/orbit_checks.gd` | `ORBIT_CHECKS PASS passed=98 failures=0 runs=3` |
+| `tests/orbit_return_checks.gd` / `orbit_math_checks.gd` / `orbit_session_checks.gd` | `passed=41` / `passed=68` / `passed=74`, `failures=0` |
+| `tests/round2_checks.gd` | PASS on Mobile (`ROUND2_CHECKS PASS failures=[]`) and `--rendering-method gl_compatibility` |
+| `tests/round3_checks.gd` / `settings_checks.gd` / `audio.gd` | PASS |
+| `tests/qa_round4b_checks.gd` | `QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]` |
+| `tests/round6_visuals_checks.gd` / `rocket_spec_checks.gd` | `checks=841` / `checks=374`, `failures=[]` |
+| `tests/world_checks.gd` / `worlds_checks.gd` | `checks=84` / `checks=1078`, `failures=[]` |
+| `tests/contracts`, `edge_contracts`, `camera_checks`, `staging_checks`, `visual_checks`, `planet_theme_checks`, `profile_checks`, `perf_checks` | PASS |
+| `tests/scenario_sweep.gd` | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=18459` |
+| `tests/regression.gd` | `REGRESSION PASS failures=[]` |
+| `tests/planet_missions_checks.gd` | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+
+## Round 9 deliverables
+
+- New touch-first stack builder in `scripts/rocket_builder.gd`: full-screen landscape three zones; 844x390 compact bottom-sheet palette; 7 slots (booster engine, booster tank, ship engine, ship tank, nose, fins, livery); tap slot -> palette -> tap part places/replaces; remove shows empty slot with calm missing hint; all visible buttons minimum and actual >= 88x88 px; no overlapping rects; stats text no clipping at 844x390, 1280x720, 1565x720 (36/68/68 buttons checked, 0.00 px max overflow).
+- Live numbers via `RocketMath.evaluate` (avg 0.0725 ms, best 0.0694 ms over 5x500 calls): exact stage rows `Stage 1 (booster): Δv ideal <comma> m/s · TWR %.2f · burn %.0f s` and `Stage 2 (ship, 100 t/0 kg): ...`; totals for 100 t / 0 kg; to-orbit available/required green/red; payload default 100 t with 0 kg toggle; no single-stack dv. 9 presets + 20 fixed random combos match ComboTable rows; all 6,400 combos expressible through slots (4,682 ms).
+- 9 world chips with exact R5b capability reasons 0–5 and colours; 3 combos x 9 worlds = 27 capability checks; 111 mission rows across Earth/Moon/deep-space lists match `evaluate_mission_combo` codes and reasons; interplanetary panel only at code 5 with destination, class, tankers needed, Δv after full refuel and payload selector.
+- Presets/saves: all 9 presets load; editing marks Custom; SaveStore round-trip, restart, legacy `rockets.cfg` merge, unknown part ids skipped calmly and preset never overwritten; trial→full carry-over kept.
+- Trial: exact 15 free / 15 locked, 15 locked palette refusals, 108 buildable trial combos, Orbit Runner orbit ok, Lunar Scout free and works; locked preset/saved rocket blocked at launch with calm `Locked in full game` reason.
+- One source of truth: menu compatibility and `RocketDesign.validate()` delegate to RocketMath/ComboTable rows; launch buttons add the MissionDefs capability block; staging and stack setup take real masses, propellant, thrust, Isp and separation masses from the same combo row; HUD stage counter handles 1–4 stages; real livery/nose/fins go through R6 VehicleVisuals.
+- Esc: palette first, then builder, exact return to Title and Mission Control; typing in the name field never triggers flight shortcuts or starts a mission.
+- Flight smoke: custom design `Round9 Coastal Custom` (raptor_cluster, standard_850, vector_3, standard_300, starship_nose, grid_fins, midnight livery) built through the builder place/save/use path and flown headless on `earth_coastal_01`: full success, 25,368 frames, staged at 32,945 m / 900 m/s, booster and ship both `SAFE_TOUCHDOWN`, 418.7 s. Omitted: any flight test outside the existing suites and the 9 test sections.
+- No part stats, RocketMath/ComboTable values, MissionDefs numbers, flight physics/orbit code, audio, R6 visual tuning or R7 design tokens changed. No campaign ladder, XP tree, share codes, photo mode, codex, challenges or interplanetary mission flight built. No existing tests were modified or weakened; the new builder keeps old node names and adds R9 nodes/APIs.
+- Results doc: `docs/round9_results.json` (pass, checks, all numbers, full suite map, files, unverified).
+- Unverified by design: real touch feel and physical target comfort on iPhone 17; real 3D preview look and frame rate on iPhone 17 and Intel Air; no GPU screenshots; FPS unmeasured; real StoreKit/TestFlight/App Store Connect unchanged from round 8; full 6,400-combo UI refresh frame pacing on device hardware. No preview deploy, no production deploy.
+
+---
+
 # Round 8 verification — 17 December 2026 (base 407c261)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no display, no browser, no iOS toolchain, no StoreKit plugin, no GPU/Metal. 0 kr, no paid plugins, no preview/production deploy.

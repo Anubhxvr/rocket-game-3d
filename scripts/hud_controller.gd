@@ -151,6 +151,20 @@ var caption_updates: int = 0
 var active_vehicle: FlightControllerScript = null
 var booster_vehicle: FlightControllerScript = null
 var ship_vehicle: FlightControllerScript = null
+# Round 9: 1-4 stage stack support (defaults to the two-stage builder stack).
+var flight_stage_index: int = 1
+var flight_stage_total: int = 2
+
+## Sets the visible flight stage, clamped to a 1-4 stage stack.
+func set_flight_stage(stage_index: int, stage_total: int) -> void:
+	flight_stage_total = clampi(stage_total, 1, 4)
+	flight_stage_index = clampi(stage_index, 1, flight_stage_total)
+	_update_phone_chips()
+
+func _stage_counter_text() -> String:
+	var idx: int = clampi(flight_stage_index, 1, clampi(flight_stage_total, 1, 4))
+	var total: int = clampi(flight_stage_total, 1, 4)
+	return "%d/%d" % [idx, total]
 var guidance_booster = null
 var guidance_ship = null
 var game_manager = null
@@ -518,7 +532,7 @@ func _update_phone_chips() -> void:
 		var stage_name := "STACK"
 		if active_vehicle != null and is_instance_valid(active_vehicle):
 			stage_name = str(active_vehicle.vehicle_name).to_upper()
-		_stage_chip.label_text = "STAGE\n%s" % stage_name
+		_stage_chip.label_text = "STAGE %s\n%s" % [_stage_counter_text(), stage_name]
 		_stage_chip.queue_redraw()
 	if _warp_chip != null:
 		var mult := 1.0
@@ -1206,7 +1220,7 @@ func _update_telemetry() -> void:
 	var throttle := float(active_vehicle.current_throttle)
 	_set_bar(bar_throttle, throttle * 100.0, "Throttle: %.0f%%" % (throttle * 100.0))
 	_set_text(lbl_throttle_big, "THROTTLE %d%%" % int(round(throttle * 100.0)))
-	_set_text(lbl_stage_big, "STAGE: %s" % active_vehicle.vehicle_name.to_upper())
+	_set_text(lbl_stage_big, "STAGE %s: %s" % [_stage_counter_text(), active_vehicle.vehicle_name.to_upper()])
 
 	var fuel_pct := _fuel_ratio(active_vehicle) * 100.0
 	_set_bar(bar_fuel, fuel_pct, "")

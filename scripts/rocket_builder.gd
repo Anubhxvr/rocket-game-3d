@@ -1,11 +1,14 @@
 class_name RocketBuilder
 extends Control
-## In-game Rocket Builder (hangar).
+## Round 9 touch-first stack rocket builder (9A editor core).
 ##
-## Full-screen overlay that lets the player pick parts for a two-stage rocket,
-## inspect mass / thrust / TWR / delta-v for the selected world, load presets
-## and saved designs, save new designs and hand the finished rocket to the
-## GameManager. The whole UI is built in code so the scene file stays minimal.
+## Full-screen landscape editor with three zones:
+##   left  - part palette (slot categories)
+##   center - live rocket stack (slot buttons, true-scale diagram, 3D hangar)
+##   right - flight numbers, world strip, missions, presets and actions
+## On 844x390 compact screens the palette becomes a bottom sheet.
+## All numbers come from RocketMath/ComboTable; ids, saves and the trial gate
+## come from R8 ContentDB/SaveStore/Entitlements. The whole UI is built in code.
 
 signal closed
 
@@ -15,19 +18,18 @@ const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
+const ContentDBScript = preload("res://scripts/content_db.gd")
+const SaveStoreScript = preload("res://scripts/save_store.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 
-const CATEGORY_TITLES := {
-	"booster_engine": "BOOSTER ENGINE",
-	"booster_tank": "BOOSTER TANK",
-	"ship_engine": "SHIP ENGINE",
-	"ship_tank": "SHIP TANK",
-	"nose": "NOSE CONE",
-	"fins": "FINS & FLAPS",
-	"livery": "LIVERY",
-}
-
+const SLOT_ORDER := [
+	"booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins", "livery",
+]
+const PHYSICAL_SLOT_ORDER := [
+	"booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins",
+]
 const PART_FIELD := {
 	"booster_engine": "booster_engine_id",
 	"booster_tank": "booster_tank_id",
@@ -37,6 +39,42 @@ const PART_FIELD := {
 	"fins": "fins_id",
 	"livery": "livery_id",
 }
+const CATEGORY_TITLES := {
+	"booster_engine": "BOOSTER ENGINE",
+	"booster_tank": "BOOSTER TANK",
+	"ship_engine": "SHIP ENGINE",
+	"ship_tank": "SHIP TANK",
+	"nose": "NOSE CONE",
+	"fins": "FINS & FLAPS",
+	"livery": "LIVERY",
+}
+const SLOT_LABELS := {
+	"booster_engine": "Booster Engine",
+	"booster_tank": "Booster Tank",
+	"ship_engine": "Ship Engine",
+	"ship_tank": "Ship Tank",
+	"nose": "Nose Cone",
+	"fins": "Fins & Flaps",
+	"livery": "Livery",
+}
+const WORLD_CAP_REASONS := {
+	0: "Cannot take off",
+	1: "Low TWR",
+	2: "Ship engine too weak",
+	3: "Suborbital only",
+	4: "Reaches orbit cannot leave",
+	5: "Deep space",
+}
+const WORLD_CAP_COLORS := {
+	0: Color(1.0, 0.42, 0.36),
+	1: Color(1.0, 0.78, 0.42),
+	2: Color(0.86, 0.62, 0.48),
+	3: Color(0.68, 0.70, 0.74),
+	4: Color(0.45, 0.72, 1.0),
+	5: Color(0.42, 0.95, 0.56),
+}
+const TARGET_PX := 88.0
+const DEFAULT_PAYLOAD_KG := 100000.0
 
 const ACCENT_CYAN := Color("8FC7E8")
 const ACCENT_GOLD := Color("FFB454")
@@ -47,10 +85,31 @@ var game_manager: Node = null
 
 var _design: RocketDesign = null
 var _dirty: bool = false
+var _compact: bool = false
+var _layout_ready: bool = false
+var _applying_layout: bool = false
+var _palette_open: bool = false
+var _active_category: String = "booster_engine"
+var _selected_world_id: String = ""
+var _payload_kg: float = DEFAULT_PAYLOAD_KG
+var _active_preset_name: String = ""
+var _edited_preset: bool = false
+var _skipped_on_load: Array[String] = []
+var _last_eval: Dictionary = {}
+var _world_caps: Dictionary = {}
+var _mission_rows: Array = []
+var _entry_designs: Array = []
+
 var _part_groups: Dictionary = {}
 var _part_buttons: Dictionary = {}
-var _preview: Control = null
+var _remove_buttons: Dictionary = {}
+var _world_chips: Dictionary = {}
+var _slot_buttons: Dictionary = {}
+
+var _preview = null
+var _stack_diagram = null
 var _line_name: LineEdit = null
+var _lbl_title: Label = null
 var _lbl_planet: Label = null
 var _lbl_wet: Label = null
 var _lbl_dry: Label = null
@@ -62,7 +121,6 @@ var _lbl_height: Label = null
 var _lbl_warnings: Label = null
 var _lbl_preview_info: Label = null
 var _lbl_status: Label = null
-var _preset_list: VBoxContainer = null
 var _lbl_stage1: Label = null
 var _lbl_stage2: Label = null
 var _lbl_total_dv: Label = null
@@ -70,133 +128,151 @@ var _lbl_to_orbit: Label = null
 var _lbl_world_cap: Label = null
 var _lbl_mission_list: Label = null
 var _lbl_tanker: Label = null
-var _world_chips: Dictionary = {}
-var _selected_world_id: String = ""
-var _payload_kg: float = 100000.0
+var _lbl_palette_header: Label = null
+var _lbl_stack_hint: Label = null
+var _lbl_inter_dest: Label = null
+var _lbl_inter_tankers: Label = null
+var _lbl_inter_dv: Label = null
+var _lbl_inter_budget: Label = null
+var _inter_payload_btn: Button = null
+var _opt_destination: OptionButton = null
+var _opt_class: OptionButton = null
+var _interplanetary_panel: VBoxContainer = null
+var _preset_list: VBoxContainer = null
+var _stats_scroll: ScrollContainer = null
+var _stats_header: Label = null
+var _palette_scroll: ScrollContainer = null
+var _palette_panel: PanelContainer = null
+var _palette_content: VBoxContainer = null
+var _palette_collapsed: Button = null
+var _stack_panel: PanelContainer = null
+var _stack_scroll: ScrollContainer = null
+var _stats_panel: PanelContainer = null
+var _header: HBoxContainer = null
+var _main_vbox: VBoxContainer = null
+var _desktop_body: HBoxContainer = null
+var _compact_body: VBoxContainer = null
+var _compact_top: HBoxContainer = null
+var _actions: HBoxContainer = null
+var _btn_save: Button = null
+var _btn_use: Button = null
+var _btn_close: Button = null
+var _btn_close_top: Button = null
+var _payload_btn: Button = null
 
 # ---------------------------------------------------------------- preview art
 
-## Lightweight 2D side silhouette of the stack. Scales with the design heights
-## and uses the selected livery colours. Safe to instantiate headless.
-class RocketPreviewControl extends Control:
+## Lightweight true-scale 2D side diagram of the ordered stack. Heights and
+## widths use the catalog length_m / radius_m values so a tank change changes
+## the drawn rocket height at once, even when the 3D viewport is not rendered.
+class StackDiagram extends Control:
 	const Catalog = preload("res://scripts/part_catalog.gd")
-
 	var design: RocketDesign = null
+	var missing_hint: String = ""
 
-	func set_design(next_design: RocketDesign) -> void:
+	func set_design(next_design: RocketDesign, hint: String = "") -> void:
 		design = next_design
+		missing_hint = hint
 		queue_redraw()
 
 	func _draw() -> void:
-		if design == null or size.x < 24.0 or size.y < 24.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.035, 0.06, 0.78), true)
+		if size.x < 32.0 or size.y < 32.0:
 			return
-		_draw_backdrop()
-		var total_h: float = maxf(1.0, design.stack_height_m())
-		var scale_y: float = (size.y - 46.0) / total_h
-		var scale_x: float = (size.x - 120.0) / 10.0
-		var s: float = maxf(0.5, minf(scale_y, scale_x))
-		var cx: float = size.x * 0.5
-		var base_y: float = size.y - 18.0
-		# Slightly thicker than true scale so the silhouette reads well.
-		var radius: float = maxf(6.0, 4.5 * s * 1.35)
-		var body_w: float = radius * 2.0
-
+		var ground_y := size.y - 10.0
+		draw_line(Vector2(8.0, ground_y), Vector2(size.x - 8.0, ground_y), Color(0.25, 0.5, 0.6, 0.45), 1.0)
+		if design == null:
+			return
 		var livery: Dictionary = Catalog.get_part("livery", str(design.livery_id))
+		if livery.is_empty():
+			livery = Catalog.get_part("livery", "stainless")
 		var primary: Color = livery.get("primary_color", Color(0.86, 0.88, 0.9))
 		var secondary: Color = livery.get("secondary_color", Color(0.1, 0.1, 0.12))
-		var label_col := Color(0.55, 0.8, 0.95, 0.8)
-
-		var booster_tank: Dictionary = Catalog.get_part("booster_tank", str(design.booster_tank_id))
-		var booster_engine: Dictionary = Catalog.get_part("booster_engine", str(design.booster_engine_id))
-		var ship_tank: Dictionary = Catalog.get_part("ship_tank", str(design.ship_tank_id))
-		var ship_engine: Dictionary = Catalog.get_part("ship_engine", str(design.ship_engine_id))
-		var nose: Dictionary = Catalog.get_part("nose", str(design.nose_id))
-		var fins: Dictionary = Catalog.get_part("fins", str(design.fins_id))
-		var bt_h: float = float(booster_tank.get("length_m", 66.0)) * s
-		var be_h: float = maxf(4.0, float(booster_engine.get("length_m", 2.0)) * s)
-		var st_h: float = float(ship_tank.get("length_m", 30.0)) * s
-		var se_h: float = maxf(4.0, float(ship_engine.get("length_m", 2.0)) * s)
-		var nose_h: float = float(nose.get("length_m", 18.0)) * s
-		var fins_h: float = float(fins.get("length_m", 4.0)) * s
-
-		# Booster engine section and tank.
-		draw_rect(Rect2(cx - radius * 0.85, base_y - be_h, body_w * 0.85, be_h), secondary.darkened(0.35), true)
-		draw_rect(Rect2(cx - radius, base_y - be_h - bt_h, body_w, bt_h), primary, true)
-		draw_rect(Rect2(cx + radius * 0.45, base_y - be_h - bt_h, radius * 0.55, bt_h), secondary, true)
-		# Booster grid fins near the top.
-		var fin_col: Color = fins.get("color", Color(0.18, 0.2, 0.22))
-		var fin_w: float = maxf(6.0, radius * 0.9)
-		var fin_hh: float = maxf(8.0, minf(fins_h, bt_h * 0.25))
-		var fin_y: float = base_y - be_h - bt_h + fin_hh * 0.25
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(cx - radius, fin_y),
-			Vector2(cx - radius - fin_w, fin_y + fin_hh * 0.5),
-			Vector2(cx - radius, fin_y + fin_hh),
-		]), fin_col)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(cx + radius, fin_y),
-			Vector2(cx + radius + fin_w, fin_y + fin_hh * 0.5),
-			Vector2(cx + radius, fin_y + fin_hh),
-		]), fin_col)
-		# Landing legs.
-		var leg_col := secondary.lightened(0.25)
-		draw_line(Vector2(cx - radius * 0.9, base_y - be_h * 0.2), Vector2(cx - radius * 1.7, base_y), leg_col, 2.0)
-		draw_line(Vector2(cx + radius * 0.9, base_y - be_h * 0.2), Vector2(cx + radius * 1.7, base_y), leg_col, 2.0)
-
-		# Ship engine section, tank, flaps and nose cone.
-		var ship_base: float = base_y - be_h - bt_h - maxf(2.0, 0.6 * s)
-		draw_rect(Rect2(cx - radius * 0.8, ship_base - se_h, body_w * 0.8, se_h), secondary.darkened(0.35), true)
-		draw_rect(Rect2(cx - radius, ship_base - se_h - st_h, body_w, st_h), primary, true)
-		draw_rect(Rect2(cx + radius * 0.45, ship_base - se_h - st_h, radius * 0.55, st_h), secondary, true)
-		var flap_w: float = maxf(5.0, radius * 0.7)
-		var flap_h: float = maxf(8.0, st_h * 0.16)
-		var aft_y: float = ship_base - se_h - flap_h * 0.4
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(cx - radius, aft_y),
-			Vector2(cx - radius - flap_w, aft_y + flap_h),
-			Vector2(cx - radius, aft_y + flap_h * 0.82),
-		]), secondary)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(cx + radius, aft_y),
-			Vector2(cx + radius + flap_w, aft_y + flap_h),
-			Vector2(cx + radius, aft_y + flap_h * 0.82),
-		]), secondary)
-		var nose_base: float = ship_base - se_h - st_h
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(cx - radius, nose_base),
-			Vector2(cx + radius, nose_base),
-			Vector2(cx, nose_base - nose_h),
-		]), primary)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(cx + radius * 0.35, nose_base),
-			Vector2(cx + radius, nose_base),
-			Vector2(cx, nose_base - nose_h),
-		]), secondary)
-		var fwd_y: float = nose_base + nose_h * 0.08
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(cx - radius, fwd_y),
-			Vector2(cx - radius - flap_w * 0.8, fwd_y + flap_h * 0.7),
-			Vector2(cx - radius, fwd_y + flap_h * 0.62),
-		]), secondary)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(cx + radius, fwd_y),
-			Vector2(cx + radius + flap_w * 0.8, fwd_y + flap_h * 0.7),
-			Vector2(cx + radius, fwd_y + flap_h * 0.62),
-		]), secondary)
-
-		# Stage labels on the left of the silhouette.
+		var drop_order := [
+			["booster_engine", "booster_engine_id"],
+			["booster_tank", "booster_tank_id"],
+			["ship_engine", "ship_engine_id"],
+			["ship_tank", "ship_tank_id"],
+			["nose", "nose_id"],
+		]
+		var parts: Array = []
+		var total_h := 0.0
+		var max_radius := 0.5
+		for pair in drop_order:
+			var part: Dictionary = Catalog.get_part(str(pair[0]), str(design.get(str(pair[1]))))
+			var length_m: float = float(part.get("length_m", 0.0)) if not part.is_empty() else 0.0
+			var radius_m: float = float(part.get("radius_m", 4.5)) if not part.is_empty() else 4.5
+			parts.append({"cat": str(pair[0]), "part": part, "length": length_m, "radius": radius_m})
+			total_h += maxf(0.0, length_m)
+			max_radius = maxf(max_radius, radius_m)
+		if total_h <= 0.0:
+			var font := ThemeDB.fallback_font
+			draw_string(font, Vector2(10.0, size.y * 0.5), "Empty stack", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.75, 0.72, 0.66))
+			return
+		var scale_y: float = (size.y - 24.0) / total_h
+		var scale_x: float = (size.x * 0.42) / maxf(1.0, max_radius)
+		var s: float = maxf(0.01, minf(scale_y, scale_x))
+		var cx: float = size.x * 0.5
+		var y: float = ground_y
+		var booster_top := y
+		var ship_started := false
+		var fins_part: Dictionary = Catalog.get_part("fins", str(design.fins_id))
+		var fins_length: float = float(fins_part.get("length_m", 4.0)) if not fins_part.is_empty() else 0.0
+		var fins_color: Color = fins_part.get("color", Color(0.18, 0.2, 0.22))
+		var label_col := Color(0.55, 0.8, 0.95, 0.85)
 		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(8.0, ship_base - se_h - st_h * 0.5), "SHIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
-		draw_string(font, Vector2(8.0, base_y - be_h - bt_h * 0.45), "BOOSTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
-
-	func _draw_backdrop() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.035, 0.06, 0.72), true)
-		var ground_y: float = size.y - 14.0
-		draw_line(Vector2(12.0, ground_y), Vector2(size.x - 12.0, ground_y), Color(0.25, 0.5, 0.6, 0.45), 1.0)
-		# Faint altitude guide lines.
-		for i in range(1, 5):
-			var y: float = ground_y - (size.y - 40.0) * float(i) / 5.0
-			draw_line(Vector2(12.0, y), Vector2(size.x - 12.0, y), Color(0.2, 0.4, 0.5, 0.16), 1.0)
+		for entry in parts:
+			var cat: String = entry["cat"]
+			var part: Dictionary = entry["part"]
+			var length_m: float = float(entry["length"])
+			if part.is_empty() or length_m <= 0.0:
+				continue
+			if cat == "ship_engine" and not ship_started:
+				ship_started = true
+				booster_top = y
+				draw_line(Vector2(cx - 26.0, y), Vector2(cx + 26.0, y), Color(0.55, 0.8, 0.95, 0.45), 1.0)
+			var radius_m: float = float(entry["radius"])
+			var h: float = maxf(1.0, length_m * s)
+			var w: float = maxf(2.0, radius_m * 2.0 * s)
+			if cat == "nose":
+				var nose_h := maxf(2.0, length_m * s)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(cx - w * 0.5, y),
+					Vector2(cx + w * 0.5, y),
+					Vector2(cx, y - nose_h),
+				]), primary)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(cx + w * 0.12, y),
+					Vector2(cx + w * 0.5, y),
+					Vector2(cx, y - nose_h),
+				]), secondary)
+				y -= nose_h
+				continue
+			var col := primary
+			if cat == "booster_engine" or cat == "ship_engine":
+				col = secondary.darkened(0.35)
+			draw_rect(Rect2(cx - w * 0.5, y - h, w, h), col, true)
+			if cat == "booster_tank" or cat == "ship_tank":
+				draw_rect(Rect2(cx + w * 0.25, y - h, w * 0.25, h), secondary, true)
+			if cat == "booster_tank":
+				var fh: float = maxf(2.0, fins_length * s)
+				var fw: float = maxf(3.0, w * 0.65)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(cx - w * 0.5, y - fh * 0.9),
+					Vector2(cx - w * 0.5 - fw, y - fh * 0.55),
+					Vector2(cx - w * 0.5, y - fh * 0.15),
+				]), fins_color)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(cx + w * 0.5, y - fh * 0.9),
+					Vector2(cx + w * 0.5 + fw, y - fh * 0.55),
+					Vector2(cx + w * 0.5, y - fh * 0.15),
+				]), fins_color)
+			y -= h
+		if ship_started:
+			draw_string(font, Vector2(8.0, booster_top - 4.0), "BOOSTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, label_col)
+			draw_string(font, Vector2(8.0, y + (booster_top - y) * 0.45), "SHIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, label_col)
+		if missing_hint != "":
+			draw_string(font, Vector2(8.0, size.y - 14.0), missing_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.78, 0.42))
 
 ## Round 7 Hangar preview: uses the same VehicleVisuals as flight inside a
 ## SubViewport. The 3D stack is built from rocket_stack.tscn with the current
@@ -210,6 +286,7 @@ class HangarPreview extends Control:
 	var rocket: RigidBody3D = null
 	var camera: Camera3D = null
 	var _built: bool = false
+	var _pending_rebuild: bool = false
 
 	func _init() -> void:
 		set_meta("hangar_3d_preview", true)
@@ -293,12 +370,22 @@ class HangarPreview extends Control:
 			camera.position = Vector3(0.0, h * 0.52, h * 1.75 + 40.0)
 			camera.look_at(Vector3(0.0, h * 0.48, 0.0), Vector3.UP)
 
+	func _apply_pending_design() -> void:
+		if not _pending_rebuild:
+			return
+		_pending_rebuild = false
+		if design != null:
+			_spawn_rocket()
+
 	func set_design(next_design: RocketDesign) -> void:
 		design = next_design
 		if not _built and is_inside_tree():
 			_build()
 		elif _built:
-			_spawn_rocket()
+			# Coalesce rapid edits in one frame into one 3D rebuild.
+			if not _pending_rebuild:
+				_pending_rebuild = true
+				call_deferred("_apply_pending_design")
 
 # ---------------------------------------------------------------- lifecycle
 
@@ -310,10 +397,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	if _design == null:
-		_design = RocketDesignScript.new()
+		_design = _make_default_design()
 	InterfaceStyle.apply(self)
 	_build_ui()
+	_selected_world_id = str(_selected_planet().get("id", "earth"))
+	if not resized.is_connected(_on_resized):
+		resized.connect(_on_resized)
 	_refresh_presets()
+	_apply_layout()
 	refresh_stats()
 
 func setup(gm: Node) -> void:
@@ -322,50 +413,362 @@ func setup(gm: Node) -> void:
 		_refresh_presets()
 		refresh_stats()
 
+func _on_resized() -> void:
+	if is_node_ready():
+		_apply_layout()
+
+func _make_default_design() -> RocketDesign:
+	var d := RocketDesignScript.new()
+	if not EntitlementsScript.is_full_unlocked():
+		# Fresh trial design starts flyable with unlocked parts only.
+		for category in SLOT_ORDER:
+			var pid := d.get_slot_id(category)
+			if pid != "" and not EntitlementsScript.is_part_unlocked(pid):
+				d.set_slot_id(category, _first_free_part(category))
+	return d
+
+func _first_free_part(category: String) -> String:
+	for part in PartCatalogScript.get_parts(category):
+		var pid := str(part.get("id", ""))
+		if EntitlementsScript.is_part_unlocked(pid):
+			return pid
+	return str(PartCatalogScript.get_default_id(category))
+
 func open_builder() -> void:
 	if _design == null:
-		_design = RocketDesignScript.new()
+		_design = _make_default_design()
+	_skipped_on_load.clear()
 	# Seed from the current game rocket only while the player has not edited.
 	if not _dirty and is_instance_valid(game_manager) and game_manager.has_method("get_rocket_design"):
 		var current = game_manager.get_rocket_design()
 		if current != null:
 			_design = RocketDesignScript.from_dict(current.to_dict())
-	_dirty = false
+			_active_preset_name = _design.design_name if _is_preset_name(_design.design_name) else ""
+			_edited_preset = false
+			_skipped_on_load = _sanitize_loaded_design(_design)
+	var selected_planet := str(_selected_planet().get("id", "earth"))
+	if _selected_world_id == "" or RocketMathScript.world_index(_selected_world_id) < 0:
+		_selected_world_id = selected_planet
+	_palette_open = false
+	_active_category = "booster_engine" if _active_category == "" else _active_category
 	if _line_name != null:
 		_line_name.text = _design.design_name
 	if _lbl_status != null:
 		_lbl_status.text = ""
+		_lbl_status.modulate = InterfaceStyle.PHOSPHOR
+	visible = true
+	_apply_layout()
 	_refresh_presets()
 	refresh_stats()
-	visible = true
+	if not _skipped_on_load.is_empty() and _lbl_status != null:
+		_lbl_status.text = "Loaded with skipped unknown part: %s." % ", ".join(PackedStringArray(_skipped_on_load))
+		_lbl_status.modulate = InterfaceStyle.CAUTION
+	call_deferred("_after_open_layout")
+
+func _after_open_layout() -> void:
+	if visible:
+		_apply_layout()
 
 func close_builder() -> void:
 	visible = false
+	_palette_open = false
 	_release_input_focus()
 	closed.emit()
 
+## Esc path (QA m7): palette first, then builder. Returns true when consumed.
+func handle_escape() -> bool:
+	if not visible:
+		return false
+	if _palette_open:
+		close_palette()
+		return true
+	close_builder()
+	return true
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey):
+		return
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+	var code: int = int(key.keycode)
+	if code == 0:
+		code = int(key.physical_keycode)
+	if code == KEY_ESCAPE:
+		if handle_escape():
+			get_viewport().set_input_as_handled()
+		return
+	# Typing in the name field never reaches flight shortcuts.
+	if _line_name != null and _line_name.has_focus():
+		get_viewport().set_input_as_handled()
+
 func get_current_design() -> RocketDesign:
 	if _design == null:
-		_design = RocketDesignScript.new()
+		_design = _make_default_design()
 	return _design
 
-func select_part(category: String, id: String) -> void:
+# ---------------------------------------------------------------- stack API
+
+func get_stack_ids() -> Array:
+	var ids: Array = []
 	if _design == null:
-		_design = RocketDesignScript.new()
+		return ids
+	for category in PHYSICAL_SLOT_ORDER:
+		ids.append(_design.get_slot_id(category))
+	return ids
+
+func get_all_slot_ids() -> Array:
+	var ids: Array = []
+	if _design == null:
+		return ids
+	for category in SLOT_ORDER:
+		ids.append(_design.get_slot_id(category))
+	return ids
+
+func get_slot_states() -> Array:
+	var out: Array = []
+	for category in SLOT_ORDER:
+		var pid := _design.get_slot_id(category) if _design != null else ""
+		var part: Dictionary = PartCatalogScript.get_part(category, pid) if pid != "" else {}
+		out.append({
+			"category": category,
+			"label": str(SLOT_LABELS.get(category, category)),
+			"part_id": pid,
+			"part_name": str(part.get("name", "")),
+			"empty": pid == "",
+			"unknown": pid != "" and part.is_empty(),
+			"locked": pid != "" and not EntitlementsScript.is_part_unlocked(pid),
+		})
+	return out
+
+func missing_slots() -> Array[String]:
+	if _design == null:
+		return []
+	return _design.missing_slots()
+
+func unknown_slots() -> Array[String]:
+	if _design == null:
+		return []
+	return _design.unknown_slots()
+
+func is_stack_complete() -> bool:
+	return _design != null and _design.is_complete()
+
+func get_missing_summary() -> String:
+	var names: Array[String] = []
+	for category in missing_slots():
+		names.append(str(SLOT_LABELS.get(category, category)))
+	for category in unknown_slots():
+		names.append("Unknown %s" % str(SLOT_LABELS.get(category, category)).to_lower())
+	return ", ".join(PackedStringArray(names))
+
+func _sanitize_loaded_design(d: RocketDesign) -> Array[String]:
+	var skipped: Array[String] = []
+	if d == null:
+		return skipped
+	for category in SLOT_ORDER:
+		var pid := d.get_slot_id(category)
+		if pid != "" and PartCatalogScript.get_part(category, pid).is_empty():
+			d.set_slot_id(category, "")
+			skipped.append("%s (%s)" % [str(SLOT_LABELS.get(category, category)), pid])
+	return skipped
+
+func select_part(category: String, id: String) -> bool:
+	return place_part(category, id)
+
+func set_slot_part(category: String, id: String, refresh: bool = true) -> bool:
+	return place_part(category, id, refresh)
+
+func place_part(category: String, id: String, refresh: bool = true) -> bool:
+	if _design == null:
+		_design = _make_default_design()
 	if not PART_FIELD.has(category):
-		return
+		return false
 	if PartCatalogScript.get_part(category, id).is_empty():
-		return
+		return false
 	if not EntitlementsScript.is_part_unlocked(id):
 		# Trial lock: keep the current design and show a calm locked state.
 		if _lbl_status != null:
-			_lbl_status.text = "Locked part: %s. Choose an unlocked part." % id
-			_lbl_status.modulate = InterfaceStyle.MUTED
-		return
-	_design.set(PART_FIELD[category], id)
+			_lbl_status.text = "Locked in full game. Choose an unlocked part."
+			_lbl_status.modulate = InterfaceStyle.CAUTION
+		return false
+	var before := _design.get_slot_id(category)
+	if before != id:
+		_design.set_slot_id(category, id)
+		_dirty = true
+		_mark_custom_after_edit()
+		if _lbl_status != null and _lbl_status.text.to_lower().contains("locked"):
+			_lbl_status.text = ""
+	_refresh_color_swatch(category, id)
+	if refresh:
+		refresh_stats()
+	else:
+		_sync_category_buttons(category)
+	return true
+
+func remove_part(category: String, refresh: bool = true) -> bool:
+	if _design == null or not PART_FIELD.has(category):
+		return false
+	var before := _design.get_slot_id(category)
+	if before == "":
+		return false
+	_design.set_slot_id(category, "")
 	_dirty = true
-	_sync_part_buttons()
-	refresh_stats()
+	_mark_custom_after_edit()
+	if _lbl_status != null:
+		_lbl_status.text = "Slot empty: %s." % str(SLOT_LABELS.get(category, category))
+		_lbl_status.modulate = InterfaceStyle.MUTED
+	if refresh:
+		refresh_stats()
+	else:
+		_sync_category_buttons(category)
+	return true
+
+func clear_stack(refresh: bool = true) -> void:
+	if _design == null:
+		_design = _make_default_design()
+	for category in SLOT_ORDER:
+		_design.set_slot_id(category, "")
+	_dirty = true
+	_active_preset_name = ""
+	_edited_preset = true
+	if refresh:
+		refresh_stats()
+	else:
+		_sync_part_buttons()
+		_sync_slot_buttons()
+
+## Sets the 6 physical stack slots in canonical order (optional 7th livery).
+func set_stack_ids(ids: Array, refresh: bool = true) -> bool:
+	if _design == null:
+		_design = _make_default_design()
+	if ids.size() < 6:
+		return false
+	for i in 6:
+		_design.set_slot_id(PHYSICAL_SLOT_ORDER[i], str(ids[i]).strip_edges())
+	if ids.size() >= 7:
+		_design.set_slot_id("livery", str(ids[6]).strip_edges())
+	_mark_custom_after_edit()
+	_dirty = true
+	if refresh:
+		refresh_stats()
+	else:
+		_sync_part_buttons()
+		_sync_slot_buttons()
+	return true
+
+func _refresh_color_swatch(category: String, id: String) -> void:
+	if category != "livery":
+		return
+
+func _first_preset_name() -> String:
+	var presets := RocketDesignScript.presets()
+	return str(presets[0].design_name) if not presets.is_empty() else ""
+
+func _is_preset_name(design_name: String) -> bool:
+	var clean := str(design_name).strip_edges()
+	if clean == "":
+		return false
+	for preset in RocketDesignScript.presets():
+		if str(preset.design_name).strip_edges() == clean:
+			return true
+	return false
+
+func _unique_custom_name(base: String) -> String:
+	var clean := str(base).strip_edges()
+	if clean == "":
+		clean = "Custom Rocket"
+	if not _is_preset_name(clean) and not _saved_name_exists(clean):
+		return clean
+	var root := clean
+	if _is_preset_name(clean):
+		root = clean + " Custom"
+	var candidate := root.substr(0, 32)
+	var n := 2
+	while _is_preset_name(candidate) or _saved_name_exists(candidate):
+		var suffix := " %d" % n
+		candidate = root.substr(0, 32 - suffix.length()) + suffix
+		n += 1
+	return candidate
+
+func _saved_name_exists(design_name: String) -> bool:
+	for raw in SaveStoreScript.design_dicts():
+		if str(raw.get("design_name", "")).strip_edges() == design_name:
+			return true
+	return false
+
+func _mark_custom_after_edit() -> void:
+	if _design == null:
+		return
+	var current_name := _design.design_name.strip_edges()
+	if _active_preset_name != "" and not _edited_preset and (current_name == _active_preset_name or current_name == ""):
+		_edited_preset = true
+		var edited_name := _unique_custom_name(_active_preset_name)
+		_design.design_name = edited_name
+		_active_preset_name = ""
+		if _line_name != null:
+			_line_name.text = edited_name
+		if _lbl_status != null:
+			_lbl_status.text = "Edited preset · Custom"
+			_lbl_status.modulate = InterfaceStyle.SAND
+	elif _is_preset_name(current_name):
+		# Programmatic edit while a preset name is still on the design.
+		var edited_name2 := _unique_custom_name(current_name)
+		_design.design_name = edited_name2
+		_active_preset_name = ""
+		_edited_preset = true
+		if _line_name != null:
+			_line_name.text = edited_name2
+		if _lbl_status != null:
+			_lbl_status.text = "Edited preset · Custom"
+			_lbl_status.modulate = InterfaceStyle.SAND
+
+# ---------------------------------------------------------------- palette
+
+func open_slot_palette(category: String) -> bool:
+	if not PART_FIELD.has(category):
+		return false
+	_active_category = category
+	_palette_open = true
+	_sync_palette_visibility()
+	_sync_palette_buttons()
+	_scroll_palette_to_active()
+	return true
+
+func close_palette() -> void:
+	_palette_open = false
+	_sync_palette_visibility()
+	_sync_palette_buttons()
+
+func is_palette_open() -> bool:
+	return _palette_open
+
+func get_active_slot() -> String:
+	return _active_category if _palette_open else ""
+
+func _on_slot_pressed(category: String) -> void:
+	open_slot_palette(category)
+
+func _on_palette_collapsed_pressed() -> void:
+	open_slot_palette(_active_category if _active_category != "" else "booster_engine")
+
+func _on_remove_pressed(category: String) -> void:
+	remove_part(category, true)
+
+func _on_part_button_pressed(category: String, id: String) -> void:
+	select_part(category, id)
+
+func _scroll_palette_to_active() -> void:
+	if not is_inside_tree():
+		return
+	call_deferred("_scroll_palette_to_active_now")
+
+func _scroll_palette_to_active_now() -> void:
+	if _palette_scroll == null:
+		return
+	var group: Control = _part_groups.get(_active_category)
+	if group != null and is_instance_valid(group) and group.is_visible_in_tree():
+		_palette_scroll.ensure_control_visible(group)
 
 # ---------------------------------------------------------------- UI building
 
@@ -379,45 +782,71 @@ func _build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.name = "Layout"
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_left", 6)
+	margin.add_theme_constant_override("margin_right", 6)
+	margin.add_theme_constant_override("margin_top", 4)
+	margin.add_theme_constant_override("margin_bottom", 4)
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var main_panel := PanelContainer.new()
-	main_panel.name = "MainPanel"
-	main_panel.add_theme_stylebox_override("panel", InterfaceStyle.glass_box(16, 12.0))
-	margin.add_child(main_panel)
+	_main_vbox = VBoxContainer.new()
+	_main_vbox.name = "MainVBox"
+	_main_vbox.add_theme_constant_override("separation", 4)
+	margin.add_child(_main_vbox)
 
-	var main_vbox := VBoxContainer.new()
-	main_vbox.name = "MainVBox"
-	main_vbox.add_theme_constant_override("separation", 8)
-	main_panel.add_child(main_vbox)
-	main_vbox.add_child(_build_header())
-	main_vbox.add_child(_build_body())
+	_header = _build_header()
+	_main_vbox.add_child(_header)
+
+	_desktop_body = HBoxContainer.new()
+	_desktop_body.name = "DesktopBody"
+	_desktop_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_desktop_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_desktop_body.add_theme_constant_override("separation", 6)
+	_main_vbox.add_child(_desktop_body)
+
+	_compact_body = VBoxContainer.new()
+	_compact_body.name = "CompactBody"
+	_compact_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_compact_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_compact_body.add_theme_constant_override("separation", 4)
+	_compact_body.visible = false
+	_main_vbox.add_child(_compact_body)
+	_compact_top = HBoxContainer.new()
+	_compact_top.name = "CompactTopRow"
+	_compact_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_compact_top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_compact_top.add_theme_constant_override("separation", 4)
+	_compact_body.add_child(_compact_top)
+
+	_palette_panel = _build_palette_panel()
+	_stack_panel = _build_stack_panel()
+	_stats_panel = _build_stats_panel()
+	_desktop_body.add_child(_palette_panel)
+	_desktop_body.add_child(_stack_panel)
+	_desktop_body.add_child(_stats_panel)
 
 func _build_header() -> HBoxContainer:
 	var header := HBoxContainer.new()
 	header.name = "Header"
-	header.add_theme_constant_override("separation", 10)
+	header.custom_minimum_size = Vector2(0.0, TARGET_PX)
+	header.add_theme_constant_override("separation", 8)
 
-	var title := _make_label("HANGAR", 24, ACCENT_GOLD)
-	title.name = "LblTitle"
-	title.add_theme_font_override("font", InterfaceStyle.display_font(600))
-	header.add_child(title)
+	_lbl_title = _make_label("HANGAR", 22, ACCENT_GOLD)
+	_lbl_title.name = "LblTitle"
+	_lbl_title.add_theme_font_override("font", InterfaceStyle.display_font(600))
+	header.add_child(_lbl_title)
 
 	var name_lbl := _make_label("NAME", 11, ACCENT_CYAN)
+	name_lbl.name = "LblNameHeader"
 	header.add_child(name_lbl)
 
 	_line_name = LineEdit.new()
 	_line_name.name = "LineEditDesignName"
-	_line_name.custom_minimum_size = Vector2(200.0, 40.0)
+	_line_name.custom_minimum_size = Vector2(190.0, TARGET_PX)
 	_line_name.max_length = 32
 	_line_name.placeholder_text = "Custom Rocket"
-	_line_name.text = _design.design_name
-	_line_name.add_theme_font_size_override("font_size", 14)
+	_line_name.text = _design.design_name if _design != null else "Custom Rocket"
+	_line_name.add_theme_font_size_override("font_size", 15)
 	_line_name.add_theme_color_override("font_color", TEXT_MAIN)
 	_line_name.add_theme_color_override("font_placeholder_color", InterfaceStyle.MUTED)
 	_line_name.add_theme_color_override("caret_color", ACCENT_CYAN)
@@ -430,64 +859,86 @@ func _build_header() -> HBoxContainer:
 	)
 	header.add_child(_line_name)
 
-	_lbl_planet = _make_label("", 12, TEXT_DIM)
-	_lbl_planet.name = "LblPlanetContext"
-	_lbl_planet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lbl_planet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_lbl_planet.clip_text = true
-	header.add_child(_lbl_planet)
+	var spacer := Control.new()
+	spacer.name = "HeaderSpacer"
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
 
-	var btn_back := _make_button("BtnCloseTop", "BACK", 90.0, 44.0)
-	btn_back.pressed.connect(close_builder)
-	header.add_child(btn_back)
+	_btn_close_top = _make_button("BtnCloseTop", "BACK", 90.0, TARGET_PX)
+	_btn_close_top.pressed.connect(close_builder)
+	header.add_child(_btn_close_top)
 	return header
 
-func _build_body() -> HBoxContainer:
-	var body := HBoxContainer.new()
-	body.name = "Body"
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	body.add_child(_build_parts_panel())
-	body.add_child(_build_stats_panel())
-	body.add_child(_build_preview_panel())
-	return body
-
-func _build_parts_panel() -> PanelContainer:
+func _build_palette_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.name = "PartsPanel"
-	panel.custom_minimum_size = Vector2(408.0, 0.0)
-	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
+	panel.name = "PalettePanel"
+	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 8.0, 1))
 
 	var vbox := VBoxContainer.new()
-	vbox.name = "PartsVBox"
-	vbox.add_theme_constant_override("separation", 6)
+	vbox.name = "PaletteVBox"
+	vbox.add_theme_constant_override("separation", 4)
 	panel.add_child(vbox)
 
-	vbox.add_child(_named_label("LblPartsHeader", "PARTS — pick one per category", 13, ACCENT_CYAN))
+	_lbl_palette_header = _named_label("LblPaletteHeader", "PARTS", 12, ACCENT_CYAN)
+	_lbl_palette_header.clip_text = true
+	vbox.add_child(_lbl_palette_header)
 
-	var scroll := ScrollContainer.new()
-	scroll.name = "PartsScroll"
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vbox.add_child(scroll)
+	_palette_collapsed = _make_button("BtnPaletteToggle", "PARTS · Tap a slot to choose", 0.0, TARGET_PX)
+	_palette_collapsed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_palette_collapsed.visible = false
+	_palette_collapsed.pressed.connect(_on_palette_collapsed_pressed)
+	vbox.add_child(_palette_collapsed)
+
+	_palette_content = VBoxContainer.new()
+	_palette_content.name = "PaletteContent"
+	_palette_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_palette_content.add_theme_constant_override("separation", 4)
+	vbox.add_child(_palette_content)
+
+	_palette_scroll = ScrollContainer.new()
+	_palette_scroll.name = "PaletteScroll"
+	_palette_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_palette_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_palette_scroll.custom_minimum_size = Vector2(0.0, 92.0)
+	_palette_content.add_child(_palette_scroll)
 
 	var list := VBoxContainer.new()
-	list.name = "PartsList"
+	list.name = "PaletteList"
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 5)
-	scroll.add_child(list)
+	list.add_theme_constant_override("separation", 6)
+	_palette_scroll.add_child(list)
 
 	for category in PartCatalogScript.get_categories():
+		var group := VBoxContainer.new()
+		group.name = "PaletteGroup_%s" % category
+		group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		group.add_theme_constant_override("separation", 4)
+		list.add_child(group)
+		_part_groups[category] = group
+
+		var header_row := HBoxContainer.new()
+		header_row.name = "HeaderRow"
+		header_row.add_theme_constant_override("separation", 4)
+		group.add_child(header_row)
 		var cat_label := _make_label(str(CATEGORY_TITLES.get(category, str(category).to_upper())), 11, ACCENT_GOLD)
 		cat_label.name = "CategoryHeader_%s" % category
-		list.add_child(cat_label)
-		var group := ButtonGroup.new()
-		group.allow_unpress = false
-		_part_groups[category] = group
+		cat_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header_row.add_child(cat_label)
+		if category == "livery":
+			header_row.add_child(_make_label("cosmetic", 10, TEXT_DIM))
+
+		var group_btn := ButtonGroup.new()
+		group_btn.allow_unpress = false
 		for part in PartCatalogScript.get_parts(category):
-			list.add_child(_make_part_button(category, part, group))
+			group.add_child(_make_part_button(category, part, group_btn))
+		var remove_btn := _make_button("RemoveButton_%s" % category, "REMOVE", 0.0, TARGET_PX)
+		remove_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		remove_btn.add_theme_font_size_override("font_size", 12)
+		remove_btn.pressed.connect(_on_remove_pressed.bind(category))
+		group.add_child(remove_btn)
+		_remove_buttons[category] = remove_btn
+
 	return panel
 
 func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -> Button:
@@ -499,13 +950,14 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
-	button.custom_minimum_size = Vector2(0.0, 64.0)
+	button.custom_minimum_size = Vector2(TARGET_PX, TARGET_PX)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_text = true
 	var unlocked: bool = EntitlementsScript.is_part_unlocked(pid)
 	button.disabled = not unlocked
 	button.set_meta("locked", not unlocked)
 	button.set_meta("part_name", str(part.get("name", pid)))
-	button.tooltip_text = str(part.get("description", "")) + ("" if unlocked else " · Locked in the trial.")
+	button.tooltip_text = str(part.get("description", "")) + ("" if unlocked else " · Locked in full game")
 
 	var pad := MarginContainer.new()
 	pad.name = "TextPad"
@@ -540,7 +992,7 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats_label.clip_text = true
 	stats_label.add_theme_font_override("font", InterfaceStyle.mono_font(400))
-	stats_label.add_theme_font_size_override("font_size", 11)
+	stats_label.add_theme_font_size_override("font_size", 10)
 	stats_label.add_theme_color_override("font_color", InterfaceStyle.SAND)
 	box.add_child(stats_label)
 
@@ -548,167 +1000,409 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	_part_buttons["%s/%s" % [category, pid]] = button
 	return button
 
-func _build_stats_panel() -> PanelContainer:
+func _build_stack_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.name = "StatsPanel"
-	panel.custom_minimum_size = Vector2(318.0, 0.0)
-	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
+	panel.name = "StackPanel"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 8.0, 1))
 
 	var vbox := VBoxContainer.new()
-	vbox.name = "StatsVBox"
+	vbox.name = "StackRootVBox"
 	vbox.add_theme_constant_override("separation", 4)
 	panel.add_child(vbox)
 
-	vbox.add_child(_named_label("LblStatsHeader", "ROCKET STATS", 13, ACCENT_CYAN))
+	vbox.add_child(_named_label("LblStackHeader", "ROCKET STACK", 12, ACCENT_CYAN))
 
-	_lbl_wet = _make_stat_label("LblWetMass", 13)
-	vbox.add_child(_lbl_wet)
-	_lbl_dry = _make_stat_label("LblDryMass", 12)
-	vbox.add_child(_lbl_dry)
-	_lbl_propellant = _make_stat_label("LblPropellant", 12)
-	vbox.add_child(_lbl_propellant)
-	_lbl_thrust = _make_stat_label("LblThrust", 12)
-	vbox.add_child(_lbl_thrust)
-	_lbl_twr = _make_stat_label("LblTWR", 15)
-	vbox.add_child(_lbl_twr)
-	_lbl_delta_v = _make_stat_label("LblDeltaV", 12)
-	vbox.add_child(_lbl_delta_v)
-	_lbl_height = _make_stat_label("LblHeight", 12)
-	vbox.add_child(_lbl_height)
+	_stack_scroll = ScrollContainer.new()
+	_stack_scroll.name = "StackScroll"
+	_stack_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stack_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stack_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(_stack_scroll)
 
+	var stack_vbox := VBoxContainer.new()
+	stack_vbox.name = "StackVBox"
+	stack_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack_vbox.add_theme_constant_override("separation", 6)
+	_stack_scroll.add_child(stack_vbox)
+
+	_lbl_preview_info = _make_label("", 11, InterfaceStyle.SAND)
+	_lbl_preview_info.name = "LblPreviewInfo"
+	_lbl_preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_preview_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack_vbox.add_child(_lbl_preview_info)
+
+	_lbl_stack_hint = _make_label("Tap a slot to add or replace a part.", 10, TEXT_DIM)
+	_lbl_stack_hint.name = "LblStackHint"
+	_lbl_stack_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_stack_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack_vbox.add_child(_lbl_stack_hint)
+
+	var slots := GridContainer.new()
+	slots.name = "StackSlots"
+	slots.columns = 2
+	slots.add_theme_constant_override("h_separation", 4)
+	slots.add_theme_constant_override("v_separation", 4)
+	slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack_vbox.add_child(slots)
+	for category in SLOT_ORDER:
+		var slot := _make_button("Slot_%s" % category, "", 124.0, TARGET_PX)
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot.add_theme_font_size_override("font_size", 11)
+		slot.clip_text = true
+		slot.set_meta("category", category)
+		slot.pressed.connect(_on_slot_pressed.bind(category))
+		slots.add_child(slot)
+		_slot_buttons[category] = slot
+
+	_stack_diagram = StackDiagram.new()
+	_stack_diagram.name = "StackDiagram"
+	_stack_diagram.custom_minimum_size = Vector2(180.0, 190.0)
+	_stack_diagram.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stack_diagram.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack_vbox.add_child(_stack_diagram)
+
+	_preview = HangarPreview.new()
+	_preview.design = _design
+	_preview.name = "Preview"
+	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_preview.custom_minimum_size = Vector2(180.0, 220.0)
+	_preview.clip_contents = true
+	stack_vbox.add_child(_preview)
+	return panel
+
+func _build_stats_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "StatsPanel"
+	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 8.0, 1))
+
+	var vbox := VBoxContainer.new()
+	vbox.name = "StatsRootVBox"
+	vbox.add_theme_constant_override("separation", 4)
+	panel.add_child(vbox)
+
+	_stats_header = _named_label("LblStatsHeader", "FLIGHT NUMBERS", 12, ACCENT_CYAN)
+	vbox.add_child(_stats_header)
+
+	_lbl_planet = _make_label("", 10, TEXT_DIM)
+	_lbl_planet.name = "LblPlanetContext"
+	_lbl_planet.clip_text = true
+	_lbl_planet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_child(_lbl_planet)
+
+	_lbl_status = _make_label("", 10, InterfaceStyle.PHOSPHOR)
+	_lbl_status.name = "LblSavedStatus"
+	_lbl_status.clip_text = true
+	_lbl_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_child(_lbl_status)
+
+	_stats_scroll = ScrollContainer.new()
+	_stats_scroll.name = "StatsScroll"
+	_stats_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stats_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stats_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(_stats_scroll)
+
+	var stats := VBoxContainer.new()
+	stats.name = "StatsVBox"
+	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_theme_constant_override("separation", 4)
+	_stats_scroll.add_child(stats)
+
+	_lbl_wet = _make_stat_label("LblWetMass", 12)
+	stats.add_child(_lbl_wet)
+	_lbl_dry = _make_stat_label("LblDryMass", 11)
+	stats.add_child(_lbl_dry)
+	_lbl_propellant = _make_stat_label("LblPropellant", 11)
+	stats.add_child(_lbl_propellant)
+	_lbl_thrust = _make_stat_label("LblThrust", 11)
+	stats.add_child(_lbl_thrust)
+	_lbl_twr = _make_stat_label("LblTWR", 14)
+	stats.add_child(_lbl_twr)
+	_lbl_height = _make_stat_label("LblHeight", 11)
+	stats.add_child(_lbl_height)
 	_lbl_stage1 = _make_stat_label("LblStage1", 11)
-	vbox.add_child(_lbl_stage1)
+	_lbl_stage1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_stage1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(_lbl_stage1)
 	_lbl_stage2 = _make_stat_label("LblStage2", 11)
-	vbox.add_child(_lbl_stage2)
+	_lbl_stage2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_stage2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(_lbl_stage2)
 	_lbl_total_dv = _make_stat_label("LblTotalDV", 11)
-	vbox.add_child(_lbl_total_dv)
-	_lbl_to_orbit = _make_stat_label("LblToOrbit", 11)
-	vbox.add_child(_lbl_to_orbit)
+	_lbl_total_dv.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_total_dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(_lbl_total_dv)
+	_lbl_delta_v = _make_stat_label("LblDeltaV", 10)
+	_lbl_delta_v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_delta_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(_lbl_delta_v)
+	_lbl_to_orbit = _make_stat_label("LblToOrbit", 12)
+	_lbl_to_orbit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_to_orbit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(_lbl_to_orbit)
+	_payload_btn = _make_button("BtnPayloadToggle", "Payload: 100 t", 0.0, TARGET_PX)
+	_payload_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_payload_btn.pressed.connect(_on_payload_toggle_pressed)
+	stats.add_child(_payload_btn)
 
-	_lbl_world_cap = _make_stat_label("LblWorldCap", 11)
-	_lbl_world_cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_lbl_world_cap)
+	# World strip: 9 capability chips (3 x 3).
+	var world_header := _named_label("LblWorldHeader", "WORLD CAPABILITY", 11, ACCENT_GOLD)
+	stats.add_child(world_header)
 	var chips := GridContainer.new()
 	chips.name = "WorldChips"
 	chips.columns = 3
 	chips.add_theme_constant_override("h_separation", 4)
 	chips.add_theme_constant_override("v_separation", 4)
-	vbox.add_child(chips)
+	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(chips)
 	for wid in RocketMathScript.WORLD_IDS:
-		var chip := _make_button("WorldChip_%s" % wid, str(wid).substr(0, 3).to_upper(), 0.0, 36.0)
+		var chip := _make_button("WorldChip_%s" % wid, "", 0.0, TARGET_PX)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.add_theme_font_size_override("font_size", 10)
+		chip.add_theme_font_size_override("font_size", 9)
+		chip.clip_text = true
+		chip.set_meta("world_id", str(wid))
 		chip.pressed.connect(_on_world_chip_pressed.bind(str(wid)))
 		chips.add_child(chip)
 		_world_chips[str(wid)] = chip
 
-	var mission_scroll := ScrollContainer.new()
-	mission_scroll.name = "MissionScroll"
-	mission_scroll.custom_minimum_size = Vector2(0.0, 96.0)
-	mission_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mission_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vbox.add_child(mission_scroll)
+	_lbl_world_cap = _make_stat_label("LblWorldCap", 11)
+	_lbl_world_cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_world_cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(_lbl_world_cap)
+
 	_lbl_mission_list = _make_label("", 10, InterfaceStyle.SAND)
 	_lbl_mission_list.name = "LblMissionList"
 	_lbl_mission_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_mission_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mission_scroll.add_child(_lbl_mission_list)
+	stats.add_child(_lbl_mission_list)
 
-	_lbl_tanker = _make_stat_label("LblTankerPanel", 11)
+	_interplanetary_panel = VBoxContainer.new()
+	_interplanetary_panel.name = "InterplanetaryPanel"
+	_interplanetary_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_interplanetary_panel.add_theme_constant_override("separation", 4)
+	_interplanetary_panel.visible = false
+	stats.add_child(_interplanetary_panel)
+	_interplanetary_panel.add_child(_named_label("LblInterplanetaryHeader", "INTERPLANETARY", 11, ACCENT_GOLD))
+	_lbl_inter_dest = _make_label("", 10, TEXT_DIM)
+	_lbl_inter_dest.name = "LblInterplanetaryDestination"
+	_lbl_inter_dest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_inter_dest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_interplanetary_panel.add_child(_lbl_inter_dest)
+	_opt_destination = OptionButton.new()
+	_opt_destination.name = "OptInterplanetaryDestination"
+	_opt_destination.custom_minimum_size = Vector2(TARGET_PX, TARGET_PX)
+	_opt_destination.focus_mode = Control.FOCUS_NONE
+	_opt_destination.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opt_destination.add_theme_font_size_override("font_size", 11)
+	for dest in MissionDefsScript.DEEP_DESTS:
+		var pname := str(PlanetCatalogScript.get_planet(str(dest)).get("name", str(dest)))
+		_opt_destination.add_item(pname, _opt_destination.item_count)
+		_opt_destination.set_item_metadata(_opt_destination.item_count - 1, str(dest))
+	_opt_destination.item_selected.connect(_on_interplanetary_changed)
+	_interplanetary_panel.add_child(_opt_destination)
+	_opt_class = OptionButton.new()
+	_opt_class.name = "OptInterplanetaryClass"
+	_opt_class.custom_minimum_size = Vector2(TARGET_PX, TARGET_PX)
+	_opt_class.focus_mode = Control.FOCUS_NONE
+	_opt_class.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opt_class.add_theme_font_size_override("font_size", 11)
+	for cls in MissionDefsScript.DEEP_CLASSES:
+		_opt_class.add_item(str(cls).capitalize(), _opt_class.item_count)
+		_opt_class.set_item_metadata(_opt_class.item_count - 1, str(cls))
+	_opt_class.item_selected.connect(_on_interplanetary_changed)
+	_interplanetary_panel.add_child(_opt_class)
+	_lbl_inter_tankers = _make_stat_label("LblInterplanetaryTankers", 11)
+	_lbl_inter_tankers.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_inter_tankers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_interplanetary_panel.add_child(_lbl_inter_tankers)
+	_lbl_inter_dv = _make_stat_label("LblInterplanetaryDv", 11)
+	_lbl_inter_dv.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_inter_dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_interplanetary_panel.add_child(_lbl_inter_dv)
+	_lbl_inter_budget = _make_stat_label("LblInterplanetaryBudget", 10)
+	_lbl_inter_budget.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_inter_budget.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_interplanetary_panel.add_child(_lbl_inter_budget)
+	_inter_payload_btn = _make_button("BtnInterplanetaryPayload", "Payload: 100 t", 0.0, TARGET_PX)
+	_inter_payload_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inter_payload_btn.pressed.connect(_on_payload_toggle_pressed)
+	_interplanetary_panel.add_child(_inter_payload_btn)
+
+	_lbl_tanker = _make_stat_label("LblTankerPanel", 10)
 	_lbl_tanker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_lbl_tanker)
-	var payload_btn := _make_button("BtnPayloadToggle", "Payload: 100 t", 0.0, 38.0)
-	payload_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	payload_btn.pressed.connect(_on_payload_toggle_pressed)
-	vbox.add_child(payload_btn)
+	_lbl_tanker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(_lbl_tanker)
 
 	_lbl_warnings = Label.new()
 	_lbl_warnings.name = "LblWarnings"
 	_lbl_warnings.text = ""
 	_lbl_warnings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lbl_warnings.custom_minimum_size = Vector2(0.0, 58.0)
+	_lbl_warnings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lbl_warnings.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lbl_warnings.add_theme_font_override("font", InterfaceStyle.body_font(400))
 	_lbl_warnings.add_theme_font_size_override("font_size", 12)
 	_lbl_warnings.add_theme_color_override("font_color", InterfaceStyle.SAND)
-	vbox.add_child(_lbl_warnings)
+	stats.add_child(_lbl_warnings)
 
-	var preset_header := _named_label("LblPresetsHeader", "PRESETS & SAVED", 13, ACCENT_CYAN)
-	vbox.add_child(preset_header)
-
-	var scroll := ScrollContainer.new()
-	scroll.name = "PresetsScroll"
-	scroll.custom_minimum_size = Vector2(0.0, 150.0)
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vbox.add_child(scroll)
-
+	stats.add_child(_named_label("LblPresetsHeader", "PRESETS & SAVED", 12, ACCENT_CYAN))
 	_preset_list = VBoxContainer.new()
 	_preset_list.name = "PresetList"
 	_preset_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_preset_list.add_theme_constant_override("separation", 4)
-	scroll.add_child(_preset_list)
+	stats.add_child(_preset_list)
 
-	_lbl_status = _make_label("", 12, InterfaceStyle.PHOSPHOR)
-	_lbl_status.name = "LblSavedStatus"
-	_lbl_status.clip_text = true
-	vbox.add_child(_lbl_status)
+	_actions = HBoxContainer.new()
+	_actions.name = "Actions"
+	_actions.custom_minimum_size = Vector2(0.0, TARGET_PX)
+	_actions.add_theme_constant_override("separation", 4)
+	vbox.add_child(_actions)
+	_btn_save = _make_button("BtnSave", "SAVE", 90.0, TARGET_PX)
+	_btn_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_save.pressed.connect(_on_save_pressed)
+	_actions.add_child(_btn_save)
+	_btn_use = _make_button("BtnUse", "USE", 90.0, TARGET_PX)
+	_btn_use.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	InterfaceStyle.apply_primary(_btn_use)
+	_btn_use.pressed.connect(_on_use_pressed)
+	_actions.add_child(_btn_use)
+	_btn_close = _make_button("BtnClose", "CLOSE", 90.0, TARGET_PX)
+	_btn_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_close.pressed.connect(close_builder)
+	_actions.add_child(_btn_close)
 	return panel
 
-func _build_preview_panel() -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.name = "PreviewPanel"
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(320.0, 0.0)
-	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
+# ---------------------------------------------------------------- responsive layout
 
-	var vbox := VBoxContainer.new()
-	vbox.name = "PreviewVBox"
-	vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(vbox)
+func _is_compact_size() -> bool:
+	var s := size
+	if s.x <= 0.0 or s.y <= 0.0:
+		s = get_viewport_rect().size
+	if s.x < 1100.0 or s.y < 520.0:
+		return true
+	# Phone landscape uses 1565x720 logical units under canvas_items expand;
+	# keep the compact bottom-sheet layout on real phones as well.
+	if s.y <= 760.0 and s.x / maxf(1.0, s.y) >= 2.0 and TouchControlsScript.is_phone_device():
+		return true
+	return false
 
-	vbox.add_child(_named_label("LblPreviewHeader", "HANGAR PREVIEW", 13, ACCENT_CYAN))
+func is_compact_layout() -> bool:
+	return _compact
 
-	_preview = HangarPreview.new()
-	_preview.name = "Preview"
-	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_preview.custom_minimum_size = Vector2(240.0, 280.0)
-	_preview.clip_contents = true
-	vbox.add_child(_preview)
+func _apply_layout() -> void:
+	if not _layout_ready and _main_vbox == null:
+		return
+	if _applying_layout:
+		return
+	_applying_layout = true
+	var compact := _is_compact_size()
+	var mode_changed := compact != _compact or not _layout_ready
+	_compact = compact
+	_layout_ready = true
+	if mode_changed:
+		_desktop_body.visible = not compact
+		_compact_body.visible = compact
+		if compact:
+			_move_panel(_stack_panel, _compact_top)
+			_move_panel(_stats_panel, _compact_top)
+			_move_panel(_palette_panel, _compact_body)
+			_compact_top.move_child(_stack_panel, 0)
+			_compact_top.move_child(_stats_panel, 1)
+			if _palette_panel.get_parent() == _compact_body:
+				_compact_body.move_child(_palette_panel, _compact_body.get_child_count() - 1)
+		else:
+			_move_panel(_palette_panel, _desktop_body)
+			_move_panel(_stack_panel, _desktop_body)
+			_move_panel(_stats_panel, _desktop_body)
+			_desktop_body.move_child(_palette_panel, 0)
+			_desktop_body.move_child(_stack_panel, 1)
+			_desktop_body.move_child(_stats_panel, 2)
+	if compact:
+		_palette_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_palette_panel.size_flags_vertical = Control.SIZE_FILL
+		_palette_panel.custom_minimum_size = Vector2(0.0, 126.0 if _palette_open else 96.0)
+		_stack_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_stack_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_stack_panel.size_flags_stretch_ratio = 0.40
+		_stack_panel.custom_minimum_size = Vector2(230.0, 0.0)
+		_stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_stats_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_stats_panel.size_flags_stretch_ratio = 0.60
+		_stats_panel.custom_minimum_size = Vector2(400.0, 0.0)
+		_palette_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 4.0, 1))
+		_stats_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 4.0, 1))
+		_stack_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 4.0, 1))
+		_stats_header.visible = false
+		_lbl_status.visible = false
+		_lbl_planet.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_lbl_planet.max_lines_visible = 1
+		_palette_scroll.custom_minimum_size = Vector2(0.0, 92.0)
+		_stack_diagram.custom_minimum_size = Vector2(150.0, 130.0)
+		_preview.custom_minimum_size = Vector2(150.0, 140.0)
+		_lbl_title.add_theme_font_size_override("font_size", 18)
+	else:
+		_palette_panel.size_flags_horizontal = Control.SIZE_FILL
+		_palette_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_palette_panel.custom_minimum_size = Vector2(288.0, 0.0)
+		_stack_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_stack_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_stack_panel.size_flags_stretch_ratio = 1.0
+		_stack_panel.custom_minimum_size = Vector2(280.0, 0.0)
+		_stats_panel.size_flags_horizontal = Control.SIZE_FILL
+		_stats_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_stats_panel.size_flags_stretch_ratio = 1.0
+		_stats_panel.custom_minimum_size = Vector2(440.0, 0.0)
+		_palette_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 8.0, 1))
+		_stats_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 8.0, 1))
+		_stack_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 8.0, 1))
+		_stats_header.visible = true
+		_lbl_status.visible = true
+		_lbl_planet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_lbl_planet.max_lines_visible = -1
+		_palette_scroll.custom_minimum_size = Vector2(0.0, 92.0)
+		_stack_diagram.custom_minimum_size = Vector2(180.0, 190.0)
+		_preview.custom_minimum_size = Vector2(180.0, 220.0)
+		_lbl_title.add_theme_font_size_override("font_size", 22)
+	_sync_palette_visibility()
+	_applying_layout = false
 
-	_lbl_preview_info = _make_label("", 12, InterfaceStyle.SAND)
-	_lbl_preview_info.name = "LblPreviewInfo"
-	_lbl_preview_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_preview_info.clip_text = true
-	vbox.add_child(_lbl_preview_info)
+func _move_panel(panel: Control, target: Control) -> void:
+	if panel.get_parent() != target:
+		if panel.get_parent() != null:
+			panel.get_parent().remove_child(panel)
+		target.add_child(panel)
 
-	var actions := HBoxContainer.new()
-	actions.name = "Actions"
-	actions.add_theme_constant_override("separation", 8)
-	vbox.add_child(actions)
-
-	var btn_save := _make_button("BtnSave", "SAVE DESIGN", 110.0, 48.0)
-	btn_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_save.add_theme_font_size_override("font_size", 13)
-	btn_save.pressed.connect(_on_save_pressed)
-	actions.add_child(btn_save)
-
-	var btn_use := _make_button("BtnUse", "USE ROCKET", 110.0, 48.0)
-	btn_use.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_use.add_theme_font_size_override("font_size", 13)
-	InterfaceStyle.apply_primary(btn_use)
-	btn_use.pressed.connect(_on_use_pressed)
-	actions.add_child(btn_use)
-
-	var btn_close := _make_button("BtnClose", "CLOSE", 96.0, 48.0)
-	btn_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_close.add_theme_font_size_override("font_size", 13)
-	btn_close.pressed.connect(close_builder)
-	actions.add_child(btn_close)
-	return panel
+func _sync_palette_visibility() -> void:
+	if _palette_panel == null:
+		return
+	if _compact:
+		_palette_collapsed.visible = not _palette_open
+		_palette_content.visible = _palette_open
+		_palette_panel.custom_minimum_size.y = 126.0 if _palette_open else 96.0
+		if _palette_collapsed != null:
+			_palette_collapsed.text = "PARTS · %s" % str(CATEGORY_TITLES.get(_active_category, "CHOOSE A SLOT"))
+		for category in _part_groups.keys():
+			var group: Control = _part_groups[category]
+			if group != null:
+				group.visible = category == _active_category
+		_lbl_palette_header.text = "PARTS · %s" % str(CATEGORY_TITLES.get(_active_category, "CHOOSE A SLOT"))
+	else:
+		_palette_collapsed.visible = false
+		_palette_content.visible = true
+		_palette_panel.custom_minimum_size.y = 0.0
+		for category in _part_groups.keys():
+			var group: Control = _part_groups[category]
+			if group != null:
+				group.visible = true
+		if _palette_open:
+			_lbl_palette_header.text = "PARTS · CHOOSING %s · ESC CLOSES" % str(CATEGORY_TITLES.get(_active_category, "PART"))
+		else:
+			_lbl_palette_header.text = "PARTS — tap a slot to choose"
+	if _lbl_stack_hint != null:
+		_lbl_stack_hint.text = "Tap a slot to add or replace a part. Palette: %s." % str(SLOT_LABELS.get(_active_category, "part"))
 
 # ---------------------------------------------------------------- helpers
 
@@ -733,16 +1427,17 @@ func _make_stat_label(node_name: String, font_size: int = 13) -> Label:
 	label.clip_text = false
 	return label
 
-func _make_button(node_name: String, text: String, min_width: float = 0.0, min_height: float = 44.0) -> Button:
+func _make_button(node_name: String, text: String, min_width: float = 0.0, min_height: float = TARGET_PX) -> Button:
 	var button := Button.new()
 	button.name = node_name
 	button.text = text
-	button.custom_minimum_size = Vector2(min_width, min_height)
+	button.custom_minimum_size = Vector2(maxf(min_width, TARGET_PX), maxf(min_height, TARGET_PX))
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	InterfaceStyle.apply_secondary(button)
-	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_font_size_override("font_size", 12)
+	button.clip_text = true
 	return button
 
 func _line_style(border: Color) -> StyleBoxFlat:
@@ -817,26 +1512,92 @@ func _fmt_int(value: float) -> String:
 	out = s + out
 	return ("-" if neg else "") + out
 
+func _fmt_num(value: float, digits: int = 1) -> String:
+	if digits <= 0:
+		return _fmt_int(value)
+	var scaled: float = round(value * pow(10.0, digits))
+	var neg: bool = scaled < 0.0
+	var whole: float = floor(absf(scaled) / pow(10.0, digits))
+	var frac: int = int(round(absf(scaled) - whole * pow(10.0, digits)))
+	var whole_txt: String = _fmt_int(whole)
+	return ("-" if neg else "") + whole_txt + "." + str(frac).pad_zeros(digits)
+
 func _planet_gravity() -> float:
 	var planet := _selected_planet()
 	return maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
+
+func _sync_palette_buttons() -> void:
+	_sync_part_buttons()
+
 
 func _sync_part_buttons() -> void:
 	if _design == null:
 		return
 	for category in PART_FIELD.keys():
-		var current := str(_design.get(PART_FIELD[category]))
-		for pid in PartCatalogScript.get_part_ids(category):
-			var btn: Button = _part_buttons.get("%s/%s" % [category, pid])
-			if btn != null:
-				var unlocked: bool = EntitlementsScript.is_part_unlocked(pid)
-				btn.disabled = not unlocked
-				btn.set_meta("locked", not unlocked)
-				var lbl := btn.get_node_or_null("TextPad/TextBox/Name") as Label
-				if lbl != null:
-					var base_name := str(btn.get_meta("part_name", pid))
-					lbl.text = base_name + ("" if unlocked else "  ·  LOCKED")
-				btn.set_pressed_no_signal(current == pid)
+		_sync_category_part_buttons(str(category))
+	_sync_slot_buttons()
+
+func _sync_category_part_buttons(category: String) -> void:
+	if _design == null or not PART_FIELD.has(category):
+		return
+	var current := _design.get_slot_id(category)
+	for pid in PartCatalogScript.get_part_ids(category):
+		var btn: Button = _part_buttons.get("%s/%s" % [category, pid])
+		if btn != null:
+			var unlocked: bool = EntitlementsScript.is_part_unlocked(str(pid))
+			btn.disabled = not unlocked
+			btn.set_meta("locked", not unlocked)
+			var lbl := btn.get_node_or_null("TextPad/TextBox/Name") as Label
+			if lbl != null:
+				var base_name := str(btn.get_meta("part_name", pid))
+				lbl.text = base_name + ("" if unlocked else "  ·  LOCKED")
+			btn.set_pressed_no_signal(current == str(pid))
+	var remove_btn: Button = _remove_buttons.get(category)
+	if remove_btn != null:
+		remove_btn.disabled = current == ""
+		remove_btn.modulate = Color(1, 1, 1, 0.55) if current == "" else Color(1, 1, 1, 1)
+
+func _sync_category_buttons(category: String) -> void:
+	_sync_category_part_buttons(category)
+	_sync_slot_button(category)
+
+func _sync_slot_buttons() -> void:
+	if _design == null:
+		return
+	for category in SLOT_ORDER:
+		_sync_slot_button(category)
+
+func _sync_slot_button(category: String) -> void:
+	if _design == null:
+		return
+	var slot: Button = _slot_buttons.get(category)
+	if slot == null:
+		return
+	var pid := _design.get_slot_id(category)
+	var label := str(SLOT_LABELS.get(category, category))
+	if pid == "":
+		slot.text = "+ ADD\n%s" % label
+		slot.set_meta("empty", true)
+		slot.set_meta("locked", false)
+		slot.tooltip_text = "Empty slot. Tap to choose a %s." % label.to_lower()
+	else:
+		var part: Dictionary = PartCatalogScript.get_part(category, pid)
+		var unlocked: bool = EntitlementsScript.is_part_unlocked(pid)
+		if part.is_empty():
+			slot.text = "%s\nUnknown part skipped" % label
+			slot.set_meta("empty", false)
+			slot.set_meta("unknown", true)
+			slot.set_meta("locked", false)
+		else:
+			slot.text = "%s\n%s%s" % [label, str(part.get("name", pid)), ("" if unlocked else " · LOCKED")]
+			slot.set_meta("empty", false)
+			slot.set_meta("unknown", false)
+			slot.set_meta("locked", not unlocked)
+			slot.tooltip_text = str(part.get("description", "")) + ("" if unlocked else " · Locked in full game")
+	if _palette_open and _active_category == category:
+		slot.modulate = Color(0.86, 0.95, 1.0, 1.0)
+	else:
+		slot.modulate = Color(1, 1, 1, 1)
 
 func _refresh_presets() -> void:
 	if _preset_list == null:
@@ -850,42 +1611,92 @@ func _refresh_presets() -> void:
 	for preset in RocketDesignScript.presets():
 		seen[preset.design_name] = entries.size()
 		entries.append({"design": preset, "saved": false})
-	for saved in RocketDesignScript.load_saved_designs():
-		if seen.has(saved.design_name):
-			entries[int(seen[saved.design_name])] = {"design": saved, "saved": true}
+	# Saved designs load through SaveStore (which merges old rockets.cfg).
+	for saved in SaveStoreScript.load_designs():
+		var sname := str(saved.design_name).strip_edges()
+		if sname == "" or _is_preset_name(sname):
+			continue
+		if seen.has(sname):
+			entries[int(seen[sname])] = {"design": saved, "saved": true}
 		else:
-			seen[saved.design_name] = entries.size()
+			seen[sname] = entries.size()
 			entries.append({"design": saved, "saved": true})
 
 	var gravity := _planet_gravity()
+	_entry_designs = entries
 	for entry in entries:
 		var d: RocketDesign = entry["design"]
-		var button := _make_button("PresetItem", "", 0.0, 40.0)
+		var button := _make_button("PresetItem", "", 0.0, TARGET_PX)
 		button.name = ("SavedButton_" if entry["saved"] else "PresetButton_") + _slug(d.design_name)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.set_meta("design_name", d.design_name)
 		var preset_locked: bool = not EntitlementsScript.is_design_unlocked(d)
-		button.text = "%s%s  ·  TWR %.2f%s" % [("SAVED  " if entry["saved"] else ""), d.design_name, d.twr(gravity), ("  ·  LOCKED" if preset_locked else "")]
 		button.set_meta("locked", preset_locked)
-		button.tooltip_text = "%s · %.0f t wet · %.0f m/s delta-v%s" % [
+		var base_txt := "%s%s  ·  TWR %.2f" % [("SAVED  " if entry["saved"] else ""), d.design_name, d.twr(gravity)]
+		button.text = base_txt + ("  ·  LOCKED · Locked in full game" if preset_locked else "")
+		button.tooltip_text = "%s · %.0f t wet · %.0f m/s total ideal (100 t)%s" % [
 			d.design_name,
 			d.stack_wet_mass_kg() / 1000.0,
 			d.stack_delta_v(),
-			(" · Locked parts in the trial." if preset_locked else ""),
+			(" · Locked in full game" if preset_locked else ""),
 		]
-		button.pressed.connect(_on_preset_pressed.bind(d))
+		button.pressed.connect(_on_preset_pressed.bind(d, bool(entry["saved"])))
 		_preset_list.add_child(button)
 
-## Updates every label, warning row, preset button and the silhouette preview.
-## All numbers come from RocketMath + the ComboTable v2 row (combo-spec 4.3).
+func _world_reason(code: int) -> String:
+	return str(WORLD_CAP_REASONS.get(code, "Unknown capability"))
+
+func _world_color(code: int) -> Color:
+	return WORLD_CAP_COLORS.get(code, Color(1.0, 0.42, 0.36))
+
+## Canonical mission ids for a selected world from R8 ContentDB.
+func _missions_for_world(world_id: String) -> Array:
+	var out: Array = []
+	for mid in ContentDBScript.all_ids(ContentDBScript.KIND_MISSION):
+		var entry: Dictionary = ContentDBScript.resolve(ContentDBScript.KIND_MISSION, str(mid))
+		if str(entry.get("world_id", "")) != world_id:
+			continue
+		var mdef: Dictionary = MissionDefsScript.get_def(str(mid))
+		if mdef.is_empty() and str(mid) == "earth_orbit_01":
+			mdef = MissionDefsScript.get_def("leo_earth")
+		if not mdef.is_empty():
+			out.append({"id": str(mid), "def": mdef})
+	return out
+
+func _interplanetary_selection() -> Array:
+	if _opt_destination == null or _opt_class == null:
+		return ["moon", "flyby"]
+	var di: int = clampi(_opt_destination.selected, 0, max(0, _opt_destination.item_count - 1))
+	var ci: int = clampi(_opt_class.selected, 0, max(0, _opt_class.item_count - 1))
+	var dest := str(_opt_destination.get_item_metadata(di)) if _opt_destination.item_count > 0 else "moon"
+	var cls := str(_opt_class.get_item_metadata(ci)) if _opt_class.item_count > 0 else "flyby"
+	return [dest, cls]
+
+func _select_first_reachable_interplanetary(dv_full_100: float) -> void:
+	if _opt_destination == null or _opt_class == null:
+		return
+	for di in MissionDefsScript.DEEP_DESTS.size():
+		var dest := str(MissionDefsScript.DEEP_DESTS[di])
+		var budgets: Array = RocketMathScript.DEST_BUDGETS.get(dest, [])
+		for ci in budgets.size():
+			if dv_full_100 >= RocketMathScript.MARGIN * float(budgets[ci]):
+				_opt_destination.select(di)
+				_opt_class.select(ci)
+				return
+
+## Updates every label, warning row, world chip, mission row, preset button and
+## both stack previews. All numbers come from RocketMath/ComboTable.
 func refresh_stats() -> void:
 	if _design == null:
-		_design = RocketDesignScript.new()
+		_design = _make_default_design()
 	ComboTableScript.ensure_loaded()
 	var planet := _selected_planet()
-	var world_id: String = str(planet.get("id", "earth"))
+	var world_id: String = str(planet.get("id", _selected_world_id if _selected_world_id != "" else "earth"))
 	var wi: int = RocketMathScript.world_index(world_id)
 	if wi < 0:
 		wi = 2
+		world_id = "earth"
+	_selected_world_id = world_id
 	var gravity: float = RocketMathScript.world_g(wi)
 	var planet_name: String = str(planet.get("name", "Earth"))
 	var recommended: float = RocketMathScript.world_rec_twr(wi)
@@ -895,136 +1706,267 @@ func refresh_stats() -> void:
 
 	var ids: Array = RocketMathScript.combo_ids_from_design(_design)
 	var c: Dictionary = RocketMathScript.combo_from_ids(ids)
-	var valid: bool = bool(c.get("valid", false))
+	var ev: Dictionary = RocketMathScript.evaluate(_design, wi, _payload_kg)
+	_last_eval = ev
+	var valid: bool = bool(c.get("valid", false)) and _design.is_complete()
 	var payload: float = _payload_kg
 	var payload_label: String = "100 t" if payload > 0.0 else "0 kg"
-	var wet: float = float(c.get("m_db", 0.0)) + float(c.get("m_pb", 0.0)) + float(c.get("m_ds", 0.0)) + float(c.get("m_ps", 0.0))
-	var dry: float = float(c.get("m_db", 0.0)) + float(c.get("m_ds", 0.0))
-	var prop: float = float(c.get("m_pb", 0.0)) + float(c.get("m_ps", 0.0))
-	var thrust: float = float(c.get("Tb", 0.0))
-	var twr: float = RocketMathScript.twr_launch(c, wi, 0.0) if valid else 0.0
-	var dv1: float = RocketMathScript.dv1_ideal(c) if valid else 0.0
-	var dv2_100: float = RocketMathScript.dv2_ideal(c, 100000.0) if valid else 0.0
-	var dv2_0: float = RocketMathScript.dv2_ideal(c, 0.0) if valid else 0.0
-	var total_h := _design.stack_height_m()
-	var booster_h := _design.booster_height_m()
-	var ship_h := _design.ship_height_m()
-
-	if _lbl_wet != null:
-		_lbl_wet.text = "Wet mass: %.0f kg (%.0f t)" % [wet, wet / 1000.0]
-	if _lbl_dry != null:
-		_lbl_dry.text = "Dry mass: %.0f kg (%.0f t)" % [dry, dry / 1000.0]
-	if _lbl_propellant != null:
-		_lbl_propellant.text = "Propellant: %.0f kg (%.0f t)" % [prop, prop / 1000.0]
-	if _lbl_thrust != null:
-		_lbl_thrust.text = "Launch thrust: %.2f MN" % [thrust / 1.0e6]
-	if _lbl_twr != null:
-		_lbl_twr.text = "TWR at %s: %.2f" % [planet_name, twr]
-		if twr < 1.0:
-			_lbl_twr.modulate = Color(1.0, 0.4, 0.36)
-		elif twr < recommended:
-			_lbl_twr.modulate = Color(1.0, 0.8, 0.36)
-		else:
-			_lbl_twr.modulate = Color(0.38, 1.0, 0.52)
-	if _lbl_delta_v != null:
-		_lbl_delta_v.text = "Total ideal Δv: %s m/s (100 t) / %s m/s (0 kg)" % [_fmt_int(dv1 + dv2_100), _fmt_int(dv1 + dv2_0)]
-	if _lbl_height != null:
-		_lbl_height.text = "Height: %.0f m (booster %.0f m + ship %.0f m)" % [total_h, booster_h, ship_h]
-	if _lbl_preview_info != null:
-		var shown_name := _design.design_name if _design.design_name != "" else "Custom Rocket"
-		_lbl_preview_info.text = "%s · %.0f m tall · booster %.0f m / ship %.0f m" % [shown_name, total_h, booster_h, ship_h]
-
-	var burn1: float = RocketMathScript.burn_time(float(c.get("m_pb", 0.0)), float(c.get("Ib", 0.0)), float(c.get("Tb", 0.0))) if valid else 0.0
-	var burn2: float = RocketMathScript.burn_time(float(c.get("m_ps", 0.0)), float(c.get("Is", 0.0)), float(c.get("Ts", 0.0))) if valid else 0.0
-	var twr2: float = RocketMathScript.twr_ship_sep(c, wi, payload) if valid else 0.0
-	var dv2_pay: float = RocketMathScript.dv2_ideal(c, payload) if valid else 0.0
-	if _lbl_stage1 != null:
-		_lbl_stage1.text = "Stage 1 (booster): Δv ideal %s m/s · TWR %s %.2f · burn %.0f s" % [_fmt_int(dv1), planet_name, twr, burn1]
-	if _lbl_stage2 != null:
-		_lbl_stage2.text = "Stage 2 (ship, %s): Δv ideal %s m/s · TWR %s %.2f · burn %.0f s" % [payload_label, _fmt_int(dv2_pay), planet_name, twr2, burn2]
-	if _lbl_total_dv != null:
-		_lbl_total_dv.text = "Total ideal Δv: %s m/s (100 t) / %s m/s (0 kg)" % [_fmt_int(dv1 + dv2_100), _fmt_int(dv1 + dv2_0)]
-	var avail_orbit: float = 0.0
-	var req_orbit: float = RocketMathScript.MARGIN * RocketMathScript.dv_orbit(wi)
-	if valid:
-		avail_orbit = RocketMathScript.orbit_avail(c, wi, 1, 0.0) + RocketMathScript.orbit_avail(c, wi, 2, 0.0)
-	if _lbl_to_orbit != null:
-		_lbl_to_orbit.text = "To orbit: %s / %s m/s" % [_fmt_int(avail_orbit), _fmt_int(req_orbit)]
-		_lbl_to_orbit.modulate = Color(0.42, 0.95, 0.56) if avail_orbit >= req_orbit else Color(1.0, 0.42, 0.36)
-
-	var cap: int = RocketMathScript.world_cap(c, wi) if valid else 0
-	var defs: Array = MissionDefsScript.get_defs()
-	var mission_lines: Array[String] = []
+	var total_h: float = _design.stack_height_m()
+	var booster_h: float = _design.booster_height_m()
+	var ship_h: float = _design.ship_height_m()
+	var missing_summary: String = get_missing_summary()
+	var locked_parts: Array = EntitlementsScript.locked_parts_in_design(_design)
+	var cap: int = 0
 	var first_deep_name: String = ""
-	for mdef in defs:
-		var mplanet: String = str(mdef.get("planet_id", "earth"))
-		if mplanet != world_id:
-			continue
-		var code: int = RocketMathScript.evaluate_mission_combo(c, mdef) if valid else 1
-		var reason: String = MissionDefsScript.reason_text(code, mdef, _design, c)
-		mission_lines.append(("✓ " if code == 0 else "✗ ") + str(mdef.get("id", "")) + " — " + reason)
-		if code == 0 and str(mdef.get("profile", "")) == "deep_space" and first_deep_name == "":
-			first_deep_name = str(mdef.get("id", ""))
-	if _lbl_mission_list != null:
-		_lbl_mission_list.text = "\n".join(mission_lines)
-	if _lbl_world_cap != null:
-		_lbl_world_cap.text = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name)
-		_lbl_world_cap.modulate = Color(0.42, 0.95, 0.56) if cap == 5 else (Color(1.0, 0.42, 0.36) if cap <= 1 else Color(1.0, 0.78, 0.42))
 
+	if valid:
+		var wet: float = float(ev.get("wet_mass_kg", 0.0))
+		var dry: float = float(ev.get("dry_mass_kg", 0.0))
+		var prop: float = float(ev.get("propellant_kg", 0.0))
+		var thrust: float = float(ev.get("launch_thrust_n", 0.0))
+		var twr: float = float(ev.get("twr_launch", 0.0))
+		var dv1: float = float(ev.get("dv1_ideal", 0.0))
+		var dv2_pay: float = float(ev.get("dv2_ideal", 0.0))
+		var dv2_100: float = float(ev.get("dv2_100t", 0.0))
+		var dv2_0: float = float(ev.get("dv2_0kg", 0.0))
+		var total_100: float = float(ev.get("total_ideal_100t", 0.0))
+		var total_0: float = float(ev.get("total_ideal_0kg", 0.0))
+		var burn1: float = float(ev.get("burn1_s", 0.0))
+		var burn2: float = float(ev.get("burn2_s", 0.0))
+		var twr2: float = float(ev.get("twr_stage2", 0.0))
+		if _lbl_wet != null:
+			_lbl_wet.text = "Wet mass: %s kg (%.0f t)" % [_fmt_int(wet), wet / 1000.0]
+		if _lbl_dry != null:
+			_lbl_dry.text = "Dry mass: %s kg · booster %.0f t + ship %.0f t" % [_fmt_int(dry), float(ev.get("dry_booster_kg", 0.0)) / 1000.0, float(ev.get("dry_ship_kg", 0.0)) / 1000.0]
+		if _lbl_propellant != null:
+			_lbl_propellant.text = "Propellant: %s kg · booster %.0f t + ship %.0f t" % [_fmt_int(prop), float(ev.get("prop_booster_kg", 0.0)) / 1000.0, float(ev.get("prop_ship_kg", 0.0)) / 1000.0]
+		if _lbl_thrust != null:
+			_lbl_thrust.text = "Launch thrust: %.2f MN (booster)" % [thrust / 1.0e6]
+		if _lbl_twr != null:
+			_lbl_twr.text = "TWR at %s: %.2f" % [planet_name, twr]
+			if twr < 1.0:
+				_lbl_twr.modulate = Color(1.0, 0.4, 0.36)
+			elif twr < recommended:
+				_lbl_twr.modulate = Color(1.0, 0.8, 0.36)
+			else:
+				_lbl_twr.modulate = Color(0.38, 1.0, 0.52)
+		if _lbl_delta_v != null:
+			_lbl_delta_v.text = "Total ideal Δv (2 stages): %s m/s (100 t) / %s m/s (0 kg)" % [_fmt_int(total_100), _fmt_int(total_0)]
+		if _lbl_height != null:
+			_lbl_height.text = "Height: %.0f m (booster %.0f m + ship %.0f m)" % [total_h, booster_h, ship_h]
+		if _lbl_preview_info != null:
+			var shown_name := _design.design_name if _design.design_name != "" else "Custom Rocket"
+			_lbl_preview_info.text = "%s · %.0f m tall · booster %.0f m / ship %.0f m" % [shown_name, total_h, booster_h, ship_h]
+		if _lbl_stage1 != null:
+			_lbl_stage1.text = "Stage 1 (booster): Δv ideal %s m/s · TWR %.2f · burn %.0f s" % [_fmt_int(dv1), twr, burn1]
+		if _lbl_stage2 != null:
+			_lbl_stage2.text = "Stage 2 (ship, %s): Δv ideal %s m/s · TWR %.2f · burn %.0f s" % [payload_label, _fmt_int(dv2_pay), twr2, burn2]
+		if _lbl_total_dv != null:
+			_lbl_total_dv.text = "Total ideal Δv: %s m/s (100 t) / %s m/s (0 kg)" % [_fmt_int(total_100), _fmt_int(total_0)]
+		var avail_orbit: float = float(ev.get("orbit_available", 0.0))
+		var req_orbit: float = float(ev.get("orbit_required", RocketMathScript.MARGIN * RocketMathScript.dv_orbit(wi)))
+		if _lbl_to_orbit != null:
+			_lbl_to_orbit.text = "To orbit: %s / %s m/s" % [_fmt_int(avail_orbit), _fmt_int(req_orbit)]
+			_lbl_to_orbit.modulate = Color(0.42, 0.95, 0.56) if avail_orbit >= req_orbit else Color(1.0, 0.42, 0.36)
+		cap = int(ev.get("world_cap", 0))
+	else:
+		if _lbl_wet != null:
+			_lbl_wet.text = "Wet mass: —"
+		if _lbl_dry != null:
+			_lbl_dry.text = "Dry mass: —"
+		if _lbl_propellant != null:
+			_lbl_propellant.text = "Propellant: —"
+		if _lbl_thrust != null:
+			_lbl_thrust.text = "Launch thrust: —"
+		if _lbl_twr != null:
+			_lbl_twr.text = "TWR at %s: —" % planet_name
+			_lbl_twr.modulate = InterfaceStyle.MUTED
+		if _lbl_delta_v != null:
+			_lbl_delta_v.text = "Total ideal Δv (2 stages): —"
+		if _lbl_height != null:
+			_lbl_height.text = "Height: %s" % (("%.0f m" % total_h) if _design.stack_height_m() > 0.0 else "—")
+		if _lbl_preview_info != null:
+			var shown_name2 := _design.design_name if _design.design_name != "" else "Custom Rocket"
+			_lbl_preview_info.text = "%s · incomplete stack" % shown_name2
+		if _lbl_stage1 != null:
+			_lbl_stage1.text = "Stage 1 (booster): —"
+		if _lbl_stage2 != null:
+			_lbl_stage2.text = "Stage 2 (ship, %s): —" % payload_label
+		if _lbl_total_dv != null:
+			_lbl_total_dv.text = "Total ideal Δv: —"
+		if _lbl_to_orbit != null:
+			_lbl_to_orbit.text = "To orbit: —"
+			_lbl_to_orbit.modulate = InterfaceStyle.MUTED
+		cap = 0
+
+	# World strip and capability labels.
+	_world_caps.clear()
 	for wid in RocketMathScript.WORLD_IDS:
-		var chip: Button = _world_chips.get(wid)
+		var cwi: int = RocketMathScript.world_index(str(wid))
+		var ccap: int = RocketMathScript.world_cap(c, cwi) if valid else -1
+		var reason: String = _world_reason(ccap) if ccap >= 0 else "—"
+		var col: Color = _world_color(ccap) if ccap >= 0 else InterfaceStyle.MUTED
+		var world_locked: bool = not EntitlementsScript.is_world_unlocked(str(wid))
+		var pname: String = str(PlanetCatalogScript.get_planet(str(wid)).get("name", str(wid)))
+		_world_caps[str(wid)] = {"code": ccap, "reason": reason, "color": col, "locked": world_locked}
+		var chip: Button = _world_chips.get(str(wid))
 		if chip == null:
 			continue
-		var cwi: int = RocketMathScript.world_index(wid)
-		var ccap: int = RocketMathScript.world_cap(c, cwi) if valid else 0
-		var col := Color(1.0, 0.42, 0.36)
-		if ccap == 1:
-			col = Color(1.0, 0.78, 0.42)
-		elif ccap == 2:
-			col = Color(0.75, 0.75, 0.8)
-		elif ccap == 3:
-			col = Color(0.45, 0.72, 1.0)
-		elif ccap >= 4:
-			col = Color(0.42, 0.95, 0.56)
-		chip.add_theme_color_override("font_color", col)
-		chip.modulate = Color(1.0, 1.0, 1.0, 1.0) if wid == world_id else Color(0.72, 0.78, 0.84)
-
-	if _lbl_tanker != null:
-		if valid and cap == 5:
-			var n_raw: int = RocketMathScript.tankers_needed_raw(c)
-			var n_cap: int = RocketMathScript.tankers_needed(c)
-			var dv_full: float = RocketMathScript.dv2_ideal(c, payload)
-			var tanker_txt: String = "Interplanetary: %s · %s tankers · full tanks %s m/s" % [first_deep_name if first_deep_name != "" else "deep space", str(n_cap if n_cap != 255 else n_raw), _fmt_int(dv_full)]
-			_lbl_tanker.text = tanker_txt
-		elif valid and cap == 4:
-			_lbl_tanker.text = "Interplanetary: reaches orbit, cannot leave"
+		chip.set_meta("cap_code", ccap)
+		chip.set_meta("reason", reason)
+		chip.set_meta("color", col)
+		chip.set_meta("locked", world_locked)
+		if not valid:
+			chip.text = "%s\n—" % pname
+			chip.add_theme_color_override("font_color", InterfaceStyle.MUTED)
+		elif world_locked and not EntitlementsScript.is_full_unlocked():
+			chip.text = "%s\n%s · World locked" % [pname, reason]
+			chip.add_theme_color_override("font_color", InterfaceStyle.MUTED)
 		else:
-			_lbl_tanker.text = "Interplanetary: no deep-space capability"
-	var payload_btn: Button = find_child("BtnPayloadToggle", true, false) as Button
-	if payload_btn != null:
-		payload_btn.text = "Payload: %s" % payload_label
+			chip.text = "%s\n%s" % [pname, reason]
+			chip.add_theme_color_override("font_color", col)
+		chip.modulate = Color(1, 1, 1, 1) if str(wid) == world_id else Color(0.72, 0.78, 0.84)
+		chip.tooltip_text = "%s · %s%s" % [pname, reason, (" · World locked" if world_locked else "")]
 
+	var world_locked_now: bool = not EntitlementsScript.is_world_unlocked(world_id)
+	if _lbl_world_cap != null:
+		if not valid:
+			_lbl_world_cap.text = "Stack incomplete — missing: %s." % missing_summary
+			_lbl_world_cap.modulate = Color(1.0, 0.78, 0.42)
+		else:
+			var cap_txt: String = _world_reason(cap)
+			if world_locked_now and not EntitlementsScript.is_full_unlocked():
+				cap_txt = "Locked in full game · World locked · " + cap_txt
+			_lbl_world_cap.text = "%s capability: %s" % [planet_name, cap_txt]
+			_lbl_world_cap.modulate = _world_color(cap)
+			if world_locked_now and not EntitlementsScript.is_full_unlocked():
+				_lbl_world_cap.modulate = InterfaceStyle.CAUTION
+
+	# Mission list for the selected world (canonical ContentDB ids).
+	var mission_lines: Array[String] = []
+	_mission_rows.clear()
+	for mrow in _missions_for_world(world_id):
+		var mid: String = str(mrow["id"])
+		var mdef: Dictionary = mrow["def"]
+		var code: int = RocketMathScript.evaluate_mission_combo(c, mdef) if valid else 1
+		var reason: String = MissionDefsScript.reason_text(code, mdef, _design, c)
+		var trial_locked := not EntitlementsScript.is_full_unlocked() and not EntitlementsScript.is_mission_unlocked(mid)
+		var shown_reason := reason
+		if trial_locked:
+			var lock_reason := EntitlementsScript.mission_lock_reason(mid).trim_suffix(".").to_lower()
+			shown_reason = "Locked in full game · %s" % (lock_reason if lock_reason != "" else "mission locked")
+		mission_lines.append(("✓ " if code == 0 and not trial_locked else "✗ ") + mid + " — " + shown_reason)
+		_mission_rows.append({
+			"id": mid, "code": code, "reason": reason,
+			"display_reason": shown_reason, "locked": trial_locked,
+		})
+		if code == 0 and str(mdef.get("profile", "")) == "deep_space" and first_deep_name == "":
+			first_deep_name = mid
+	if _lbl_mission_list != null:
+		_lbl_mission_list.text = "\n".join(mission_lines) if valid else "Complete the stack to check missions."
+
+	# Interplanetary panel (code 5 only).
+	if _interplanetary_panel != null:
+		var show_inter: bool = valid and cap == 5
+		_interplanetary_panel.visible = show_inter
+		if show_inter:
+			if first_deep_name != "":
+				var dest_def: Dictionary = MissionDefsScript.get_def(first_deep_name)
+				var dest_id := str(dest_def.get("destination", ""))
+				var cls_id := str(dest_def.get("mission_class", ""))
+				var di: int = MissionDefsScript.DEEP_DESTS.find(dest_id)
+				var ci: int = MissionDefsScript.DEEP_CLASSES.find(cls_id)
+				if di >= 0 and _opt_destination != null and _opt_destination.selected < 0:
+					_opt_destination.select(di)
+				if ci >= 0 and _opt_class != null and _opt_class.selected < 0:
+					_opt_class.select(ci)
+			if _opt_destination != null and _opt_destination.selected < 0:
+				_opt_destination.select(0)
+			if _opt_class != null and _opt_class.selected < 0:
+				_opt_class.select(0)
+			var sel := _interplanetary_selection()
+			var dest_sel: String = str(sel[0])
+			var cls_sel: String = str(sel[1])
+			var dest_name := str(PlanetCatalogScript.get_planet(dest_sel).get("name", dest_sel))
+			var n_cap: int = int(ev.get("tankers_needed", 255))
+			var n_raw: int = int(ev.get("tankers_needed_raw", 255))
+			var n_text: String = ("More than 20 (%d)" % n_raw) if n_cap == 255 else str(n_cap)
+			var dv_full: float = float(ev.get("dv2_ideal", 0.0))
+			var budgets: Array = RocketMathScript.DEST_BUDGETS.get(dest_sel, [])
+			var b_idx: int = MissionDefsScript.DEEP_CLASSES.find(cls_sel)
+			var budget: float = float(budgets[b_idx]) if b_idx >= 0 and b_idx < budgets.size() else 0.0
+			var need: float = RocketMathScript.MARGIN * budget
+			if _lbl_inter_dest != null:
+				_lbl_inter_dest.text = "Destination: %s · Class: %s" % [dest_name, cls_sel]
+			if _lbl_inter_tankers != null:
+				_lbl_inter_tankers.text = "Tankers needed: %s" % n_text
+			if _lbl_inter_dv != null:
+				_lbl_inter_dv.text = "Δv after full refuel: %s m/s" % _fmt_int(dv_full)
+			if _lbl_inter_budget != null:
+				_lbl_inter_budget.text = "Mission budget: %s m/s needed · %s" % [_fmt_int(need), ("ready" if dv_full >= need else "short")]
+				_lbl_inter_budget.modulate = Color(0.42, 0.95, 0.56) if dv_full >= need else Color(1.0, 0.72, 0.4)
+			if _inter_payload_btn != null:
+				_inter_payload_btn.text = "Payload: %s" % payload_label
+			if _lbl_tanker != null:
+				_lbl_tanker.text = "Interplanetary: %s · %s · tankers %s · full refuel %s m/s" % [dest_name, str(cls_sel).capitalize(), n_text, _fmt_int(dv_full)]
+		elif valid and cap == 4:
+			if _lbl_tanker != null:
+				_lbl_tanker.text = "Interplanetary: reaches orbit, cannot leave"
+		else:
+			if _lbl_tanker != null:
+				_lbl_tanker.text = "Interplanetary: no deep-space capability" if valid else "Interplanetary: —"
+
+	# Warnings / missing / locked calm copy.
 	if _lbl_warnings != null:
-		var warn_text: String = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name) if valid else "Unknown part"
-		_lbl_warnings.text = warn_text
-		_lbl_warnings.modulate = Color(0.42, 0.95, 0.56) if cap == 5 else (Color(1.0, 0.4, 0.36) if cap <= 1 else Color(1.0, 0.72, 0.4))
-	var locked_parts: Array = EntitlementsScript.locked_parts_in_design(_design)
-	if not locked_parts.is_empty() and _lbl_warnings != null:
-		_lbl_warnings.text = "Locked parts: %s. Change them in the parts list." % ", ".join(PackedStringArray(locked_parts))
-		_lbl_warnings.modulate = Color(1.0, 0.78, 0.42)
+		if not valid:
+			var parts_txt: Array[String] = []
+			if missing_summary != "":
+				parts_txt.append("missing: %s" % missing_summary)
+			_lbl_warnings.text = "Stack incomplete — %s. Tap a slot to add a part." % ", ".join(PackedStringArray(parts_txt))
+			_lbl_warnings.modulate = Color(1.0, 0.78, 0.42)
+		elif not locked_parts.is_empty() and not EntitlementsScript.is_full_unlocked():
+			_lbl_warnings.text = "Locked in full game: %s. Change them in the parts palette." % ", ".join(PackedStringArray(locked_parts))
+			_lbl_warnings.modulate = Color(0.86, 0.72, 0.52)
+		else:
+			_lbl_warnings.text = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name)
+			_lbl_warnings.modulate = _world_color(cap)
+
+	if _payload_btn != null:
+		_payload_btn.text = "Payload: %s" % payload_label
+	if _lbl_stack_hint != null and not valid:
+		_lbl_stack_hint.text = "Stack incomplete — missing: %s. Tap a slot to add a part." % missing_summary
 
 	if _preview != null:
 		_preview.set_design(_design)
+	if _stack_diagram != null:
+		_stack_diagram.set_design(_design, ("missing: " + missing_summary) if not valid else "")
+	_sync_palette_visibility()
 	_sync_part_buttons()
-	if _line_name != null and _line_name.text != _design.design_name:
-		_line_name.text = _design.design_name
 
 func _on_world_chip_pressed(world_id: String) -> void:
-	_selected_world_id = world_id
+	select_world(world_id)
+
+func select_world(world_id: String) -> bool:
+	if RocketMathScript.world_index(str(world_id)) < 0:
+		return false
+	if not PlanetCatalogScript.has_planet(str(world_id)):
+		return false
+	_selected_world_id = str(world_id)
 	refresh_stats()
+	return true
 
 func _on_payload_toggle_pressed() -> void:
-	_payload_kg = 0.0 if _payload_kg > 0.0 else 100000.0
+	_payload_kg = 0.0 if _payload_kg > 0.0 else DEFAULT_PAYLOAD_KG
+	refresh_stats()
+
+func set_payload_kg(kg: float) -> void:
+	_payload_kg = 0.0 if kg <= 0.0 else DEFAULT_PAYLOAD_KG
+	refresh_stats()
+
+func get_payload_kg() -> float:
+	return _payload_kg
+
+func _on_interplanetary_changed(_index: int) -> void:
 	refresh_stats()
 
 # ---------------------------------------------------------------- handlers
@@ -1032,8 +1974,15 @@ func _on_payload_toggle_pressed() -> void:
 func _on_name_changed(new_text: String) -> void:
 	if _design == null:
 		return
+	var was_preset := _is_preset_name(_design.design_name) or (_active_preset_name != "" and not _edited_preset)
 	_design.design_name = new_text.strip_edges()
 	_dirty = true
+	if was_preset:
+		_edited_preset = true
+		_active_preset_name = ""
+		if _lbl_status != null:
+			_lbl_status.text = "Edited preset · Custom"
+			_lbl_status.modulate = InterfaceStyle.SAND
 	if _lbl_preview_info != null:
 		var shown_name := _design.design_name if _design.design_name != "" else "Custom Rocket"
 		_lbl_preview_info.text = "%s · %.0f m tall · booster %.0f m / ship %.0f m" % [
@@ -1043,21 +1992,57 @@ func _on_name_changed(new_text: String) -> void:
 			_design.ship_height_m(),
 		]
 
-func _on_part_button_pressed(category: String, id: String) -> void:
-	select_part(category, id)
-
-func _on_preset_pressed(source_design: RocketDesign) -> void:
+func _on_preset_pressed(source_design: RocketDesign, is_saved: bool = false) -> void:
 	if source_design == null:
 		return
 	_design = RocketDesignScript.from_dict(source_design.to_dict())
+	_skipped_on_load.clear()
+	if is_saved:
+		_skipped_on_load = _sanitize_loaded_design(_design)
+		_active_preset_name = ""
+		_edited_preset = true
+	else:
+		_active_preset_name = str(_design.design_name)
+		_edited_preset = false
 	if _line_name != null:
 		_line_name.text = _design.design_name
 	_dirty = true
 	if _lbl_status != null:
 		_lbl_status.text = "Loaded '%s'" % _design.design_name
+		_lbl_status.modulate = InterfaceStyle.PHOSPHOR
 		if not EntitlementsScript.is_design_unlocked(_design):
-			_lbl_status.text += " · locked parts"
+			_lbl_status.text += " · Locked in full game"
+			_lbl_status.modulate = InterfaceStyle.CAUTION
+		if not _skipped_on_load.is_empty():
+			_lbl_status.text += " · Unknown part skipped: %s" % ", ".join(PackedStringArray(_skipped_on_load))
 	refresh_stats()
+
+func load_preset(preset_name: String) -> bool:
+	var clean := str(preset_name).strip_edges()
+	for preset in RocketDesignScript.presets():
+		if str(preset.design_name).strip_edges() == clean:
+			_on_preset_pressed(preset, false)
+			return true
+	return false
+
+func load_saved_design(design_name: String) -> bool:
+	var clean := str(design_name).strip_edges()
+	for raw in SaveStoreScript.design_dicts():
+		if str(raw.get("design_name", "")).strip_edges() == clean:
+			var d := RocketDesignScript.from_dict(raw)
+			_on_preset_pressed(d, true)
+			return true
+	for preset in RocketDesignScript.presets():
+		if str(preset.design_name).strip_edges() == clean:
+			_on_preset_pressed(preset, false)
+			return true
+	return false
+
+func get_saved_design_names() -> Array:
+	var names: Array = []
+	for raw in SaveStoreScript.design_dicts():
+		names.append(str(raw.get("design_name", "")))
+	return names
 
 func _sync_name_from_field() -> void:
 	if _line_name == null or _design == null:
@@ -1065,30 +2050,105 @@ func _sync_name_from_field() -> void:
 	var clean := _line_name.text.strip_edges()
 	if clean.is_empty():
 		clean = "Custom Rocket"
-	_line_name.text = clean
+		_line_name.text = clean
 	_design.design_name = clean
 
-func _on_save_pressed() -> void:
+func save_current_design(new_name: String = "") -> bool:
 	if _design == null:
-		_design = RocketDesignScript.new()
+		_design = _make_default_design()
+	if new_name.strip_edges() != "" and _line_name != null:
+		_line_name.text = new_name.strip_edges()
 	_sync_name_from_field()
-	var ok := RocketDesignScript.save_design(_design)
+	if not _design.is_complete():
+		if _lbl_status != null:
+			_lbl_status.text = "Cannot save — missing: %s." % get_missing_summary()
+			_lbl_status.modulate = InterfaceStyle.CAUTION
+		return false
+	if _is_preset_name(_design.design_name):
+		_design.design_name = _unique_custom_name(_design.design_name)
+		if _line_name != null:
+			_line_name.text = _design.design_name
+	var ok := SaveStoreScript.save_design(_design)
 	if _lbl_status != null:
 		_lbl_status.text = ("Saved '%s'" if ok else "Could not save '%s'") % _design.design_name
 		_lbl_status.modulate = InterfaceStyle.PHOSPHOR if ok else InterfaceStyle.ALERT
+	if ok:
+		_dirty = false
+		_active_preset_name = ""
+		_edited_preset = true
+	_refresh_presets()
+	refresh_stats()
+	return ok
+
+func _on_save_pressed() -> void:
+	if _design == null:
+		_design = _make_default_design()
+	_sync_name_from_field()
+	if not _design.is_complete():
+		if _lbl_status != null:
+			_lbl_status.text = "Cannot save — missing: %s." % get_missing_summary()
+			_lbl_status.modulate = InterfaceStyle.CAUTION
+		return
+	if _is_preset_name(_design.design_name) or (_active_preset_name != "" and not _edited_preset):
+		_design.design_name = _unique_custom_name(_design.design_name if _is_preset_name(_design.design_name) else _active_preset_name)
+		if _line_name != null:
+			_line_name.text = _design.design_name
+		_active_preset_name = ""
+		_edited_preset = true
+		_dirty = true
+	var ok := SaveStoreScript.save_design(_design)
+	if _lbl_status != null:
+		_lbl_status.text = ("Saved '%s'" if ok else "Could not save '%s'") % _design.design_name
+		_lbl_status.modulate = InterfaceStyle.PHOSPHOR if ok else InterfaceStyle.ALERT
+	if ok:
+		_dirty = false
 	_refresh_presets()
 	refresh_stats()
 
 func _on_use_pressed() -> void:
 	if _design == null:
-		_design = RocketDesignScript.new()
+		_design = _make_default_design()
 	_sync_name_from_field()
-	RocketDesignScript.save_design(_design)
+	if not _design.is_complete():
+		if _lbl_status != null:
+			_lbl_status.text = "Cannot use — missing: %s." % get_missing_summary()
+			_lbl_status.modulate = InterfaceStyle.CAUTION
+		return
+	var unedited_preset: bool = _active_preset_name != "" and not _edited_preset and _is_preset_name(_active_preset_name)
+	if not unedited_preset:
+		if _is_preset_name(_design.design_name):
+			_design.design_name = _unique_custom_name(_design.design_name)
+			if _line_name != null:
+				_line_name.text = _design.design_name
+		_active_preset_name = ""
+		_edited_preset = true
+		_dirty = true
+		SaveStoreScript.save_design(_design)
 	if is_instance_valid(game_manager) and game_manager.has_method("set_rocket_design"):
 		game_manager.set_rocket_design(RocketDesignScript.from_dict(_design.to_dict()))
 	_dirty = false
 	if _lbl_status != null:
 		_lbl_status.text = "Using '%s'" % _design.design_name
+		_lbl_status.modulate = InterfaceStyle.PHOSPHOR
 	visible = false
+	_palette_open = false
 	_release_input_focus()
 	closed.emit()
+
+# ---------------------------------------------------------------- public read API
+
+func get_evaluation() -> Dictionary:
+	return _last_eval.duplicate(true)
+
+func get_world_capabilities() -> Dictionary:
+	return _world_caps.duplicate(true)
+
+func get_mission_results() -> Array:
+	return _mission_rows.duplicate(true)
+
+func get_zone_rects() -> Dictionary:
+	return {
+		"palette": _palette_panel.get_global_rect() if _palette_panel != null else Rect2(),
+		"stack": _stack_panel.get_global_rect() if _stack_panel != null else Rect2(),
+		"stats": _stats_panel.get_global_rect() if _stats_panel != null else Rect2(),
+	}

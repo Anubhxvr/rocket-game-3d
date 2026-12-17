@@ -24,6 +24,8 @@ const StoreServiceScript = preload("res://scripts/store_service.gd")
 const PlanetThemeScript = preload("res://scripts/planet_theme.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
+const RocketMathScript = preload("res://scripts/rocket_math.gd")
+const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const TimeWarpScript = preload("res://scripts/time_warp.gd")
 ## Synthetic Jolt handoff point for a deorbit return: the ship enters the 3D
 ## world 10 km uprange of Platform B at 30 km altitude, belly-flop attitude,
@@ -169,12 +171,41 @@ func get_launch_block_reason() -> String:
 		var mreason := EntitlementsScript.mission_lock_reason(mission_id)
 		return "Launch blocked: %s is locked. %s" % [str(mission.get("name", mission_id)), mreason]
 	var design := _current_design()
+	var missing: Array[String] = design.missing_slots()
+	var unknown: Array[String] = design.unknown_slots()
+	if not missing.is_empty() or not unknown.is_empty():
+		var labels: Array[String] = []
+		for cat in missing:
+			labels.append(str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+		for cat in unknown:
+			labels.append("%s (unknown part)" % str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+		return "Launch blocked: %s is incomplete. Missing %s. Finish the stack in the Builder." % [str(design.design_name), ", ".join(PackedStringArray(labels))]
 	if not EntitlementsScript.is_design_unlocked(design):
 		var locked_parts := EntitlementsScript.locked_parts_in_design(design)
-		return "Launch blocked: %s has locked parts (%s). Choose an unlocked rocket in the Builder." % [str(design.design_name), ", ".join(PackedStringArray(locked_parts))]
+		return "Launch blocked: %s has locked parts (%s). Locked in full game; choose unlocked parts in the Builder." % [str(design.design_name), ", ".join(PackedStringArray(locked_parts))]
 	var planet := get_selected_planet()
 	var gravity := maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
 	return launch_block_reason_for(design.twr(gravity), str(design.design_name), str(planet.get("name", "this world")), gravity)
+
+## Mission compatibility gate used by the Launch buttons (one source: RocketMath /
+## MissionDefs). Keeps programmatic flight tests on the shared TWR guard while the
+## player-facing Launch action blocks rockets that cannot complete the mission.
+func get_mission_block_reason() -> String:
+	var mission := _current_mission()
+	var mission_id := str(mission.get("id", get_selected_mission_id()))
+	var mdef: Dictionary = MissionDefsScript.get_def(mission_id)
+	if mdef.is_empty() and mission_id == "earth_orbit_01":
+		mdef = MissionDefsScript.get_def("leo_earth")
+	if mdef.is_empty():
+		return ""
+	var design := _current_design()
+	if not design.is_complete() or not EntitlementsScript.is_design_unlocked(design):
+		return ""
+	var ids: Array = RocketMathScript.combo_ids_from_design(design)
+	var code: int = RocketMathScript.evaluate_mission(ids, mdef)
+	if code == 0:
+		return ""
+	return "Launch blocked: %s cannot complete %s. %s" % [str(design.design_name), str(mdef.get("name", mission_id)), MissionDefsScript.reason_text(code, mdef, design)]
 
 ## Shared launch threshold check: the countdown uses the same LAUNCH_TWR_MIN
 ## constant to decide liftoff, so a rocket that passes this guard can lift off.
@@ -353,10 +384,17 @@ func _configure_stack_design(stack) -> void:
 	if not is_instance_valid(stack):
 		return
 	var design := _current_design()
-	stack.dry_mass = design.stack_dry_mass_kg()
-	stack.propellant_mass = design.stack_propellant_kg()
-	stack.max_propellant = design.stack_propellant_kg()
-	stack.max_thrust = design.stack_thrust_n()
+	var combo: Dictionary = RocketMathScript.combo_from_design(design)
+	if bool(combo.get("valid", false)):
+		stack.dry_mass = float(combo.m_db) + float(combo.m_ds)
+		stack.propellant_mass = float(combo.m_pb) + float(combo.m_ps)
+		stack.max_propellant = float(combo.m_pb) + float(combo.m_ps)
+		stack.max_thrust = float(combo.Tb)
+	else:
+		stack.dry_mass = design.stack_dry_mass_kg()
+		stack.propellant_mass = design.stack_propellant_kg()
+		stack.max_propellant = design.stack_propellant_kg()
+		stack.max_thrust = design.stack_thrust_n()
 	stack.specific_impulse = design.specific_impulse_s()
 	stack.drag_cross_section_side = 450.0 * (design.stack_height_m() / 120.0)
 	stack.configure_mass_model(design.booster_height_m(), design.ship_height_m(),

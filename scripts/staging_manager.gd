@@ -6,6 +6,7 @@ const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
+const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
 const OrbitalSessionScript = preload("res://scripts/orbital_session.gd")
 ## Round 5: both-vehicle end waits 2.5 s after every vehicle is final before the
@@ -110,12 +111,23 @@ func configure_mission(mission: Dictionary, design) -> void:
 func _has_design() -> bool:
 	return rocket_design != null and rocket_design.has_method("stack_dry_mass_kg")
 
+func _design_combo() -> Dictionary:
+	if not _has_design():
+		return {}
+	return RocketMathScript.combo_from_design(rocket_design)
+
 func _ship_tank_capacity() -> float:
+	var combo := _design_combo()
+	if bool(combo.get("valid", false)):
+		return maxf(0.0, float(combo.m_ps))
 	if _has_design():
 		return maxf(0.0, float(rocket_design.ship_propellant_kg()))
 	return maxf(0.0, float(mission_params.get("ship_propellant", 300000.0)))
 
 func _booster_tank_capacity() -> float:
+	var combo := _design_combo()
+	if bool(combo.get("valid", false)):
+		return maxf(1.0, float(combo.m_pb))
 	if _has_design():
 		return maxf(1.0, float(rocket_design.booster_propellant_kg()))
 	return 850000.0
@@ -131,6 +143,9 @@ func _ship_height() -> float:
 	return 50.0
 
 func _booster_engine_isp() -> float:
+	var combo := _design_combo()
+	if bool(combo.get("valid", false)):
+		return float(combo.Ib)
 	if _has_design():
 		var part: Dictionary = PartCatalogScript.get_part("booster_engine", str(rocket_design.booster_engine_id))
 		if part.has("isp_s"):
@@ -138,6 +153,9 @@ func _booster_engine_isp() -> float:
 	return 330.0
 
 func _ship_engine_isp() -> float:
+	var combo := _design_combo()
+	if bool(combo.get("valid", false)):
+		return float(combo.Is)
 	if _has_design():
 		var part: Dictionary = PartCatalogScript.get_part("ship_engine", str(rocket_design.ship_engine_id))
 		if part.has("isp_s"):
@@ -385,10 +403,17 @@ func perform_stage_separation() -> void:
 	var booster_thrust := 18000000.0
 	var ship_thrust := 13000000.0
 	if _has_design():
-		booster_dry = float(rocket_design.booster_dry_mass_kg())
-		ship_dry = float(rocket_design.ship_dry_mass_kg())
-		booster_thrust = float(rocket_design.booster_thrust_n())
-		ship_thrust = float(rocket_design.ship_thrust_n())
+		var combo := _design_combo()
+		if bool(combo.get("valid", false)):
+			booster_dry = float(combo.m_db)
+			ship_dry = float(combo.m_ds)
+			booster_thrust = float(combo.Tb)
+			ship_thrust = float(combo.Ts)
+		else:
+			booster_dry = float(rocket_design.booster_dry_mass_kg())
+			ship_dry = float(rocket_design.ship_dry_mass_kg())
+			booster_thrust = float(rocket_design.booster_thrust_n())
+			ship_thrust = float(rocket_design.ship_thrust_n())
 	var booster_height := _booster_height()
 	var ship_height := _ship_height()
 	# Inherited point velocities use the scaled stage centres (baseline 30 m / 90 m).

@@ -475,6 +475,94 @@ static func evaluate_mission_combo(c: Dictionary, mission_def: Dictionary) -> in
 	return CODE_OK
 
 
+## Round 9 live builder evaluation (one call, one source of numbers).
+## Accepts a RocketDesign or a 6-id Array. Returns every number the builder
+## shows; values come only from the existing RocketMath formulas so ComboTable
+## and the flight path stay identical. Does not mutate state.
+static func evaluate(design_or_ids, world_idx: int = 2, payload: float = PAYLOAD_DEFAULT) -> Dictionary:
+	var ids: Array = []
+	if design_or_ids is Array:
+		ids = (design_or_ids as Array).duplicate()
+	elif design_or_ids != null:
+		ids = combo_ids_from_design(design_or_ids)
+	var c: Dictionary = combo_from_ids(ids)
+	var wi: int = clampi(world_idx, 0, WORLD_IDS.size() - 1)
+	var valid: bool = bool(c.get("valid", false))
+	var out := {
+		"valid": valid,
+		"ids": ids,
+		"world_index": wi,
+		"world_id": world_id(wi),
+		"payload_kg": payload,
+		"combo": c,
+		"m_db": 0.0, "m_pb": 0.0, "m_ds": 0.0, "m_ps": 0.0,
+		"dry_mass_kg": 0.0, "propellant_kg": 0.0, "wet_mass_kg": 0.0,
+		"dry_booster_kg": 0.0, "dry_ship_kg": 0.0,
+		"prop_booster_kg": 0.0, "prop_ship_kg": 0.0,
+		"launch_thrust_n": 0.0, "ship_thrust_n": 0.0,
+		"dv1_ideal": 0.0, "dv2_ideal": 0.0, "dv2_100t": 0.0, "dv2_0kg": 0.0,
+		"total_ideal_payload": 0.0, "total_ideal_100t": 0.0, "total_ideal_0kg": 0.0,
+		"twr_launch": 0.0, "twr_stage2": 0.0, "twr_ship_land": 0.0,
+		"burn1_s": 0.0, "burn2_s": 0.0,
+		"orbit_available": 0.0, "orbit_required": MARGIN * dv_orbit(wi),
+		"orbit_ok": false, "world_cap": 0, "deep_space": false,
+		"tankers_needed": 255, "tankers_needed_raw": 255,
+		"tanker_delivered_kg": 0.0, "dv_after_full_refuel": 0.0,
+	}
+	if not valid:
+		return out
+	var m_db: float = float(c.m_db)
+	var m_pb: float = float(c.m_pb)
+	var m_ds: float = float(c.m_ds)
+	var m_ps: float = float(c.m_ps)
+	var dv1: float = dv1_ideal(c)
+	var dv2_pay: float = dv2_ideal(c, payload)
+	var dv2_100: float = dv2_ideal(c, PAYLOAD_DEFAULT)
+	var dv2_0: float = dv2_ideal(c, 0.0)
+	var burn1: float = burn_time(m_pb, float(c.Ib), float(c.Tb))
+	var burn2: float = burn_time(m_ps, float(c.Is), float(c.Ts))
+	var orbit_available: float = orbit_avail(c, wi, 1, payload) + orbit_avail(c, wi, 2, payload)
+	var orbit_required: float = MARGIN * dv_orbit(wi)
+	out["m_db"] = m_db
+	out["m_pb"] = m_pb
+	out["m_ds"] = m_ds
+	out["m_ps"] = m_ps
+	out["dry_booster_kg"] = m_db
+	out["dry_ship_kg"] = m_ds
+	out["prop_booster_kg"] = m_pb
+	out["prop_ship_kg"] = m_ps
+	out["dry_mass_kg"] = m_db + m_ds
+	out["propellant_kg"] = m_pb + m_ps
+	out["wet_mass_kg"] = m_db + m_pb + m_ds + m_ps
+	out["launch_thrust_n"] = float(c.Tb)
+	out["ship_thrust_n"] = float(c.Ts)
+	out["dv1_ideal"] = dv1
+	out["dv2_ideal"] = dv2_pay
+	out["dv2_100t"] = dv2_100
+	out["dv2_0kg"] = dv2_0
+	out["total_ideal_payload"] = dv1 + dv2_pay
+	out["total_ideal_100t"] = dv1 + dv2_100
+	out["total_ideal_0kg"] = dv1 + dv2_0
+	out["twr_launch"] = twr_launch(c, wi, 0.0)
+	out["twr_stage2"] = twr_ship_sep(c, wi, payload)
+	out["twr_ship_land"] = twr_ship_land(c, wi, payload)
+	out["burn1_s"] = burn1
+	out["burn2_s"] = burn2
+	out["orbit_available"] = orbit_available
+	out["orbit_required"] = orbit_required
+	out["orbit_ok"] = orbit_ok(c, wi, 0.0, 0.0)
+	out["world_cap"] = world_cap(c, wi)
+	out["deep_space"] = deep_space_reachable(c, payload)
+	out["tankers_needed"] = tankers_needed(c)
+	out["tankers_needed_raw"] = tankers_needed_raw(c)
+	out["tanker_delivered_kg"] = tanker_delivered(c)
+	out["dv_after_full_refuel"] = dv2_ideal(c, payload)
+	return out
+
+
+
+
+
 static func validate_design(design, gravity: float) -> Array[String]:
 	var warnings: Array[String] = []
 	if design == null:
