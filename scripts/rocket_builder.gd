@@ -17,6 +17,7 @@ const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
+const Round14UIScript = preload("res://scripts/round14_ui.gd")
 const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const ContentDBScript = preload("res://scripts/content_db.gd")
@@ -113,6 +114,12 @@ var _world_chips: Dictionary = {}
 var _slot_buttons: Dictionary = {}
 
 var _preview = null
+var r14_hangar = null
+var r14_preflight = null
+var _r14_tier: int = -1
+var _btn_preflight: Button = null
+var _btn_hangar: Button = null
+var _hangar_mode: bool = false
 var _stack_diagram = null
 var _backdrop = null
 var _ghost = null
@@ -393,6 +400,9 @@ class HangarPreview extends Control:
 		rocket.collision_layer = 0
 		rocket.collision_mask = 0
 		Visuals.apply_tier(rocket, Visuals.TIER_BALANCED)
+		var rim_l := viewport.get_node_or_null("HangarRim") as Node3D
+		if rim_l != null:
+			rim_l.visible = int(QualityTier.current_tier) != QualityTier.Tier.LOW
 		if camera != null:
 			var h: float = maxf(1.0, design.stack_height_m())
 			camera.position = Vector3(0.0, h * 0.52, h * 1.75 + 40.0)
@@ -417,6 +427,96 @@ class HangarPreview extends Control:
 
 # ---------------------------------------------------------------- lifecycle
 
+func _ensure_round14() -> void:
+	if r14_hangar == null or not is_instance_valid(r14_hangar):
+		var pair = Round14UIScript.attach_hangar_preflight(self)
+		r14_hangar = pair["hangar"]
+		r14_preflight = pair["preflight"]
+	_r14_tier = int(QualityTier.current_tier)
+	if r14_hangar != null and r14_hangar.has_method("refresh_flags"):
+		r14_hangar.refresh_flags()
+	if r14_preflight != null and r14_preflight.has_method("refresh_flags"):
+		r14_preflight.refresh_flags()
+
+func apply_round14_tier(p_tier: int) -> void:
+	_ensure_round14()
+	_r14_tier = int(p_tier)
+	if r14_hangar != null and r14_hangar.has_method("apply_tier"):
+		r14_hangar.apply_tier(_r14_tier)
+	if r14_preflight != null and r14_preflight.has_method("apply_tier"):
+		r14_preflight.apply_tier(_r14_tier)
+
+func open_preflight() -> void:
+	_ensure_round14()
+	if r14_preflight != null:
+		r14_preflight.open()
+
+func close_preflight() -> void:
+	if r14_preflight != null:
+		r14_preflight.close()
+
+func is_preflight_open() -> bool:
+	return r14_preflight != null and is_instance_valid(r14_preflight) and r14_preflight.visible
+
+func flight_check_rows() -> Array:
+	_ensure_round14()
+	if r14_preflight != null:
+		r14_preflight.sync()
+		return r14_preflight.check_rows.duplicate(true)
+	return []
+
+func get_round14_hangar():
+	_ensure_round14()
+	return r14_hangar
+
+func get_round14_preflight():
+	_ensure_round14()
+	return r14_preflight
+
+func open_hangar() -> void:
+	_ensure_round14()
+	close_preflight()
+	if _hangar_mode:
+		return
+	_hangar_mode = true
+	for c in [_header, _palette_panel, _stats_panel, _lbl_preview_info, _lbl_stack_hint, _stack_diagram]:
+		if c != null and is_instance_valid(c):
+			(c as Control).visible = false
+	if _preview != null and is_instance_valid(_preview):
+		_preview.custom_minimum_size = Vector2(180.0, 160.0)
+	_apply_layout()
+	for c in [_header, _palette_panel, _stats_panel, _lbl_preview_info, _lbl_stack_hint, _stack_diagram]:
+		if c != null and is_instance_valid(c):
+			(c as Control).visible = false
+	_preview.visible = true
+	if r14_hangar != null and is_instance_valid(r14_hangar):
+		r14_hangar.visible = true
+		r14_hangar.layout_done = false
+		r14_hangar.schedule_stats()
+		r14_hangar.call_deferred("layout_now")
+
+func close_hangar() -> void:
+	if not _hangar_mode:
+		return
+	_hangar_mode = false
+	if r14_hangar != null and is_instance_valid(r14_hangar):
+		r14_hangar.visible = false
+	for c in [_header, _palette_panel, _stats_panel, _lbl_preview_info, _lbl_stack_hint, _stack_diagram]:
+		if c != null and is_instance_valid(c):
+			(c as Control).visible = true
+	if _preview != null and is_instance_valid(_preview):
+		_preview.visible = true
+	_apply_layout()
+	refresh_stats()
+
+func is_hangar_open() -> bool:
+	return _hangar_mode
+
+func get_round14_hangar_screen():
+	_ensure_round14()
+	return r14_hangar
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -435,6 +535,9 @@ func _ready() -> void:
 	_refresh_presets()
 	_apply_layout()
 	refresh_stats()
+	_ensure_round14()
+	if r14_hangar != null:
+		r14_hangar.schedule_stats()
 	MotionScript.attach_tree(self)
 
 func _process(_delta: float) -> void:
@@ -549,6 +652,9 @@ func open_builder() -> void:
 		_lbl_status.text = ""
 		_lbl_status.modulate = InterfaceStyle.PHOSPHOR
 	visible = true
+	if _hangar_mode:
+		close_hangar()
+	close_preflight()
 	_apply_layout()
 	_refresh_presets()
 	refresh_stats()
@@ -563,6 +669,9 @@ func _after_open_layout() -> void:
 		_layout_part_info_card()
 
 func close_builder() -> void:
+	close_preflight()
+	if _hangar_mode:
+		close_hangar()
 	visible = false
 	_palette_open = false
 	_clear_part_preview()
@@ -578,6 +687,12 @@ func handle_escape() -> bool:
 		var cp := menu.get_node_or_null("ControlsPanel") as Control
 		if cp != null and cp.visible:
 			return false
+	if _hangar_mode:
+		close_hangar()
+		return true
+	if r14_preflight != null and is_instance_valid(r14_preflight) and r14_preflight.visible:
+		close_preflight()
+		return true
 	if _palette_open:
 		close_palette()
 		return true
@@ -1417,6 +1532,14 @@ func _build_header() -> HBoxContainer:
 	spacer.name = "HeaderSpacer"
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
+
+	_btn_hangar = _make_button("BtnHangar", "HANGAR", 88.0, TARGET_PX)
+	_btn_hangar.pressed.connect(open_hangar)
+	header.add_child(_btn_hangar)
+
+	_btn_preflight = _make_button("BtnPreflight", "CHECK", 88.0, TARGET_PX)
+	_btn_preflight.pressed.connect(open_preflight)
+	header.add_child(_btn_preflight)
 
 	_btn_builder_help = _make_button("BtnBuilderHelp", "?", 88.0, TARGET_PX)
 	_btn_builder_help.pressed.connect(_on_builder_help_pressed)
@@ -2544,6 +2667,8 @@ func refresh_stats() -> void:
 	_sync_part_buttons()
 	if _preview_part_id != "" and _preview_category != "":
 		preview_part(_preview_category, _preview_part_id, _ghost_slot, _part_info_card != null and _part_info_card.visible)
+	if r14_hangar != null and is_instance_valid(r14_hangar) and visible:
+		r14_hangar.schedule_stats()
 
 func _on_world_chip_pressed(world_id: String) -> void:
 	select_world(world_id)

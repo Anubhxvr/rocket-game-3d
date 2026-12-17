@@ -1,3 +1,19 @@
+# Round 14 work status — 17 December 2026
+
+Round 14 extends the round 13 tokens + kit to the remaining screens (Tech Tree, Preflight, Hangar, Pause, Help, Flight HUD, Map) plus the passive contact-flash and engine-heat hooks on accepted round 13 (`737e90a`). 0 kr, no paid assets/network/deploy. No changes to flight physics, RocketMath/ComboTable, 30 part stats, mission defs, XP tables, audio, R6 visuals, save schema, trial cut, or the 4 round 13 screens' behaviour.
+
+New files: `scripts/round14_ui.gd`, `scripts/round14_flight_ui.gd`, `tests/round14_ui_screens_checks.gd`, `tools/capture_ui_screenshots.gd`, `docs/round14_results.json`, `docs/screenshots/round14/manifest.json`. Edited: `scripts/ui_tokens.gd` (SCRIM), `scripts/tech_tree_ui.gd`, `scripts/help_screen.gd`, `scripts/menu_controller.gd`, `scripts/rocket_builder.gd`, `scripts/hud_controller.gd`, `scripts/orbit_map.gd`, docs + README. No existing test file changed.
+
+Tests: `tests/round14_ui_screens_checks.gd` PASS (see `docs/round14_results.json`); full suite 39 existing + new = 40 runs, results in `tests/_logs/suite/round14_suite.json`; `round3_checks` needed the gitignored macOS export rebuilt headlessly (65,518,400 B).
+
+Screenshots: NO PNGs written. Headless has no renderer, so `docs/screenshots/round14/manifest.json` records `"not captured: headless has no renderer"` for all 36 entries. `tools/capture_ui_screenshots.gd` captures all 12 screens × 3 sizes into `docs/screenshots/round14/` on a real renderer. The look is unverified until those frames exist.
+
+Notes: the brief says "remaining 8 screens" but lists 7 headings; all 7 + the 2 hooks are covered and the discrepancy is recorded in the results JSON. Engine heat widget is hidden by default because no engine temperature telemetry exists yet; `set_engine_heat(k, state)` is the documented hook. Contact flash is exposed via `HUD.trigger_contact_flash(amber)` with no gameplay trigger. Tech Tree detail UNLOCK/? are custom `TapAction` Controls to keep room 11B's 32 visible buttons. Pause rows align to legacy PauseMenu buttons (desktop 88 px rows; phone 360×300 sheet with 52 px visual rows; legacy buttons remain actual touch targets). Flight check FIX opens the builder and the first missing/locked slot palette; mission rows come from existing validation only.
+
+Open / unverified: real Metal/iPhone 17 look, font metrics, 11 px legibility, real GPU frame time, haptics, touch feel, real screenshots; StoreKit/TestFlight unchanged.
+
+---
+
 # Round 13 work status — 17 December 2026
 
 Round 13 builds the "First Light — Instrument Grade" UI foundation on accepted round 12 (`9755c04`): one token file, 14 shared-kit elements, and Title / Mission Control / Campaign / Results rebuilt on them. 0 kr, no paid services/network/deploy. No changes to flight physics, RocketMath/ComboTable values, 30 part stats, mission defs, XP tables, audio, R6 visuals, save schema or trial cut. Other 8 screens, clouds, contact feedback, engine heat, 3D editor, new parts and Space Agency building stay out of scope.

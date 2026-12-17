@@ -10,6 +10,7 @@ const XpRulesScript = preload("res://scripts/xp_rules.gd")
 const TechTreeScript = preload("res://scripts/tech_tree.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const MotionScript = preload("res://scripts/motion.gd")
+const Round14UIScript = preload("res://scripts/round14_ui.gd")
 
 signal closed
 signal help_requested
@@ -32,6 +33,8 @@ var _name_labels: Array = []
 var _thumb_cache: Dictionary = {}
 var _status_text: String = ""
 var _status_color: Color = InterfaceStyle.SAND
+var _detail_reserve: Control = null
+var r14_art = null
 
 
 func ensure_built() -> void:
@@ -135,13 +138,26 @@ func ensure_built() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.add_theme_constant_override("h_scroll_separation", 0)
 	_scroll.add_theme_constant_override("v_scroll_separation", 0)
-	root.add_child(_scroll)
+	var body := HBoxContainer.new()
+	body.name = "R14BodyRow"
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	root.add_child(body)
+	body.add_child(_scroll)
+	_detail_reserve = Control.new()
+	_detail_reserve.name = "R14DetailReserve"
+	_detail_reserve.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_reserve.custom_minimum_size = Vector2(0, 0)
+	body.add_child(_detail_reserve)
 
 	_tech_vbox = VBoxContainer.new()
 	_tech_vbox.name = "TechVBox"
 	_tech_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tech_vbox.add_theme_constant_override("separation", 8)
 	_scroll.add_child(_tech_vbox)
+	if r14_art == null:
+		r14_art = Round14UIScript.attach_tech_tree(self)
 
 
 func _apply_margins() -> void:
@@ -175,6 +191,8 @@ func apply_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		vp = get_viewport_rect().size
 	_compact = vp.x <= 900.0 or vp.y <= 480.0
+	if _detail_reserve != null:
+		_detail_reserve.custom_minimum_size = Vector2(0.0 if _compact else 288.0, 0.0)
 	if _panel != null:
 		var pm := _panel.get_theme_stylebox("panel")
 		if pm is StyleBoxFlat:
@@ -183,6 +201,9 @@ func apply_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 			(pm as StyleBoxFlat).content_margin_top = 8.0 if _compact else 12.0
 			(pm as StyleBoxFlat).content_margin_bottom = 8.0 if _compact else 12.0
 	_apply_layout_refs()
+	if r14_art != null:
+		r14_art.apply_tier(int(QualityTier.current_tier))
+		r14_art.schedule_sync()
 
 
 func open() -> void:
@@ -292,6 +313,8 @@ func rebuild() -> void:
 		ensure_built()
 	if _tech_vbox == null:
 		return
+	if r14_art != null:
+		r14_art.call_deferred("sync")
 	for child in _tech_vbox.get_children():
 		_tech_vbox.remove_child(child)
 		child.queue_free()

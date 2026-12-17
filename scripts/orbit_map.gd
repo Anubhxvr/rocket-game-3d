@@ -13,6 +13,7 @@ extends Control
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const Round14FlightUIScript = preload("res://scripts/round14_flight_ui.gd")
 
 const MARGIN := 12.0
 const BTN := 88.0
@@ -62,6 +63,7 @@ var _render_cache: Dictionary = {}
 var _current_scale: float = 1.0
 var _current_center: Vector2 = Vector2.ZERO
 var last_frame_cost_ms: float = 0.0
+var r14_map = null
 
 func setup(gm, hud_ref) -> void:
 	game_manager = gm
@@ -71,6 +73,10 @@ func setup(gm, hud_ref) -> void:
 	clip_contents = true
 	if not _built:
 		_build_buttons()
+	if r14_map == null or not is_instance_valid(r14_map):
+		r14_map = Round14FlightUIScript.create_map_overlay(self)
+		add_child(r14_map)
+		r14_map.apply_layout(size if size.x > 100.0 else Vector2(1280, 720), map_rect(), size.x <= 900.0)
 	set_process(true)
 
 func _build_buttons() -> void:
@@ -142,6 +148,9 @@ func _layout() -> void:
 		var y: float = row1_y if row == row1 else row2_y
 		for k in row.size():
 			_place(str(row[k]), Rect2(start_x + k * (w + GAP), y, w, BTN))
+	if r14_map != null and is_instance_valid(r14_map):
+		r14_map.apply_layout(sz, map_rect(), sz.x <= 900.0)
+		r14_map.refresh_flags()
 
 func _place(id: String, rect: Rect2) -> void:
 	var b := _buttons.get(id) as Control
@@ -1080,4 +1089,7 @@ func open_map() -> void:
 	_layout()
 	_sync_button_labels()
 	_render_cache_sig = _signature()
+	if r14_map != null and is_instance_valid(r14_map):
+		r14_map.apply_layout(size if size.x > 100.0 else Vector2(1280, 720), map_rect(), size.x <= 900.0)
+		r14_map.refresh_pills()
 	queue_redraw()

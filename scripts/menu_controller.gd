@@ -29,6 +29,7 @@ const ProgressionScript = preload("res://scripts/progression.gd")
 const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
 const XpRulesScript = preload("res://scripts/xp_rules.gd")
 const TechTreeUIScript = preload("res://scripts/tech_tree_ui.gd")
+const Round14UIScript = preload("res://scripts/round14_ui.gd")
 const SaveStoreScript = preload("res://scripts/save_store.gd")
 const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 const Round13UIScript = preload("res://scripts/round13_ui.gd")
@@ -186,6 +187,7 @@ var render_stats_updates: int = 0
 var _backdrop = null
 var _help_screen = null
 var _r13 = null
+var _r14_pause = null
 
 func _ready() -> void:
 	SettingsStore.load_settings()
@@ -423,6 +425,10 @@ func show_pause(visible_state: bool) -> void:
 	if not is_node_ready():
 		return
 	$PauseMenu.visible = visible_state
+	_ensure_round14_pause()
+	if _r14_pause != null and is_instance_valid(_r14_pause):
+		_r14_pause.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720))
+		_r14_pause.on_pause(visible_state)
 	_update_pause_safety_buttons()
 	if visible_state:
 		_last_fps = -1
@@ -1305,6 +1311,15 @@ func _on_results_title_pressed() -> void:
 		show_title(true)
 	_refresh_resume_cards()
 
+func _ensure_round14_pause() -> void:
+	if _r14_pause == null or not is_instance_valid(_r14_pause):
+		_r14_pause = Round14UIScript.attach_pause(self)
+		var sp := get_node_or_null("PauseMenu/SettingsPanel") as Control
+		if sp != null:
+			sp.z_index = 50
+	_r14_pause.apply_tier(int(QualityTier.current_tier))
+	_r14_pause.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720))
+
 func _ensure_round13_ui() -> void:
 	if _r13 == null:
 		_r13 = Round13UIScript.new(self)
@@ -1315,6 +1330,7 @@ func _ensure_round13_ui() -> void:
 		_r13.build_campaign(_campaign_view)
 	_r13.build_results()
 	_r13.apply_tier(int(QualityTier.current_tier))
+	_ensure_round14_pause()
 
 func _ensure_round12_ui() -> void:
 	var title_box := get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
@@ -3276,6 +3292,8 @@ func _layout_responsive() -> void:
 		_layout_campaign_view(vp, compact)
 	if _r13 != null:
 		_r13.apply_layout(vp, compact)
+	if _r14_pause != null and is_instance_valid(_r14_pause):
+		_r14_pause.apply_layout(vp)
 
 func _set_quality(index: int) -> void:
 	_set_tier(QualityTier.tier_for_option(index))
@@ -3295,3 +3313,11 @@ func _set_tier(tier: int) -> void:
 	_update_render_stats()
 	if _r13 != null:
 		_r13.apply_tier(tier)
+	if _r14_pause != null and is_instance_valid(_r14_pause):
+		_r14_pause.apply_tier(tier)
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui) and _tech_tree_ui.r14_art != null:
+		_tech_tree_ui.r14_art.apply_tier(tier)
+	if _help_screen != null and is_instance_valid(_help_screen) and _help_screen.r14_art != null:
+		_help_screen.r14_art.apply_tier(tier)
+	if _builder != null and is_instance_valid(_builder) and _builder.has_method("apply_round14_tier"):
+		_builder.apply_round14_tier(tier)

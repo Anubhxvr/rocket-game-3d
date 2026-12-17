@@ -1,3 +1,47 @@
+# Round 14 verification — 17 December 2026 (base 737e90a)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, no paid assets/fonts/plugins/accounts/network, no preview/production/release deploy. No changes to flight physics, RocketMath/ComboTable values, 30 part stats, mission defs, XP tables, audio, R6 visuals, save schema, trial cut or the 4 round 13 screens' behaviour. Logs: `tests/_logs/suite/round14_suite.json`, `tests/_logs/suite/f_*.log` (test logs are gitignored/not committed).
+
+| Check | Latest result |
+|---|---|
+| `tests/round14_ui_screens_checks.gd` (new) | `ROUND14_UI_SCREENS_CHECKS PASS checks=421 failures=[]` |
+| `tests/round13_ui_kit_checks.gd` | `ROUND13_UI_KIT_CHECKS PASS checks=941 failures=[]` |
+| `tests/round12_flight_safety_checks.gd` | `ROUND12_FLIGHT_SAFETY_CHECKS PASS checks=1187 failures=[]` |
+| `tests/round11b_content_checks.gd` | `ROUND11B_CONTENT_CHECKS PASS checks=1171 failures=[]` |
+| `tests/round11_ui_feel_checks.gd` | `ROUND11_UI_FEEL_CHECKS PASS sections=15/15 checks=918 failures=[]` |
+| `tests/round10_interplanetary_checks.gd` | `ROUND10_INTERPLANETARY_CHECKS PASS sections=8/8 checks=2133 failures=[]` |
+| `tests/round8_checks.gd` / `round9_builder_checks.gd` | `PASS checks=970` / `PASS sections=9/9 checks=3311` |
+| `tests/planet_missions_checks.gd` | `PLANET_MISSIONS PASS passed=12/12 failures=[]` (runner hit its 300 s timeout once; rerun alone PASS) |
+| Full R1–14 suite (40 runs) | **ALL 40 PASS** (39 existing + round14); no existing test file was edited; `round3_checks` PASS after rebuilding gitignored macOS zip headlessly (`build/macos/AetherSpaceProgram.zip`, 65,518,400 B) |
+
+## Round 14 deliverables
+
+- **New overlays** `scripts/round14_ui.gd` (Tech Tree, Preflight, Hangar, Pause, Help) and `scripts/round14_flight_ui.gd` (Flight HUD instruments + Map), only `UITokens` + the 14 kit elements; `UITokens.SCRIM` added. Hook edits only in `tech_tree_ui.gd`, `help_screen.gd`, `menu_controller.gd`, `rocket_builder.gd`, `hud_controller.gd`, `orbit_map.gd`; legacy nodes/ids/callbacks/texts preserved.
+- **Tech Tree**: 72 px violet XP RingGauge, `SectionHeader` Tiers, roman-numeral tier headers + "n / m unlocked" + BarGauge, connector lines (2 px violet when both ends unlocked), 64 px thumbnail node cards with 28 px state ring, cost chip/Unlocked check/lock icon, High HoverRim + lift, detail panel (desktop 280 px column, phone 160 px sheet) with 96 px thumbnail, H2 name, role, 3 stat deltas vs base part, Help ?, UNLOCK (N XP) disabled with reason when short, unlock celebration (280 ms ring draw + High violet sweep + light Haptic, no confetti). Detail actions are custom `TapAction` Controls so round 11B keeps its 32 visible Buttons.
+- **Builder / Preflight + Hangar**: header gains HANGAR and CHECK 88 px buttons. Preflight: mission card (40 px PlanetBadge, H2 title, step chip, OrbitDiagram, world conditions strip), rocket side-profile diagram from PartDef dimensions (stage bands, numbers, name, mass), 3-cell TelemetryStrip (Δv with requirement/reserve ticks, liftoff TWR ticks 1.0/1.2, burn time), 5 PanelV2 flight-check rows from existing validation (stack complete, parts unlocked, TWR, Δv, mission), FIX opens the builder and first missing/locked slot palette, LAUNCH disabled with reason chip, EDIT/CLOSE. Hangar (`open_hangar`): framed stand with floor ring + gantry around the 3D preview, BACK chip, MISSION chip (opens Preflight), 3-cell TelemetryStrip, ENTER EDITOR, Flight check StateChip; open_builder() still opens the editor by default; Low uses flat plate + one light.
+- **Flight HUD**: 72 px solar throttle RingGauge ("THROTTLE 72 %"), Δv BarGauge + mono value, 44×120 altitude tape (ticks every 100 m, centre mono value, max 8 Hz), 56 px attitude indicator High only, phase chip + 20 px planet badge with 180 ms crossfade, stage pucks, fuel bar, MAX-Q / STAGE SEPARATION / ORBIT REACHED toast (max 1, 2.4 s, 16 px slide), High sparkline; existing ? chip and Map chip kept. Hooks: `trigger_contact_flash(amber)` (white/amber 0 → 0.35 → 0 over 140 ms, no trigger) and `set_engine_heat(k, state)` / `hide_engine_heat()` (96×12 BarGauge, ticks 800/1000 K, numeric K, NOMINAL/HOT/OVERHEAT/CRITICAL, heat icon; red only >=1000 K; hidden by default because no engine temperature telemetry exists yet).
+- **Map**: large OrbitDiagram (desktop left / phone top), body badge, ice orbit arc, dashed solar target, violet transfer, craft dot + 12-point trail, APO/PERI ticks; 6-cell data card (alt, speed, apo, peri, inc, next event); 5 × 88 px warp pills (1×/10×/100×/1k×/10k×) calling existing `session.set_warp`; 3-row legend; 1,000 km scale bar. Low: 10 Hz dot, no trail, no transfer animation; reduced motion drops transfer animation.
+- **Pause**: SCRIM black @ 0.45, 360 px sheet (phone 360×300), H2 PAUSED, mission strip (badge + phase + T+), 5 icon rows aligned over legacy PauseMenu buttons (clicks pass through; desktop rows 88 px, phone 52 px visual rows inside the 300 px sheet with legacy PauseMenu buttons as the actual touch targets), 3 mode chips (warp, tier, reduced motion); SettingsPanel z-index raised so Settings still shows; fade only on Low/reduced motion.
+- **Help**: icon category rail + 2 px solar active bar + 6 % tint, search icon, no-match category chips (legacy labels kept visible), numbered step dots + step chips, 96 px diagram inset frame, deep-link highlight pulse (1.5 s High/Balanced, static 1 s Low/reduced), rail slide off on Low/reduced; search behaviour kept; no "Open in flight" control exists and none was added.
+- **Tiers / reduced motion**: High has HoverRim/grain/sweep/sparkline/attitude/transfer animation; Balanced drops HoverRim/grain/sweep/attitude; Low drops HoverRim/grain/sweep/sparkline/attitude, flat Hangar plate + one light, static gauges/orbit diagram, 10 Hz map dot/no trail, no extra toasts; reduced motion snaps phase/gauges, no sweeps/slides, static pulse.
+- **Notes**: brief says "remaining 8 screens" but lists 7 headings; the 7 screens + 2 passive hooks are covered and this is recorded in `docs/round14_results.json`. Tech Tree detail buttons are custom Controls. No existing test file was changed.
+- **Screenshots — NOT captured**: headless uses the dummy renderer, so **no PNGs were written**; `docs/screenshots/round14/manifest.json` records `"not captured: headless has no renderer"` for all 12 screens × 3 sizes. `tools/capture_ui_screenshots.gd` captures all 12 screens × 3 sizes into `docs/screenshots/round14/` in one run on a Mac/iPhone renderer. The look is unverified until those frames exist.
+- **Draw-call proxy** (same helper as round 13): Tech Tree 21, Hangar 17, Preflight 47, HUD 25, Map 12 (High; within 70 UI budget; custom-draw art counted as 1–12 per overlay). Details and tier flags in `docs/round14_results.json`.
+
+## Unverified / needs Mac
+
+- Real Metal / iPhone 17 look; real font metrics and 11 px legibility; real frame time / FPS on device (not measured); haptics feel; touch feel (touch targets simulated headless); real screenshots (none captured in headless); StoreKit/TestFlight unchanged from earlier rounds. Headless layouts only simulate 844×390, 1280×720 and 1565×720. No preview or production deploy.
+
+## What Anubhav should check first on Mac
+
+1. Run `tools/capture_ui_screenshots.gd` with a real renderer and inspect the 36 frames in `docs/screenshots/round14/` (12 screens × 3 sizes).
+2. Tech Tree from Mission Control / Builder: XP ring, tier bars, node rings, detail panel UNLOCK/? at 88 px, unlock ring + sweep + haptic, Low vs High.
+3. Builder → HANGAR (stand around 3D preview, ENTER EDITOR, MISSION) → CHECK preflight (mission card, rocket profile, Δv/TWR bars, flight-check rows, FIX, disabled LAUNCH reason chip).
+4. Flight: throttle ring, altitude tape (8 Hz), attitude indicator (High only), phase chip, stage pucks, toast; call `HUD.trigger_contact_flash(false/true)` and `HUD.set_engine_heat(...)` from the console to see the flash and four heat states.
+5. Map: warp pills, data card, legend, scale bar, trail (High) vs no trail (Low); Pause sheet + Settings still opens; Help categories/search/no-match/pulse; reduced motion on/off.
+
+---
+
 # Round 13 verification — 17 December 2026 (base 9755c04)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, no paid assets/fonts/plugins/accounts/network, no preview/production/release deploy. No changes to flight physics, RocketMath/ComboTable values, 30 part stats, mission defs, XP tables/node placement, audio, R6 visuals, save schema or trial cut. Logs: `tests/_logs/suite/final_summary.txt`, `tests/_logs/suite/f_*.log`.

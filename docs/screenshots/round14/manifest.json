@@ -1,0 +1,243 @@
+{
+	"note": "No PNGs are written on the headless dummy renderer. Run this tool on a Mac/iPhone build with real Metal rendering to capture all 12 screens at three sizes.",
+	"renderer": "headless",
+	"round": 14,
+	"screens": [
+		"title",
+		"mission_control",
+		"campaign",
+		"results",
+		"tech_tree",
+		"builder",
+		"preflight",
+		"hangar",
+		"flight_hud",
+		"map",
+		"pause",
+		"help"
+	],
+	"shots": [
+		{
+			"file": "title_844x390.png",
+			"screen": "title",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "mission_control_844x390.png",
+			"screen": "mission_control",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "campaign_844x390.png",
+			"screen": "campaign",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "results_844x390.png",
+			"screen": "results",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "tech_tree_844x390.png",
+			"screen": "tech_tree",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "builder_844x390.png",
+			"screen": "builder",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "preflight_844x390.png",
+			"screen": "preflight",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "hangar_844x390.png",
+			"screen": "hangar",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "flight_hud_844x390.png",
+			"screen": "flight_hud",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "map_844x390.png",
+			"screen": "map",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "pause_844x390.png",
+			"screen": "pause",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "help_844x390.png",
+			"screen": "help",
+			"size": "844x390",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "title_1280x720.png",
+			"screen": "title",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "mission_control_1280x720.png",
+			"screen": "mission_control",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "campaign_1280x720.png",
+			"screen": "campaign",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "results_1280x720.png",
+			"screen": "results",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "tech_tree_1280x720.png",
+			"screen": "tech_tree",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "builder_1280x720.png",
+			"screen": "builder",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "preflight_1280x720.png",
+			"screen": "preflight",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "hangar_1280x720.png",
+			"screen": "hangar",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "flight_hud_1280x720.png",
+			"screen": "flight_hud",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "map_1280x720.png",
+			"screen": "map",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "pause_1280x720.png",
+			"screen": "pause",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "help_1280x720.png",
+			"screen": "help",
+			"size": "1280x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "title_1565x720.png",
+			"screen": "title",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "mission_control_1565x720.png",
+			"screen": "mission_control",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "campaign_1565x720.png",
+			"screen": "campaign",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "results_1565x720.png",
+			"screen": "results",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "tech_tree_1565x720.png",
+			"screen": "tech_tree",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "builder_1565x720.png",
+			"screen": "builder",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "preflight_1565x720.png",
+			"screen": "preflight",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "hangar_1565x720.png",
+			"screen": "hangar",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "flight_hud_1565x720.png",
+			"screen": "flight_hud",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "map_1565x720.png",
+			"screen": "map",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "pause_1565x720.png",
+			"screen": "pause",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		},
+		{
+			"file": "help_1565x720.png",
+			"screen": "help",
+			"size": "1565x720",
+			"status": "not captured: headless has no renderer"
+		}
+	],
+	"sizes": [
+		"844x390",
+		"1280x720",
+		"1565x720"
+	],
+	"status": "not captured: headless has no renderer"
+}

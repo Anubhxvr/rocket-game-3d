@@ -18,6 +18,7 @@ const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const HapticsScript = preload("res://scripts/haptics.gd")
 const MotionScript = preload("res://scripts/motion.gd")
 const HelpContentScript = preload("res://scripts/help_content.gd")
+const Round14FlightUIScript = preload("res://scripts/round14_flight_ui.gd")
 
 const AMBER := Color(1.0, 0.72, 0.2)
 const RED := Color(1.0, 0.35, 0.3)
@@ -239,6 +240,11 @@ var _btn_skip_hints: Button = null
 var _btn_hint_help: Button = null
 var _motion_values: Dictionary = {}
 var _bar_targets: Dictionary = {}
+# Round 14 HUD instrument layer (kit gauges, tape, heat module, toasts, flash hook).
+var r14_hud = null
+var _r14_dv_max: float = 0.0
+var _r14_orbit_toast: bool = false
+var _r14_maxq_toast: bool = false
 
 func _ready() -> void:
 	MotionScript.set_reduced(SettingsStore.reduce_motion())
@@ -272,6 +278,32 @@ func _ready() -> void:
 		map_container.visible = _map_user_visible and not _phone_layout
 	_update_controls_visibility()
 	MotionScript.attach_tree(self)
+	_ensure_round14_hud()
+
+func _ensure_round14_hud() -> void:
+	if r14_hud == null or not is_instance_valid(r14_hud):
+		r14_hud = Round14FlightUIScript.create_hud_overlay(self)
+		add_child(r14_hud)
+		r14_hud.apply_tier(int(QualityTier.current_tier))
+		r14_hud.apply_layout(size if size.x > 100.0 else Vector2(1280, 720), _phone_layout)
+
+func get_round14_hud():
+	_ensure_round14_hud()
+	return r14_hud
+
+## Round 14 passive hook: full-screen white/amber contact flash (80-200 ms, 0 -> 0.35 -> 0).
+## No gameplay trigger yet; round 17 wires contact physics to call this.
+func trigger_contact_flash(amber: bool = false) -> void:
+	_ensure_round14_hud()
+	if r14_hud != null and r14_hud.has_method("trigger_contact_flash"):
+		r14_hud.trigger_contact_flash(amber)
+
+## Round 14 engine heat module hook. Telemetry has no engine temperature yet, so the
+## widget stays hidden until this is called (round 18 wires heat physics).
+func set_engine_heat(k: float, state: String = "") -> void:
+	_ensure_round14_hud()
+	if r14_hud != null and r14_hud.has_method("set_engine_heat"):
+		r14_hud.set_engine_heat(k, state)
 
 # ---------------------------------------------------------------- public API
 
@@ -501,6 +533,8 @@ func _layout_hud() -> void:
 		_position_hint(active_hint)
 	_position_caption_panel()
 	_update_phone_chips()
+	if r14_hud != null and is_instance_valid(r14_hud):
+		r14_hud.apply_layout(vp, _phone_layout)
 
 func _build_phone_chips() -> void:
 	_stage_chip = HudChip.new()
@@ -770,6 +804,10 @@ func play_beat(kind: String) -> void:
 	beat_time = beat_duration
 	_beat_drawing = true
 	queue_redraw()
+	if kind == "staging":
+		_ensure_round14_hud()
+		if r14_hud != null and r14_hud.has_method("push_toast"):
+			r14_hud.push_toast("stage_separation")
 
 func replay_hints() -> void:
 	SettingsStore.clear_hints()
@@ -1199,6 +1237,68 @@ func _process(delta: float) -> void:
 	_update_recovery_status()
 	_update_draws()
 	_update_controls_visibility()
+	_update_round14_hud(delta)
+
+func _update_round14_hud(delta: float) -> void:
+	if r14_hud == null or not is_instance_valid(r14_hud) or not visible:
+		return
+	if int(QualityTier.current_tier) != int(r14_hud.tier):
+		r14_hud.apply_tier(int(QualityTier.current_tier))
+	var sample: Dictionary = {"throttle": 0.0, "alt_m": 0.0, "vs_mps": 0.0, "dv_mps": 0.0, "fuel_ratio": 1.0, "planet_id": "earth", "stage": 1, "stage_total": 2, "phase": "PRE-LAUNCH", "time_s": mission_elapsed}
+	if orbit_session != null and is_instance_valid(game_manager) and not bool(game_manager.get("orbit_entry_active")):
+		var sess = orbit_session
+		sample["alt_m"] = float(sess.altitude())
+		sample["throttle"] = 0.0
+		sample["phase"] = str(sess.phase).replace("_", " ")
+		sample["time_s"] = float(sess.time)
+		sample["planet_id"] = str(sess.primary_id)
+		sample["stage"] = 1
+		sample["stage_total"] = 1
+		sample["fuel_ratio"] = clampf(float(sess.ship_prop) / maxf(1.0, float(sess.ship_prop_max)), 0.0, 1.0)
+		var dry := maxf(1.0, float(sess.ship_dry))
+		var prop := maxf(0.0, float(sess.ship_prop))
+		var ve := maxf(1.0, float(sess.ship_isp)) * 9.80665
+		sample["dv_mps"] = ve * log((dry + prop) / dry)
+		if bool(sess.orbit_reached) and not _r14_orbit_toast:
+			_r14_orbit_toast = true
+			r14_hud.push_toast("orbit_reached")
+	else:
+		_r14_orbit_toast = false
+		if active_vehicle and is_instance_valid(active_vehicle):
+			var v = active_vehicle
+			var alt := float(v.altitude_asl)
+			var q := float(v.dynamic_pressure)
+			sample["alt_m"] = alt
+			sample["vs_mps"] = float(v.vertical_speed)
+			sample["throttle"] = clampf(float(v.current_throttle), 0.0, 1.0)
+			sample["fuel_ratio"] = _fuel_ratio(v)
+			var dry2 := maxf(1.0, float(v.dry_mass))
+			var prop2 := maxf(0.0, float(v.propellant_mass))
+			var ve2 := maxf(1.0, float(v.specific_impulse)) * 9.80665
+			sample["dv_mps"] = ve2 * log((dry2 + prop2) / dry2)
+			if float(sample["dv_mps"]) > _r14_dv_max:
+				_r14_dv_max = float(sample["dv_mps"])
+			sample["dv_max_mps"] = maxf(1.0, _r14_dv_max)
+			sample["stage"] = flight_stage_index
+			sample["stage_total"] = flight_stage_total
+			sample["phase"] = lbl_flight_phase.text if lbl_flight_phase != null else "ASCENT"
+			if is_instance_valid(game_manager) and game_manager.has_method("get_selected_mission"):
+				var mission: Dictionary = game_manager.get_selected_mission()
+				sample["planet_id"] = str(mission.get("planet_id", "earth"))
+			var basis: Basis = v.global_transform.basis
+			var up := basis.y
+			sample["roll_deg"] = rad_to_deg(atan2(up.x, maxf(0.001, up.y)))
+			sample["pitch_deg"] = rad_to_deg(asin(clampf(-up.z, -1.0, 1.0)))
+			sample["speed_mps"] = float(v.total_speed)
+			if q > 25000.0 and alt < 60000.0 and not _r14_maxq_toast:
+				_r14_maxq_toast = true
+				r14_hud.push_toast("max_q")
+			if q < 500.0 and alt < 1000.0:
+				_r14_maxq_toast = false
+		else:
+			_r14_dv_max = 0.0
+			_r14_maxq_toast = false
+	r14_hud.update_telemetry_sample(sample, delta)
 
 func _update_draws() -> void:
 	if navball_control and navball_control.is_visible_in_tree():

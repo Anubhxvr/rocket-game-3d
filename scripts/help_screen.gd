@@ -12,6 +12,7 @@ const HelpContent = preload("res://scripts/help_content.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const MotionScript = preload("res://scripts/motion.gd")
 const HapticsScript = preload("res://scripts/haptics.gd")
+const Round14UIScript = preload("res://scripts/round14_ui.gd")
 
 var current_article_id: String = "quick_pick_rocket"
 var current_category: String = "Quick Start"
@@ -25,6 +26,7 @@ var _category_bar_buttons: Dictionary = {}
 var _diagram_kind: String = ""
 var _last_entered_steps: int = 0
 var _tab_tween: Tween = null
+var r14_art = null
 
 var _root: VBoxContainer = null
 var _search_edit: LineEdit = null
@@ -301,6 +303,8 @@ func _ensure_built() -> void:
 	reader.add_child(_reader_steps)
 
 	_refresh_all()
+	if r14_art == null:
+		r14_art = Round14UIScript.attach_help(self)
 
 func _make_category_button(cat: String, compact_bar: bool) -> Button:
 	var b := Button.new()
@@ -436,6 +440,8 @@ func _on_search_changed(text: String) -> void:
 	_refresh_topic_chips()
 	_refresh_article_list()
 	_layout_help()
+	if r14_art != null:
+		r14_art.queue_redraw()
 
 func set_search(text: String) -> void:
 	_ensure_built()
@@ -487,6 +493,8 @@ func open_article(id: String, animate: bool = true) -> bool:
 	_render_reader(art, animate)
 	if animate:
 		_fade_content()
+	if r14_art != null and r14_art.has_method("pulse_highlight"):
+		r14_art.pulse_highlight()
 	article_opened.emit(current_article_id)
 	return true
 
@@ -603,6 +611,9 @@ func _layout_help() -> void:
 	if _article_scroll != null:
 		_article_scroll.visible = not (search_query != "" and _visible_ids.is_empty())
 	_slide_tab_pill(false)
+	if r14_art != null:
+		r14_art.apply_tier(int(QualityTier.current_tier))
+		r14_art.queue_redraw()
 
 func _slide_tab_pill(animate: bool) -> void:
 	if _tab_pill == null or _category_wrap == null or _category_bar == null:
@@ -612,6 +623,7 @@ func _slide_tab_pill(animate: bool) -> void:
 	var active: Button = _category_bar_buttons.get(current_category) as Button
 	if active == null:
 		return
+	var animate_ok := animate and not bool(UITokens.tier_flags().get("flat_panels", false)) and not UITokens.is_reduced_motion()
 	var x := active.position.x
 	var y := maxf(0.0, _category_bar.size.y - 4.0)
 	var target_w := active.size.x

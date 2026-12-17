@@ -27,6 +27,7 @@ const CAUTION := Color(1.0, 0.760784, 0.294118, 1.0) # #FFC24B
 const ALERT := Color(1.0, 0.352941, 0.278431, 1.0) # #FF5A47
 const ICE := Color(0.498039, 0.784314, 1.0, 1.0) # #7FC8FF
 const VIOLET := Color(0.607843, 0.549020, 1.0, 1.0) # #9B8CFF
+const SCRIM := Color(0.0, 0.0, 0.0, 0.45) # #000000 @ .45 (pause scrim)
 
 # Panel recipe extras.
 const PANEL_TOP_LIFT := 0.03
