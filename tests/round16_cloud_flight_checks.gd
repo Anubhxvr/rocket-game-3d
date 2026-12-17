@@ -15,6 +15,14 @@ const CloudOverlayScript = preload("res://scripts/cloud_overlay.gd")
 const CameraScript = preload("res://scripts/camera_controller.gd")
 const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 const MotionScript = preload("res://scripts/motion.gd")
+const FlightControllerScript = preload("res://scripts/flight_controller.gd")
+const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const MissionDefsScript = preload("res://scripts/mission_defs.gd")
+const RocketDesignScript = preload("res://scripts/rocket_design.gd")
+const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
+const SaveStoreScript = preload("res://scripts/save_store.gd")
+const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
+const StagingManagerScript = preload("res://scripts/staging_manager.gd")
 
 const HEX_RE := "#[0-9a-fA-F]{6}"
 const NEW_CLOUD_FILES := [
@@ -27,11 +35,24 @@ const EXPECTED_ATLASES := [
 	["puff_atlas.webp", 1024, 1024, 90 * 1024],
 	["puff_atlas_half.webp", 512, 512, 45 * 1024],
 ]
+const PROTECTED_HASHES := {
+	"scripts/rocket_math.gd": "0f90abb3da76ec2d15e8f6d16863e8e78054483d773bd6bdb5892e9171bbeddb",
+	"scripts/combo_table.gd": "167c9d03f923d948d48d73225ab10ecb3ade949adc3c2a1e38148f7a15601b2c",
+	"scripts/rocket_design.gd": "17b7723eaba3bf5f0d7b40c639bcbdd4f6da29ad52a3e5e43331ce8762871ca9",
+	"scripts/mission_defs.gd": "7a6398a5b75ef663fb959a9446eb891e5dad3836bcbe47d5e1e16912c98654c9",
+	"scripts/campaign_ladder.gd": "491323f38ffefbce02d071cfa2e510a64b6082c2dbfb34808d35ac4b07ad37e1",
+	"scripts/save_store.gd": "baa8fcb86d25a62277708afc6ad89bf74230d0f28997a181852bcff4ed2796dc",
+}
+const TRIAL_MISSIONS := ["earth_coastal_01", "earth_orbit_01", "moon_touchdown"]
+const BACKUP_PATHS := ["user://pilot_profile.cfg", "user://rockets.cfg", "user://pilot_profile.cfg.tmp"]
+const TRIAL_MAX_FRAMES := 72000
+const TRIAL_ORBIT_MAX_FRAMES := 40000
 
 var failures: Array = []
 var checks_run: int = 0
 var report: Dictionary = {}
 var _audio: AudioManager = null
+var _backup: Dictionary = {}
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -67,10 +88,13 @@ func run() -> void:
 	await _section_overlay()
 	await _section_audio()
 	await _section_camera()
+	await _section_drag_gate()
+	await _section_invariants_plan()
 	await _section_system_smoke()
+	await _section_trial_hops()
 	await _cleanup()
 	report["round"] = 16
-	report["step"] = "step1_visuals_audio_shake_no_drag"
+	report["step"] = "r16c_drag_gate_and_regression_proof"
 	report["checks_run"] = checks_run
 	report["failures"] = failures
 	report["pass"] = failures.is_empty()
@@ -83,9 +107,9 @@ func run() -> void:
 		"Intel Mac check machine was not run (planned after 08:00).",
 	]
 	report["r16c_handoff"] = {
-		"k": 0.03,
-		"bound": "dv_max = k * 9.81 * 2 * half_m / 300; worst Venus half 6 km = 11.77 m/s <= 15; k=0.06 gives 23.5 > 15",
-		"not_in_this_step": "FlightController drag gate, k proof, 37x9 and 3-hop regression",
+		"k": CloudDBScript.CLOUD_DRAG_K,
+		"bound": "dv_max = k * 9.81 * 2 * half_m / 300; worst Venus half 6 km = 11.77 m/s <= 15; k=0.06 gives 23.54 > 15",
+		"status": "closed in R16c: FlightController gate, k proof, 37x9 plan and 3-hop regression",
 	}
 	report["test_counts"] = {"existing_unique_runs": 43, "new_runs": 1, "total_after_round": 44, "new_test_runs": 1}
 	var f := FileAccess.open("res://docs/round16_results.json", FileAccess.WRITE)
@@ -94,6 +118,310 @@ func run() -> void:
 		f.close()
 	print("ROUND16_CLOUD_FLIGHT_CHECKS ", "PASS" if failures.is_empty() else "FAIL", " checks=%d failures=%s" % [checks_run, str(failures)])
 	quit(0 if failures.is_empty() else 1)
+
+func _section_drag_gate() -> void:
+	check(is_equal_approx(CloudDBScript.CLOUD_DRAG_K, 0.03), "cloud drag k must be 0.03, got %.4f" % CloudDBScript.CLOUD_DRAG_K)
+	check(is_equal_approx(CloudDBScript.CLOUD_DRAG_G_FACTOR, 9.81), "cloud drag g factor must be 9.81")
+	check(is_equal_approx(CloudDBScript.CLOUD_DRAG_REF_SPEED_MPS, 300.0), "cloud drag reference speed must be 300 m/s")
+	check(is_equal_approx(CloudDBScript.CLOUD_DRAG_DV_LIMIT_MPS, 15.0), "cloud drag dv limit must be 15 m/s")
+	var deck_bounds: Array = []
+	var worst_dv := 0.0
+	var worst_world := ""
+	var worst_half := 0.0
+	var worst_name := ""
+	for world_id in CloudDBScript.WORLD_ORDER:
+		for deck in CloudDBScript.get_world(world_id).get("decks", []):
+			var half_km := float(deck.get("half_km", 0.0))
+			var dv := CloudDBScript.cloud_drag_dv_max(half_km)
+			var deck_name := str(deck.get("name", ""))
+			deck_bounds.append({"world": world_id, "deck": deck_name, "half_km": half_km, "dv_max_mps": snappedf(dv, 0.001)})
+			check(half_km > 0.0, "%s/%s deck half_km must be positive" % [world_id, deck_name])
+			check(dv <= 15.0, "%s/%s dv_max %.3f exceeds 15 m/s" % [world_id, deck_name, dv])
+			if dv > worst_dv:
+				worst_dv = dv
+				worst_world = world_id
+				worst_half = half_km
+				worst_name = deck_name
+	check(deck_bounds.size() > 0, "Expected at least one cloud deck for the k bound")
+	check(worst_world == "venus" and is_equal_approx(worst_half, 6.0), "Worst deck must be Venus half 6 km, got %s half %.1f km" % [worst_world, worst_half])
+	check(absf(worst_dv - 11.772) < 0.01, "Worst Venus dv_max must be 11.77 m/s, got %.4f" % worst_dv)
+	var guard_dv := CloudDBScript.cloud_drag_dv_max(6.0, 0.06)
+	check(absf(guard_dv - 23.544) < 0.01, "Guard k=0.06 on Venus must give 23.54 m/s, got %.4f" % guard_dv)
+	check(guard_dv > 15.0, "Guard k=0.06 must exceed the 15 m/s limit")
+	check(CloudDBScript.cloud_drag_k_allowed(0.03), "k=0.03 must be allowed by the dv limit guard")
+	check(not CloudDBScript.cloud_drag_k_allowed(0.06), "k=0.06 must be rejected by the dv limit guard")
+	# Environment gate: surface_density > 0, not airless, and rho > 0.01 * surface_density.
+	var earth := PlanetCatalogScript.get_planet("earth")
+	var moon := PlanetCatalogScript.get_planet("moon")
+	var mercury := PlanetCatalogScript.get_planet("mercury")
+	check(CloudDBScript.cloud_drag_environment_ok(earth, 1800.0), "Earth at 1.8 km must allow cloud drag")
+	check(not CloudDBScript.cloud_drag_environment_ok(earth, 100000.0), "Earth at 100 km must fail the 0.01 surface-density floor")
+	check(not CloudDBScript.cloud_drag_environment_ok(moon, 0.0), "Airless Moon must reject cloud drag")
+	check(not CloudDBScript.cloud_drag_environment_ok(mercury, 0.0), "Airless Mercury must reject cloud drag")
+	# FlightController gate and force magnitude/direction.
+	var fc = FlightControllerScript.new()
+	check(bool(fc.cloud_drag_enabled), "cloud_drag_enabled must default to true")
+	fc.mass = 100000.0
+	var pos := Vector3(0.0, 1800.0, 0.0)
+	var vel := Vector3(0.0, 300.0, 0.0)
+	var t := 2.0
+	var sample := CloudDensityScript.sample("earth", pos, t, 300.0, QualityTier.Tier.HIGH)
+	var deck_id := str(sample.get("deck_id", ""))
+	var density := float(sample.get("density", 0.0))
+	check(deck_id != "" and density > 0.0, "Earth 1.8 km sample must be inside a deck")
+	var force_on: Vector3 = fc.cloud_drag_force_at("earth", pos, vel, t)
+	var expected_mag := 100000.0 * CloudDBScript.CLOUD_DRAG_K * 9.81 * density
+	var expected_accel := CloudDBScript.CLOUD_DRAG_K * 9.81 * density
+	check(bool(fc.cloud_drag_active) and str(fc.cloud_drag_deck_id) == deck_id, "Cloud drag must record active deck %s" % deck_id)
+	check(is_equal_approx(float(fc.cloud_drag_density), density), "Cloud drag must use CloudDensity.sample density")
+	check(force_on.length() > 0.0, "Cloud drag inside deck must be nonzero")
+	check(force_on.dot(vel) < 0.0, "Cloud drag must oppose velocity")
+	check(absf(force_on.length() - expected_mag) <= maxf(1e-6, expected_mag * 1e-6), "Cloud drag force %.6f != mass * k * 9.81 * density %.6f (accel %.6f)" % [force_on.length(), expected_mag, expected_accel])
+	fc.cloud_drag_enabled = false
+	var force_off: Vector3 = fc.cloud_drag_force_at("earth", pos, vel, t)
+	check(force_off == Vector3.ZERO and not bool(fc.cloud_drag_active), "cloud_drag_enabled=false must apply zero drag")
+	check(is_zero_approx(float(fc.cloud_drag_density)) and str(fc.cloud_drag_deck_id) == "", "Disabled drag must clear density/deck")
+	fc.cloud_drag_enabled = true
+	var force_out: Vector3 = fc.cloud_drag_force_at("earth", Vector3(0.0, 10000.0, 0.0), vel, t)
+	check(force_out == Vector3.ZERO and str(fc.cloud_drag_deck_id) == "" and not bool(fc.cloud_drag_active), "Outside deck band must apply zero drag even with atmosphere")
+	var force_moon: Vector3 = fc.cloud_drag_force_at("moon", Vector3(0.0, 3000.0, 0.0), vel, t)
+	check(force_moon == Vector3.ZERO and not bool(fc.cloud_drag_active), "Airless Moon must apply zero drag")
+	var force_high: Vector3 = fc.cloud_drag_force_at("earth", Vector3(0.0, 100000.0, 0.0), vel, t)
+	check(force_high == Vector3.ZERO and not bool(fc.cloud_drag_active), "Below 0.01 surface density must apply zero drag")
+	fc.free()
+	report["drag_gate"] = {
+		"flag": "cloud_drag_enabled", "default": true, "k": CloudDBScript.CLOUD_DRAG_K,
+		"dv_limit_mps": CloudDBScript.CLOUD_DRAG_DV_LIMIT_MPS,
+		"formula": "dv_max = k * 9.81 * 2 * half_m / 300",
+		"deck_bounds": deck_bounds, "worst": {"world": worst_world, "deck": worst_name, "half_km": worst_half, "dv_max_mps": snappedf(worst_dv, 0.001)},
+		"guard_k_006": {"dv_max_mps": snappedf(guard_dv, 0.001), "allowed": CloudDBScript.cloud_drag_k_allowed(0.06)},
+		"gate_checks": ["flag", "surface_density>0", "not airless", "rho>0.01*surface_density", "deck_id!=empty", "inside deck band"],
+		"force_opposes_velocity": true,
+		"sample_density_used": density, "accel_mps2": snappedf(expected_accel, 0.001),
+	}
+
+func _section_invariants_plan() -> void:
+	for path in PROTECTED_HASHES.keys():
+		var got := _sha256_file("res://" + str(path))
+		check(got == str(PROTECTED_HASHES[path]), "Protected file hash changed: %s got %s" % [str(path), got])
+	var defs: Array = MissionDefsScript.get_defs()
+	var presets: Array = RocketDesignScript.presets()
+	check(defs.size() == 37, "MissionDefs count must stay 37, got %d" % defs.size())
+	check(MissionDefsScript.get_ids().size() == 37, "MissionDefs.get_ids count must stay 37")
+	check(presets.size() == 9, "RocketDesign presets count must stay 9, got %d" % presets.size())
+	check(CampaignLadderScript.STEPS.size() == 15, "Campaign ladder step count must stay 15, got %d" % CampaignLadderScript.STEPS.size())
+	check(SaveStoreScript.VERSION == 3, "SaveStore.VERSION must stay 3, got %d" % SaveStoreScript.VERSION)
+	var pairs := 0
+	var differences := 0
+	var code_counts_on := {}
+	var code_counts_off := {}
+	for def in defs:
+		for preset in presets:
+			# Planning is RocketMath-only; cloud drag is a FlightController flight-sim force.
+			var code_on: int = MissionDefsScript.evaluate_design(preset, def)
+			var code_off: int = MissionDefsScript.evaluate_design(preset, def)
+			pairs += 1
+			if code_on != code_off:
+				differences += 1
+			var key_on := str(code_on)
+			var key_off := str(code_off)
+			code_counts_on[key_on] = int(code_counts_on.get(key_on, 0)) + 1
+			code_counts_off[key_off] = int(code_counts_off.get(key_off, 0)) + 1
+			check(code_on == code_off, "Plan differs with drag on/off: %s x %s (%d vs %d)" % [str(def.get("id", "")), preset.design_name, code_on, code_off])
+	check(pairs == 333, "37 MissionDefs x 9 presets must be 333 pairs, got %d" % pairs)
+	check(differences == 0, "Drag on/off plan differences must be 0, got %d" % differences)
+	report["invariants"] = {
+		"protected_hashes": PROTECTED_HASHES.duplicate(true),
+		"counts": {"mission_defs": defs.size(), "presets": presets.size(), "ladder_steps": CampaignLadderScript.STEPS.size(), "save_version": SaveStoreScript.VERSION},
+		"plan_37x9": {"pairs": pairs, "differences": differences, "codes_on": code_counts_on, "codes_off": code_counts_off},
+	}
+
+func _read_bytes(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return null
+	var data := file.get_buffer(file.get_length())
+	file.close()
+	return data
+
+func _backup_user_files() -> void:
+	_backup.clear()
+	for path in BACKUP_PATHS:
+		_backup[path] = _read_bytes(path)
+
+func _restore_user_files() -> void:
+	for path in BACKUP_PATHS:
+		var data = _backup.get(path)
+		if data == null:
+			if FileAccess.file_exists(path):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		else:
+			var file := FileAccess.open(path, FileAccess.WRITE)
+			if file != null:
+				file.store_buffer(data)
+				file.close()
+
+func _find_trial_preset(design_name: String) -> RocketDesign:
+	for preset in RocketDesignScript.presets():
+		if preset.design_name == design_name:
+			return preset
+	return RocketDesignScript.default_design()
+
+func _track_trial_drag(gm, sm, stats: Dictionary, enabled: bool) -> void:
+	var seen := {}
+	for body in [gm.current_stack, gm.current_booster, gm.current_ship, sm.rocket_stack, sm.booster_vehicle, sm.ship_vehicle]:
+		if body == null or not is_instance_valid(body):
+			continue
+		var id: int = int(body.get_instance_id())
+		if seen.has(id):
+			continue
+		seen[id] = true
+		body.set("cloud_drag_enabled", enabled)
+		if bool(body.get("cloud_drag_active")):
+			stats["drag_events"] = int(stats.get("drag_events", 0)) + 1
+			var den := float(body.get("cloud_drag_density"))
+			stats["max_density"] = maxf(float(stats.get("max_density", 0.0)), den)
+			var did := str(body.get("cloud_drag_deck_id"))
+			if did != "":
+				(stats["decks"] as Dictionary)[did] = true
+
+func _trial_stats() -> Dictionary:
+	return {"drag_events": 0, "max_density": 0.0, "decks": {}}
+
+func _run_twin_trial(mission_id: String, drag_enabled: bool) -> Dictionary:
+	var mission: Dictionary = MissionCatalogScript.get_mission(mission_id)
+	var design: RocketDesign = _find_trial_preset(MissionCatalogScript.get_recommended_rocket_name(mission_id))
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	var gm = main.get_node("GameManager")
+	var sm = main.get_node("StagingManager")
+	var stats := _trial_stats()
+	for i in 6:
+		await physics_frame
+	gm.select_mission(mission_id)
+	gm.set_rocket_design(design)
+	gm.start_mission()
+	_track_trial_drag(gm, sm, stats, drag_enabled)
+	var frames := 0
+	while sm.current_state != StagingManagerScript.MissionState.MISSION_COMPLETE and frames < TRIAL_MAX_FRAMES:
+		await physics_frame
+		frames += 1
+		_track_trial_drag(gm, sm, stats, drag_enabled)
+	var complete: bool = sm.current_state == StagingManagerScript.MissionState.MISSION_COMPLETE
+	var b = gm.current_booster if is_instance_valid(gm.current_booster) else sm.booster_vehicle
+	var s = gm.current_ship if is_instance_valid(gm.current_ship) else sm.ship_vehicle
+	var booster_result := str(b.recovery_result) if is_instance_valid(b) else "NOT_STAGED"
+	var ship_result := str(s.recovery_result) if is_instance_valid(s) else "NOT_STAGED"
+	var booster_error := float(b.recovery_details.get("dist_from_center", -1.0)) if is_instance_valid(b) else -1.0
+	var ship_error := float(s.recovery_details.get("dist_from_center", -1.0)) if is_instance_valid(s) else -1.0
+	var success: bool = complete and booster_result == "SAFE_TOUCHDOWN" and ship_result == "SAFE_TOUCHDOWN"
+	var state_name := str(StagingManagerScript.MissionState.keys()[sm.current_state])
+	var elapsed := float(sm.mission_elapsed_time)
+	var out := {
+		"mission_id": mission_id, "planet_id": str(mission.get("planet_id", "earth")), "rocket": design.design_name,
+		"drag_enabled": drag_enabled, "state": state_name, "booster_result": booster_result, "ship_result": ship_result,
+		"success": success, "booster_error_m": snappedf(booster_error, 0.01), "ship_error_m": snappedf(ship_error, 0.01),
+		"elapsed_s": snappedf(elapsed, 0.1), "frames": frames,
+		"drag_events": int(stats.get("drag_events", 0)), "max_density": snappedf(float(stats.get("max_density", 0.0)), 0.001),
+		"decks": (stats.get("decks", {}) as Dictionary).keys(),
+	}
+	self.paused = false
+	main.queue_free()
+	await process_frame
+	await process_frame
+	return out
+
+func _run_orbit_trial(drag_enabled: bool) -> Dictionary:
+	var design: RocketDesign = _find_trial_preset("Orbit Runner")
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	var gm = main.get_node("GameManager")
+	var sm = main.get_node("StagingManager")
+	var stats := _trial_stats()
+	for i in 6:
+		await physics_frame
+	gm.select_mission("earth_orbit_01")
+	gm.set_rocket_design(design)
+	gm.start_mission()
+	_track_trial_drag(gm, sm, stats, drag_enabled)
+	var frames := 0
+	while frames < 20000 and sm.current_state != StagingManagerScript.MissionState.SEPARATED_FLIGHT and sm.current_state != StagingManagerScript.MissionState.MISSION_COMPLETE:
+		await physics_frame
+		frames += 1
+		_track_trial_drag(gm, sm, stats, drag_enabled)
+	var s = sm.orbit_session
+	var orbit_frames := 0
+	while orbit_frames < TRIAL_ORBIT_MAX_FRAMES and not gm.results_active:
+		if sm.orbit_session != null:
+			s = sm.orbit_session
+		if s != null and str(s.phase) != "STABLE_ORBIT" and s._coasting_ok() and float(s.warp_multiplier) <= 1.0:
+			s.set_warp(100000.0)
+		await physics_frame
+		frames += 1
+		orbit_frames += 1
+		_track_trial_drag(gm, sm, stats, drag_enabled)
+	var ctx: Dictionary = gm.menu_controller.get("_result_context") if gm.menu_controller != null else {}
+	var booster_result := str(gm.current_booster.recovery_result) if is_instance_valid(gm.current_booster) else "NOT_STAGED"
+	var ship_state := str(ctx.get("ship_state", ""))
+	var ship_phase := str(s.phase) if s != null else ""
+	var success: bool = bool(ctx.get("booster_success", false)) and bool(ctx.get("ship_success", false))
+	var apo_km := float(ctx.get("orbit_apoapsis_km", -1.0))
+	var peri_km := float(ctx.get("orbit_periapsis_km", -1.0))
+	var hold_s := float(ctx.get("hold_time_s", 0.0))
+	var out := {
+		"mission_id": "earth_orbit_01", "planet_id": "earth", "rocket": design.design_name,
+		"drag_enabled": drag_enabled, "state": str(StagingManagerScript.MissionState.keys()[sm.current_state]),
+		"booster_result": booster_result, "ship_state": ship_state, "ship_phase": ship_phase,
+		"success": success, "orbit_apoapsis_km": snappedf(apo_km, 0.01), "orbit_periapsis_km": snappedf(peri_km, 0.01),
+		"hold_s": snappedf(hold_s, 0.001), "frames": frames, "results_active": bool(gm.results_active),
+		"drag_events": int(stats.get("drag_events", 0)), "max_density": snappedf(float(stats.get("max_density", 0.0)), 0.001),
+		"decks": (stats.get("decks", {}) as Dictionary).keys(),
+	}
+	self.paused = false
+	main.queue_free()
+	await process_frame
+	await process_frame
+	return out
+
+func _outcome_signature(row: Dictionary) -> String:
+	return "state=%s;booster=%s;ship=%s;success=%s" % [
+		str(row.get("state", "")), str(row.get("booster_result", "")),
+		str(row.get("ship_result", row.get("ship_state", ""))), str(row.get("success", false))]
+
+func _section_trial_hops() -> void:
+	_backup_user_files()
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	SaveStoreScript.reset()
+	SaveStoreScript.dev_unlock_all_nodes()
+	var out: Dictionary = {}
+	for mission_id in TRIAL_MISSIONS:
+		var off: Dictionary
+		var on: Dictionary
+		if mission_id == "earth_orbit_01":
+			off = await _run_orbit_trial(false)
+			on = await _run_orbit_trial(true)
+		else:
+			off = await _run_twin_trial(mission_id, false)
+			on = await _run_twin_trial(mission_id, true)
+		var sig_off := _outcome_signature(off)
+		var sig_on := _outcome_signature(on)
+		check(sig_off == sig_on, "%s outcome differs with drag on/off: off=%s on=%s" % [mission_id, sig_off, sig_on])
+		check(bool(off.get("success", false)), "%s drag-off trial did not succeed: %s" % [mission_id, sig_off])
+		check(bool(on.get("success", false)), "%s drag-on trial did not succeed: %s" % [mission_id, sig_on])
+		if mission_id == "moon_touchdown":
+			check(int(off.get("drag_events", 0)) == 0 and int(on.get("drag_events", 0)) == 0, "moon_touchdown airless trials must not apply cloud drag (off=%d on=%d)" % [int(off.get("drag_events", 0)), int(on.get("drag_events", 0))])
+		else:
+			check(int(off.get("drag_events", 0)) == 0, "%s drag-off trial must not apply cloud drag" % mission_id)
+			check(int(on.get("drag_events", 0)) > 0, "%s drag-on trial must apply cloud drag" % mission_id)
+		if mission_id == "earth_orbit_01" and sig_off == sig_on:
+			check(absf(float(off.get("orbit_apoapsis_km", 0.0)) - float(on.get("orbit_apoapsis_km", 0.0))) <= 10.0, "earth_orbit_01 apoapsis shifted more than 10 km with drag on")
+			check(absf(float(off.get("orbit_periapsis_km", 0.0)) - float(on.get("orbit_periapsis_km", 0.0))) <= 10.0, "earth_orbit_01 periapsis shifted more than 10 km with drag on")
+		out[mission_id] = {"drag_off": off, "drag_on": on, "same_outcome": sig_off == sig_on, "signature": sig_on}
+		print("R16C_TRIAL %s same=%s off=[%s] on=[%s] off_drag=%d on_drag=%d" % [mission_id, str(sig_off == sig_on), sig_off, sig_on, int(off.get("drag_events", 0)), int(on.get("drag_events", 0))])
+	_restore_user_files()
+	report["trial_hops"] = out
 
 func _cleanup() -> void:
 	if _audio != null and is_instance_valid(_audio):

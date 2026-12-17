@@ -1,31 +1,41 @@
-# Round 16 state (step 1 only) — 17 December 2026 (Layer 2 decks + fly-through visuals/audio/shake)
+# Round 16 state (complete: step 1 + R16c) — 17 December 2026 (Layer 2 decks, fly-through visuals/audio/shake, cloud drag gate)
 
-Base: `9567fb428b0030b4251a89023ec98d15ef3dc762` (round 14c, 43/43 suite). Branch: `freebuff/aae69df04374bf29069a2790` -> push to `main` (Anubhxvr/rocket-game-3d). This commit ships **step 1 only**; R16c gameplay drag gate and regression wait for the next message.
+Base: `9567fb428b0030b4251a89023ec98d15ef3dc762` (round 14c, 43/43 suite). Step 1 shipped on `main` at `dc2e74ea8ebafeaef1cd3cfc2c478d6fc5f375b1` (44/44 suite). R16c is built on that tip. Branch: `freebuff/aae69df04374bf29069a2790` -> push to `main` (Anubhxvr/rocket-game-3d). 0 kr, offline generated assets, High look full, no deploy.
 
-## Shipped in round 16 step 1
+## R16c shipped (cloud drag gate and regression proof)
 
-- **Offline puff atlases**: `tools/render_cloud_textures.py` now also writes 4 soft top-lit RGBA puff variants into `puff_atlas.png` 1024x1024 and half `puff_atlas_half.png` 512x512; `tools/encode_cloud_textures.gd` encodes lossy WebP q0.85 with limits 90 KB / 45 KB. Results: `puff_atlas.webp` 47,598 B, `puff_atlas_half.webp` 15,860 B; all 11 cloud WebP total **271,244 B** <= 600 KB; hashes match a fresh generator run.
+- **Drag gate**: `scripts/flight_controller.gd` has `cloud_drag_enabled` (default true). Cloud drag runs only in flight-sim physics (`_apply_physics_forces`) and uses `CloudDensity.sample` with `cloud_sim_time`, speed and position. Gate: planet `surface_density > 0`, not `airless`, atmospheric density `rho > 0.01 * surface_density`, `deck_id != ""`, density `> 0`, speed `> 0.5 m/s`. Force is opposite velocity with magnitude `mass * k * 9.81 * density`; outside those gates it is exactly zero. Airless Moon/Mercury never get drag. `scripts/cloud_db.gd` holds `CLOUD_DRAG_K = 0.03`, reference speed 300 m/s, the 15 m/s limit, closed-form `cloud_drag_dv_max`, `cloud_drag_k_allowed`, the environment gate and max-half lookup. `FlightController._ready()` asserts the k guard.
+- **Closed-form k bound**: `dv_max = k * 9.81 * 2 * half_m / 300` for every deck. All 7 decks pass `<= 15 m/s`: Venus orange_deck half 6 km = **11.772 m/s** (worst); Earth cumulus 1.962, stratus 0.883, altocumulus 1.570; Mars dust_ice_haze 5.886; Jupiter entry_haze 3.924; Saturn haze_deck 3.924. Guard `k = 0.06` on Venus gives **23.544 m/s > 15** and is rejected (`cloud_drag_k_allowed(0.06) = false`); k=0.03 is allowed.
+- **Protected systems**: `RocketMath`, `ComboTable`, presets/`RocketDesign`, `MissionDefs`, `CampaignLadder` and save format were not edited. Tests assert SHA-256 hashes for `scripts/rocket_math.gd`, `scripts/combo_table.gd`, `scripts/rocket_design.gd`, `scripts/mission_defs.gd`, `scripts/campaign_ladder.gd`, `scripts/save_store.gd`, plus counts **37** defs, **9** presets, **15** ladder steps, save `VERSION = 3`.
+- **Planning regression**: all **37 x 9 = 333** MissionDefs x preset plans evaluated with drag on and off: **0 differences** (code distribution: 0:104, 2:38, 3:2, 5:1, 9:96, 10:83, 11:9).
+- **Three trial hops (full headless sims, drag off vs on)**: all have the **same outcome** and success true.
+  - `earth_coastal_01`: `MISSION_COMPLETE`, booster `SAFE_TOUCHDOWN`, ship `SAFE_TOUCHDOWN`; drag off 0 events, drag on 6546 events (max density 0.718; stratus/cumulus/altocumulus). Errors off 1.30 m / 0.20 m vs on 1.72 m / 0.75 m; elapsed 418.7 s vs 420.9 s; frames 25368 vs 25503.
+  - `earth_orbit_01`: `MISSION_COMPLETE`, booster `SAFE_TOUCHDOWN`, ship `STABLE_ORBIT`; drag off 0 events, drag on 6896 events (max density 0.742; stratus/cumulus/altocumulus). Apoapsis 100.61 vs 100.59 km; periapsis 99.91 vs 99.89 km; hold 2.5 s; frames 28645 vs 28946.
+  - `moon_touchdown`: `MISSION_COMPLETE`, booster and ship `SAFE_TOUCHDOWN`; drag events 0 on both (airless); identical errors 3.83 m / 2.12 m, elapsed 511.8 s, frames 30947.
+  - k was not halved because every outcome matched at k=0.03.
+- **Atlas fallback fix**: `scripts/cloud_decks.gd` `load_texture()` now calls `take_over_path(path)` on fallback `ImageTexture`, so texture path assertions also work on a checkout without local `.import` files.
+- **Tests**: `tests/round16_cloud_flight_checks.gd` adds the drag-gate, invariant/plan and 3-trial-hop groups with no existing assertion weakened. Final result: `ROUND16_CLOUD_FLIGHT_CHECKS PASS checks=703 failures=[]` (exit 0, 436 s). No other test file changed in R16c.
+
+## Verification (final R16c)
+
+- New test: **703 checks, 0 failures**, exit 0. Details in `/tmp/r16c_suite/round16_cloud_flight_checks.log` (not committed).
+- Full suite: **44/44 green on final code**. First pass 42/44 in 3112 s; only `round13_ui_kit_checks.gd` and `round14c_loading_checks.gd` failed because local generated asset `.import` files were absent. Restored imports with Godot `--import`, verified `default_bus_layout.tres` unchanged, reran both (`38 s` and `10 s`) plus `audio.gd` (`35 s`) all PASS. Exact per-run results are in `docs/round16_results.json` (`suite`); logs in `/tmp/r16c_suite/` (not committed).
+
+## Unverified / needs device
+
+- No Mac/Intel Mac/iPhone 17 landscape 844x390 run; no GPU/Metal shader compile or fill-rate/FPS measurement. No screenshots or visual review of deck sprites, soft depth, Low merged deck, overlay, droplets, rush streaks, Low 2 px nudge or cloud drag feel. Real-device audio/low-pass listening, touch and cloud-drag feel were not tested. Intel Mac check machine is planned after 08:00. No preview/production deploy.
+
+## Round 16 step 1 shipped (on `dc2e74e`)
+
+- **Offline puff atlases**: `tools/render_cloud_textures.py` writes 4 soft top-lit RGBA puff variants into `puff_atlas.png` 1024x1024 and `puff_atlas_half.png` 512x512; `tools/encode_cloud_textures.gd` encodes lossy WebP q0.85 with limits 90 KB / 45 KB. Results: `puff_atlas.webp` 47,598 B, `puff_atlas_half.webp` 15,860 B; all 11 cloud WebP total **271,244 B** <= 600 KB; hashes match a fresh generator run.
 - **Cloud data**: `scripts/cloud_db.gd` l2 true on High/Balanced/Low; Jupiter/Saturn entry decks at 4.0 km with `half_km` 2.0 recorded; Jupiter coverage/alpha 0.35, Saturn 0.30; Earth/Mars/Venus deck rows have `half_km` + `coverage`; deck fade/timing constants added. No new colour hex outside `cloud_db.gd`.
 - **Layer 2 decks**: `scripts/cloud_decks.gd` seeded 64x64 km wrap tile, 4 km outer fade, per-world counts, one MultiMesh draw per deck group: Earth High 3 groups / 60 sprites (28+18+14), Balanced 2 / 46 (28+18), Low merged 1 / 16 (8+8, half atlas + low shader); other deck worlds 1/1/1; Moon/Mercury/Uranus/Neptune 0. `draw_call_proxy()` stays shells-only (Earth 2/2/1 at 40 km); new `deck_draw_proxy()` and `total_draw_proxy()` (Earth 5/4/2).
 - **Shaders**: `assets/cloud_deck.gdshader` (Mobile High/Balanced) is unshaded, no depth write, no shadows, premultiplied alpha, soft depth via `hint_depth_texture`; `assets/cloud_deck_low.gdshader` (Low and all web Compatibility, selected by `use_low_shader`) has no depth/screen texture reads and hard distance fade. Low sun/deck tint applies through the existing 0.55 s cooldown (<=2 Hz).
 - **Density + flight state**: `scripts/cloud_density.gd` is node-free and deterministic, returns density/deck_id/alt/wetness/whiteout/fog/trauma/audio/droplets/frost; density 0 outside decks, entry 0.05, whiteout starts 0.15, caps 0.55/0.35/0.20, Low flat 0.20, droplets 16-32. `scripts/cloud_flight.gd` timings: fog 0.6 over 1.5 s, Engine low-pass 18k->2.2k in 0.25 s, rush gain 0.25 High / 0.15 Balanced / 0 Low, trauma 0.40*buffer, exit whiteout 0.8 s / fog 1.5 s / audio <=1 s / trauma <=1.2 s, wetness dries 0.05/s, reduced motion cloud trauma 0.
 - **Overlay**: `scripts/cloud_overlay.gd` draws whiteout and fog below HUD/contact flash, 16-32 droplets when in cloud, 8 High-only rush streaks with 0.4 s lifetime, and reentry glow over decks; GameManager places it under `UI` before `HUD`.
-- **Audio + camera**: `tools/render_audio_fx.py` generates deterministic seamless stereo 48 kHz `assets/audio/cloud_rush.ogg` (40,443 B, 2.4 s, loop=true import); one low-pass on the Engine bus only (no new bus; 6-bus layout and AudioManager child count 18 kept); cloud rush uses one reserved SFX pool player on SFX. Camera has separate `cloud_trauma` and `effective_trauma() = max(contact, cloud)`, 3-7 Hz cloud buffet, reduced motion -> cloud trauma 0, Low -> one 2 px nudge only. No drag gate in FlightController.
-- **Existing expectation updates only as approved**: `tests/round15_cloud_core_checks.gd` l2 false->true and cloud WebP count 9->11; `tests/audio.gd` 30->31 with `cloud_rush.ogg` checked as a 1-5 s loop; `tools/check_audio_assets.py` validates the cloud loop. Nothing else weakened or deleted.
-
-## Verification
-
-- New `tests/round16_cloud_flight_checks.gd`: `ROUND16_CLOUD_FLIGHT_CHECKS PASS checks=300 failures=[]` (exit 0). On base `9567fb4` worktree it exits 1 (missing new scripts/seams). Covers assets/atlas determinism, loop OGG, db rows, shader contracts, deck plans/proxies/wrap, Low sun throttle, density thresholds/caps/determinism, flight timings, overlay state, Engine-only low-pass, rush gain and camera cloud trauma/nudge.
-- Full suite: **44 runs = 43 existing + round 16**, first pass 43/44 in 2310 s; only `round3_checks` failed on the gitignored missing macOS zip. Rebuilt `build/macos/AetherSpaceProgram.zip` headlessly (68,359,418 B, untracked) and `round3_checks` reran PASS. All 44 green on final code; per-run results in `docs/round16_results.json` (`suite`). Logs in `/tmp/r16_suite/` (not committed).
-- Headless cloud run `tools/render_audio_fx.py` needs numpy + soundfile (same packages as audio generator); used the existing local package target, no new runtime dependency in the game.
-
-## Unverified / needs device
-
-- No Mac/Intel Mac/iPhone 17 landscape 844x390 run; no GPU/Metal shader compile or fill-rate/FPS measurement. No screenshots or visual review of deck sprites, soft depth, Low merged deck, overlay, droplets, rush streaks or Low 2 px nudge. Real-device audio/low-pass listening and touch not tested. Intel Mac check machine is planned after 08:00. No preview/production deploy.
-
-## R16c handoff (not built here)
-
-- Remaining: drag gate in `FlightController`, closed-form k proof, 37x9 / 3-hop regression. Use `k = 0.03`; bound `dv_max = k * 9.81 * 2 * half_m / 300`; worst Venus half 6 km gives 11.77 m/s <= 15; k=0.06 gives 23.5 > 15 (rejected).
+- **Audio + camera**: `tools/render_audio_fx.py` generates deterministic seamless stereo 48 kHz `assets/audio/cloud_rush.ogg` (40,443 B, 2.4 s, loop=true import); one low-pass on the Engine bus only (no new bus; 6-bus layout and AudioManager child count 18 kept); cloud rush uses one reserved SFX pool player on SFX. Camera has separate `cloud_trauma` and `effective_trauma() = max(contact, cloud)`, 3-7 Hz cloud buffet, reduced motion -> cloud trauma 0, Low -> one 2 px nudge only. Step 1 had no drag gate; R16c adds it above.
+- **Existing expectation updates only as approved in step 1**: `tests/round15_cloud_core_checks.gd` l2 false->true and cloud WebP count 9->11; `tests/audio.gd` 30->31 with `cloud_rush.ogg` checked as a 1-5 s loop; `tools/check_audio_assets.py` validates the cloud loop. Nothing else weakened or deleted.
+- **Step 1 verification (historical)**: `ROUND16_CLOUD_FLIGHT_CHECKS PASS checks=300 failures=[]`; base `9567fb4` test exited 1; full suite 44/44 on final step 1 code (first pass 43/44 in 2310 s, only `round3_checks` missing local macOS zip; rebuilt 68,359,418 B and reran PASS).
 
 ---
 

@@ -319,4 +319,6 @@ static func load_texture(path: String) -> Texture2D:
 	var img := Image.new()
 	if img.load_webp_from_buffer(bytes) != OK:
 		return null
-	return ImageTexture.create_from_image(img)
+	var tex := ImageTexture.create_from_image(img)
+	tex.take_over_path(path)
+	return tex

@@ -31,6 +31,12 @@ const WHITEOUT_OUT_S := 0.8
 const TRAUMA_MAX := 0.40
 const TRAUMA_OUT_S := 1.2
 const WETNESS_DRY_PER_S := 0.05
+## R16c cloud drag gate: dv_max = k * 9.81 * 2 * half_m / 300. Worst deck
+## is Venus (half 6 km): k=0.03 gives 11.77 m/s <= 15; k=0.06 gives 23.54 > 15.
+const CLOUD_DRAG_K := 0.03
+const CLOUD_DRAG_G_FACTOR := 9.81
+const CLOUD_DRAG_REF_SPEED_MPS := 300.0
+const CLOUD_DRAG_DV_LIMIT_MPS := 15.0
 const GROUND_SHADOW_STRENGTH := 0.22
 const CLOUD_BLOB_STRENGTH := 0.22
 const CLOUD_BLOB_RADIUS_M := 1400.0
@@ -185,6 +191,28 @@ const WORLDS := {
 		"decks": [],
 	},
 }
+
+static func cloud_drag_dv_max(half_km: float, k: float = CLOUD_DRAG_K) -> float:
+	return float(k) * CLOUD_DRAG_G_FACTOR * 2.0 * float(half_km) * 1000.0 / CLOUD_DRAG_REF_SPEED_MPS
+
+static func max_deck_half_km() -> float:
+	var best := 0.0
+	for world_id in WORLD_ORDER:
+		for deck in get_world(world_id).get("decks", []):
+			best = maxf(best, float(deck.get("half_km", 0.0)))
+	return best
+
+static func cloud_drag_k_allowed(k: float) -> bool:
+	return cloud_drag_dv_max(max_deck_half_km(), k) <= CLOUD_DRAG_DV_LIMIT_MPS
+
+## Surface density must be positive and altitude density above 0.01 surface density.
+static func cloud_drag_environment_ok(planet: Dictionary, altitude_m: float) -> bool:
+	var surface := float(planet.get("surface_density", 0.0))
+	if surface <= 0.0 or bool(planet.get("airless", false)):
+		return false
+	var scale := maxf(1.0, float(planet.get("scale_height", 1.0)))
+	var rho := surface * exp(-maxf(0.0, altitude_m) / scale)
+	return rho > 0.01 * surface
 
 static func has_world(id: String) -> bool:
 	return WORLDS.has(id)

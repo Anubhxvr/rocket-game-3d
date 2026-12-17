@@ -2,6 +2,9 @@ class_name FlightController
 extends RigidBody3D
 
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
+const CloudDBScript = preload("res://scripts/cloud_db.gd")
+const CloudDensityScript = preload("res://scripts/cloud_density.gd")
+const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 
 # Identification & Mode
 @export var vehicle_name: String = "Vehicle"
@@ -46,6 +49,8 @@ var geometry_booster_tank_max: float = 850000.0 # kg, booster tank capacity insi
 # scaled by dynamic pressure and capped. Zero in vacuum.
 @export var aero_control_authority: float = 60000000.0 # Nm at reference dynamic pressure
 @export var aero_reference_pressure: float = 10000.0 # Pa
+# R16c cloud drag gate: flight-sim physics only; planning never reads this flag.
+@export var cloud_drag_enabled: bool = true
 
 # RCS (Reaction Control System)
 @export var rcs_torque: float = 10000000.0 # Nm, bounded RCS torque budget
@@ -90,6 +95,10 @@ var rcs_demand := 0.0
 var rcs_activity := 0.0
 # Local-space torque request from steer_towards(); spent by the actuator allocator.
 var requested_torque := Vector3.ZERO
+var cloud_drag_active: bool = false
+var cloud_drag_density: float = 0.0
+var cloud_drag_deck_id: String = ""
+var cloud_sim_time: float = 0.0
 
 # Ground contact raycast
 var ground_ray: RayCast3D = null
@@ -179,6 +188,7 @@ func configure_rocket_design(design) -> void:
 	configure_visual_design(str(design.get("livery_id")), str(design.get("nose_id")), str(design.get("fins_id")), design)
 
 func _ready() -> void:
+	assert(CloudDBScript.cloud_drag_k_allowed(CloudDBScript.CLOUD_DRAG_K), "cloud drag k exceeds the 15 m/s deck dv limit")
 	# Disable engine-level default gravity so we can apply precise altitude-dependent gravity
 	gravity_scale = 0.0
 	linear_damp_mode = DAMP_MODE_REPLACE
@@ -261,6 +271,7 @@ func _setup_internal_sensors() -> void:
 		add_child(ground_ray)
 
 func _physics_process(delta: float) -> void:
+	cloud_sim_time += delta
 	_update_contact(delta)
 	_update_telemetry(delta)
 	previous_velocity = linear_velocity
@@ -533,6 +544,36 @@ func _apply_physics_forces(delta: float) -> void:
 		var drag_magnitude := 0.5 * rho * total_speed * total_speed * effective_cd * effective_area
 		var drag_force := -vel_dir * drag_magnitude
 		apply_central_force(drag_force)
+
+	# 4. Cloud deck drag (R16c): flight-sim only, gated by planet, deck band and
+	# 0.01 surface-density floor. Magnitude is k * 9.81 * density * mass, opposite velocity.
+	var cloud_force := cloud_drag_force_at(AtmosphereScript.active_planet_id, global_position, linear_velocity, cloud_sim_time)
+	if cloud_force != Vector3.ZERO:
+		apply_central_force(cloud_force)
+
+func cloud_drag_force_at(planet_id: String, position: Vector3, velocity: Vector3, sim_time: float) -> Vector3:
+	cloud_drag_active = false
+	cloud_drag_density = 0.0
+	cloud_drag_deck_id = ""
+	if not cloud_drag_enabled:
+		return Vector3.ZERO
+	if not PlanetCatalogScript.has_planet(planet_id):
+		return Vector3.ZERO
+	var planet := PlanetCatalogScript.get_planet(planet_id)
+	if not CloudDBScript.cloud_drag_environment_ok(planet, position.y):
+		return Vector3.ZERO
+	var speed := velocity.length()
+	if speed <= 0.5:
+		return Vector3.ZERO
+	# Tier only changes render/audio fields; density and deck_id are tier-independent.
+	var sample := CloudDensityScript.sample(planet_id, position, sim_time, speed, QualityTier.Tier.HIGH)
+	cloud_drag_density = float(sample.get("density", 0.0))
+	cloud_drag_deck_id = str(sample.get("deck_id", ""))
+	if cloud_drag_deck_id == "" or cloud_drag_density <= 0.0:
+		return Vector3.ZERO
+	cloud_drag_active = true
+	var accel := CloudDBScript.CLOUD_DRAG_K * CloudDBScript.CLOUD_DRAG_G_FACTOR * cloud_drag_density
+	return -velocity / speed * (mass * accel)
 
 # Body-frame torque request: guidance request when autopilot is on, stick command when off.
 func _control_torque_request() -> Vector3:
