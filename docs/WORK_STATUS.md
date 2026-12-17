@@ -1,3 +1,19 @@
+# Round 15 work status — 17 December 2026
+
+Round 15 adds the cloud core on accepted round 14 (`bc2e427`): 9-world cloud data, Layer 1 orbital shells, Layer 0 sky cirrus, Layer 3 ground shadow, and the title Earth shell. 0 kr, offline textures only, High look full, no deploy. No changes to flight/orbital physics, `RocketMath`, `ComboTable`, parts/presets, missions, ladder, XP table, save format, audio, or UI. Layer 2 billboard decks, whiteout, fly-through, puff atlas and round 16b planet spheres/rings are out of scope.
+
+New files: `scripts/cloud_db.gd`, `scripts/cloud_system.gd`, `assets/cloud_shell.gdshader`, `assets/clouds/*.webp` (9), `tools/render_cloud_textures.py`, `tools/encode_cloud_textures.gd`, `tests/round15_cloud_core_checks.gd`, `docs/design/clouds.md`, `docs/AGENT_CONTRACT.md`, `docs/round15_results.json`. Edited: `assets/atmosphere.gdshader`, `assets/ground.gdshader`, `scripts/curved_ground.gd`, `scripts/game_manager.gd`, `scripts/quality_tier.gd`, `scripts/title_scene.gd`, `scenes/main.tscn`, `export_presets.cfg`, docs + README.
+
+Assets: 9 WebP q0.85 files, total **207,786 B** ≤ 614,400 B budget; each 1024×512 map ≤32,926 B ≤ 61,440 B target; deterministic SHA-256 match against a fresh generator run (exact bytes/hashes in `docs/round15_results.json`).
+
+Layers: High Earth draws 2 shells + detail erosion + half-res 3-octave sky cirrus + 64 km L3 shadow mask; Balanced draws 2 shells base texture + baked single-sample cirrus + one pad shadow blob; Low draws 1 shell base texture, no erosion, no cirrus, no L3, sun uniform ≤2 Hz. Jupiter L3 off; L0 cirrus Earth only; Moon/Mercury zero shells. Title budget 7,538 triangles with the Earth shell. Data has 31 cloud colour hex literals in `cloud_db.gd` and none in the other new cloud files.
+
+Tests: `tests/round15_cloud_core_checks.gd` `ROUND15_CLOUD_CORE_CHECKS PASS checks=569 failures=[]`; player smoke `ROUND15_PLAYER_SMOKE PASS start_alt=5m climbed_alt=40000m shell_fade=1.000 high_cirrus=1 balanced_cirrus=2 low_cirrus=0 proxy_high=2 proxy_balanced=2 proxy_low=1 returned_alt=5m returned_fade=0.000`. Full suite **41/41 PASS** (40 existing + round 15, 1907.4 s); GL Compatibility-method extra runs of round2 and round15 PASS. `round3_checks` PASS after rebuilding untracked `build/macos/AetherSpaceProgram.zip` (68,127,406 B).
+
+Screenshots: **no PNGs written**. Headless has no renderer; `docs/round15_results.json` records `"screenshots": "not captured"` and lists the unverified device checks (real Metal/iPhone look, GPU cost/fill rate, half-res sky visual on device, web runtime, colour tuning, title look).
+
+---
+
 # Round 14 work status — 17 December 2026
 
 Round 14 extends the round 13 tokens + kit to the remaining screens (Tech Tree, Preflight, Hangar, Pause, Help, Flight HUD, Map) plus the passive contact-flash and engine-heat hooks on accepted round 13 (`737e90a`). 0 kr, no paid assets/network/deploy. No changes to flight physics, RocketMath/ComboTable, 30 part stats, mission defs, XP tables, audio, R6 visuals, save schema, trial cut, or the 4 round 13 screens' behaviour.

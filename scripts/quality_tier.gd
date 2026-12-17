@@ -309,6 +309,13 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 		cam.near = 0.5
 		cam.far = 600000.0
 
+	# --- Round 15 cloud layers: shell count, cirrus mode, L3 shadow ---
+	var cloud_node: Node = main_node.get_node_or_null("CloudSystem")
+	if cloud_node == null and gm != null:
+		cloud_node = gm.get("cloud_system") as Node
+	if cloud_node != null and cloud_node.has_method("set_tier"):
+		cloud_node.set_tier(t)
+
 	# --- Vehicles: tier-specific plume detail, lights, particles and effects ---
 	for node in main_node.find_children("*", "RigidBody3D", true, false):
 		if "set_visual_tier" in node:

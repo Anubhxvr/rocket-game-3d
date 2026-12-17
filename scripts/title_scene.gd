@@ -4,6 +4,8 @@ extends SubViewportContainer
 ## <=60 particles. Camera crane 2.5% over 24 s; ignite push 1.2 s +28%.
 
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const CloudDBScript = preload("res://scripts/cloud_db.gd")
+const CloudSystemScript = preload("res://scripts/cloud_system.gd")
 
 const EARTH_RADIUS := 7.0
 const EARTH_CENTER := Vector3(0.0, -6.8, 0.0)
@@ -24,6 +26,7 @@ var _camera: Camera3D
 var _sun_light: DirectionalLight3D
 var _flare: MeshInstance3D
 var _flare_mat: StandardMaterial3D
+var _cloud_shell_mat: ShaderMaterial = null
 var _elapsed: float = 0.0
 var _active: bool = true
 var _triangles: int = 0
@@ -185,6 +188,28 @@ void fragment() {
 	_viewport.add_child(atmo)
 	_triangles += shell.radial_segments * shell.rings * 2
 
+	# Round 15: Earth's first orbital cloud shell on the title limb.
+	var cmat := CloudSystemScript.make_shell_material("earth", 0)
+	if cmat != null:
+		var clouds := MeshInstance3D.new()
+		clouds.name = "EarthCloudShell"
+		var cloud_sphere := SphereMesh.new()
+		cloud_sphere.radius = EARTH_RADIUS * float(CloudDBScript.SHELL_RADII[0])
+		cloud_sphere.height = cloud_sphere.radius * 2.0
+		cloud_sphere.radial_segments = 48
+		cloud_sphere.rings = 24
+		clouds.mesh = cloud_sphere
+		clouds.position = EARTH_CENTER
+		clouds.rotation_degrees = Vector3(0.0, 18.0, 14.0)
+		cmat.set_shader_parameter("altitude_fade", 1.0)
+		cmat.set_shader_parameter("use_detail", 0.0)
+		cmat.set_shader_parameter("sun_dir", Vector3(0.62, 0.34, -0.70).normalized())
+		clouds.material_override = cmat
+		clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_viewport.add_child(clouds)
+		_cloud_shell_mat = cmat
+		_triangles += cloud_sphere.radial_segments * cloud_sphere.rings * 2
+
 func _build_sun() -> void:
 	var sun_dir := Vector3(0.62, 0.34, -0.70).normalized()
 	var sun_pos := sun_dir * 180.0
@@ -335,6 +360,8 @@ func _update_scene(t: float) -> void:
 		var glow := clampf(push, 0.0, 1.0)
 		_flare_mat.albedo_color = Color(1.0, 0.72, 0.38, 0.85 * glow)
 		_flare.scale = Vector3.ONE * (0.6 + 1.4 * glow)
+	if _cloud_shell_mat != null:
+		_cloud_shell_mat.set_shader_parameter("time_sec", t)
 
 func set_active(active: bool) -> void:
 	_active = active
@@ -364,6 +391,7 @@ func get_budget() -> Dictionary:
 		"ignite_push_duration_s": IGNITE_PUSH_DURATION,
 		"title_fade_ms": TITLE_FADE_MS,
 		"earth_limb": true,
+		"earth_cloud_shell": _cloud_shell_mat != null,
 		"sun": true,
 		"stars": true,
 	}

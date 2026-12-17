@@ -1,4 +1,5 @@
 shader_type sky;
+render_mode use_half_res_pass;
 // Round 2 sky: altitude-driven gradient from physics density, pale haze band, thin bright limb,
 // sun disc (0.5 deg) with glow and sunset colour, stars that fade in as air thins (density based,
 // no hardcoded altitude/radius), and an analytic sphere-intersected 3D noise cloud layer.
@@ -30,6 +31,14 @@ uniform float cloud_octaves = 2.0;
 uniform float cloud_cirrus = 0.0;
 uniform float cloud_2d = 0.0;
 uniform float glow_strength = 1.0;
+// Round 15 Layer 0 sky cirrus: High runs 3-octave fBm in the half-res pass;
+// Balanced samples the baked cirrus channel once; Low keeps cirrus_mode 0.
+uniform sampler2D sky_noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float cirrus_mode = 0.0;
+uniform float cirrus_fade_alt = 25000.0;
+uniform float cirrus_strength = 0.35;
+uniform vec3 cirrus_color = vec3(0.96, 0.97, 1.0);
+uniform vec3 cirrus_warm_color = vec3(1.0, 0.54, 0.42);
 
 float hash31(vec3 p) {
 	p = fract(p * 0.1031);
@@ -113,8 +122,60 @@ float intersect_shell(vec3 dir, float radius_cam, float shell_radius, out float 
 	return t;
 }
 
+vec4 cirrus_layer(vec3 dir, vec3 sdir, float fade, float high_mode) {
+	if (fade <= 0.001 || dir.y <= 0.001) {
+		return vec4(0.0);
+	}
+	float az = atan(dir.x, -dir.z);
+	float el = asin(clamp(dir.y, -1.0, 1.0));
+	vec2 uv = vec2(az / 6.2831853 + 0.5, el / 3.1415926 + 0.5);
+	vec2 p = vec2(uv.x * 2.6, uv.y * 8.0);
+	float streak;
+	if (high_mode > 0.5) {
+		// 3-octave 2D fbm from the 256 tileable noise map in the half-res pass.
+		float n1 = texture(sky_noise_tex, p).r;
+		float n2 = texture(sky_noise_tex, p * vec2(2.03, 1.87) + vec2(0.37, 0.11)).r;
+		float n3 = texture(sky_noise_tex, p * vec2(4.11, 3.71) + vec2(0.71, 0.43)).r;
+		float f = n1 * 0.56 + n2 * 0.29 + n3 * 0.15;
+		f += (n1 - 0.5) * 0.12 * sin(uv.x * 9.0);
+		streak = smoothstep(0.50, 0.78, f) * 0.36;
+	} else {
+		// Balanced: one baked cirrus sample from the same map, no fBm.
+		float n = texture(sky_noise_tex, vec2(p.x, p.y * 0.65)).g;
+		streak = smoothstep(0.38, 0.78, n) * 0.24;
+	}
+	float sd = max(dot(dir, sdir), 0.0);
+	float s2 = sd * sd;
+	float s4 = s2 * s2;
+	float s8 = s4 * s4;
+	float warm = clamp(s8 * 0.8 + s4 * 0.14, 0.0, 1.0);
+	float horizon_fade = smoothstep(0.0, 0.16, dir.y);
+	float alpha = clamp(streak * (0.65 + 0.55 * warm) * cirrus_strength * fade * horizon_fade, 0.0, 0.5);
+	vec3 col = mix(cirrus_color, cirrus_warm_color, warm);
+	return vec4(col, alpha);
+}
+
 void sky() {
 	vec3 dir = normalize(EYEDIR);
+	vec3 light_dir = vec3(0.3, 0.5, 0.8);
+	if (LIGHT0_ENABLED) {
+		light_dir = normalize(LIGHT0_DIRECTION);
+	}
+	float cirrus_fade = clamp(1.0 - smoothstep(cirrus_fade_alt - 7000.0, cirrus_fade_alt, altitude), 0.0, 1.0);
+	float l0_mode = cirrus_mode;
+	if (l0_mode < 0.5 && cloud_cirrus > 0.5) {
+		l0_mode = 1.0;
+	}
+	if (AT_HALF_RES_PASS) {
+		if (l0_mode > 0.5 && l0_mode < 1.5) {
+			vec4 hc = cirrus_layer(dir, light_dir, cirrus_fade, 1.0);
+			COLOR = hc.rgb;
+			ALPHA = hc.a;
+		} else {
+			COLOR = vec3(0.0);
+			ALPHA = 0.0;
+		}
+	} else {
 	float H = max(scale_height, 1.0);
 	float h = max(altitude, 0.0);
 	float rel = surface_density > 0.0 ? exp(-h / H) : 0.0;
@@ -230,21 +291,23 @@ void sky() {
 			cloud_col = mix(cloud_col, haze_color, smoothstep(0.30, 0.03, grazing) * 0.55);
 			col = mix(col, cloud_col, clamp(alpha, 0.0, 0.96));
 
-			// Thin cirrus on High tier only: higher, stretched shell.
-			if (cloud_cirrus > 0.5) {
-				float cg = 0.0;
-				float ct = intersect_shell(dir, radius_cam, planet_radius + cloud_height * 2.2, cg);
-				if (ct > 0.0) {
-					vec3 CQ = origin + dir * ct;
-					vec3 cp = vec3(CQ.x / (cloud_cell * 0.45), CQ.y / (cloud_cell * 0.15), CQ.z / (cloud_cell * 1.8));
-					float cf = noise3(cp) * 0.6 + noise3(cp * 2.1 + vec3(3.0, 8.0, 2.0)) * 0.4;
-					float ca = smoothstep(0.52, 0.78, cf) * smoothstep(0.02, 0.14, cg) * 0.38 * cov;
-					col = mix(col, cloud_col * 1.05, clamp(ca, 0.0, 0.5));
-				}
-			}
+		}
+	}
+
+	// Layer 0: High blends the half-res cirrus; Balanced samples baked cirrus once.
+	if (l0_mode > 1.5) {
+		vec4 bc = cirrus_layer(dir, light_dir, cirrus_fade, 0.0);
+		col = mix(col, bc.rgb, bc.a * 0.75);
+	} else if (l0_mode > 0.5 && l0_mode < 1.5) {
+		if (AT_CUBEMAP_PASS) {
+			vec4 hc2 = cirrus_layer(dir, light_dir, cirrus_fade, 1.0);
+			col = mix(col, hc2.rgb, hc2.a * 0.55);
+		} else {
+			col += HALF_RES_COLOR.rgb * HALF_RES_COLOR.a;
 		}
 	}
 
 	// Airless worlds can still show a faint horizon edge below (ground is separate mesh).
 	COLOR = col;
+	}
 }

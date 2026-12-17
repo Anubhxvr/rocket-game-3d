@@ -51,6 +51,7 @@ signal menu_entered()
 @export var environment_world: WorldEnvironment
 @export var directional_sun: DirectionalLight3D
 @export var world_node: Node3D
+@export var cloud_system: Node3D
 @export var menu_controller: Control
 
 # Packed Scenes for Vehicle Spawning
@@ -120,6 +121,7 @@ func _ready() -> void:
 	_debug_stats = _query_param("stats") != ""
 	_setup_default_inputs()
 	_connect_platform_signals()
+	_bind_cloud_system()
 	_apply_preview_environment()
 	_setup_initial_game()
 	_connect_audio_captions()
@@ -383,10 +385,28 @@ func _update_camera_platform_views() -> void:
 		if platform_b:
 			camera_controller.platform_b_cam_pos = platform_b.global_position + Vector3(-100, 50, 70)
 
+func _bind_cloud_system() -> void:
+	if cloud_system == null:
+		cloud_system = get_node_or_null("../CloudSystem") as Node3D
+	if cloud_system != null and cloud_system.has_method("bind_scene"):
+		cloud_system.bind_scene(world_node, environment_world, directional_sun, camera_controller)
+
 func _atmosphere_planet_setup(mission: Dictionary, planet: Dictionary) -> void:
-	AtmosphereScript.set_active_planet(str(planet.get("id", "earth")))
+	var planet_id := str(planet.get("id", "earth"))
+	AtmosphereScript.set_active_planet(planet_id)
 	_set_platforms_from_mission(mission)
 	PlanetThemeScript.apply(planet, world_node, environment_world, directional_sun)
+	if cloud_system != null:
+		if cloud_system.has_method("attach_planet"):
+			var theme = PlanetThemeScript.get_theme(planet_id)
+			var radius_m: float = theme.radius_m if theme != null else AtmosphereScript.EARTH_RADIUS
+			cloud_system.attach_planet(planet_id, Vector3(0.0, -radius_m, 0.0), radius_m)
+		if cloud_system.has_method("set_tier"):
+			cloud_system.set_tier(QualityTier.current_tier)
+		if directional_sun != null and cloud_system.has_method("update_sun"):
+			cloud_system.update_sun(directional_sun.global_transform.basis.z.normalized(), directional_sun.light_color)
+		if cloud_system.has_method("update_altitude"):
+			cloud_system.update_altitude(0.0)
 	_set_sky_altitude_exact(0.0)
 	_update_camera_platform_views()
 	if hud_controller:
@@ -856,6 +876,8 @@ func _update_environment_atmosphere() -> void:
 		return
 
 	var current_alt: float = selected_vehicle.altitude_asl if (selected_vehicle and is_instance_valid(selected_vehicle)) else 0.0
+	if cloud_system != null and cloud_system.has_method("update_altitude"):
+		cloud_system.update_altitude(current_alt)
 	var sky_params := AtmosphereScript.get_sky_parameters(current_alt)
 	var sky: Sky = environment_world.environment.sky
 	if sky and sky.sky_material is ProceduralSkyMaterial:

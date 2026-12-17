@@ -1,0 +1,876 @@
+{
+	"altitude_fade": {
+		"20km": 0.417009602194787,
+		"35km": 1.0,
+		"8km": 0.0,
+		"dispatch_count": 2,
+		"l2_layers_built": false,
+		"pad": 0.0
+	},
+	"asset_budget_bytes": 614400,
+	"asset_determinism": {
+		"note": "checked-in assets compared to a fresh generator run into the cache directory",
+		"regenerated_exit": 0,
+		"sha256_match_all": true
+	},
+	"asset_generator": "tools/render_cloud_textures.py + tools/encode_cloud_textures.gd (WebP q0.85)",
+	"asset_limit_per_1024x512_bytes": 61440,
+	"asset_total_bytes": 207786,
+	"asset_total_under_budget": true,
+	"assets": {
+		"earth_clouds_a.webp": {
+			"bytes": 26526,
+			"deterministic": true,
+			"height": 512,
+			"limit_bytes": 61440,
+			"sha256": "7864b335fccee7c43d820dc75e51553865c295d38193781cefa3f5657d4aaee6",
+			"sha256_regenerated": "7864b335fccee7c43d820dc75e51553865c295d38193781cefa3f5657d4aaee6",
+			"width": 1024
+		},
+		"earth_clouds_b.webp": {
+			"bytes": 20314,
+			"deterministic": true,
+			"height": 256,
+			"limit_bytes": 614400,
+			"sha256": "1a4f5d64bca10506037ad19468ee9f8b30ac709d2e733460b93ce7c92c1fdf16",
+			"sha256_regenerated": "1a4f5d64bca10506037ad19468ee9f8b30ac709d2e733460b93ce7c92c1fdf16",
+			"width": 512
+		},
+		"jupiter_clouds_a.webp": {
+			"bytes": 32926,
+			"deterministic": true,
+			"height": 512,
+			"limit_bytes": 61440,
+			"sha256": "f6cdb57a94adede35b90dd6b0846b5a1c79a9c97172699f5ac9648e84bacd871",
+			"sha256_regenerated": "f6cdb57a94adede35b90dd6b0846b5a1c79a9c97172699f5ac9648e84bacd871",
+			"width": 1024
+		},
+		"mars_clouds_a.webp": {
+			"bytes": 25628,
+			"deterministic": true,
+			"height": 512,
+			"limit_bytes": 61440,
+			"sha256": "2a3672e9e1ab3cd2eb9cb459522fdc383c2f1a73f5f31e29ab0f66da033f20b8",
+			"sha256_regenerated": "2a3672e9e1ab3cd2eb9cb459522fdc383c2f1a73f5f31e29ab0f66da033f20b8",
+			"width": 1024
+		},
+		"neptune_clouds_a.webp": {
+			"bytes": 23680,
+			"deterministic": true,
+			"height": 512,
+			"limit_bytes": 61440,
+			"sha256": "f740cd35bb54ab399a0324c5822c93d7a9f3e8e3c8285748ff869071b1b84b7d",
+			"sha256_regenerated": "f740cd35bb54ab399a0324c5822c93d7a9f3e8e3c8285748ff869071b1b84b7d",
+			"width": 1024
+		},
+		"saturn_clouds_a.webp": {
+			"bytes": 26872,
+			"deterministic": true,
+			"height": 512,
+			"limit_bytes": 61440,
+			"sha256": "8ce0c8131c183df8f7a3aec5d40760183dd4d90d332911e2199cdda319a1b5d2",
+			"sha256_regenerated": "8ce0c8131c183df8f7a3aec5d40760183dd4d90d332911e2199cdda319a1b5d2",
+			"width": 1024
+		},
+		"sky_noise.webp": {
+			"bytes": 6272,
+			"deterministic": true,
+			"height": 256,
+			"limit_bytes": 614400,
+			"sha256": "878beb5a0db5163be6b78a65f3969d7c2868eaeebc19c9b41bab43fa6f1eae2a",
+			"sha256_regenerated": "878beb5a0db5163be6b78a65f3969d7c2868eaeebc19c9b41bab43fa6f1eae2a",
+			"width": 256
+		},
+		"uranus_clouds_a.webp": {
+			"bytes": 22548,
+			"deterministic": true,
+			"height": 512,
+			"limit_bytes": 61440,
+			"sha256": "e61425aa23c258e1007ab9b8932e5301d996cbc4088939565462d44dcee81c19",
+			"sha256_regenerated": "e61425aa23c258e1007ab9b8932e5301d996cbc4088939565462d44dcee81c19",
+			"width": 1024
+		},
+		"venus_clouds_a.webp": {
+			"bytes": 23020,
+			"deterministic": true,
+			"height": 512,
+			"limit_bytes": 61440,
+			"sha256": "0021d0bd1a20158307290a1a2aa56be35d213026dd45d48057d06b20758f1a32",
+			"sha256_regenerated": "0021d0bd1a20158307290a1a2aa56be35d213026dd45d48057d06b20758f1a32",
+			"width": 1024
+		}
+	},
+	"checks_run": 569,
+	"deck_wrap": {
+		"continuous_across_boundary": true,
+		"max_step_m_per_1m_camera": 1.0,
+		"tile_km": 64.0,
+		"tiled_equivalence": true
+	},
+	"draw_call_proxy": {
+		"altitude_m": 40000.0,
+		"balanced": 2,
+		"high": 2,
+		"low": 1,
+		"note": "Visible Layer 1 shell MeshInstance3D count at 40 km on Earth; Layer 2 billboard decks are not built until round 16.",
+		"world": "earth"
+	},
+	"extra_checks": {
+		"note": "Not counted in the 41-run suite; extra Compatibility-method runs used to check shader parse/contracts.",
+		"round15_cloud_core_checks_gl_compatibility": {
+			"command": "--rendering-method gl_compatibility tests/round15_cloud_core_checks.gd",
+			"pass": true,
+			"summary": [
+				"ROUND15_PLAYER_SMOKE PASS start_alt=5m climbed_alt=40000m shell_fade=1.000 high_cirrus=1 balanced_cirrus=2 low_cirrus=0 proxy_high=2 proxy_balanced=2 proxy_low=1 returned_alt=5m returned_fade=0.000",
+				"ROUND15_CLOUD_CORE_CHECKS PASS checks=569 failures=[]"
+			]
+		},
+		"round2_checks_gl_compatibility": {
+			"command": "--rendering-method gl_compatibility tests/round2_checks.gd",
+			"pass": true,
+			"summary": [
+				"ROUND2_CHECKS PASS failures=[]"
+			]
+		}
+	},
+	"failures": [],
+	"files_changed": [
+		"assets/cloud_shell.gdshader",
+		"assets/atmosphere.gdshader",
+		"assets/ground.gdshader",
+		"assets/clouds/earth_clouds_a.webp",
+		"assets/clouds/venus_clouds_a.webp",
+		"assets/clouds/jupiter_clouds_a.webp",
+		"assets/clouds/saturn_clouds_a.webp",
+		"assets/clouds/uranus_clouds_a.webp",
+		"assets/clouds/neptune_clouds_a.webp",
+		"assets/clouds/mars_clouds_a.webp",
+		"assets/clouds/earth_clouds_b.webp",
+		"assets/clouds/sky_noise.webp",
+		"scripts/cloud_db.gd",
+		"scripts/cloud_system.gd",
+		"scripts/curved_ground.gd",
+		"scripts/game_manager.gd",
+		"scripts/quality_tier.gd",
+		"scripts/title_scene.gd",
+		"scenes/main.tscn",
+		"export_presets.cfg",
+		"tools/render_cloud_textures.py",
+		"tools/encode_cloud_textures.gd",
+		"tests/round15_cloud_core_checks.gd",
+		"docs/design/clouds.md",
+		"docs/AGENT_CONTRACT.md",
+		"docs/round15_results.json",
+		"docs/ROUND_STATE.md",
+		"docs/WORK_STATUS.md",
+		"docs/AGENT_BOARD.md",
+		"docs/FINAL_VERIFICATION.md",
+		"README.md"
+	],
+	"hex_colors": {
+		"cloud_db_literals": 31,
+		"files_scanned": 11,
+		"new_hex_outside_cloud_db": 0
+	},
+	"live_layers": {
+		"cirrus_worlds": [
+			"earth"
+		],
+		"earth": {
+			"balanced": {
+				"cirrus_mode": 2.0,
+				"cloud_blob_strength": 0.22,
+				"cloud_cirrus": 0.0,
+				"l0": "baked",
+				"l1_detail": false,
+				"l1_shells_visible": 2,
+				"l3": "pad_blob"
+			},
+			"high": {
+				"cirrus_mode": 1.0,
+				"cloud_cirrus": 1.0,
+				"cloud_shadow_amount": 1.0,
+				"l0": "half_res",
+				"l1_detail": true,
+				"l1_shells_visible": 2,
+				"l3": "mask"
+			},
+			"low": {
+				"cirrus_mode": 0.0,
+				"cloud_blob_strength": 0.0,
+				"cloud_cirrus": 0.0,
+				"cloud_shadow_amount": 0.0,
+				"l0": "off",
+				"l1_detail": false,
+				"l1_shells_visible": 1,
+				"l3": "off"
+			}
+		},
+		"jupiter_l3_off": true,
+		"mars_and_venus_l3_mask": true,
+		"moon_shells": 0
+	},
+	"macos_export_zip_bytes": 68127406,
+	"pass": true,
+	"player_smoke": {
+		"balanced_cirrus_mode": 2.0,
+		"balanced_proxy": 2,
+		"climbed_alt_m": 40000.0,
+		"cloud_altitude_m": 40000.0,
+		"failures": [],
+		"high_cirrus_mode": 1.0,
+		"high_fade": 1.0,
+		"high_proxy": 2,
+		"launch_block_reason": "",
+		"line": "ROUND15_PLAYER_SMOKE PASS start_alt=5m climbed_alt=40000m shell_fade=1.000 high_cirrus=1 balanced_cirrus=2 low_cirrus=0 proxy_high=2 proxy_balanced=2 proxy_low=1 returned_alt=5m returned_fade=0.000",
+		"low_cirrus_mode": 0.0,
+		"low_proxy": 1,
+		"pass": true,
+		"returned_cloud_alt_m": 5.0,
+		"returned_fade": 0.0,
+		"returned_proxy": 0,
+		"returned_sky_altitude": 5.0,
+		"start_alt_m": 5.0,
+		"start_proxy": 0,
+		"started": true
+	},
+	"round": 15,
+	"screenshots": "not captured",
+	"screenshots_note": "Headless has no renderer; no PNG files were written for round 15.",
+	"shader_contracts": {
+		"cloud_shell_parsed": true,
+		"ground_no_depth_screen_reads": true,
+		"ground_parsed": true,
+		"half_res_pass": true,
+		"shell_no_depth_screen_reads": true,
+		"sky_code_lines_with_and": 0,
+		"sky_no_depth_screen_reads": true,
+		"sky_parsed": true
+	},
+	"shell_counts": {
+		"earth": 2,
+		"jupiter": 1,
+		"mars": 1,
+		"mercury": 0,
+		"moon": 0,
+		"neptune": 1,
+		"saturn": 1,
+		"uranus": 1,
+		"venus": 1
+	},
+	"shells": {
+		"earth": {
+			"min_shell_radius_m": 6434710.0,
+			"planet_radius_m": 6371000.0,
+			"shell_count": 2,
+			"shells_above_planet_radius": true
+		},
+		"jupiter": {
+			"min_shell_radius_m": 70610112.0,
+			"planet_radius_m": 69911000.0,
+			"shell_count": 1,
+			"shells_above_planet_radius": true
+		},
+		"mars": {
+			"min_shell_radius_m": 3423395.0,
+			"planet_radius_m": 3389500.0,
+			"shell_count": 1,
+			"shells_above_planet_radius": true
+		},
+		"mercury": {
+			"min_shell_radius_m": -1.0,
+			"planet_radius_m": 2439700.0,
+			"shell_count": 0,
+			"shells_above_planet_radius": true
+		},
+		"moon": {
+			"min_shell_radius_m": -1.0,
+			"planet_radius_m": 1737400.0,
+			"shell_count": 0,
+			"shells_above_planet_radius": true
+		},
+		"neptune": {
+			"min_shell_radius_m": 24868220.0,
+			"planet_radius_m": 24622000.0,
+			"shell_count": 1,
+			"shells_above_planet_radius": true
+		},
+		"saturn": {
+			"min_shell_radius_m": 58814320.0,
+			"planet_radius_m": 58232000.0,
+			"shell_count": 1,
+			"shells_above_planet_radius": true
+		},
+		"uranus": {
+			"min_shell_radius_m": 25615620.0,
+			"planet_radius_m": 25362000.0,
+			"shell_count": 1,
+			"shells_above_planet_radius": true
+		},
+		"venus": {
+			"min_shell_radius_m": 6112318.0,
+			"planet_radius_m": 6051800.0,
+			"shell_count": 1,
+			"shells_above_planet_radius": true
+		}
+	},
+	"suite": {
+		"all_green": true,
+		"elapsed_s": 1907.4,
+		"failed": [],
+		"passed": 41,
+		"runs": [
+			{
+				"exit_code": 0,
+				"name": "audio.gd",
+				"pass": true,
+				"script": "tests/audio.gd",
+				"script_errors": 0,
+				"seconds": 35.39,
+				"summary": [
+					"AUDIO_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "builder_checks.gd",
+				"pass": true,
+				"script": "tests/builder_checks.gd",
+				"script_errors": 0,
+				"seconds": 4.17,
+				"summary": [
+					"BUILDER_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "camera_checks.gd",
+				"pass": true,
+				"script": "tests/camera_checks.gd",
+				"script_errors": 0,
+				"seconds": 4.78,
+				"summary": [
+					"CAMERA_CHECKS PASS"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "contracts.gd",
+				"pass": true,
+				"script": "tests/contracts.gd",
+				"script_errors": 0,
+				"seconds": 5.78,
+				"summary": [
+					"CONTRACTS PASS[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "edge_contracts.gd",
+				"pass": true,
+				"script": "tests/edge_contracts.gd",
+				"script_errors": 0,
+				"seconds": 0.57,
+				"summary": [
+					"EDGE_CONTRACTS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "flight_numbers_checks.gd",
+				"pass": true,
+				"script": "tests/flight_numbers_checks.gd",
+				"script_errors": 0,
+				"seconds": 0.67,
+				"summary": [
+					"FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[] build_ms=84.568 load_ms=1.102 maxpay=39645.7421875 maxdv0=12853.0942382812"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "hud_checks.gd",
+				"pass": true,
+				"script": "tests/hud_checks.gd",
+				"script_errors": 0,
+				"seconds": 6.08,
+				"summary": [
+					"HUD_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "menu_checks.gd",
+				"pass": true,
+				"script": "tests/menu_checks.gd",
+				"script_errors": 0,
+				"seconds": 28.14,
+				"summary": [
+					"MENU_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "orbit_checks.gd",
+				"pass": true,
+				"script": "tests/orbit_checks.gd",
+				"script_errors": 0,
+				"seconds": 127.78,
+				"summary": [
+					"ORBIT_CHECKS PASS passed=98 failures=0 runs=3"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "orbit_math_checks.gd",
+				"pass": true,
+				"script": "tests/orbit_math_checks.gd",
+				"script_errors": 0,
+				"seconds": 0.46,
+				"summary": [
+					"ORBIT_MATH_CHECKS PASS passed=68 failures=0 []"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "orbit_return_checks.gd",
+				"pass": true,
+				"script": "tests/orbit_return_checks.gd",
+				"script_errors": 0,
+				"seconds": 104.0,
+				"summary": [
+					"ORBIT_RETURN_CHECKS PASS passed=41 failures=0"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "orbit_session_checks.gd",
+				"pass": true,
+				"script": "tests/orbit_session_checks.gd",
+				"script_errors": 0,
+				"seconds": 20.06,
+				"summary": [
+					"ORBIT_SESSION_CHECKS PASS passed=74 failures=0 []"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "perf_checks.gd",
+				"pass": true,
+				"script": "tests/perf_checks.gd",
+				"script_errors": 0,
+				"seconds": 6.36,
+				"summary": [
+					"PERF_COUNTS scenery_meshes=2 site_meshes=29 platform_a_meshes=13 platform_b_meshes=13",
+					"PERF_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "planet_missions_checks.gd",
+				"pass": true,
+				"script": "tests/planet_missions_checks.gd",
+				"script_errors": 0,
+				"seconds": 691.33,
+				"summary": [
+					"PLANET MISSIONS SUMMARY",
+					"PLANET_MISSIONS PASS passed=12/12 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "planet_theme_checks.gd",
+				"pass": true,
+				"script": "tests/planet_theme_checks.gd",
+				"script_errors": 0,
+				"seconds": 4.67,
+				"summary": [
+					"PLANET_THEME_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "profile_checks.gd",
+				"pass": true,
+				"script": "tests/profile_checks.gd",
+				"script_errors": 0,
+				"seconds": 0.36,
+				"summary": [
+					"PROFILE_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "qa_round4b_checks.gd",
+				"pass": true,
+				"script": "tests/qa_round4b_checks.gd",
+				"script_errors": 0,
+				"seconds": 18.76,
+				"summary": [
+					"QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "regression.gd",
+				"pass": true,
+				"script": "tests/regression.gd",
+				"script_errors": 0,
+				"seconds": 192.14,
+				"summary": [
+					"REGRESSION PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "rocket_design_checks.gd",
+				"pass": true,
+				"script": "tests/rocket_design_checks.gd",
+				"script_errors": 0,
+				"seconds": 0.36,
+				"summary": [
+					"ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "rocket_spec_checks.gd",
+				"pass": true,
+				"script": "tests/rocket_spec_checks.gd",
+				"script_errors": 0,
+				"seconds": 0.36,
+				"summary": [
+					"ROCKET_SPEC_CHECKS PASS checks=374 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round10_interplanetary_checks.gd",
+				"pass": true,
+				"script": "tests/round10_interplanetary_checks.gd",
+				"script_errors": 0,
+				"seconds": 10.64,
+				"summary": [
+					"R10 CADENCE_FAILURES counts={ \"launch_2pct_1000\": 26, \"launch_5pct_1000\": 59, \"transfer_2pct_1000\": 14, \"transfer_10pct_manual_1000\": 97 } launch_days=[6.0, 12.0, 18.0] fast_seed=9",
+					"R10 MISSIONS_TRIAL missions=12 trial_unlocked=1 locked=11 full_unlocked=12 flown_arrivals=0 on_rails=12",
+					"ROUND10_INTERPLANETARY_CHECKS PASS sections=8/8 checks=2133 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round11_ui_feel_checks.gd",
+				"pass": true,
+				"script": "tests/round11_ui_feel_checks.gd",
+				"script_errors": 0,
+				"seconds": 6.43,
+				"summary": [
+					"ROUND11_UI_FEEL_CHECKS PASS sections=15/15 checks=918 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round11b_content_checks.gd",
+				"pass": true,
+				"script": "tests/round11b_content_checks.gd",
+				"script_errors": 0,
+				"seconds": 61.64,
+				"summary": [
+					"ROUND11B_CONTENT_CHECKS PASS checks=1171 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round12_flight_safety_checks.gd",
+				"pass": true,
+				"script": "tests/round12_flight_safety_checks.gd",
+				"script_errors": 0,
+				"seconds": 38.4,
+				"summary": [
+					"ROUND12_FLIGHT_SAFETY_CHECKS PASS checks=1187 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round13_ui_kit_checks.gd",
+				"pass": true,
+				"script": "tests/round13_ui_kit_checks.gd",
+				"script_errors": 0,
+				"seconds": 42.35,
+				"summary": [
+					"ROUND13_UI_KIT_CHECKS PASS checks=941 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round14_ui_screens_checks.gd",
+				"pass": true,
+				"script": "tests/round14_ui_screens_checks.gd",
+				"script_errors": 0,
+				"seconds": 22.11,
+				"summary": [
+					"ROUND14_UI_SCREENS_CHECKS PASS checks=421 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round15_cloud_core_checks.gd",
+				"pass": true,
+				"script": "tests/round15_cloud_core_checks.gd",
+				"script_errors": 0,
+				"seconds": 21.71,
+				"summary": [
+					"ROUND15_PLAYER_SMOKE PASS start_alt=5m climbed_alt=40000m shell_fade=1.000 high_cirrus=1 balanced_cirrus=2 low_cirrus=0 proxy_high=2 proxy_balanced=2 proxy_low=1 returned_alt=5m returned_fade=0.000",
+					"ROUND15_CLOUD_CORE_CHECKS PASS checks=569 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round2_checks.gd",
+				"pass": true,
+				"script": "tests/round2_checks.gd",
+				"script_errors": 0,
+				"seconds": 6.03,
+				"summary": [
+					"ROUND2_COUNTS casters=207 bad_casters=0 ground_rings=64x128",
+					"ROUND2_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round3_checks.gd",
+				"pass": true,
+				"script": "tests/round3_checks.gd",
+				"script_errors": 0,
+				"seconds": 0.37,
+				"summary": [
+					"ROUND3_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round6_visuals_checks.gd",
+				"pass": true,
+				"script": "tests/round6_visuals_checks.gd",
+				"script_errors": 0,
+				"seconds": 5.88,
+				"summary": [
+					"ROUND6_COUNTS tier=Low particles={ \"gpu\": 204, \"cpu\": 8, \"total\": 212 } draws=133",
+					"ROUND6_COUNTS tier=Balanced particles={ \"gpu\": 368, \"cpu\": 8, \"total\": 376 } draws=165",
+					"ROUND6_COUNTS tier=High particles={ \"gpu\": 1004, \"cpu\": 8, \"total\": 1012 } draws=200",
+					"ROUND6_VISUALS_CHECKS PASS checks=841 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round7_ui_checks.gd",
+				"pass": true,
+				"script": "tests/round7_ui_checks.gd",
+				"script_errors": 0,
+				"seconds": 7.69,
+				"summary": [
+					"ROUND7_UI_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round8_checks.gd",
+				"pass": true,
+				"script": "tests/round8_checks.gd",
+				"script_errors": 0,
+				"seconds": 15.1,
+				"summary": [
+					"ROUND8_CHECKS PASS checks=970 failures=[] matrix=13"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "round9_builder_checks.gd",
+				"pass": true,
+				"script": "tests/round9_builder_checks.gd",
+				"script_errors": 0,
+				"seconds": 163.5,
+				"summary": [
+					"ROUND9_BUILDER_CHECKS PASS sections=9/9 checks=3311 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "scenario_sweep.gd",
+				"pass": true,
+				"script": "tests/scenario_sweep.gd",
+				"script_errors": 0,
+				"seconds": 32.54,
+				"summary": [
+					"booster_large_error_45deg | Booster | 60 | SAFE_TOUCHDOWN | 0.937 | 135529 | 1.000 | 173 | 2211 | 36.9 | PASS",
+					"booster_high_fuel_120hz | Booster | 120 | SAFE_TOUCHDOWN | 2.215 | 140628 | 1.000 | 1350 | 3869 | 32.2 | PASS",
+					"ship_high_fuel_120hz | Ship | 120 | SAFE_TOUCHDOWN | 1.738 | 265617 | 1.000 | 239 | 3198 | 26.6 | PASS",
+					"SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=31263"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "settings_checks.gd",
+				"pass": true,
+				"script": "tests/settings_checks.gd",
+				"script_errors": 0,
+				"seconds": 0.77,
+				"summary": [
+					"SETTINGS_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "staging_checks.gd",
+				"pass": true,
+				"script": "tests/staging_checks.gd",
+				"script_errors": 0,
+				"seconds": 13.54,
+				"summary": [
+					"STAGING_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "test_mission_simulation.gd",
+				"pass": true,
+				"script": "tests/test_mission_simulation.gd",
+				"script_errors": 0,
+				"seconds": 191.83,
+				"summary": [
+					"REGRESSION PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "touch_checks.gd",
+				"pass": true,
+				"script": "tests/touch_checks.gd",
+				"script_errors": 0,
+				"seconds": 4.47,
+				"summary": [
+					"TOUCH_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "visual_checks.gd",
+				"pass": true,
+				"script": "tests/visual_checks.gd",
+				"script_errors": 0,
+				"seconds": 5.12,
+				"summary": [
+					"VISUAL_CHECKS PASS failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "world_checks.gd",
+				"pass": true,
+				"script": "tests/world_checks.gd",
+				"script_errors": 0,
+				"seconds": 4.67,
+				"summary": [
+					"WORLD_CHECKS PASS checks=84 failures=[]"
+				]
+			},
+			{
+				"exit_code": 0,
+				"name": "worlds_checks.gd",
+				"pass": true,
+				"script": "tests/worlds_checks.gd",
+				"script_errors": 0,
+				"seconds": 0.36,
+				"summary": [
+					"WORLDS_CHECKS PASS checks=1078 failures=[]"
+				]
+			}
+		],
+		"total_runs": 41
+	},
+	"sun": {
+		"colour_from": "DirectionalSun.light_color",
+		"direction_from": "DirectionalSun.global_transform.basis.z.normalized()",
+		"follows_rotation": true,
+		"matches_scene_light": true
+	},
+	"sun_update_rate": {
+		"high_applies_5_calls": 5,
+		"low_applies_in_1s": 2,
+		"low_limit_hz": 2.0,
+		"low_pass": true
+	},
+	"test_counts": {
+		"existing_unique_runs": 40,
+		"new_runs": 1,
+		"new_test_runs": 1,
+		"total_after_round": 41
+	},
+	"tier_flags": {
+		"balanced": {
+			"draw_proxy_shells_on_earth": 2,
+			"l0": "baked",
+			"l1_detail": false,
+			"l1_shells": 2,
+			"l2": false,
+			"l2_round": 16,
+			"l3": "pad_blob",
+			"sun_hz": 10.0,
+			"whiteout_cap": 0.35
+		},
+		"high": {
+			"draw_proxy_shells_on_earth": 2,
+			"l0": "half_res",
+			"l1_detail": true,
+			"l1_shells": 2,
+			"l2": false,
+			"l2_round": 16,
+			"l3": "mask",
+			"sun_hz": 30.0,
+			"whiteout_cap": 0.55
+		},
+		"low": {
+			"draw_proxy_shells_on_earth": 1,
+			"l0": "off",
+			"l1_detail": false,
+			"l1_shells": 1,
+			"l2": false,
+			"l2_round": 16,
+			"l3": "off",
+			"sun_hz": 2.0,
+			"whiteout_cap": 0.2
+		}
+	},
+	"tier_shell_checks": {
+		"balanced": {
+			"detail": false,
+			"proxy": 2
+		},
+		"high": {
+			"detail": true,
+			"proxy": 2
+		},
+		"low": {
+			"detail": false,
+			"proxy": 1
+		}
+	},
+	"title": {
+		"earth_cloud_shell": true,
+		"particles": 56,
+		"shadowed_lights": 1,
+		"ssao_enabled": false,
+		"triangle_budget": 25000,
+		"triangles": 7538
+	},
+	"unverified": [
+		"Real Metal / iPhone 17 look (headless has no GPU renderer)",
+		"Real GPU shader cost and frame time (half-res sky pass, shell fill rate, 64 km L3 mask)",
+		"Half-res sky sub-pass visual result on device (Compatibility ignores use_half_res_pass)",
+		"Layer 2 billboard decks, whiteout, fly-through and puff atlas (round 16 scope; not built)",
+		"Round 16b planet spheres and rings (not built)",
+		"Real screenshots (not captured: headless has no renderer; no PNGs were written)",
+		"Web export runtime check (not run)",
+		"Sun/terminator colour tuning in linear space on device",
+		"Title Earth cloud shell visual appearance on device"
+	],
+	"worlds": 9
+}

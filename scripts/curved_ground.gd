@@ -26,6 +26,8 @@ var _ground_mat: ShaderMaterial = null
 var _built_radius: float = -1.0
 var _built_rings: int = -1
 var _built_segments: int = -1
+var cloud_blob_enabled: bool = false
+var cloud_blob_time: float = 0.0
 
 func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -49,6 +51,28 @@ func get_shader_param(name: String):
 	if mat != null:
 		return mat.get_shader_parameter(name)
 	return null
+
+## Round 15 Balanced Layer 3: one slow dark blob near the pad (well inside 2 km).
+static func cloud_blob_offset(t: float) -> Vector2:
+	return Vector2(cos(t * 0.03) * 700.0, sin(t * 0.022) * 450.0)
+
+func set_cloud_blob_enabled(enabled: bool) -> void:
+	cloud_blob_enabled = enabled
+	_apply_cloud_blob()
+
+func get_cloud_blob_center() -> Vector2:
+	return cloud_blob_offset(cloud_blob_time)
+
+func advance_cloud_blob(delta: float) -> void:
+	if not cloud_blob_enabled:
+		return
+	cloud_blob_time += maxf(delta, 0.0)
+	_apply_cloud_blob()
+
+func _apply_cloud_blob() -> void:
+	var mat := get_ground_material()
+	if mat != null:
+		mat.set_shader_parameter("cloud_blob_center", cloud_blob_offset(cloud_blob_time))
 
 func configure_rings(rings: int, segments: int) -> void:
 	ring_count = maxi(4, rings)
@@ -117,6 +141,9 @@ func update_grid(camera_pos: Vector3, altitude: float) -> void:
 		cam.far = maxf(600000.0, grid_radius + altitude_hint * 2.5 + 200000.0)
 
 func _process(_delta: float) -> void:
+	if cloud_blob_enabled:
+		cloud_blob_time += maxf(_delta, 0.0)
+		_apply_cloud_blob()
 	if planet_radius <= 0.0:
 		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null

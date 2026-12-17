@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/launch_site.tscn" id="1_site"]
 [ext_resource type="PackedScene" path="res://scenes/ocean_platform.tscn" id="2_plat"]
@@ -10,6 +10,7 @@
 
 [ext_resource type="Shader" path="res://assets/atmosphere.gdshader" id="9_sky"]
 [ext_resource type="Script" path="res://scripts/world_detail.gd" id="10_detail"]
+[ext_resource type="Script" path="res://scripts/cloud_system.gd" id="11_cloud"]
 
 [sub_resource type="ShaderMaterial" id="ProceduralSkyMaterial_sky"]
 shader = ExtResource("9_sky")
@@ -61,7 +62,10 @@ script = ExtResource("3_cam")
 [node name="StagingManager" type="Node" parent="."]
 script = ExtResource("5_stage")
 
-[node name="GameManager" type="Node" parent="." node_paths=PackedStringArray("camera_controller", "hud_controller", "staging_manager", "launch_site", "platform_a", "platform_b", "environment_world", "directional_sun", "world_node", "menu_controller")]
+[node name="CloudSystem" type="Node3D" parent="."]
+script = ExtResource("11_cloud")
+
+[node name="GameManager" type="Node" parent="." node_paths=PackedStringArray("camera_controller", "hud_controller", "staging_manager", "launch_site", "platform_a", "platform_b", "environment_world", "directional_sun", "world_node", "cloud_system", "menu_controller")]
 script = ExtResource("6_game")
 camera_controller = NodePath("../CameraController")
 hud_controller = NodePath("../UI/HUD")
@@ -72,6 +76,7 @@ platform_b = NodePath("../World/PlatformB")
 environment_world = NodePath("../WorldEnvironment")
 directional_sun = NodePath("../DirectionalSun")
 world_node = NodePath("../World")
+cloud_system = NodePath("../CloudSystem")
 menu_controller = NodePath("../UI/Menu")
 
 [node name="UI" type="CanvasLayer" parent="."]

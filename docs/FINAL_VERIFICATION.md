@@ -1,3 +1,44 @@
+# Round 15 verification — 17 December 2026 (base bc2e427)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, offline generated textures only, no paid assets/accounts/network, no preview/production/release deploy. No changes to flight physics, orbital physics, RocketMath/ComboTable values, parts/presets, missions, campaign ladder, XP table, save format, audio, or UI. Layer 2 billboard decks, whiteout, fly-through, puff atlas and round 16b planet spheres/rings were not built.
+
+| Check | Latest result |
+|---|---|
+| `tests/round15_cloud_core_checks.gd` (new) | `ROUND15_CLOUD_CORE_CHECKS PASS checks=569 failures=[]` |
+| Player smoke (Earth start, climb past 35 km, tier switch, return) | `ROUND15_PLAYER_SMOKE PASS start_alt=5m climbed_alt=40000m shell_fade=1.000 high_cirrus=1 balanced_cirrus=2 low_cirrus=0 proxy_high=2 proxy_balanced=2 proxy_low=1 returned_alt=5m returned_fade=0.000` |
+| `tests/round2_checks.gd` | `ROUND2_CHECKS PASS failures=[]` (Mobile default + extra `--rendering-method gl_compatibility` run) |
+| `tests/round7_ui_checks.gd` | `ROUND7_UI_CHECKS PASS failures=[]` (title budget 7,538 triangles, 1 shadowed light, SSAO off) |
+| `tests/round14_ui_screens_checks.gd` | `ROUND14_UI_SCREENS_CHECKS PASS checks=421 failures=[]` |
+| `tests/planet_theme_checks.gd` | `PLANET_THEME_CHECKS PASS failures=[]` |
+| `tests/round3_checks.gd` | `ROUND3_CHECKS PASS failures=[]`; untracked macOS zip rebuilt headlessly, 68,127,406 B |
+| `tests/planet_missions_checks.gd` | `PLANET_MISSIONS PASS passed=12/12 failures=[]` (691.33 s) |
+| Full R1–15 suite (41 runs) | **ALL 41 PASS** (40 existing + round 15, 1907.4 s); per-run results in `docs/round15_results.json` under `suite` |
+
+## Round 15 deliverables
+
+- **Data** `scripts/cloud_db.gd`: 9 world rows (shells, coverage, day/night/terminator colours, scroll, L0/L1/L3 flags, R16 deck configs), tier layer table, 64 km deck tile, 8–35 km shell fade, 25 km cirrus fade, 0.22 ground shadow, 64 km L3 tile, whiteout caps 0.55/0.35/0.20. Shells: Earth 2, Mars 1 wispy, Venus/Jupiter/Saturn/Uranus/Neptune 1 thin (alpha ≤0.35), Moon/Mercury 0. 31 cloud hex colour literals all live here; 0 new hex in other cloud files.
+- **Offline textures** (`tools/render_cloud_textures.py`, `tools/encode_cloud_textures.gd`): deterministic seeded tileable fBm, raw RGB PNG → WebP q0.85 (the 0.82/0.80 fallback was not needed). 9 assets, total **207,786 B** (budget 600 KB); per 1024×512 map max **32,926 B** (target ≤60 KB). Exact sizes/SHA-256 and regeneration match are in `docs/round15_results.json` (`assets`, `asset_determinism`). Dimensions: 7×1024×512 world maps, 512×256 Earth detail/erosion, 256×256 tileable sky/cirrus map.
+- **Layer 1** (`scripts/cloud_system.gd`, `assets/cloud_shell.gdshader`): 64×32 shell spheres at `planet_radius × 1.010/1.022`, unshaded, `cull_disabled`, `depth_draw_never`, no depth/screen texture reads; lit/terminator/night shading from db colours; longitude scroll; altitude fade 8–35 km (20 km fade 0.417); draw proxy Earth 2/2/1 High/Balanced/Low at altitude, 0 at pad; High erosion detail, Balanced/Low base only; Low 1 shell and sun uniform max 2 updates in 1 s. Sun comes only from `DirectionalSun` (matches `basis.z` and `light_color`, follows a rotated light). Seam: `attach_planet`, `update_altitude`, `update_sun`, `set_tier`.
+- **Layer 0** (`assets/atmosphere.gdshader`): Earth only; High uses `use_half_res_pass` + `AT_HALF_RES_PASS` with 3-octave cirrus from the 256² map R channel, merged via `HALF_RES_COLOR`; Balanced samples baked G channel once with no fBm (approved Q1); Low off; fades out by 25 km. Existing `cloud_cirrus` uniform stays 1 on High / 0 otherwise (round 2 contract kept); old analytic cirrus block removed; sky code lines containing ` and ` = 0.
+- **Layer 3** (`assets/ground.gdshader`, `scripts/curved_ground.gd`): High 64 km mask multiplies ground albedo by `1 - 0.22 × mask`; Balanced slow dark blob near the pad (`cloud_blob_enabled`, offset stays <1,400 m); Low off; Jupiter L3 off; Earth/Mars/Venus mask on.
+- **Wiring**: `scenes/main.tscn` adds `CloudSystem` under Main; `GameManager` binds it, attaches the selected planet, sets tier and sun in `_atmosphere_planet_setup`, updates altitude every physics tick in `_update_environment_atmosphere`; `QualityTier.apply` calls `set_tier`; `export_presets.cfg` includes `assets/clouds/*.webp` on Web and macOS. `docs/design/clouds.md` holds Section 2 in full; `docs/AGENT_CONTRACT.md` holds the standing rules.
+- **Title** (`scripts/title_scene.gd`): Earth cloud shell at R×1.010 (48×24, no detail) using the shared shell material and existing title sun direction; title triangles 7,538 ≤ 25,000, particles 56 ≤ 60, 1 shadowed light, SSAO off.
+- **Screenshots — NOT captured**: headless uses the dummy renderer, so **no PNGs were written** for round 15. `docs/round15_results.json` records `"screenshots": "not captured"` plus the unverified list.
+
+## Unverified / needs Mac
+
+- Real Metal / iPhone 17 look; real GPU frame time and overdraw for the half-res sky pass, orbital shell fill rate and 64 km L3 mask; Compatibility renderer ignores `use_half_res_pass`, so the sky look there is not visually verified; sun/terminator/night colour tuning in linear space; title Earth shell appearance; web export runtime check. Headless shader loads catch syntax/contracts, not GPU compilation quality. Layer 2 (decks, whiteout, fly-through, puff atlas) and round 16b (planet spheres/rings) are not built. No preview or production deploy.
+
+## What Anubhav should check first on Mac
+
+1. Launch a flight on Earth: the cloud shell is invisible at the pad, fades in while climbing 8–35 km, and shows soft lit clouds with warm terminator near the limb; check both shells at High, one at Low, and Low's slower sun tint updates.
+2. On the sky: High cirrus wispy streaks overhead/below 25 km with half-res pass; Balanced baked cirrus band; Low clean sky. Confirm `shader_type sky` compiles cleanly on Metal and GL Compatibility.
+3. Ground: High soft darker cloud patches drift slowly across terrain/ocean at 64 km tile; Balanced one slow dark blob near the pad; Low none. Jupiter shows no L3 shadow.
+4. Orbit/high altitude: clouds parallax and scroll independently; sunlight direction matches the scene sun when the sun moves; Moon/Mercury have no shell.
+5. Title screen: Earth limb carries the first cloud shell without exceeding the title triangle/particle/light budget.
+
+---
+
 # Round 14 verification — 17 December 2026 (base 737e90a)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, no paid assets/fonts/plugins/accounts/network, no preview/production/release deploy. No changes to flight physics, RocketMath/ComboTable values, 30 part stats, mission defs, XP tables, audio, R6 visuals, save schema, trial cut or the 4 round 13 screens' behaviour. Logs: `tests/_logs/suite/round14_suite.json`, `tests/_logs/suite/f_*.log` (test logs are gitignored/not committed).

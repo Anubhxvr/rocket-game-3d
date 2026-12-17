@@ -29,6 +29,15 @@ uniform float is_gas_giant = 0.0;
 uniform float has_ocean = 0.0;
 uniform float cloud_amount = 0.0;
 uniform float cloud_height = 4500.0;
+// Round 15 Layer 3 ground shadow: High tiled mask; Balanced one pad blob.
+uniform sampler2D cloud_shadow_tex : filter_linear_mipmap, repeat_enable;
+uniform float cloud_shadow_amount = 0.0;
+uniform float cloud_shadow_strength = 0.22;
+uniform float cloud_shadow_tile_m = 64000.0;
+uniform float cloud_shadow_scroll = 0.0;
+uniform float cloud_blob_strength = 0.0;
+uniform vec2 cloud_blob_center = vec2(0.0);
+uniform float cloud_blob_radius = 1400.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -427,6 +436,17 @@ void fragment() {
 	// curved ground cheap (no per-pixel engine light/shadow pass) on every tier.
 	float ndl = max(dot(N, sun_d), 0.0);
 	vec3 light = ambient_color + sun_color * (0.25 + 0.75 * ndl);
-	ALBEDO = albedo * light + emission;
+	float cloud_shadow = 1.0;
+	if (cloud_shadow_amount > 0.001 && cloud_shadow_tile_m > 1.0) {
+		vec2 shadow_uv = w / cloud_shadow_tile_m + vec2(TIME * cloud_shadow_scroll, 0.0);
+		float sm = texture(cloud_shadow_tex, shadow_uv).r;
+		cloud_shadow *= 1.0 - clamp(cloud_shadow_strength * cloud_shadow_amount * sm, 0.0, 0.5);
+	}
+	if (cloud_blob_strength > 0.001) {
+		float bd = length(w - cloud_blob_center) / max(cloud_blob_radius, 1.0);
+		float blob = smoothstep(1.0, 0.0, bd);
+		cloud_shadow *= 1.0 - clamp(cloud_blob_strength * blob, 0.0, 0.5);
+	}
+	ALBEDO = albedo * light * cloud_shadow + emission;
 	}
 }
