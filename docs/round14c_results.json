@@ -1,0 +1,495 @@
+{
+  "round": "14c",
+  "date": "2026-12-17",
+  "base_commit": "bf069c1062b3cde8b08ec2770203550df6ba3d44",
+  "branch": "freebuff/743c996ad0bcc16a8fd8b67f",
+  "summary": "Clean opaque Aether Space Program loading screen with real asset/work progress at app open (boot.tscn main scene) and before the first UI mission launch; hidden 6,400-row ComboTable startup work moved to a worker thread; Mac startup stall instrumented for a real device gate.",
+  "environment": {
+    "godot": "4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless)",
+    "cloud": "Linux VM, dummy headless renderer, no display, no Metal, no macOS runtime",
+    "cost": "0 kr; offline; High look full; no deploy; no cloud screenshots"
+  },
+  "boot_design": {
+    "main_scene": "res://scenes/boot.tscn",
+    "controller": "scripts/boot_controller.gd",
+    "runner": "scripts/loading_runner.gd",
+    "screen": "scripts/loading_screen.gd",
+    "trace": "scripts/loading_trace.gd",
+    "steps": [
+      {
+        "id": "systems",
+        "label": "Starting systems",
+        "weight": 3.0,
+        "real_work": "SettingsStore.load_settings + SaveStore.load_data"
+      },
+      {
+        "id": "flight_data",
+        "label": "Preparing flight data",
+        "weight": 24.0,
+        "real_work": "ComboTable 6,400-row worker thread (cache read or build); build_progress polled every 64 rows; worker joined before menus/main start"
+      },
+      {
+        "id": "audio",
+        "label": "Loading audio",
+        "weight": 12.0,
+        "real_work": "30 audio streams via ResourceLoader.load_threaded_request with polled progress; audio autoload init deferred by [boot] defer_audio_init=true"
+      },
+      {
+        "id": "assets",
+        "label": "Loading models and textures",
+        "weight": 28.0,
+        "real_work": "28 resources (fonts, UI images, cloud textures, shaders, vehicle scenes, main) via threaded ResourceLoader"
+      },
+      {
+        "id": "launch_site",
+        "label": "Building launch site",
+        "weight": 8.0,
+        "real_work": "Instantiate main.tscn with staged_boot metadata"
+      },
+      {
+        "id": "launch_pad",
+        "label": "Preparing launch pad",
+        "weight": 8.0,
+        "real_work": "GameManager.boot_prepare + boot_prepare_pad (settings/save/cloud/vehicle scenes/preview stack)"
+      },
+      {
+        "id": "menus",
+        "label": "Preparing menus",
+        "weight": 11.0,
+        "real_work": "MenuController.boot_settings + boot_shell + boot_screens; Builder is not created here"
+      },
+      {
+        "id": "title_view",
+        "label": "Compiling title view",
+        "weight": 6.0,
+        "real_work": "TitleScene.boot_build + MenuController.boot_show_title; no frame-count completion gate"
+      }
+    ],
+    "progress_rule": "Only real job fractions/completed jobs set percent. Frames render; frames/timers never add progress. Instant jobs may finish immediately. Timeout only drives the error screen.",
+    "error_screen": "Shows LOAD FAILED, STEP: <name>, real detail; TRY AGAIN only when the step is retryable (reloads boot scene); QUIT exits 1. Reduced motion uses a static orbit mark.",
+    "no_minimum_display_time": true
+  },
+  "launch_design": {
+    "entry": "MenuController._on_launch_pressed after the existing base launch guard and mission capability gate",
+    "sync_api": "GameManager.start_mission() kept synchronous and unchanged for direct callers/tests/Enter key",
+    "staged_jobs": [
+      {
+        "id": "launch_prepare",
+        "label": "Preparing launch site",
+        "real_work": "start_mission_pre_audio + start_mission_prepare_world"
+      },
+      {
+        "id": "launch_stack",
+        "label": "Assembling rocket",
+        "real_work": "start_mission_spawn_stack"
+      },
+      {
+        "id": "launch_activate",
+        "label": "Starting countdown",
+        "real_work": "start_mission_activate + hide overlays"
+      }
+    ],
+    "gates_unchanged": [
+      "title Continue",
+      "trial lock",
+      "base launch block reason",
+      "mission capability block reason",
+      "synchronous start_mission()"
+    ],
+    "retry": "Try Again frees the loader and re-runs the staged launch jobs; Retry hidden for non-retryable jobs",
+    "trace_marks": [
+      "launch_click",
+      "step_start",
+      "step_done",
+      "loading_complete",
+      "mission_ready",
+      "flight_first_frame"
+    ]
+  },
+  "combo_table": {
+    "cache_path": "user://combo_table_v2.bin",
+    "rows": 6400,
+    "old_sha256": "436b1a9b8219df9e04df7b2287770d54f045f97d8f4ca8a9ee8809f239bf3c54",
+    "new_sha256": "436b1a9b8219df9e04df7b2287770d54f045f97d8f4ca8a9ee8809f239bf3c54",
+    "byte_for_byte_equal": true,
+    "hash_inputs": "83 float32 rows x 6400 + 19 int32 rows x 6400 (get_float_rows()/get_int_rows().to_byte_array())",
+    "worker_thread": true,
+    "build_progress_update_rows": 64,
+    "read_before_worker_finishes": false,
+    "math_cache_values_changed": false,
+    "note": "Only build_progress instrumentation was added; zero math, table, cache or schema changes."
+  },
+  "measurements": {
+    "tool": "tools/measure_round14c_loading.gd",
+    "command": "XDG_DATA_HOME=<profile> AETHER_MEASURE_OUT=<json> godot --headless --path . --fixed-fps 60 --script tools/measure_round14c_loading.gd",
+    "method": "Cold = fresh XDG_DATA_HOME (no user://combo_table_v2.bin); warm = same profile rerun in a new process (cache hit). Each run boots boot.tscn, clicks the title Launch button for earth_coastal_01 with Coastal Standard, waits for mission_ready and first flight frame.",
+    "note": "Real cloud numbers on Linux headless dummy renderer. Do not read these as Mac/Metal timings; use the Mac checklist to capture the device values.",
+    "cold_cache": {
+      "mode": "cold",
+      "boot_ok": true,
+      "launch_ok": true,
+      "platform": "Linux",
+      "renderer": "mobile",
+      "headless": true,
+      "combo_source": "built",
+      "combo_build_ms": 78.804,
+      "combo_load_ms": 0.0,
+      "combo_job_ms": 82,
+      "timings_ms": {
+        "boot_start": 0.003,
+        "flight_first_frame": 4336.658,
+        "launch_click": 4293.942,
+        "loader_first_frame": 8.917,
+        "loading_complete": 4292.674,
+        "mission_ready": 4327.966,
+        "title_visible": 4292.775
+      },
+      "launch_delta_ms": {
+        "click_to_first_flight_frame": 42.716,
+        "click_to_mission_ready": 34.024,
+        "title_to_click": 1.167
+      },
+      "boot_steps": [
+        {
+          "id": "systems",
+          "label": "Starting systems",
+          "weight": 3.0,
+          "duration_ms": 0.18,
+          "detail": "settings+save 0.16 ms"
+        },
+        {
+          "id": "flight_data",
+          "label": "Preparing flight data",
+          "weight": 24.0,
+          "duration_ms": 82.546,
+          "detail": "built, 82 ms"
+        },
+        {
+          "id": "audio",
+          "label": "Loading audio",
+          "weight": 12.0,
+          "duration_ms": 10.422,
+          "detail": "30 streams"
+        },
+        {
+          "id": "assets",
+          "label": "Loading models and textures",
+          "weight": 28.0,
+          "duration_ms": 2121.277,
+          "detail": "28 files"
+        },
+        {
+          "id": "launch_site",
+          "label": "Building launch site",
+          "weight": 8.0,
+          "duration_ms": 58.037,
+          "detail": "main scene instantiated"
+        },
+        {
+          "id": "launch_pad",
+          "label": "Preparing launch pad",
+          "weight": 8.0,
+          "duration_ms": 49.085,
+          "detail": "pad prepared"
+        },
+        {
+          "id": "menus",
+          "label": "Preparing menus",
+          "weight": 11.0,
+          "duration_ms": 1920.248,
+          "detail": "menus prepared"
+        },
+        {
+          "id": "title_view",
+          "label": "Compiling title view",
+          "weight": 6.0,
+          "duration_ms": 4.703,
+          "detail": "title built"
+        }
+      ],
+      "launch_steps": [
+        {
+          "label": "Preparing launch site",
+          "start_ms": 4300.345,
+          "done_ms": 4304.604,
+          "duration_ms": 4.259
+        },
+        {
+          "label": "Assembling rocket",
+          "start_ms": 4304.614,
+          "done_ms": 4318.261,
+          "duration_ms": 13.647
+        },
+        {
+          "label": "Starting countdown",
+          "start_ms": 4318.272,
+          "done_ms": 4327.938,
+          "duration_ms": 9.666
+        }
+      ]
+    },
+    "warm_cache": {
+      "mode": "warm",
+      "boot_ok": true,
+      "launch_ok": true,
+      "platform": "Linux",
+      "renderer": "mobile",
+      "headless": true,
+      "combo_source": "cache",
+      "combo_build_ms": 0.0,
+      "combo_load_ms": 2.11,
+      "combo_job_ms": 3,
+      "timings_ms": {
+        "boot_start": 0.005,
+        "flight_first_frame": 3984.978,
+        "launch_click": 3955.694,
+        "loader_first_frame": 10.851,
+        "loading_complete": 3955.268,
+        "mission_ready": 3979.445,
+        "title_visible": 3955.286
+      },
+      "launch_delta_ms": {
+        "click_to_first_flight_frame": 29.284,
+        "click_to_mission_ready": 23.751,
+        "title_to_click": 0.408
+      },
+      "boot_steps": [
+        {
+          "id": "systems",
+          "label": "Starting systems",
+          "weight": 3.0,
+          "duration_ms": 0.186,
+          "detail": "settings+save 0.17 ms"
+        },
+        {
+          "id": "flight_data",
+          "label": "Preparing flight data",
+          "weight": 24.0,
+          "duration_ms": 2.716,
+          "detail": "cache, 3 ms"
+        },
+        {
+          "id": "audio",
+          "label": "Loading audio",
+          "weight": 12.0,
+          "duration_ms": 10.302,
+          "detail": "30 streams"
+        },
+        {
+          "id": "assets",
+          "label": "Loading models and textures",
+          "weight": 28.0,
+          "duration_ms": 2131.001,
+          "detail": "28 files"
+        },
+        {
+          "id": "launch_site",
+          "label": "Building launch site",
+          "weight": 8.0,
+          "duration_ms": 66.616,
+          "detail": "main scene instantiated"
+        },
+        {
+          "id": "launch_pad",
+          "label": "Preparing launch pad",
+          "weight": 8.0,
+          "duration_ms": 43.425,
+          "detail": "pad prepared"
+        },
+        {
+          "id": "menus",
+          "label": "Preparing menus",
+          "weight": 11.0,
+          "duration_ms": 1657.9,
+          "detail": "menus prepared"
+        },
+        {
+          "id": "title_view",
+          "label": "Compiling title view",
+          "weight": 6.0,
+          "duration_ms": 2.608,
+          "detail": "title built"
+        }
+      ],
+      "launch_steps": [
+        {
+          "label": "Preparing launch site",
+          "start_ms": 3958.706,
+          "done_ms": 3961.784,
+          "duration_ms": 3.078
+        },
+        {
+          "label": "Assembling rocket",
+          "start_ms": 3961.789,
+          "done_ms": 3972.207,
+          "duration_ms": 10.418
+        },
+        {
+          "label": "Starting countdown",
+          "start_ms": 3972.213,
+          "done_ms": 3979.428,
+          "duration_ms": 7.215
+        }
+      ]
+    },
+    "comparison": {
+      "combo_build_ms_cold": 78.804,
+      "combo_load_ms_warm": 2.11,
+      "combo_job_ms_cold": 82,
+      "combo_job_ms_warm": 3,
+      "boot_to_title_ms_cold": 4292.775,
+      "boot_to_title_ms_warm": 3955.286,
+      "launch_click_to_first_flight_frame_ms_cold": 42.716,
+      "launch_click_to_first_flight_frame_ms_warm": 29.284
+    }
+  },
+  "mac_checklist": {
+    "when": "Phased checklist to run on the Mac after 08:00 (tomorrow's Mac gate); each phase has a stop/go record.",
+    "phases": [
+      {
+        "phase": 1,
+        "window": "08:00\u201308:15",
+        "title": "Exported build first launch and loader first frame",
+        "steps": [
+          "Open the exported Aether Space Program build (not the editor) from the macOS zip; record macOS version, chip (Intel/Apple), and Godot export size/SHA-256.",
+          "Cold-start with a fresh user data folder (or first run after moving AetherSpaceProgram save/profile aside). Start a stopwatch at click and record: time to window, time to first LoadingScreen frame, time to title visible.",
+          "While loading, watch whether each visible step label/percent advances with real work (Starting systems, Preparing flight data, Loading audio, Loading models and textures, Building launch site, Preparing launch pad, Preparing menus, Compiling title view). Note any step that sits at 0% or whole screen freeze.",
+          "Record whether the long startup stall happens BEFORE the loader's first frame (window open but blank/frozen; outside the 8 GDScript jobs) or DURING a named step (trace identifies it). Open Console/Activity Monitor only if stalled; do not change code yet."
+        ],
+        "record": "First loader frame timestamp, title timestamp, step label during any stall, Console/Metal lines, Activity Monitor CPU/GPU notes."
+      },
+      {
+        "phase": 2,
+        "window": "08:15\u201308:35",
+        "title": "Cold vs warm timings and trace evidence",
+        "steps": [
+          "Run the exported build warm (same profile, quit and relaunch). Compare time to loader first frame and time to title against phase 1.",
+          "Capture the trace JSON: user://loading_trace.json (or set AETHER_TRACE_PATH to a writable path, e.g. /tmp/loading_trace_mac.json) and user://loading_measure_trace.json if using the tool.",
+          "If running from source on the Mac, run tools/measure_round14c_loading.gd non-headless with AETHER_MEASURE_OUT=/tmp/r14c_mac_cold.json on a fresh XDG_DATA_HOME and again warm with the same profile; record combo_source (built/cache), combo_build_ms, combo_load_ms, combo_job_ms, boot_ms, loader_first_ms, title_ms, launch_ms, and each step duration.",
+          "Separate Metal pipeline/shader compilation cost from GDScript job time: compare gap before loader_first_frame and gaps between step_start/step_done; note Metal compile lines in Console if present."
+        ],
+        "record": "Cold/warm combo source and milliseconds, boot_to_title ms, loader_first_frame ms, launch click-to-first-frame ms, per-step ms, any pre-loader or in-step stall."
+      },
+      {
+        "phase": 3,
+        "window": "08:35\u201308:55",
+        "title": "Loader look, fonts, controls and unchanged gates",
+        "steps": [
+          "View the loading screen at 844x390 (phone-class window/iPhone viewport if available) and 1280x720 desktop: title, status label, percent, solar progress bar and orbit mark; check no legacy menu/UI shows behind the opaque screen.",
+          "Check fonts/legibility (Space Grotesk, Inter, JetBrains Mono) and reduced-motion setting (static orbit mark, no rotation).",
+          "Verify Title Continue/Settings/Builder/Campaign, trial lock and blocked-launch messages still behave as before; confirm a blocked rocket/mission shows the existing reason and does NOT open the loader.",
+          "Launch a valid Earth mission from the UI button: observe the opaque overlay (Preparing launch site, Assembling rocket, Starting countdown), then flight first frame; confirm synchronous start_mission()/Enter path still behaves as before for tests/direct callers.",
+          "Exercise the error screen if practical (induced failure/timeout in a debug run only): exact step name, detail, TRY AGAIN retries, QUIT exits; no change to production data without a backup."
+        ],
+        "record": "Screenshots at 844x390 and 1280x720, font/legibility notes, blocked/valid launch outcomes, error screen notes, any gate regression."
+      },
+      {
+        "phase": 4,
+        "window": "08:55\u201309:15",
+        "title": "Window focus, Gatekeeper and real GPU hang checks",
+        "steps": [
+          "During the loader and staged launch, click away/activate another app, minimize and restore the window; confirm loading continues and focus/keyboard state is sane when returning.",
+          "First open the unsigned exported zip/app through Gatekeeper (if quarantined, record the exact dialog/right-click Open path); note whether first-open prompt adds to the startup delay. Check signing/notarization status without adding credentials.",
+          "Watch for a real GPU hang/Metal watchdog (spinning beachball, frozen progress, Console GPU restart/Metal errors) on Intel and Apple Silicon if both are available; if it hangs, sample the process and record where it is stuck.",
+          "Record whether the real stall is fixed and name the evidence class: pre-loader engine/Metal/import startup, a specific loading step, audio/resource IO, or no stall reproduced."
+        ],
+        "record": "Focus/minimize results, Gatekeeper dialog text, GPU hang/watchdog or sample output, stall classification with timestamps."
+      },
+      {
+        "phase": 5,
+        "window": "09:15\u201309:30",
+        "title": "Mac gate decision and evidence handoff",
+        "steps": [
+          "Compare Mac cold/warm numbers with the cloud numbers in this file; do not average away a stall; attach the trace JSON and screenshots.",
+          "If the loader appears late and stall is before loader_first_frame, log it as outside boot jobs (window/engine/Metal/import startup) and do not claim this round caused/fixed it.",
+          "If the stall is inside a named step, attach the step_start/step_done gap and exact detail; if it is Metal pipeline compile time, record it separately from GDScript job time.",
+          "Record every Gatekeeper/focus/GPU hang result and update the unverified list honestly; keep protected systems untouched and push only after the gate has evidence."
+        ],
+        "record": "Decision (pass / needs follow-up), device details, trace file paths, screenshot paths, remaining unverified items."
+      }
+    ]
+  },
+  "unverified": [
+    "Metal pipeline compile time is unmeasured: the cloud VM has no GPU and uses the dummy headless renderer, so Metal shader/pipeline compilation cost on the exported Mac is unknown.",
+    "The real cause of the exported Mac startup stall is not reproduced or proven in the cloud; the cloud trace can classify only GDScript boot steps on Linux headless.",
+    "Loader visual look and font metrics are unverified on device: headless has no renderer, so colours, fonts, 11-15 px legibility, bar/animation look and compact layout need a Mac view.",
+    "Window focus, activation, minimize/restore and focus-loss behaviour on macOS are unverified.",
+    "Gatekeeper first-launch, quarantine prompt, signing and notarization behaviour are unverified (current export is unsigned; no credentials added).",
+    "A real GPU hang / Metal watchdog stall is unverified; only a real Mac run can show or reproduce it.",
+    "No cloud screenshots were captured (headless dummy renderer); StoreKit/TestFlight and web runtime are unchanged and unverified."
+  ],
+  "test_counts": {
+    "existing_unique_runs": 42,
+    "new_runs": 1,
+    "total_after_round": 43,
+    "new_test_checks": 103,
+    "suite_passed": "43/43 PASS (42 existing + round14c)",
+    "suite_elapsed_s": 2286,
+    "suite_failures": 0,
+    "suite_script_errors": 0,
+    "first_pass_note": "First full-suite pass was 42/43 (round7_ui_checks failed with Hangar rocket not spawned because lazy Builder creation caused two preview spawns in one frame and a node-name collision). Fixed by removing the old preview rocket from the viewport before queue_free; the 43-run rerun on final code is all green. The Cloud runner restarted during the rerun after test 34; tests 35-43 were run on the same final code and appended to the same summary.",
+    "suite_summary": "43 rows all ok=true, exit 0, 0 SCRIPT ERROR; per-run logs /tmp/r14c_suite/ and /tmp/r14c_suite/summary.tsv"
+  },
+  "files_changed": [
+    "project.godot",
+    "scripts/audio_manager.gd",
+    "scripts/combo_table.gd",
+    "scripts/game_manager.gd",
+    "scripts/menu_controller.gd",
+    "scripts/title_scene.gd",
+    "scripts/rocket_builder.gd",
+    "scenes/boot.tscn",
+    "scripts/boot_controller.gd",
+    "scripts/loading_runner.gd",
+    "scripts/loading_screen.gd",
+    "scripts/loading_trace.gd",
+    "tests/round14c_loading_checks.gd",
+    "tools/measure_round14c_loading.gd",
+    "docs/round14c_results.json",
+    "docs/FINAL_VERIFICATION.md",
+    "docs/ROUND_STATE.md",
+    "docs/WORK_STATUS.md",
+    "docs/AGENT_BOARD.md",
+    "README.md"
+  ],
+  "new_test": {
+    "script": "tests/round14c_loading_checks.gd",
+    "old_code": {
+      "base_commit": "bf069c1062b3cde8b08ec2770203550df6ba3d44",
+      "worktree": "/tmp/r14c_base",
+      "command": "godot --headless --path /tmp/r14c_base --fixed-fps 60 --script tests/round14c_loading_checks.gd",
+      "exit_code": 1,
+      "checks_run": 6,
+      "failures": 6,
+      "summary_line": "ROUND14C_LOADING checks=6 failures=6",
+      "failed_checks": [
+        "project main scene is not res://scenes/boot.tscn: res://scenes/main.tscn",
+        "missing Round 14c file: res://scripts/loading_screen.gd",
+        "missing Round 14c file: res://scripts/loading_runner.gd",
+        "missing Round 14c file: res://scripts/loading_trace.gd",
+        "missing Round 14c file: res://scripts/boot_controller.gd",
+        "missing Round 14c file: res://scenes/boot.tscn"
+      ],
+      "log": "/tmp/r14c_old_test.log"
+    },
+    "new_code": {
+      "command": "godot --headless --path . --fixed-fps 60 --script tests/round14c_loading_checks.gd",
+      "exit_code": 0,
+      "checks_run": 103,
+      "failures": 0,
+      "summary_line": "ROUND14C_LOADING checks=103 failures=0",
+      "log": "/tmp/r14c_new_test.log"
+    },
+    "coverage": [
+      "source/config (boot.tscn main scene, defer_audio_init, file presence, combo worker)",
+      "screen layout 844x390/1280x720 and error view",
+      "runner real progress/no timer or frame progress, timeout/error",
+      "full boot order, lazy Builder, ComboTable byte hash match",
+      "blocked trial gate shows existing reason and no loader",
+      "staged UI launch trace and overlay steps",
+      "synchronous start_mission() unchanged",
+      "trace JSON written"
+    ],
+    "existing_test_changes": "None. No existing test file was edited, weakened or deleted; all 42 existing runs pass."
+  }
+}

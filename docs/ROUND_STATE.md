@@ -1,3 +1,28 @@
+# Round 14c state — 17 December 2026 (clean loading screen, real progress, startup stall work)
+
+Base: `bf069c1062b3cde8b08ec2770203550df6ba3d44` (round 15 accepted on `main`). Branch: `freebuff/743c996ad0bcc16a8fd8b67f` -> push to `main` (Anubhxvr/rocket-game-3d).
+
+## Shipped in round 14c
+
+- **Boot entry**: `scenes/boot.tscn` is the project main scene. It shows the opaque `LoadingScreen` first, then runs 8 real jobs through the shared `LoadingRunner`: systems, flight_data, audio, assets, launch_site, launch_pad, menus, title_view. Progress comes only from real job fractions/done; frames and timers never add progress; instant steps finish immediately. Timeout only drives the error view (exact step name, detail, TRY AGAIN for retryable steps, QUIT). No minimum display time. Reduced motion keeps a static orbit mark.
+- **ComboTable worker**: the hidden 6,400-row build/cache read runs on a worker thread during boot; `build_progress` advances every 64 rows and boot joins the worker before any menu/main code runs. `build_progress` is the only change; math, values, cache format and rows are unchanged and byte-identical (old/new SHA-256 `436b1a9b8219df9e04df7b2287770d54f045f97d8f4ca8a9ee8809f239bf3c54`).
+- **Audio**: `[boot] defer_audio_init=true` defers autoload init; boot loads 30 streams through threaded `ResourceLoader` with real progress; `ensure_loaded()` keeps direct/test callers working.
+- **Lazy Builder**: the hidden Builder is no longer created at menu startup; `_ensure_builder()` creates it on first open. Fixed the lazy-open Hangar name collision (old preview rocket is removed from the viewport before `queue_free`).
+- **Staged UI launch**: `MenuController._on_launch_pressed` checks the same base launch guard and mission capability gate first, then runs prepare/spawn/activate jobs under the opaque loading overlay with labels and trace marks. `GameManager.start_mission()` stays synchronous and unchanged for direct callers/tests/Enter. Title Continue, trial lock and blocked-launch behaviour are unchanged. Launch error retry re-runs the staged launch.
+- **Protected systems untouched**: physics, missions, presets, ladder, save format, clouds, `RocketMath`, `ComboTable` math/values, existing tests. 0 kr, offline, High look full, no deploy, no cloud screenshots.
+
+## Verification
+
+- New `tests/round14c_loading_checks.gd`: old base `bf069c1` `checks=6 failures=6` exit 1; new code `checks=103 failures=0` exit 0. No existing test file was edited, weakened or deleted.
+- Full suite: **43/43 PASS** (42 existing + round 14c; details in `docs/round14c_results.json`). First pass had one builder-related Round 7 failure (lazy Builder name collision); fixed and rerun on final code.
+- Cloud measurements (`tools/measure_round14c_loading.gd`, headless Linux, not Mac): cold combo build `78.8 ms` (job `82 ms`), warm cache `2.11 ms` (job `3 ms`); boot to title `4292.8 ms` cold / `3955.3 ms` warm; click to first flight frame `42.7 ms` cold / `29.3 ms` warm. Full per-step numbers and the phased Mac checklist are in `docs/round14c_results.json`.
+
+## Unverified / needs Mac
+
+- Metal pipeline compile time; the real cause of the exported Mac startup stall; loader look and fonts; window focus/restore; Gatekeeper first launch/signing/notarization; real GPU hang/Metal watchdog. No cloud screenshots. Follow `mac_checklist` (after 08:00) in `docs/round14c_results.json` for the Mac gate.
+
+---
+
 # Round 14b state — 17 December 2026 (UI layout repair on all 12 screens)
 
 Base: `f51d5d70fd0f1a26fa123b279becec91e6bbd7dd` (round 15 accepted on `main`). Branch: `freebuff/ff5199ba859f4248fd2c992d` -> push to `main` (Anubhxvr/rocket-game-3d).

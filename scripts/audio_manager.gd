@@ -111,6 +111,10 @@ var _suspended_voice: bool = false
 
 # Engine rig.
 var _engine_rig: Node = null
+var _boot_loaded: bool = false
+var _boot_preparing: bool = false
+var _boot_paths: Array[String] = []
+var _boot_missing: Array[String] = []
 
 # Voice player and queue (max 1 queued; a new line replaces the queued one).
 var _voice_player: AudioStreamPlayer = null
@@ -138,23 +142,107 @@ func _init() -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_web_flags()
+	_connect_web_hooks()
+	if not bool(ProjectSettings.get_setting("boot/defer_audio_init", false)):
+		ensure_loaded()
+
+func _finish_init() -> void:
+	if _boot_loaded:
+		return
+	_boot_loaded = true
 	_load_streams()
 	_build_pools()
 	_setup_music()
 	_setup_engine_rig()
-	_connect_web_hooks()
 	_apply_bus_volumes()
 	if web_audio_unlocked:
 		_start_music_transition("title", true)
 
+## Loads all audio now. Used by the boot screen asynchronously, and by tests /
+## direct callers that need audio immediately.
+func ensure_loaded() -> void:
+	_finish_init()
+
+## Round 14c: staged audio load. Returns real per-stream progress; never blocks
+## the main thread on file/import reads.
+func boot_prepare_begin() -> int:
+	if _boot_loaded or _boot_preparing:
+		return OK
+	_boot_preparing = true
+	_boot_paths = []
+	_boot_missing = []
+	var seen: Dictionary = {}
+	for event_name in EVENTS.keys():
+		var row: Dictionary = EVENTS[event_name]
+		for path in row.get("streams", []):
+			var ps := str(path)
+			if not seen.has(ps):
+				seen[ps] = true
+				if ResourceLoader.exists(ps):
+					var err: int = ResourceLoader.load_threaded_request(ps)
+					if err == OK:
+						_boot_paths.append(ps)
+					else:
+						_boot_missing.append(ps)
+				else:
+					_boot_missing.append(ps)
+	for scene in MUSIC_PATHS.keys():
+		var ms := str(MUSIC_PATHS[scene])
+		if ResourceLoader.exists(ms):
+			var merr: int = ResourceLoader.load_threaded_request(ms)
+			if merr == OK:
+				_boot_paths.append(ms)
+			else:
+				_boot_missing.append(ms)
+		else:
+			_boot_missing.append(ms)
+	return OK
+
+func boot_prepare_status() -> Dictionary:
+	if _boot_loaded:
+		return {"done": true, "fraction": 1.0, "ok": true, "detail": "ready"}
+	if not _boot_preparing:
+		return {"done": true, "fraction": 0.0, "ok": false, "detail": "Audio prepare was not started."}
+	if _boot_paths.is_empty():
+		_boot_preparing = false
+		ensure_loaded()
+		return {"done": true, "fraction": 1.0, "ok": true, "detail": "no streams"}
+	var total: float = 0.0
+	var all_done: bool = true
+	for path in _boot_paths:
+		var prog: Array = [0.0]
+		var status: int = ResourceLoader.load_threaded_get_status(path, prog)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			total += 1.0
+		elif status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			total += clampf(float(prog[0]), 0.0, 1.0) if prog.size() > 0 else 0.0
+			all_done = false
+		elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_boot_preparing = false
+			return {"done": true, "fraction": total / float(_boot_paths.size()), "ok": false, "detail": "Failed audio stream: " + path}
+		else:
+			all_done = false
+	var frac: float = total / float(_boot_paths.size())
+	if not all_done:
+		return {"done": false, "fraction": frac, "ok": true, "detail": "%d/%d streams" % [int(frac * _boot_paths.size()), _boot_paths.size()]}
+	for path in _boot_paths:
+		var res = ResourceLoader.load_threaded_get(path)
+		if res is AudioStream:
+			_stream_cache[path] = res
+	_boot_preparing = false
+	ensure_loaded()
+	return {"done": true, "fraction": 1.0, "ok": true, "detail": "%d streams" % _boot_paths.size()}
+
 ## Creates the single audio manager when no autoload node exists (headless --script checks).
 static func ensure(host: Node) -> AudioManager:
 	if instance != null and is_instance_valid(instance):
+		instance.ensure_loaded()
 		return instance
 	var audio := AudioManager.new()
 	audio.name = "Audio"
 	if host != null and host.is_inside_tree():
 		host.get_tree().root.add_child(audio)
+	audio.ensure_loaded()
 	return instance
 
 func get_event_table() -> Dictionary:
@@ -164,6 +252,7 @@ func get_event_row(event_name: String) -> Dictionary:
 	return EVENTS.get(event_name, {})
 
 func get_resolved_streams(event_name: String) -> Array:
+	ensure_loaded()
 	return _resolved.get(event_name, [])
 
 ## Absolute path of the caption for a voice event (empty for non-voice rows).
@@ -384,6 +473,7 @@ func is_pause_active() -> bool:
 
 ## Fires a one-shot event by name. Returns true when a voice was started or queued.
 func play_event(event_name: String, opts: Dictionary = {}) -> bool:
+	ensure_loaded()
 	if not EVENTS.has(event_name):
 		push_warning("AETHER_AUDIO unknown event: " + event_name)
 		return false
@@ -506,6 +596,7 @@ func pool_player_count(bus: String) -> int:
 # ---------------------------------------------------------------- voice + captions
 
 func play_voice(short_name: String) -> bool:
+	ensure_loaded()
 	return _play_voice_event(voice_event_name(short_name))
 
 ## Voice lines that play at most once per mission (orbit reached, deorbit burn).
@@ -653,6 +744,7 @@ func get_engine_rig() -> Node:
 # ---------------------------------------------------------------- music
 
 func set_music_scene(scene: String) -> void:
+	ensure_loaded()
 	var target := "flight" if scene == "flight" else "title"
 	music_scene_requested = target
 	if not web_audio_unlocked:

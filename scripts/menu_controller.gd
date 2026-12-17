@@ -33,6 +33,8 @@ const Round14UIScript = preload("res://scripts/round14_ui.gd")
 const SaveStoreScript = preload("res://scripts/save_store.gd")
 const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 const Round13UIScript = preload("res://scripts/round13_ui.gd")
+const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
+const LoadingRunnerScript = preload("res://scripts/loading_runner.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -188,19 +190,37 @@ var _backdrop = null
 var _help_screen = null
 var _r13 = null
 var _r14_pause = null
+var _launch_screen: LoadingScreen = null
+var _launch_runner: LoadingRunner = null
 
 func _ready() -> void:
+	var n: Node = self
+	while n != null:
+		if n.has_meta("staged_boot"):
+			return
+		n = n.get_parent()
+	boot_settings()
+	boot_shell()
+	boot_screens()
+	boot_show_title()
+
+# Round 14c staged boot steps. The normal path calls the same methods in order.
+func boot_settings() -> void:
 	SettingsStore.load_settings()
 	MotionScript.set_reduced(SettingsStore.reduce_motion())
 	_lbl_render_stats = get_node_or_null("PauseMenu/Panel/VBox/LblRenderStats") as Label
+
+func boot_shell() -> void:
 	_ensure_backdrop()
 	_setup_style_and_panels()
 	_ensure_help_screen()
 	_connect_signals()
+
+func boot_screens() -> void:
 	_build_mission_control()
 	_ensure_round12_ui()
 	_ensure_round13_ui()
-	_ensure_builder()
+	# Round 14c: the Builder is created on first open, not hidden at boot.
 	_connect_game_signals()
 	_sync_from_game_manager()
 	_apply_startup_settings()
@@ -209,6 +229,8 @@ func _ready() -> void:
 	MotionScript.attach_tree(self)
 	if get_viewport() != null and not get_viewport().size_changed.is_connected(_layout_responsive):
 		get_viewport().size_changed.connect(_layout_responsive)
+
+func boot_show_title() -> void:
 	if title_scene != null and title_scene.has_method("set_active"):
 		title_scene.set_active(true)
 	_start_title_fade()
@@ -1260,9 +1282,78 @@ func _on_launch_pressed() -> void:
 			if hud_node != null and hud_node.has_method("play_beat"):
 				hud_node.play_beat("blocked")
 			return
-	var result = game_manager.start_mission()
-	if result == null or _b(result):
-		_hide_overlays_for_flight()
+	# Round 14c: gates passed. Run the same mission steps under the loading screen.
+	_start_launch_staged()
+
+func _start_launch_staged() -> void:
+	if _launch_screen != null and is_instance_valid(_launch_screen):
+		return
+	LoadingTrace.mark("launch_click")
+	var scr: LoadingScreen = LoadingScreenScript.new()
+	add_child(scr)
+	scr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scr.z_index = 1000
+	scr.present()
+	scr.set_loading("Preparing launch site", 0.0)
+	_launch_screen = scr
+	var jobs: Array = [
+		{"id": "launch_prepare", "label": "Preparing launch site", "weight": 2.0, "start": Callable(self, "_launch_job_prepare"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
+		{"id": "launch_stack", "label": "Assembling rocket", "weight": 2.0, "start": Callable(self, "_launch_job_spawn"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
+		{"id": "launch_activate", "label": "Starting countdown", "weight": 2.0, "start": Callable(self, "_launch_job_activate"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
+	]
+	var runner: LoadingRunner = LoadingRunnerScript.new()
+	add_child(runner)
+	_launch_runner = runner
+	runner.finished.connect(_on_launch_loading_finished.bind(scr, runner))
+	scr.retry_requested.connect(_on_launch_retry.bind(scr, runner))
+	runner.setup(scr, jobs, 30.0, false, true)
+	runner.start()
+
+func _launch_job_prepare() -> void:
+	if is_instance_valid(game_manager):
+		if game_manager.has_method("start_mission_pre_audio"):
+			game_manager.start_mission_pre_audio()
+		if game_manager.has_method("start_mission_prepare_world"):
+			game_manager.start_mission_prepare_world()
+
+func _launch_job_spawn() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("start_mission_spawn_stack"):
+		game_manager.start_mission_spawn_stack()
+
+func _launch_job_activate() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("start_mission_activate"):
+		game_manager.start_mission_activate()
+	_hide_overlays_for_flight()
+
+func _launch_poll_done() -> Dictionary:
+	return {"done": true, "fraction": 1.0, "ok": true}
+
+func _on_launch_loading_finished(ok: bool, scr: LoadingScreen, runner: LoadingRunner) -> void:
+	if not is_instance_valid(scr):
+		return
+	if ok:
+		LoadingTrace.mark("mission_ready", {"active": bool(game_manager.is_game_active) if is_instance_valid(game_manager) else false})
+		scr.visible = false
+		scr.queue_free()
+		if is_instance_valid(runner):
+			runner.queue_free()
+		if _launch_screen == scr:
+			_launch_screen = null
+		if _launch_runner == runner:
+			_launch_runner = null
+		await get_tree().process_frame
+		LoadingTrace.mark("flight_first_frame")
+
+func _on_launch_retry(scr: LoadingScreen, runner: LoadingRunner) -> void:
+	if is_instance_valid(scr):
+		scr.queue_free()
+	if is_instance_valid(runner):
+		runner.queue_free()
+	_launch_screen = null
+	_launch_runner = null
+	_start_launch_staged.call_deferred()
+	_launch_runner = null
+	call_deferred("_on_launch_pressed")
 
 func _on_resume_pressed() -> void:
 	if is_instance_valid(game_manager) and game_manager.has_method("toggle_pause"):

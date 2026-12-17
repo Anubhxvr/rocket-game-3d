@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Aether Space Program"
 config/description="Aether Space Program: a 3D two-stage rocket flight game with coastal launches, curved horizons, planet themes and autonomous offshore landings"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.png"
 config/macos_native_icon="res://icon.icns"
@@ -33,6 +33,10 @@ general/ios/session_category=0
 ; Round 8 test/dev switch: true unlocks all content without a purchase.
 ; Default must stay false so the trial cut is active.
 full_game_unlocked=false
+
+[boot]
+
+defer_audio_init=true
 
 [display]
 

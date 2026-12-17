@@ -1,3 +1,19 @@
+# Round 14c work status — 17 December 2026
+
+Round 14c adds a clean opaque Aether Space Program loading screen with real asset/work progress at app open (`scenes/boot.tscn` main scene) and before the first UI mission launch, moves the hidden 6,400-row ComboTable startup work to a worker thread, and instruments the startup path for the real Mac stall gate. 0 kr, offline, High look full, no deploy; physics, missions, presets, ladder, save format, clouds, `RocketMath` and `ComboTable` math/values are untouched.
+
+New files: `scenes/boot.tscn`, `scripts/boot_controller.gd`, `scripts/loading_runner.gd`, `scripts/loading_screen.gd`, `scripts/loading_trace.gd`, `tests/round14c_loading_checks.gd`, `tools/measure_round14c_loading.gd`, `docs/round14c_results.json`. Edited: `project.godot` (boot main scene + `[boot] defer_audio_init=true`), `scripts/combo_table.gd` (`build_progress` only), `scripts/audio_manager.gd` (deferred init + threaded boot load + `ensure_loaded`), `scripts/game_manager.gd` (staged boot helpers + split mission start; sync `start_mission()` kept), `scripts/menu_controller.gd` (boot split, lazy Builder, staged UI launch with same gates), `scripts/title_scene.gd` (staged build), `scripts/rocket_builder.gd` (lazy-open Hangar preview name collision fix), docs + README. No existing test file changed.
+
+Loading rule: progress only from real job fractions/done; no timer/frame progress, no minimum display time; instant steps finish immediately. Timeout only drives error view (TRY AGAIN retryable steps / QUIT). Boot jobs: systems, flight_data (worker thread; joins before menus/main; SHA-256 old = new `436b1a9b8219df9e04df7b2287770d54f045f97d8f4ca8a9ee8809f239bf3c54`), audio (30 threaded streams), assets (28 threaded resources), launch_site, launch_pad, menus, title_view. Staged UI launch passes existing base + mission gates before prepare/spawn/activate jobs.
+
+Tests: new `tests/round14c_loading_checks.gd` fails on base `bf069c1` (`checks=6 failures=6`, exit 1) and passes on new code (`checks=103 failures=0`, exit 0). Full suite **43/43 PASS** on final code (details in `docs/round14c_results.json`); first pass had one lazy Builder-related Round 7 hangar name collision, fixed and rerun.
+
+Measurements (headless Linux cloud, not Mac): cold combo build `78.8 ms` (job `82 ms`), warm cache `2.11 ms` (job `3 ms`); boot to title `4292.8 ms` cold / `3955.3 ms` warm; click to first flight frame `42.7 ms` cold / `29.3 ms` warm; loader first frame `8.9 / 10.9 ms`. Exact per-step cold/warm numbers and the phased Mac checklist are in `docs/round14c_results.json`.
+
+Unverified/needs Mac: Metal pipeline compile time, real exported-Mac stall cause, loader look/fonts, window focus/restore, Gatekeeper first-launch/signing/notarization, real GPU hang. No cloud screenshots (headless dummy renderer).
+
+---
+
 # Round 14b work status — 17 December 2026
 
 Round 14b repairs all 12 Round 13/14 UI screens (Title, Mission Control, Campaign, Results, Tech Tree, Builder, Preflight, Hangar, Flight HUD, Map, Pause, Help) at 844x390 and 1280x720 on base `f51d5d7`. Scope stayed repair-only: 0 kr, High look full, no deploy, no loading screen (next round), no changes to flight/orbital physics, save, missions, clouds, `RocketMath`/`ComboTable`, part stats, XP/ladder or audio.

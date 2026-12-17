@@ -1,3 +1,31 @@
+# Round 14c verification — 17 December 2026 (base bf069c1)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no Metal, no macOS runtime. 0 kr, offline, High look full, no deploy, no cloud screenshots. Protected systems unchanged: flight/orbital physics, missions, presets, ladder, save format, clouds, `RocketMath`/`ComboTable` math/values. Logs: `/tmp/r14c_new_test.log`, `/tmp/r14c_old_test.log`, `/tmp/r14c_suite/`, `/tmp/r14c_measure_cold.json`, `/tmp/r14c_measure_warm.json`.
+
+| Check | Latest result |
+|---|---|
+| `tests/round14c_loading_checks.gd` on base `bf069c1` | `ROUND14C_LOADING checks=6 failures=6`, exit 1 (`/tmp/r14c_old_test.log`) |
+| `tests/round14c_loading_checks.gd` on new code | `ROUND14C_LOADING checks=103 failures=0`, exit 0 |
+| ComboTable byte hash | old = new `436b1a9b8219df9e04df7b2287770d54f045f97d8f4ca8a9ee8809f239bf3c54` (83 float32 + 19 int32 rows x 6400) |
+| Cloud cold boot (`tools/measure_round14c_loading.gd`) | combo `built` `78.8 ms` (job `82 ms`), loader first frame `8.9 ms`, title `4292.8 ms`, click -> first flight frame `42.7 ms` |
+| Cloud warm boot (same profile) | combo `cache` `2.11 ms` (job `3 ms`), loader first frame `10.9 ms`, title `3955.3 ms`, click -> first flight frame `29.3 ms` |
+| `tests/round7_ui_checks.gd` | `ROUND7_UI_CHECKS PASS failures=[]` (after lazy-open Hangar preview collision fix) |
+| Full suite | **43/43 PASS** (42 existing + round 14c; 2286 s total, 0 failures, 0 script errors; logs `/tmp/r14c_suite/` and `summary.tsv`) |
+
+## Round 14c deliverables
+
+- **Entry and loading screen**: `scenes/boot.tscn` project main scene; opaque `LoadingScreen` first frame; shared `LoadingRunner` runs 8 real boot jobs (systems, flight_data, audio, assets, launch_site, launch_pad, menus, title_view). Percent comes only from real job fractions/done; no timers/frames add progress, no minimum display time; instant jobs finish immediately. Timeout only opens the error screen with exact step name, detail, TRY AGAIN (retryable steps) and QUIT. Reduced motion uses a static orbit mark.
+- **ComboTable worker**: 6,400-row build/cache load on a worker thread (`build_progress` every 64 rows); boot joins worker before menus/main; no table read before worker completion. Only `build_progress` added; math/values/cache identical (SHA-256 above).
+- **Audio and assets**: `[boot] defer_audio_init=true`; 30 audio streams loaded via threaded `ResourceLoader` with real progress; 28 boot resources loaded via threaded `ResourceLoader`. `AudioManager.ensure_loaded()` preserves direct/test callers.
+- **Staged UI launch**: button launch passes the existing base launch guard and mission capability gate before staged prepare/spawn/activate jobs under the opaque overlay with labels/trace; Try Again reruns launch. `GameManager.start_mission()` stays synchronous and unchanged; title Continue, trial lock and blocked-launch behaviour unchanged. Lazy Builder creation plus Hangar preview stale-node fix.
+- **Results and Mac gate**: real cold/warm clouds numbers, per-step timings, test proof, files changed and phased Mac checklist (after 08:00) are in `docs/round14c_results.json`.
+
+## Unverified / needs Mac
+
+- Metal pipeline compile time; real cause of the exported Mac startup stall; loader look/fonts; window focus/restore; Gatekeeper first launch/signing/notarization; real GPU hang/Metal watchdog. Headless has no renderer, so no cloud screenshots. Follow `mac_checklist` in `docs/round14c_results.json`.
+
+---
+
 # Round 14b verification — 17 December 2026 (base f51d5d7)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, no deploy, no loading screen (next round). No changes to flight/orbital physics, save, missions, clouds, RocketMath/ComboTable, part stats, XP/ladder or audio. Logs: `/tmp/r14b_suite/` (not committed).

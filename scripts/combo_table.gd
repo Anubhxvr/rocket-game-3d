@@ -32,6 +32,8 @@ static var _source: String = ""
 static var _building: bool = false
 static var _thread: Thread = null
 static var _thread_done: bool = false
+## Round 14c loading progress only (0..1 rows completed). Does not change values.
+static var build_progress: float = 0.0
 
 
 static func catalog_text() -> String:
@@ -64,12 +66,15 @@ static func catalog_hash() -> int:
 
 static func ensure_loaded() -> void:
 	if _loaded:
+		build_progress = 1.0
 		return
 	_catalog_hash = catalog_hash()
 	if load_cache():
+		build_progress = 1.0
 		return
 	build_all()
 	save_cache()
+	build_progress = 1.0
 
 
 static func is_loaded() -> bool:
@@ -246,6 +251,7 @@ static func save_cache() -> bool:
 
 
 static func build_all() -> void:
+	build_progress = 0.0
 	var t0: int = Time.get_ticks_usec()
 	if _catalog_hash == 0:
 		_catalog_hash = catalog_hash()
@@ -337,6 +343,8 @@ static func build_all() -> void:
 	]
 
 	for idx in COMBO_COUNT:
+		if idx % 64 == 0:
+			build_progress = float(idx) / float(COMBO_COUNT)
 		var ii: int = idx
 		var i_fins: int = ii % 4
 		ii /= 4
@@ -508,6 +516,7 @@ static func build_all() -> void:
 	_loaded = true
 	_source = "built"
 	_build_ms = float(Time.get_ticks_usec() - t0) / 1000.0
+	build_progress = 1.0
 
 
 static func reset_for_tests() -> void:

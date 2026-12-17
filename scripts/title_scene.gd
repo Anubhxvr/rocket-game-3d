@@ -37,7 +37,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stretch = true
+	var n: Node = self
+	while n != null:
+		if n.has_meta("staged_boot"):
+			return
+		n = n.get_parent()
 	_build_scene()
+
+func boot_build() -> void:
+	if _viewport == null:
+		_build_scene()
 
 func _build_scene() -> void:
 	_viewport = SubViewport.new()

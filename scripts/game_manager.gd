@@ -104,6 +104,12 @@ var _booster_entry_burn_triggered: bool = false
 var _plasma_shake_done: bool = false
 
 func _ready() -> void:
+	var n: Node = self
+	while n != null:
+		if n.has_meta("staged_boot"):
+			process_mode = PROCESS_MODE_ALWAYS
+			return
+		n = n.get_parent()
 	# Jolt clamps body speeds to 500 m/s by default; orbital-class ascents need more.
 	ProjectSettings.set_setting("physics/jolt_physics_3d/limits/max_linear_velocity", 3000.0)
 	process_mode = PROCESS_MODE_ALWAYS # Allows running while paused
@@ -125,6 +131,38 @@ func _ready() -> void:
 	_apply_preview_environment()
 	_setup_initial_game()
 	_connect_audio_captions()
+	call_deferred("_apply_query_tier")
+	call_deferred("_apply_query_audio")
+	call_deferred("_maybe_start_photo_mode")
+
+## Round 14c staged boot: these calls run under the loading screen, in order.
+func boot_prepare() -> void:
+	ProjectSettings.set_setting("physics/jolt_physics_3d/limits/max_linear_velocity", 3000.0)
+	process_mode = PROCESS_MODE_ALWAYS
+	AudioManagerScript.ensure(self)
+	SettingsStore.load_settings()
+	SettingsStore.apply_audio()
+	QualityTier.log_renderer_once()
+	SaveStoreScript.load_data()
+	if DisplayServer.get_name() != "headless":
+		get_window().title = str(ProjectSettings.get_setting("application/config/name", "Aether Space Program"))
+	selected_mission_id = MissionCatalogScript.get_default_id()
+	rocket_design = RocketDesignScript.default_design()
+	restore_saved_selection(false)
+	_debug_stats = _query_param("stats") != ""
+	_setup_default_inputs()
+	_connect_platform_signals()
+	_bind_cloud_system()
+	_apply_preview_environment()
+	_connect_audio_captions()
+
+func boot_prepare_pad() -> void:
+	_ensure_vehicle_scenes()
+	if stack_scene:
+		_spawn_initial_stack()
+	is_game_active = false
+
+func boot_finish() -> void:
 	call_deferred("_apply_query_tier")
 	call_deferred("_apply_query_audio")
 	call_deferred("_maybe_start_photo_mode")
@@ -271,7 +309,7 @@ func set_rocket_design(design) -> void:
 ## Load the saved mission and rocket selection. Round 8: SaveStore is the
 ## source of truth; its load imports legacy pilot_profile.cfg when save.cfg
 ## is missing, and ProfileScript remains a compatible mirror.
-func restore_saved_selection() -> void:
+func restore_saved_selection(spawn_stack: bool = true) -> void:
 	SaveStoreScript.load_data()
 	# Round 11B: SaveStore v2 is the XP/progression source of truth; mirror it
 	# into the legacy Profile so title/results rank and stamps match (including
@@ -298,7 +336,7 @@ func restore_saved_selection() -> void:
 	rocket_changed.emit(_current_design())
 	if not is_game_active:
 		_apply_preview_environment()
-		if stack_scene:
+		if spawn_stack and stack_scene:
 			_spawn_initial_stack()
 
 ## End the current flight and show the title screen with a fresh stack on the pad.
@@ -500,7 +538,7 @@ func _connect_platform_signals() -> void:
 		if staging_manager.has_signal("orbit_entry_handoff"):
 			staging_manager.orbit_entry_handoff.connect(_on_orbit_entry_handoff)
 
-func _setup_initial_game() -> void:
+func _ensure_vehicle_scenes() -> void:
 	if not stack_scene and ResourceLoader.exists("res://scenes/rocket_stack.tscn"):
 		stack_scene = load("res://scenes/rocket_stack.tscn")
 	if not booster_scene and ResourceLoader.exists("res://scenes/booster.tscn"):
@@ -508,6 +546,8 @@ func _setup_initial_game() -> void:
 	if not ship_scene and ResourceLoader.exists("res://scenes/ship.tscn"):
 		ship_scene = load("res://scenes/ship.tscn")
 
+func _setup_initial_game() -> void:
+	_ensure_vehicle_scenes()
 	if stack_scene:
 		_spawn_initial_stack()
 	if menu_controller and menu_controller.has_method("show_title"):
@@ -599,24 +639,21 @@ func _spawn_initial_stack() -> void:
 	current_stack.lights_enabled = true
 	apply_lights_state()
 
-func start_mission() -> bool:
-	var block_reason := get_launch_block_reason()
-	if block_reason != "":
-		if menu_controller and menu_controller.has_method("show_launch_blocked"):
-			menu_controller.show_launch_blocked(block_reason)
-		if hud_controller and hud_controller.has_method("play_beat"):
-			hud_controller.play_beat("blocked")
-		return false
-	if menu_controller and menu_controller.has_method("clear_launch_blocked"):
-		menu_controller.clear_launch_blocked()
+func start_mission_pre_audio() -> void:
 	if AudioManagerScript.instance:
 		AudioManagerScript.instance.set_pause_active(false)
 		AudioManagerScript.instance.reset_mission_audio()
 		AudioManagerScript.instance.set_music_scene("flight")
+
+func start_mission_prepare_world() -> void:
 	_apply_selected_mission_for_flight()
+
+func start_mission_spawn_stack() -> void:
 	# Respawn the pad stack so its RigidBody3D is created after the runtime Jolt
 	# velocity-limit setting is active (the preview stack can keep the 500 m/s cap).
 	_spawn_initial_stack()
+
+func start_mission_activate() -> void:
 	if menu_controller and menu_controller.has_method("show_title"):
 		menu_controller.show_title(false)
 	results_active = false
@@ -630,6 +667,21 @@ func start_mission() -> bool:
 		staging_manager.start_mission_countdown()
 	_reset_flight_tracking()
 	_capture_phase_checkpoint(FlightSnapshotScript.first_phase(get_selected_mission_id(), _current_mission()), true)
+
+func start_mission() -> bool:
+	var block_reason := get_launch_block_reason()
+	if block_reason != "":
+		if menu_controller and menu_controller.has_method("show_launch_blocked"):
+			menu_controller.show_launch_blocked(block_reason)
+		if hud_controller and hud_controller.has_method("play_beat"):
+			hud_controller.play_beat("blocked")
+		return false
+	if menu_controller and menu_controller.has_method("clear_launch_blocked"):
+		menu_controller.clear_launch_blocked()
+	start_mission_pre_audio()
+	start_mission_prepare_world()
+	start_mission_spawn_stack()
+	start_mission_activate()
 	return true
 
 func restart_mission() -> bool:

@@ -390,6 +390,8 @@ class HangarPreview extends Control:
 		if viewport == null or design == null:
 			return
 		if rocket != null and is_instance_valid(rocket):
+			if rocket.get_parent() == viewport:
+				viewport.remove_child(rocket)
 			rocket.queue_free()
 			rocket = null
 		rocket = StackScene.instantiate() as RigidBody3D
