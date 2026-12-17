@@ -25,6 +25,10 @@ const MotionScript = preload("res://scripts/motion.gd")
 const UIBackdropScript = preload("res://scripts/ui_backdrop.gd")
 const HelpContentScript = preload("res://scripts/help_content.gd")
 const HelpScreenScript = preload("res://scripts/help_screen.gd")
+const ProgressionScript = preload("res://scripts/progression.gd")
+const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
+const XpRulesScript = preload("res://scripts/xp_rules.gd")
+const TechTreeUIScript = preload("res://scripts/tech_tree_ui.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -40,6 +44,7 @@ const BLOCKED_BLINK_HZ := 2.0
 @onready var title_scene: Control = get_node_or_null("TitleScene")
 @onready var btn_launch: Button = $TitleScreen/Panel/VBox/BtnLaunch
 @onready var btn_new: Button = get_node_or_null("TitleScreen/Panel/VBox/SecondaryRow/BtnNew")
+@onready var btn_campaign_title: Button = get_node_or_null("TitleScreen/Panel/VBox/SecondaryRow/BtnCampaign")
 @onready var mission_cards: HBoxContainer = get_node_or_null("TitleScreen/Panel/VBox/MissionCards")
 @onready var btn_controls_title: Button = $TitleScreen/Panel/VBox/SecondaryRow/BtnControls
 @onready var btn_mission_control_title: Button = $TitleScreen/Panel/VBox/SecondaryRow/BtnMissionControl
@@ -128,9 +133,18 @@ var _builder: RocketBuilder = null
 var _builder_return_screen: String = "title"
 # Round 10 interplanetary fleet overlay (hidden until opened from Mission Control).
 var _interplanetary_ui: Control = null
+# Round 11B campaign view (inside Mission Control) and Tech Tree overlay.
+var _campaign_view: Control = null
+var _campaign_list: VBoxContainer = null
+var _lbl_campaign_summary: Label = null
+var _campaign_open: bool = false
+var _campaign_focus_mission_id: String = ""
+var _campaign_cards: Dictionary = {}
+var _tech_tree_ui: Control = null
 
 var _result_context: Dictionary = {}
 var _next_action: String = "next_mission"
+var _ladder_next_mission_id: String = ""
 var _controls_paused_game: bool = false
 
 # Round 7: title fade (900 ms), results sequence (~3.2 s), settings tab.
@@ -351,6 +365,11 @@ func show_title(visible_state: bool) -> void:
 			hud_pre.visible = not visible_state
 		return
 	_controls_paused_game = false
+	_campaign_open = false
+	if _campaign_view != null:
+		_campaign_view.visible = false
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		_tech_tree_ui.visible = false
 	if has_node("ControlsPanel"):
 		($ControlsPanel as Control).visible = false
 	if visible_state:
@@ -699,6 +718,15 @@ func handle_escape() -> bool:
 	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible:
 		show_controls(false)
 		return true
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui) and _tech_tree_ui.visible:
+		if _tech_tree_ui.has_method("handle_escape"):
+			_tech_tree_ui.handle_escape()
+		else:
+			_tech_tree_ui.visible = false
+		return true
+	if _campaign_open and _campaign_view != null and _campaign_view.visible:
+		_close_campaign_view()
+		return true
 	if _builder != null and is_instance_valid(_builder) and _builder.visible:
 		if _builder.has_method("handle_escape"):
 			_builder.handle_escape()
@@ -720,6 +748,8 @@ func is_modal_overlay_open() -> bool:
 	if not is_node_ready():
 		return false
 	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible:
+		return true
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui) and _tech_tree_ui.visible:
 		return true
 	if _builder != null and is_instance_valid(_builder) and _builder.visible:
 		return true
@@ -821,6 +851,7 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 		lbl_result_cause.text = _result_cause_line(full_success, elapsed, b_success, s_success)
 	var step := _compute_next_step(full_success)
 	_next_action = str(step.get("id", "retry"))
+	_ladder_next_mission_id = str(step.get("focus_mission_id", "")) if _next_action in ["ladder_next", "ladder_back_campaign"] else ""
 	if lbl_result_next != null:
 		lbl_result_next.text = str(step.get("text", "Next step: retry this mission."))
 	if btn_next_step != null:
@@ -915,6 +946,32 @@ func _result_number(ctx_key: String, detail_key: String, body_index: int, fallba
 
 func _compute_next_step(full_success: bool) -> Dictionary:
 	if full_success:
+		var mid := str(_result_context.get("mission_id", ""))
+		var cur_step := CampaignLadderScript.step_number_for_mission(mid)
+		if cur_step > 0:
+			var next_step := CampaignLadderScript.get_step(cur_step + 1)
+			if next_step.is_empty():
+				return {
+					"id": "ladder_back_campaign",
+					"text": "Campaign complete. Return to Campaign and replay any step.",
+					"button": "Back to Campaign",
+					"focus_mission_id": mid,
+				}
+			var next_mid := str(next_step.get("mission_id", ""))
+			var next_state := ProgressionScript.step_state(next_mid)
+			if next_state == ProgressionScript.STEP_LOCKED or next_state == ProgressionScript.STEP_FULL_GAME_LOCKED:
+				return {
+					"id": "ladder_back_campaign",
+					"text": "Step %d complete. Return to Campaign for the next step." % cur_step,
+					"button": "Back to Campaign",
+					"focus_mission_id": next_mid,
+				}
+			return {
+				"id": "ladder_next",
+				"text": "Next step: Step %d — %s." % [int(next_step.get("step", 0)), str(next_step.get("title", ""))],
+				"button": "Next: step %d — %s" % [int(next_step.get("step", 0)), str(next_step.get("title", ""))],
+				"focus_mission_id": next_mid,
+			}
 		return {"id": "next_mission", "text": "Next step: try another mission or a new world.", "button": "NEXT MISSION"}
 	var reason := str(_result_context.get("failure_reason", "")).to_lower()
 	var cause_extra := ""
@@ -930,6 +987,11 @@ func _compute_next_step(full_success: bool) -> Dictionary:
 
 func _on_next_step_pressed() -> void:
 	match _next_action:
+		"ladder_next":
+			if _ladder_next_mission_id != "":
+				_navigate_to_ladder_mission(_ladder_next_mission_id)
+		"ladder_back_campaign":
+			_open_campaign_from_results(_ladder_next_mission_id)
 		"next_mission":
 			if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
 				game_manager.return_to_menu()
@@ -958,6 +1020,8 @@ func _connect_signals() -> void:
 		btn_controls_title.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("title")))
 	if btn_new:
 		btn_new.pressed.connect(_on_new_pressed)
+	if btn_campaign_title:
+		btn_campaign_title.pressed.connect(_on_campaign_title_pressed)
 	if btn_mission_control_title:
 		btn_mission_control_title.pressed.connect(_open_mission_control)
 	if btn_rocket_builder_title:
@@ -1022,7 +1086,7 @@ func _connect_signals() -> void:
 	if check_mute:
 		check_mute.toggled.connect(_on_mute_toggled)
 	# Round 4: every static menu button plays a UI event through the audio layer.
-	for b in [btn_launch, btn_new, btn_controls_title, btn_mission_control_title, btn_rocket_builder_title, btn_resume, btn_restart_pause, btn_settings, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_restart_results, btn_results_mission_control, btn_results_title, btn_next_step, btn_close_settings, btn_hud_simple, btn_hud_pro, btn_replay_hints, btn_quality_low, btn_quality_balanced, btn_quality_high, btn_haptics_test, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_open_controls_from_settings]:
+	for b in [btn_launch, btn_new, btn_campaign_title, btn_controls_title, btn_mission_control_title, btn_rocket_builder_title, btn_resume, btn_restart_pause, btn_settings, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_restart_results, btn_results_mission_control, btn_results_title, btn_next_step, btn_close_settings, btn_hud_simple, btn_hud_pro, btn_replay_hints, btn_quality_low, btn_quality_balanced, btn_quality_high, btn_haptics_test, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_open_controls_from_settings]:
 		if b != null:
 			(b as Button).pressed.connect(_on_ui_button_pressed.bind(b))
 	if check_shake:
@@ -1038,6 +1102,37 @@ func _connect_game_signals() -> void:
 			if not game_manager.is_connected(sig_name, cb):
 				game_manager.connect(sig_name, cb)
 
+func _ensure_tech_tree() -> void:
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		return
+	_tech_tree_ui = TechTreeUIScript.new()
+	_tech_tree_ui.name = "TechTreeUI"
+	add_child(_tech_tree_ui)
+	_tech_tree_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _tech_tree_ui.has_signal("closed") and not _tech_tree_ui.is_connected("closed", Callable(self, "_on_tech_tree_closed")):
+		_tech_tree_ui.connect("closed", Callable(self, "_on_tech_tree_closed"))
+	if _tech_tree_ui.has_signal("help_requested") and not _tech_tree_ui.is_connected("help_requested", Callable(self, "_on_tech_tree_help_requested")):
+		_tech_tree_ui.connect("help_requested", Callable(self, "_on_tech_tree_help_requested"))
+
+func _open_tech_tree() -> void:
+	_ensure_tech_tree()
+	if _tech_tree_ui == null:
+		return
+	if _tech_tree_ui.get_parent() == self:
+		move_child(_tech_tree_ui, get_child_count() - 1)
+	if _tech_tree_ui.has_method("open"):
+		_tech_tree_ui.open()
+	_layout_responsive()
+
+func _on_tech_tree_closed() -> void:
+	_refresh_all()
+	if _builder != null and is_instance_valid(_builder) and _builder.visible and _builder.has_method("refresh_stats"):
+		_builder.refresh_stats()
+	_layout_responsive()
+
+func _on_tech_tree_help_requested() -> void:
+	show_help_article("tech_tree")
+
 func _ensure_builder() -> void:
 	if _builder != null and is_instance_valid(_builder):
 		return
@@ -1048,6 +1143,8 @@ func _ensure_builder() -> void:
 	add_child(_builder)
 	_builder.setup(game_manager)
 	_builder.closed.connect(_on_builder_closed)
+	if _builder.has_signal("tech_tree_requested") and not _builder.is_connected("tech_tree_requested", Callable(self, "_open_tech_tree")):
+		_builder.connect("tech_tree_requested", Callable(self, "_open_tech_tree"))
 
 # ---------------------------------------------------------------- button handlers
 
@@ -1056,6 +1153,15 @@ func _on_new_pressed() -> void:
 	if is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
 		game_manager.select_mission(str(MissionCatalogScript.get_default_id()))
 	_open_mission_control()
+
+func _on_campaign_title_pressed() -> void:
+	_play_ui("ui.tap")
+	_open_mission_control()
+	_open_campaign("")
+
+func _on_campaign_mc_pressed() -> void:
+	_play_ui("ui.tap")
+	_open_campaign("")
 
 func _on_launch_pressed() -> void:
 	if not is_instance_valid(game_manager) or not game_manager.has_method("start_mission"):
@@ -1138,6 +1244,8 @@ func _ensure_interplanetary() -> void:
 		_interplanetary_ui.set("game_manager", game_manager)
 	if _interplanetary_ui.has_signal("closed") and not _interplanetary_ui.is_connected("closed", Callable(self, "_on_interplanetary_closed")):
 		_interplanetary_ui.connect("closed", Callable(self, "_on_interplanetary_closed"))
+	if _interplanetary_ui.has_signal("back_to_campaign_requested") and not _interplanetary_ui.is_connected("back_to_campaign_requested", Callable(self, "_on_interplanetary_back_to_campaign")):
+		_interplanetary_ui.connect("back_to_campaign_requested", Callable(self, "_on_interplanetary_back_to_campaign"))
 
 func _open_interplanetary(mission_id: String = "I01") -> void:
 	_ensure_interplanetary()
@@ -1152,8 +1260,46 @@ func _open_interplanetary(mission_id: String = "I01") -> void:
 func open_interplanetary(mission_id: String = "I01") -> void:
 	_open_interplanetary(mission_id)
 
+func open_campaign(focus_mission_id: String = "") -> void:
+	_open_mission_control()
+	_open_campaign(focus_mission_id)
+
+func open_tech_tree() -> void:
+	_open_tech_tree()
+
+func is_campaign_open() -> bool:
+	return _campaign_open and _campaign_view != null and _campaign_view.visible
+
+func get_campaign_view() -> Control:
+	return _campaign_view
+
+func get_tech_tree_ui() -> Control:
+	return _tech_tree_ui
+
+func _open_interplanetary_preview(mission_id: String) -> void:
+	_ensure_interplanetary()
+	if _interplanetary_ui == null:
+		return
+	if _interplanetary_ui.get_parent() == self:
+		move_child(_interplanetary_ui, get_child_count() - 1)
+	_interplanetary_ui.set("game_manager", game_manager if is_instance_valid(game_manager) else null)
+	if _interplanetary_ui.has_method("open_mission_preview"):
+		_interplanetary_ui.open_mission_preview(mission_id)
+	elif _interplanetary_ui.has_method("open"):
+		_interplanetary_ui.open(mission_id)
+
+func _on_interplanetary_back_to_campaign(mission_id: String) -> void:
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
+		_interplanetary_ui.visible = false
+	if is_instance_valid(game_manager) and _b(game_manager.get("results_active")) and game_manager.has_method("return_to_menu"):
+		game_manager.return_to_menu()
+	_open_mission_control()
+	_open_campaign(str(mission_id))
+
 func _on_interplanetary_closed() -> void:
 	_refresh_all()
+	if _campaign_open:
+		_layout_responsive()
 
 func _on_builder_closed() -> void:
 	_refresh_all()
@@ -1419,26 +1565,40 @@ func _build_mission_control() -> void:
 
 	var actions := HBoxContainer.new()
 	actions.name = "Actions"
-	actions.add_theme_constant_override("separation", 10)
+	actions.add_theme_constant_override("separation", 4)
 	right.add_child(actions)
 	# Build Rocket is a muted secondary button; launch is the only bright one.
-	var btn_build := _make_button("BtnBuildRocket", "BUILDER", 0.0, 48.0)
+	var btn_build := _make_button("BtnBuildRocket", "BUILDER", 88.0, 48.0)
 	btn_build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_build.add_theme_font_size_override("font_size", 11)
 	btn_build.pressed.connect(func() -> void: _open_builder("mission_control"))
 	_style_muted_button(btn_build)
 	actions.add_child(btn_build)
-	var btn_launch := _make_button("BtnLaunchSelected", "FLY", 0.0, 48.0)
+	var btn_launch := _make_button("BtnLaunchSelected", "FLY", 88.0, 48.0)
 	btn_launch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_launch.add_theme_font_size_override("font_size", 17)
 	_apply_primary_button(btn_launch)
 	btn_launch.pressed.connect(_on_launch_pressed)
 	actions.add_child(btn_launch)
-	var btn_interplanetary := _make_button("BtnInterplanetary", "INTERPLANETARY", 0.0, 48.0)
+	var btn_interplanetary := _make_button("BtnInterplanetary", "FLEET", 88.0, 48.0)
 	btn_interplanetary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_interplanetary.add_theme_font_size_override("font_size", 12)
+	btn_interplanetary.add_theme_font_size_override("font_size", 11)
 	btn_interplanetary.pressed.connect(func() -> void: _open_interplanetary("I01"))
 	_style_muted_button(btn_interplanetary)
 	actions.add_child(btn_interplanetary)
+	var btn_campaign_mc := _make_button("BtnCampaignMC", "CAMPAIGN", 88.0, 48.0)
+	btn_campaign_mc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_campaign_mc.add_theme_font_size_override("font_size", 11)
+	btn_campaign_mc.pressed.connect(_on_campaign_mc_pressed)
+	_style_muted_button(btn_campaign_mc)
+	actions.add_child(btn_campaign_mc)
+	var btn_tech_tree_mc := _make_button("BtnTechTreeMC", "TREE", 88.0, 48.0)
+	btn_tech_tree_mc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_tech_tree_mc.add_theme_font_size_override("font_size", 11)
+	btn_tech_tree_mc.pressed.connect(_open_tech_tree)
+	_style_muted_button(btn_tech_tree_mc)
+	actions.add_child(btn_tech_tree_mc)
+	_build_campaign_view(mc)
 
 func _mc_launch_button() -> Button:
 	if _mission_control == null:
@@ -1456,6 +1616,11 @@ func _toggle_planet_facts() -> void:
 func _open_mission_control() -> void:
 	if _mission_control == null:
 		return
+	if _campaign_view != null:
+		_campaign_view.visible = false
+	_campaign_open = false
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		_tech_tree_ui.visible = false
 	if _builder != null and is_instance_valid(_builder):
 		_builder.visible = false
 	$TitleScreen.visible = false
@@ -1481,12 +1646,20 @@ func _open_mission_control() -> void:
 func _close_mission_control_to_title() -> void:
 	_play_ui("ui.back")
 	_mc_open = false
+	_campaign_open = false
+	if _campaign_view != null:
+		_campaign_view.visible = false
 	if _mission_control != null:
 		_mission_control.visible = false
 	show_title(true)
 
 func _hide_overlays_for_flight() -> void:
 	_mc_open = false
+	_campaign_open = false
+	if _campaign_view != null:
+		_campaign_view.visible = false
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		_tech_tree_ui.visible = false
 	if _mission_control != null:
 		_mission_control.visible = false
 	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
@@ -1527,6 +1700,351 @@ func _on_game_rocket_changed(_design) -> void:
 	clear_launch_blocked()
 	_refresh_all()
 
+# ---------------------------------------------------------------- Round 11B campaign view
+
+func _build_campaign_view(mc: Control) -> void:
+	var cv := Control.new()
+	cv.name = "CampaignView"
+	cv.visible = false
+	cv.mouse_filter = Control.MOUSE_FILTER_STOP
+	mc.add_child(cv)
+	cv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_campaign_view = cv
+
+	var dim := ColorRect.new()
+	dim.name = "CampaignDim"
+	dim.color = Color(0.039, 0.035, 0.031, 0.86)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	cv.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var margin := MarginContainer.new()
+	margin.name = "CampaignMargin"
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	cv.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var panel := PanelContainer.new()
+	panel.name = "CampaignPanel"
+	InterfaceStyle.apply_glass(panel, 18, 16.0)
+	margin.add_child(panel)
+
+	var root := VBoxContainer.new()
+	root.name = "CampaignRoot"
+	root.add_theme_constant_override("separation", 6)
+	panel.add_child(root)
+
+	var header := HBoxContainer.new()
+	header.name = "CampaignHeader"
+	header.add_theme_constant_override("separation", 8)
+	root.add_child(header)
+	var title := _make_label("CAMPAIGN", 24, InterfaceStyle.IVORY)
+	title.name = "LblCampaignTitle"
+	InterfaceStyle.style_label(title, "display_m", InterfaceStyle.IVORY)
+	header.add_child(title)
+	_lbl_campaign_summary = _make_label("", 12, InterfaceStyle.SKY)
+	_lbl_campaign_summary.name = "LblCampaignSummary"
+	_lbl_campaign_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_campaign_summary.clip_text = true
+	_lbl_campaign_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header.add_child(_lbl_campaign_summary)
+	var btn_help := _make_button("BtnCampaignHelp", "?", 44.0, 44.0)
+	_style_muted_button(btn_help)
+	btn_help.pressed.connect(func() -> void: show_help_article("campaign_ladder"))
+	header.add_child(btn_help)
+	var btn_back := _make_button("BtnCampaignBack", "BACK", 120.0, 44.0)
+	_style_muted_button(btn_back)
+	btn_back.pressed.connect(_close_campaign_view)
+	header.add_child(btn_back)
+
+	var hint := _make_label("Finish a step once to earn XP. Completed steps can be replayed.", 11, InterfaceStyle.MUTED)
+	hint.name = "LblCampaignHint"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_child(hint)
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "CampaignScroll"
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	_campaign_list = VBoxContainer.new()
+	_campaign_list.name = "CampaignList"
+	_campaign_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_campaign_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(_campaign_list)
+
+
+func _layout_campaign_view(_vp: Vector2, compact: bool) -> void:
+	if _campaign_view == null:
+		return
+	var margin := _campaign_view.get_node_or_null("CampaignMargin") as MarginContainer
+	if margin != null:
+		margin.add_theme_constant_override("margin_left", 12 if compact else 16)
+		margin.add_theme_constant_override("margin_right", 12 if compact else 16)
+		margin.add_theme_constant_override("margin_top", 8 if compact else 12)
+		margin.add_theme_constant_override("margin_bottom", 12 if compact else 12)
+	var panel := _campaign_view.get_node_or_null("CampaignPanel") as PanelContainer
+	if panel != null:
+		var sb := panel.get_theme_stylebox("panel")
+		if sb is StyleBoxFlat:
+			var pad := 10.0 if compact else 16.0
+			(sb as StyleBoxFlat).content_margin_left = pad
+			(sb as StyleBoxFlat).content_margin_right = pad
+			(sb as StyleBoxFlat).content_margin_top = 8.0 if compact else 12.0
+			(sb as StyleBoxFlat).content_margin_bottom = 8.0 if compact else 12.0
+	if _lbl_campaign_summary != null:
+		_lbl_campaign_summary.add_theme_font_size_override("font_size", 11 if compact else 12)
+	if _campaign_open and _campaign_view.visible:
+		_refresh_campaign_view()
+
+
+func _refresh_campaign_view() -> void:
+	if _campaign_list == null or _lbl_campaign_summary == null:
+		return
+	for child in _campaign_list.get_children():
+		_campaign_list.remove_child(child)
+		child.queue_free()
+	_campaign_cards.clear()
+	var summary := ProgressionScript.campaign_summary()
+	_lbl_campaign_summary.text = "Steps %d / %d done  ·  XP %d total  ·  %d spent  ·  %d available" % [
+		int(summary.get("completed", 0)), int(summary.get("total", 0)),
+		int(summary.get("xp_total", 0)), int(summary.get("xp_spent", 0)), int(summary.get("xp_available", 0)),
+	]
+	_lbl_campaign_summary.tooltip_text = _lbl_campaign_summary.text
+	var compact := get_viewport_rect().size.x <= 900.0 or get_viewport_rect().size.y <= 480.0
+	var wrap_cols := 74 if compact else 112
+	var group_idx := 0
+	for raw_group in ProgressionScript.campaign_groups():
+		var group: Dictionary = raw_group
+		var steps: Array = group.get("steps", [])
+		var first_step := int((steps[0] as Dictionary).get("step", 0)) if not steps.is_empty() else 0
+		var last_step := int((steps[steps.size() - 1] as Dictionary).get("step", 0)) if not steps.is_empty() else 0
+		var heading_text := str(group.get("title", group.get("world", "")))
+		if not heading_text.to_lower().contains("steps") and first_step > 0 and first_step != last_step:
+			heading_text = "%s · steps %d-%d" % [heading_text, first_step, last_step]
+		var head := HBoxContainer.new()
+		head.name = "CampaignWorldRow_%d" % group_idx
+		head.add_theme_constant_override("separation", 8)
+		_campaign_list.add_child(head)
+		var world_lbl := Label.new()
+		world_lbl.name = "CampaignWorldGroup_%d" % group_idx
+		world_lbl.text = heading_text
+		world_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		world_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		world_lbl.add_theme_font_override("font", InterfaceStyle.display_font(600))
+		world_lbl.add_theme_font_size_override("font_size", 13 if compact else 15)
+		world_lbl.add_theme_color_override("font_color", InterfaceStyle.SKY)
+		world_lbl.set_meta("world", str(group.get("world", "")))
+		head.add_child(world_lbl)
+		var done_count := 0
+		for raw_step in steps:
+			if str((raw_step as Dictionary).get("state", "")) == ProgressionScript.STEP_DONE:
+				done_count += 1
+		var prog_lbl := Label.new()
+		prog_lbl.name = "CampaignWorldProgress_%d" % group_idx
+		prog_lbl.text = "%d / %d done" % [done_count, steps.size()]
+		prog_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prog_lbl.add_theme_font_override("font", InterfaceStyle.mono_font(500))
+		prog_lbl.add_theme_font_size_override("font_size", 11)
+		prog_lbl.add_theme_color_override("font_color", InterfaceStyle.MUTED)
+		head.add_child(prog_lbl)
+		group_idx += 1
+		for raw_step in steps:
+			var view: Dictionary = raw_step
+			var btn := _build_campaign_card(view, compact, wrap_cols)
+			_campaign_list.add_child(btn)
+			MotionScript.attach_card(btn)
+			_campaign_cards[str(view.get("mission_id", ""))] = btn
+	if _lbl_campaign_summary != null:
+		_lbl_campaign_summary.text = _lbl_campaign_summary.text
+
+
+func _build_campaign_card(view: Dictionary, compact: bool, wrap_cols: int) -> Button:
+	var state := str(view.get("state", ProgressionScript.STEP_LOCKED))
+	var playable := bool(view.get("playable", false))
+	var step_num := int(view.get("step", 0))
+	var btn := Button.new()
+	btn.name = "CampaignStep_%d" % step_num
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	btn.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.add_theme_font_override("font", InterfaceStyle.body_font(500))
+	btn.add_theme_font_size_override("font_size", 11 if compact else 13)
+	var state_line := str(view.get("state_label", "Locked"))
+	if state == ProgressionScript.STEP_LOCKED:
+		var why := str(view.get("lock_reason", "")).strip_edges()
+		state_line = "Locked" if why == "" else "Locked · " + why
+	var lines: Array[String] = []
+	lines.append("Step %d  ·  %s  ·  %s" % [step_num, str(view.get("world", "")), str(view.get("title", ""))])
+	lines.append(state_line)
+	lines.append(_wrap_text(str(view.get("learn", "")), wrap_cols))
+	if state == ProgressionScript.STEP_DONE:
+		var best := str(view.get("best_result", "")).strip_edges()
+		if best != "":
+			best = best.trim_prefix("Best:").strip_edges()
+			lines.append("Best: %s" % best)
+	var joined := "\n".join(PackedStringArray(lines))
+	btn.text = joined
+	var line_count := joined.count("\n") + 1
+	var line_h := 15.0 if compact else 18.0
+	btn.custom_minimum_size = Vector2(0.0, maxf(88.0, 18.0 + line_h * float(line_count)))
+	btn.set_meta("step", step_num)
+	btn.set_meta("mission_id", str(view.get("mission_id", "")))
+	btn.set_meta("state", state)
+	btn.set_meta("title", str(view.get("title", "")))
+	btn.set_meta("world", str(view.get("world", "")))
+	btn.set_meta("learn", str(view.get("learn", "")))
+	btn.set_meta("best_result", str(view.get("best_result", "")))
+	btn.set_meta("playable", playable)
+	btn.set_meta("locked", state == ProgressionScript.STEP_LOCKED or state == ProgressionScript.STEP_FULL_GAME_LOCKED)
+	btn.set_meta("trial", bool(view.get("trial", false)))
+	btn.set_meta("interplanetary", bool(view.get("interplanetary", false)))
+	btn.tooltip_text = str(view.get("brief", ""))
+	var border := InterfaceStyle.HAIRLINE
+	var bg := InterfaceStyle.PANEL
+	var bw := 1
+	var fg := InterfaceStyle.SAND
+	match state:
+		ProgressionScript.STEP_DONE:
+			border = Color(InterfaceStyle.PHOSPHOR.r, InterfaceStyle.PHOSPHOR.g, InterfaceStyle.PHOSPHOR.b, 0.65)
+			fg = InterfaceStyle.SAND
+		ProgressionScript.STEP_NEXT:
+			bg = InterfaceStyle.RAISED
+			border = InterfaceStyle.SOLAR
+			bw = 2
+			fg = InterfaceStyle.IVORY
+		ProgressionScript.STEP_OPEN:
+			fg = InterfaceStyle.SAND
+		ProgressionScript.STEP_LOCKED, ProgressionScript.STEP_FULL_GAME_LOCKED:
+			bg = Color(0.10, 0.09, 0.082, 0.92)
+			border = InterfaceStyle.HAIRLINE
+			fg = InterfaceStyle.MUTED
+	var sb := InterfaceStyle.panel_box(bg, border, 10, 6.0, bw)
+	sb.shadow_size = 0
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	btn.add_theme_stylebox_override("normal", sb)
+	var hover := sb.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.20, 0.18, 0.16, 0.98) if playable else bg
+	hover.border_color = InterfaceStyle.SOLAR if playable else border
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var disabled_sb := sb.duplicate() as StyleBoxFlat
+	disabled_sb.bg_color = bg
+	disabled_sb.border_color = border
+	btn.add_theme_stylebox_override("disabled", disabled_sb)
+	btn.add_theme_color_override("font_color", fg)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE if playable else fg)
+	btn.add_theme_color_override("font_pressed_color", Color.WHITE if playable else fg)
+	btn.add_theme_color_override("font_focus_color", fg)
+	btn.add_theme_color_override("font_disabled_color", fg)
+	btn.disabled = not playable
+	btn.pressed.connect(_on_campaign_card_pressed.bind(step_num))
+	return btn
+
+
+func _open_campaign(focus_mission_id: String = "") -> void:
+	if _campaign_view == null:
+		return
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		_tech_tree_ui.visible = false
+	_campaign_open = true
+	_campaign_view.visible = true
+	_campaign_focus_mission_id = str(focus_mission_id).strip_edges()
+	if _campaign_focus_mission_id == "":
+		var summary := ProgressionScript.campaign_summary()
+		_campaign_focus_mission_id = str(summary.get("next_mission_id", ""))
+		if _campaign_focus_mission_id == "":
+			_campaign_focus_mission_id = CampaignLadderScript.mission_id_for_step(CampaignLadderScript.total_steps())
+	_refresh_campaign_view()
+	_layout_responsive()
+	call_deferred("_scroll_campaign_to_focus")
+
+
+func _close_campaign_view() -> void:
+	_play_ui("ui.back")
+	_campaign_open = false
+	if _campaign_view != null:
+		_campaign_view.visible = false
+	_refresh_all()
+	_layout_responsive()
+
+
+func _scroll_campaign_to_focus() -> void:
+	if not _campaign_open or _campaign_view == null:
+		return
+	var btn: Button = _campaign_cards.get(_campaign_focus_mission_id) as Button
+	if btn == null or not is_instance_valid(btn):
+		return
+	var scroll := _campaign_view.find_child("CampaignScroll", true, false) as ScrollContainer
+	if scroll != null:
+		scroll.ensure_control_visible(btn)
+
+
+func _on_campaign_card_pressed(step_num: int) -> void:
+	var view := ProgressionScript.step_view(step_num)
+	if view.is_empty() or not bool(view.get("playable", false)):
+		return
+	var mid := str(view.get("mission_id", ""))
+	_play_ui("ui.tap")
+	if bool(view.get("interplanetary", false)):
+		_open_interplanetary_preview(mid)
+		return
+	if is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
+		if not game_manager.select_mission(mid):
+			return
+	_mc_selected_mission_id = mid
+	var mission := MissionCatalogScript.get_mission(mid)
+	_mc_planet_id = str(mission.get("planet_id", _mc_planet_id))
+	_campaign_open = false
+	if _campaign_view != null:
+		_campaign_view.visible = false
+	_refresh_all()
+	_layout_responsive()
+
+
+func _leave_results_to_menu() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
+		game_manager.return_to_menu()
+	else:
+		$ResultsScreen.visible = false
+		show_title(true)
+
+
+func _navigate_to_ladder_mission(mission_id: String) -> void:
+	var mid := CampaignLadderScript.canonical_mission_id(mission_id)
+	var step := CampaignLadderScript.get_step_by_mission(mid)
+	if step.is_empty():
+		_open_campaign_from_results("")
+		return
+	_leave_results_to_menu()
+	if bool(step.get("trial", false)):
+		if is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
+			game_manager.select_mission(mid)
+		_mc_selected_mission_id = mid
+		var mission := MissionCatalogScript.get_mission(mid)
+		_mc_planet_id = str(mission.get("planet_id", _mc_planet_id))
+		_open_mission_control()
+	else:
+		_open_mission_control()
+		_open_interplanetary_preview(mid)
+
+
+func _open_campaign_from_results(focus_mission_id: String = "") -> void:
+	_leave_results_to_menu()
+	_open_mission_control()
+	_open_campaign(focus_mission_id)
+
 # ---------------------------------------------------------------- refresh
 
 func _refresh_all() -> void:
@@ -1535,6 +2053,8 @@ func _refresh_all() -> void:
 	_refresh_title()
 	if _mission_control != null:
 		_refresh_mission_control()
+	if _campaign_open and _campaign_view != null and _campaign_view.visible:
+		_refresh_campaign_view()
 
 func _refresh_title() -> void:
 	var mission := _selected_mission_safe()
@@ -2123,6 +2643,8 @@ func _refresh_result_primary_styles() -> void:
 
 func _setup_style_and_panels() -> void:
 	InterfaceStyle.apply(self)
+	if has_node("TitleScreen/Panel/VBox/SecondaryRow/BtnCampaign"):
+		btn_campaign_title.text = "CAMPAIGN"
 	# Panels: glass over the First Light scene.
 	InterfaceStyle.apply_glass($TitleScreen/Panel as PanelContainer, 18, 16.0)
 	InterfaceStyle.apply_glass($PauseMenu/Panel as PanelContainer, 18, 16.0)
@@ -2131,7 +2653,7 @@ func _setup_style_and_panels() -> void:
 	InterfaceStyle.apply_glass($ResultsScreen/Panel as PanelContainer, 18, 16.0)
 	# Title: Continue is the only bright button; secondary actions are muted.
 	_apply_primary_button(btn_launch)
-	for b in [btn_new, btn_mission_control_title, btn_rocket_builder_title, btn_controls_title]:
+	for b in [btn_new, btn_campaign_title, btn_mission_control_title, btn_rocket_builder_title, btn_controls_title]:
 		_style_muted_button(b)
 	# Title typography.
 	InterfaceStyle.style_label($TitleScreen/Panel/VBox/Eyebrow as Label, "label_sm", InterfaceStyle.SOLAR)
@@ -2432,6 +2954,11 @@ func _layout_responsive() -> void:
 	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
 		if _interplanetary_ui.has_method("apply_layout"):
 			_interplanetary_ui.apply_layout(vp)
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		if _tech_tree_ui.has_method("apply_layout"):
+			_tech_tree_ui.apply_layout(vp)
+	if _campaign_view != null:
+		_layout_campaign_view(vp, compact)
 
 func _set_quality(index: int) -> void:
 	_set_tier(QualityTier.tier_for_option(index))

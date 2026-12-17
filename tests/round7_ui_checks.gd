@@ -49,6 +49,8 @@ func no_bang(s: String) -> bool:
 func run() -> void:
 	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	preload("res://scripts/save_store.gd").delete_file()
+	preload("res://scripts/save_store.gd").reset()
+	preload("res://scripts/save_store.gd").dev_unlock_all_nodes()
 	SettingsStore.delete_file()
 	SettingsStore.reload()
 	# --- 1. Palette, fonts, type scale, motion --------------------------------

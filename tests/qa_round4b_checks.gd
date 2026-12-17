@@ -107,6 +107,8 @@ func _build_vehicle(scene_path: String, bh: float, sh: float, livery: String, no
 func run() -> void:
 	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	preload("res://scripts/save_store.gd").delete_file()
+	preload("res://scripts/save_store.gd").reset()
+	preload("res://scripts/save_store.gd").dev_unlock_all_nodes()
 	SettingsStore.delete_file()
 	SettingsStore.reload()
 	ProfileScript.reset_profile()

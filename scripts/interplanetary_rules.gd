@@ -7,7 +7,9 @@ extends RefCounted
 
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
-const EntitlementsScript = preload("res://scripts/entitlements.gd")
+# Entitlements is loaded lazily inside is_mission_unlocked() to avoid a preload
+# cycle: ContentDB -> InterplanetaryRules -> Entitlements -> SaveStore -> ContentDB.
+static var _entitlements_script = null
 
 # Propellant mixture: 78.26 % LOX / 21.74 % CH4 by mass.
 const LOX_FRAC := 0.7826
@@ -216,16 +218,23 @@ static func mission_id_for_def(def_id: String) -> String:
 	return ""
 
 
+static func _entitlements():
+	if _entitlements_script == null:
+		_entitlements_script = load("res://scripts/entitlements.gd")
+	return _entitlements_script
+
+
 static func is_mission_unlocked(mission_or_id) -> bool:
 	var m: Dictionary = mission_or_id if mission_or_id is Dictionary else get_mission(str(mission_or_id))
 	if m.is_empty():
 		return false
-	if EntitlementsScript.is_full_unlocked():
+	var ent = _entitlements()
+	if ent.is_full_unlocked():
 		return true
 	# R8 trial missions stay exactly as R8 defined them. Only I01 maps exactly
 	# to the free earth_orbit_01 mission.
 	if bool(m.get("trial_maps_exactly", false)):
-		return EntitlementsScript.is_mission_unlocked("earth_orbit_01")
+		return ent.is_mission_unlocked("earth_orbit_01")
 	return false
 
 

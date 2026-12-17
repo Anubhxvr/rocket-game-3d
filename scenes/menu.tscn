@@ -122,6 +122,14 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 13
 text = "NEW"
 
+[node name="BtnCampaign" type="Button" parent="TitleScreen/Panel/VBox/SecondaryRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+text = "CAMPAIGN"
+
 [node name="BtnMissionControl" type="Button" parent="TitleScreen/Panel/VBox/SecondaryRow"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2

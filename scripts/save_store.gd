@@ -9,6 +9,7 @@ extends RefCounted
 
 const ContentDB = preload("res://scripts/content_db.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
+const XpRulesScript = preload("res://scripts/xp_rules.gd")
 const DESIGN_ID_FIELDS := [
 	"booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id",
 	"nose_id", "fins_id", "livery_id",
@@ -17,7 +18,11 @@ const DESIGN_ID_FIELDS := [
 const PATH := "user://save.cfg"
 const TMP_PATH := "user://save.cfg.tmp"
 const SECTION := "save"
-const VERSION := 1
+## Round 11B: top-level v2 adds xp, unlocked_nodes, spent_xp (derived from
+## paid unlocked nodes) and ladder progress keyed by mission id. v1 saves
+## migrate with completed ladder missions marked done and first-time step XP
+## granted once.
+const VERSION := 2
 ## Round 10 fleet campaign schema version lives beside the top-level v1 save
 ## so R8 v1 checks keep passing while fleet saves migrate independently.
 const FLEET_VERSION := 1
@@ -54,6 +59,9 @@ static func default_data() -> Dictionary:
 		"content_version": ContentDB.content_version(),
 		"content_hash": ContentDB.content_hash(),
 		"xp": 0,
+		"unlocked_nodes": XpRulesScript.free_node_ids(),
+		"spent_xp": 0,
+		"ladder": {},
 		"owned_products": [],
 		"missions": {},
 		"selected_mission_id": DEFAULT_MISSION_ID,
@@ -138,6 +146,108 @@ static func sanitize_design(raw, fallback_name: String = "") -> Dictionary:
 	for field in DESIGN_ID_FIELDS:
 		out[str(field)] = str(src.get(str(field), "")).strip_edges()
 	return out
+
+
+static func sanitize_ladder_entry(raw, mission_id: String) -> Dictionary:
+	var step_xp := XpRulesScript.step_xp(mission_id)
+	var out := {
+		"completed": false,
+		"completed_at": 0,
+		"xp_awarded": 0,
+		"best_result": "",
+		"best_elapsed": -1.0,
+	}
+	if not (raw is Dictionary):
+		return out
+	var src: Dictionary = raw
+	if not bool(src.get("completed", false)):
+		return out
+	var awarded := _to_int(src.get("xp_awarded", step_xp), step_xp)
+	if awarded <= 0:
+		awarded = step_xp
+	awarded = clampi(awarded, 0, step_xp)
+	out["completed"] = true
+	out["completed_at"] = maxi(0, _to_int(src.get("completed_at", 0), 0))
+	out["xp_awarded"] = awarded
+	out["best_result"] = str(src.get("best_result", "")).strip_edges()
+	out["best_elapsed"] = _to_float(src.get("best_elapsed", -1.0), -1.0)
+	return out
+
+
+static func sanitize_ladder(raw) -> Dictionary:
+	var out: Dictionary = {}
+	if not (raw is Dictionary):
+		return out
+	var src: Dictionary = raw
+	for mid in XpRulesScript.STEP_ORDER:
+		var key := str(mid)
+		if not src.has(key):
+			continue
+		if not ContentDB.has_id(ContentDB.KIND_LADDER_STEP, key):
+			continue
+		var entry := sanitize_ladder_entry(src[key], key)
+		if bool(entry.get("completed", false)):
+			out[key] = entry
+	return out
+
+
+static func _migrated_best_text(rec) -> String:
+	if not (rec is Dictionary):
+		return "Completed before ladder"
+	var r: Dictionary = rec
+	var bs := _to_float(r.get("best_ship_error", -1.0), -1.0)
+	var bb := _to_float(r.get("best_booster_error", -1.0), -1.0)
+	if bs >= 0.0:
+		return "Best: %.2f m" % bs
+	if bb >= 0.0:
+		return "Best: %.2f m" % bb
+	return "Completed before ladder"
+
+
+## v1 -> v2: add unlocked nodes (free 15), ladder progress from completed
+## mission records and first-time step XP once. Existing v2 ladder entries
+## are preserved and never awarded a second time.
+static func _migrate_to_v2(raw: Dictionary) -> Dictionary:
+	var work: Dictionary = raw.duplicate(true)
+	var old_xp := maxi(0, _to_int(work.get("xp", 0), 0))
+	var existing_raw = work.get("ladder", work.get("ladder_progress", {}))
+	var ladder: Dictionary = sanitize_ladder(existing_raw)
+	var missions_raw = work.get("missions", {})
+	var missions: Dictionary = missions_raw if missions_raw is Dictionary else {}
+	var granted := 0
+	for raw_mid in XpRulesScript.STEP_ORDER:
+		var mid := str(raw_mid)
+		if ladder.has(mid) and bool((ladder[mid] as Dictionary).get("completed", false)):
+			continue
+		if not missions.has(mid) or not (missions[mid] is Dictionary):
+			continue
+		var rec: Dictionary = missions[mid]
+		if not bool(rec.get("completed", false)):
+			continue
+		var step_xp := XpRulesScript.step_xp(mid)
+		if step_xp <= 0:
+			continue
+		ladder[mid] = {
+			"completed": true,
+			"completed_at": _now(),
+			"xp_awarded": step_xp,
+			"best_result": _migrated_best_text(rec),
+			"best_elapsed": _to_float(rec.get("best_elapsed", -1.0), -1.0),
+		}
+		granted += step_xp
+	work["ladder"] = ladder
+	work.erase("ladder_progress")
+	work["xp"] = old_xp + granted
+	var unlocked_raw = work.get("unlocked_nodes", work.get("unlocked_node_ids", []))
+	var unlocked_list := _sanitize_list(unlocked_raw)
+	var merged: Array = XpRulesScript.free_node_ids()
+	for nid in unlocked_list:
+		if XpRulesScript.is_paid_node(nid) and not merged.has(nid):
+			merged.append(nid)
+	work["unlocked_nodes"] = merged
+	work.erase("unlocked_node_ids")
+	work["version"] = VERSION
+	return work
 
 
 static func sanitize_fleet_ship(raw) -> Dictionary:
@@ -268,6 +378,23 @@ static func sanitize_data(raw) -> Dictionary:
 	d["content_version"] = ContentDB.content_version()
 	d["content_hash"] = ContentDB.content_hash()
 	d["xp"] = max(0, _to_int(src.get("xp", 0), 0))
+	# Progression: free 15 always unlocked; paid unlocked nodes kept, unknown
+	# and garbage ids skipped calmly. spent_xp is derived from paid nodes.
+	var unlocked_set: Dictionary = {}
+	for nid in XpRulesScript.free_node_ids():
+		unlocked_set[str(nid)] = true
+	var raw_unlocked = src.get("unlocked_nodes", src.get("unlocked_node_ids", []))
+	for raw_nid in _sanitize_list(raw_unlocked):
+		if XpRulesScript.is_paid_node(raw_nid):
+			unlocked_set[raw_nid] = true
+	var ordered_nodes: Array = []
+	for nid in XpRulesScript.all_node_ids():
+		if unlocked_set.has(str(nid)):
+			ordered_nodes.append(str(nid))
+	d["unlocked_nodes"] = ordered_nodes
+	d["spent_xp"] = XpRulesScript.spend_cost(ordered_nodes)
+	var raw_ladder = src.get("ladder", src.get("ladder_progress", {}))
+	d["ladder"] = sanitize_ladder(raw_ladder)
 	for item in _sanitize_list(src.get("owned_products", [])):
 		if KNOWN_PRODUCTS.has(item) and not (d["owned_products"] as Array).has(item):
 			(d["owned_products"] as Array).append(item)
@@ -319,16 +446,16 @@ static func migrate(old_version: int, data) -> Dictionary:
 	var raw: Dictionary = {}
 	if data is Dictionary:
 		raw = (data as Dictionary).duplicate(true)
-	if old_version < VERSION:
+	if old_version <= 0:
 		# v0 -> v1 stub: establish the version field and fill missing defaults,
 		# preserving every legacy profile / settings / entitlement field.
 		var old := raw
-		if old_version <= 0 and old.has("profile") and old["profile"] is Dictionary:
+		if old.has("profile") and old["profile"] is Dictionary:
 			for k in (old["profile"] as Dictionary).keys():
 				if not old.has(k):
 					old[k] = old["profile"][k]
 		raw = old
-		raw["version"] = VERSION
+		raw["version"] = 1
 		if not raw.has("content_version"):
 			raw["content_version"] = ContentDB.content_version()
 		if not raw.has("owned_products"):
@@ -337,7 +464,10 @@ static func migrate(old_version: int, data) -> Dictionary:
 			raw["missions"] = {}
 		if not raw.has("hints_seen"):
 			raw["hints_seen"] = []
-	# Fleet v0/legacy -> v1 migration path, preserving the top-level v1 version.
+	if old_version < VERSION:
+		raw = _migrate_to_v2(raw)
+		raw["version"] = VERSION
+	# Fleet v0/legacy -> v1 migration path.
 	var fleet_ver := _to_int(raw.get("fleet_version", 0), 0)
 	if fleet_ver < FLEET_VERSION:
 		raw["fleet"] = sanitize_fleet(migrate_fleet(raw.get("fleet", raw.get("fleet_campaign", {}))))
@@ -522,6 +652,164 @@ static func touch_last_played() -> void:
 
 static func owned_product_ids() -> Array:
 	return (load_data().get("owned_products", []) as Array).duplicate()
+
+
+# ---------------------------------------------------------------- progression
+
+static func xp_total() -> int:
+	return maxi(0, _to_int(load_data().get("xp", 0), 0))
+
+
+static func unlocked_node_ids() -> Array:
+	return (load_data().get("unlocked_nodes", []) as Array).duplicate()
+
+
+static func paid_unlocked_node_ids() -> Array:
+	var out: Array = []
+	for raw in unlocked_node_ids():
+		if XpRulesScript.is_paid_node(str(raw)):
+			out.append(str(raw))
+	return out
+
+
+static func spent_xp() -> int:
+	var d := load_data()
+	var ids: Array = d.get("unlocked_nodes", []) if d.get("unlocked_nodes", []) is Array else []
+	return XpRulesScript.spend_cost(ids)
+
+
+static func available_xp() -> int:
+	return maxi(0, xp_total() - spent_xp())
+
+
+static func is_node_unlocked(node_id: String) -> bool:
+	var nid := str(node_id).strip_edges()
+	if not XpRulesScript.is_node(nid):
+		return false
+	if XpRulesScript.is_free_node(nid):
+		return true
+	return unlocked_node_ids().has(nid)
+
+
+static func add_xp(amount: int) -> int:
+	var d := load_data().duplicate(true)
+	d["xp"] = maxi(0, _to_int(d.get("xp", 0), 0) + maxi(0, int(amount)))
+	save_data(d)
+	return xp_total()
+
+
+## Low-level XP purchase: validates node id + available XP. Ownership gating
+## (full game) lives in Progression so the two gates stay separate.
+static func unlock_node(node_id: String) -> Dictionary:
+	var nid := str(node_id).strip_edges()
+	if not XpRulesScript.is_node(nid):
+		return {"ok": false, "reason": "unknown_node", "node_id": nid, "cost": 0, "xp_awarded": 0}
+	if XpRulesScript.is_free_node(nid) or is_node_unlocked(nid):
+		return {
+			"ok": false, "reason": "already_unlocked", "node_id": nid,
+			"cost": 0, "spent_xp": spent_xp(), "available_xp": available_xp(),
+		}
+	var cost := XpRulesScript.node_cost(nid)
+	var avail := available_xp()
+	if avail < cost:
+		return {
+			"ok": false, "reason": "not_enough_xp", "node_id": nid,
+			"cost": cost, "available_xp": avail, "spent_xp": spent_xp(),
+		}
+	var d := load_data().duplicate(true)
+	var nodes: Array = d.get("unlocked_nodes", []) if d.get("unlocked_nodes", []) is Array else []
+	if not nodes.has(nid):
+		nodes.append(nid)
+	d["unlocked_nodes"] = nodes
+	d["last_played_at"] = _now()
+	var ok := save_data(d)
+	return {
+		"ok": ok,
+		"reason": "" if ok else "save_failed",
+		"node_id": nid,
+		"cost": cost,
+		"xp_awarded": 0,
+		"spent_xp": spent_xp(),
+		"available_xp": available_xp(),
+		"unlocked_node_ids": unlocked_node_ids(),
+	}
+
+
+## Dev/test helper: explicit unlock of all 30 nodes (separate from the
+## Entitlements full-game ownership switch).
+static func dev_unlock_all_nodes() -> bool:
+	var d := load_data().duplicate(true)
+	d["unlocked_nodes"] = XpRulesScript.all_node_ids()
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func ladder_progress() -> Dictionary:
+	return sanitize_ladder(load_data().get("ladder", {}))
+
+
+static func ladder_entry(mission_id: String) -> Dictionary:
+	var mid := str(mission_id).strip_edges()
+	var progress := ladder_progress()
+	if progress.has(mid):
+		return (progress[mid] as Dictionary).duplicate(true)
+	return sanitize_ladder_entry({}, mid)
+
+
+static func is_ladder_step_done(mission_id: String) -> bool:
+	var entry := ladder_entry(mission_id)
+	return bool(entry.get("completed", false))
+
+
+## Records ladder completion. First completion grants the step XP once; replays
+## grant 0 XP and only keep a better elapsed result. Returns a calm result dict.
+static func complete_ladder_step(mission_id: String, info: Dictionary = {}) -> Dictionary:
+	var mid := str(mission_id).strip_edges()
+	var step_xp := XpRulesScript.step_xp(mid)
+	if not ContentDB.has_id(ContentDB.KIND_LADDER_STEP, mid) or step_xp <= 0:
+		return {"ok": false, "reason": "unknown_step", "first_time": false, "xp_awarded": 0, "xp_total": xp_total()}
+	var d := load_data().duplicate(true)
+	var ladder: Dictionary = d.get("ladder", {}) if d.get("ladder", {}) is Dictionary else {}
+	var was_done := false
+	var prev: Dictionary = {}
+	if ladder.has(mid) and ladder[mid] is Dictionary:
+		prev = sanitize_ladder_entry(ladder[mid], mid)
+		was_done = bool(prev.get("completed", false))
+	var elapsed := _to_float(info.get("elapsed", info.get("best_elapsed", -1.0)), -1.0)
+	var best_text := str(info.get("best_result", info.get("best_result_text", ""))).strip_edges()
+	var awarded := 0
+	if not was_done:
+		awarded = step_xp
+		d["xp"] = maxi(0, _to_int(d.get("xp", 0), 0) + awarded)
+		ladder[mid] = {
+			"completed": true,
+			"completed_at": _now(),
+			"xp_awarded": awarded,
+			"best_result": best_text,
+			"best_elapsed": elapsed,
+		}
+	else:
+		var old_elapsed := _to_float(prev.get("best_elapsed", -1.0), -1.0)
+		var improved := false
+		if elapsed >= 0.0 and (old_elapsed < 0.0 or elapsed < old_elapsed):
+			prev["best_elapsed"] = elapsed
+			improved = true
+		if best_text != "" and (str(prev.get("best_result", "")) == "" or improved):
+			prev["best_result"] = best_text
+		ladder[mid] = prev
+	d["ladder"] = ladder
+	d["last_played_at"] = _now()
+	var ok := save_data(d)
+	var entry := ladder_entry(mid)
+	return {
+		"ok": ok,
+		"reason": "" if ok else "save_failed",
+		"mission_id": mid,
+		"first_time": not was_done,
+		"xp_awarded": awarded,
+		"xp_total": xp_total(),
+		"entry": entry,
+	}
 
 
 static func set_owned_product_ids(ids: Array) -> bool:

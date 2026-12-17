@@ -11,6 +11,7 @@ extends Control
 ## come from R8 ContentDB/SaveStore/Entitlements. The whole UI is built in code.
 
 signal closed
+signal tech_tree_requested
 
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
@@ -21,6 +22,7 @@ const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const ContentDBScript = preload("res://scripts/content_db.gd")
 const SaveStoreScript = preload("res://scripts/save_store.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
+const ProgressionScript = preload("res://scripts/progression.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 const MotionScript = preload("res://scripts/motion.gd")
@@ -181,6 +183,7 @@ var _compact_top: HBoxContainer = null
 var _actions: HBoxContainer = null
 var _btn_save: Button = null
 var _btn_use: Button = null
+var _btn_tech_tree: Button = null
 var _btn_close: Button = null
 var _btn_close_top: Button = null
 var _payload_btn: Button = null
@@ -477,20 +480,50 @@ func _on_resized() -> void:
 
 func _make_default_design() -> RocketDesign:
 	var d := RocketDesignScript.new()
-	if not EntitlementsScript.is_full_unlocked():
-		# Fresh trial design starts flyable with unlocked parts only.
-		for category in SLOT_ORDER:
-			var pid := d.get_slot_id(category)
-			if pid != "" and not EntitlementsScript.is_part_unlocked(pid):
-				d.set_slot_id(category, _first_free_part(category))
+	# Fresh design starts flyable with owned AND unlocked parts only.
+	for category in SLOT_ORDER:
+		var pid := d.get_slot_id(category)
+		if pid != "" and not ProgressionScript.part_selectable(pid):
+			d.set_slot_id(category, _first_free_part(category))
 	return d
 
 func _first_free_part(category: String) -> String:
 	for part in PartCatalogScript.get_parts(category):
 		var pid := str(part.get("id", ""))
-		if EntitlementsScript.is_part_unlocked(pid):
+		if ProgressionScript.part_selectable(pid):
 			return pid
 	return str(PartCatalogScript.get_default_id(category))
+
+func _part_lock_tag(pid: String) -> String:
+	var reason := ProgressionScript.part_lock_reason(pid)
+	if reason == "Locked in full game":
+		return "  ·  LOCKED · full game"
+	if reason == "Not unlocked yet":
+		return "  ·  LOCKED · not unlocked yet"
+	if reason != "":
+		return "  ·  LOCKED"
+	return ""
+
+func _part_lock_short(pid: String) -> String:
+	var reason := ProgressionScript.part_lock_reason(pid)
+	if reason == "Locked in full game":
+		return " · LOCKED · full game"
+	if reason == "Not unlocked yet":
+		return " · LOCKED · not unlocked yet"
+	if reason != "":
+		return " · LOCKED"
+	return ""
+
+func _state_lock_tag(ls: Dictionary, spacing: String = "  ·  ") -> String:
+	if bool(ls.get("selectable", true)):
+		return ""
+	var full_locked: bool = bool(ls.get("has_full_game_locked", false))
+	var not_unlocked: bool = bool(ls.get("has_not_unlocked", false))
+	if full_locked and not not_unlocked:
+		return spacing + "LOCKED · Locked in full game"
+	if not_unlocked and not full_locked:
+		return spacing + "LOCKED · not unlocked yet"
+	return spacing + "LOCKED · Locked in full game · not unlocked yet"
 
 func open_builder() -> void:
 	if _design == null:
@@ -652,10 +685,16 @@ func place_part(category: String, id: String, refresh: bool = true) -> bool:
 		return false
 	if PartCatalogScript.get_part(category, id).is_empty():
 		return false
-	if not EntitlementsScript.is_part_unlocked(id):
-		# Trial lock: keep the current design and show a calm locked state.
+	if not ProgressionScript.part_selectable(id):
+		# Calm locked state; ownership and progression gates stay separate.
 		if _lbl_status != null:
-			_lbl_status.text = "Locked in full game."
+			var lock_reason := ProgressionScript.part_lock_reason(id)
+			if lock_reason == "Locked in full game":
+				_lbl_status.text = "Locked in full game."
+			elif lock_reason == "Not unlocked yet":
+				_lbl_status.text = "Locked — not unlocked yet. Unlock this part in the Tech Tree."
+			else:
+				_lbl_status.text = "Locked — this part cannot be placed."
 			_lbl_status.modulate = InterfaceStyle.CAUTION
 		return false
 	var before := _design.get_slot_id(category)
@@ -1472,9 +1511,10 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	button.custom_minimum_size = Vector2(TARGET_PX, TARGET_PX)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.clip_text = true
-	var unlocked: bool = EntitlementsScript.is_part_unlocked(pid)
+	var unlocked: bool = ProgressionScript.part_selectable(pid)
 	button.disabled = not unlocked
 	button.set_meta("locked", not unlocked)
+	button.set_meta("lock_reason", ProgressionScript.part_lock_reason(pid))
 	button.set_meta("part_name", str(part.get("name", pid)))
 	button.set_meta("part_id", pid)
 	button.set_meta("part_category", category)
@@ -1509,7 +1549,7 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 
 	var name_label := Label.new()
 	name_label.name = "Name"
-	name_label.text = str(part.get("name", pid)) + ("" if unlocked else "  ·  LOCKED")
+	name_label.text = str(part.get("name", pid)) + ("" if unlocked else _part_lock_tag(pid))
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.clip_text = true
 	name_label.add_theme_font_override("font", InterfaceStyle.body_font(500))
@@ -1807,6 +1847,11 @@ func _build_stats_panel() -> PanelContainer:
 	InterfaceStyle.apply_primary(_btn_use)
 	_btn_use.pressed.connect(_on_use_pressed)
 	_actions.add_child(_btn_use)
+	_btn_tech_tree = _make_button("BtnBuilderTechTree", "TREE", 88.0, TARGET_PX)
+	_btn_tech_tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_tech_tree.tooltip_text = "Open the Tech Tree to unlock parts with XP."
+	_btn_tech_tree.pressed.connect(func() -> void: tech_tree_requested.emit())
+	_actions.add_child(_btn_tech_tree)
 	_btn_close = _make_button("BtnClose", "CLOSE", 90.0, TARGET_PX)
 	_btn_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_close.pressed.connect(close_builder)
@@ -2083,13 +2128,14 @@ func _sync_category_part_buttons(category: String) -> void:
 	for pid in PartCatalogScript.get_part_ids(category):
 		var btn: Button = _part_buttons.get("%s/%s" % [category, pid])
 		if btn != null:
-			var unlocked: bool = EntitlementsScript.is_part_unlocked(str(pid))
+			var unlocked: bool = ProgressionScript.part_selectable(str(pid))
 			btn.disabled = not unlocked
 			btn.set_meta("locked", not unlocked)
+			btn.set_meta("lock_reason", ProgressionScript.part_lock_reason(str(pid)))
 			var lbl := btn.get_node_or_null("TextPad/TextBox/Name") as Label
 			if lbl != null:
 				var base_name := str(btn.get_meta("part_name", pid))
-				lbl.text = base_name + ("" if unlocked else "  ·  LOCKED")
+				lbl.text = base_name + ("" if unlocked else _part_lock_tag(str(pid)))
 			btn.set_pressed_no_signal(current == str(pid))
 	var remove_btn: Button = _remove_buttons.get(category)
 	if remove_btn != null:
@@ -2123,14 +2169,14 @@ func _sync_slot_button(category: String) -> void:
 		slot.tooltip_text = ""
 	else:
 		var part: Dictionary = PartCatalogScript.get_part(category, pid)
-		var unlocked: bool = EntitlementsScript.is_part_unlocked(pid)
+		var unlocked: bool = ProgressionScript.part_selectable(pid)
 		if part.is_empty():
 			slot.text = "%s\nUnknown part skipped" % label
 			slot.set_meta("empty", false)
 			slot.set_meta("unknown", true)
 			slot.set_meta("locked", false)
 		else:
-			slot.text = "%s\n%s%s" % [label, str(part.get("name", pid)), ("" if unlocked else " · LOCKED")]
+			slot.text = "%s\n%s%s" % [label, str(part.get("name", pid)), ("" if unlocked else _part_lock_short(pid))]
 			slot.set_meta("empty", false)
 			slot.set_meta("unknown", false)
 			slot.set_meta("locked", not unlocked)
@@ -2171,15 +2217,16 @@ func _refresh_presets() -> void:
 		button.name = ("SavedButton_" if entry["saved"] else "PresetButton_") + _slug(d.design_name)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.set_meta("design_name", d.design_name)
-		var preset_locked: bool = not EntitlementsScript.is_design_unlocked(d)
+		var lock_state: Dictionary = ProgressionScript.design_lock_state(d)
+		var preset_locked: bool = not bool(lock_state.get("selectable", false))
 		button.set_meta("locked", preset_locked)
 		var base_txt := "%s%s  ·  TWR %.2f" % [("SAVED  " if entry["saved"] else ""), d.design_name, d.twr(gravity)]
-		button.text = base_txt + ("  ·  LOCKED · Locked in full game" if preset_locked else "")
+		button.text = base_txt + _state_lock_tag(lock_state)
 		button.tooltip_text = "%s · %.0f t wet · %.0f m/s total ideal (100 t)%s" % [
 			d.design_name,
 			d.stack_wet_mass_kg() / 1000.0,
 			d.stack_delta_v(),
-			(" · Locked in full game" if preset_locked else ""),
+			(" · " + str(lock_state.get("reason", "")) if preset_locked else ""),
 		]
 		button.pressed.connect(_on_preset_pressed.bind(d, bool(entry["saved"])))
 		_preset_list.add_child(button)
@@ -2256,7 +2303,8 @@ func refresh_stats() -> void:
 	var booster_h: float = _design.booster_height_m()
 	var ship_h: float = _design.ship_height_m()
 	var missing_summary: String = get_missing_summary()
-	var locked_parts: Array = EntitlementsScript.locked_parts_in_design(_design)
+	var design_lock_state: Dictionary = ProgressionScript.design_lock_state(_design)
+	var locked_parts: Array = design_lock_state.get("locked_parts", [])
 	var cap: int = 0
 	var first_deep_name: String = ""
 
@@ -2465,8 +2513,16 @@ func refresh_stats() -> void:
 				parts_txt.append("missing: %s" % missing_summary)
 			_lbl_warnings.text = "Stack incomplete — %s" % ", ".join(PackedStringArray(parts_txt))
 			_lbl_warnings.modulate = Color(1.0, 0.78, 0.42)
-		elif not locked_parts.is_empty() and not EntitlementsScript.is_full_unlocked():
-			_lbl_warnings.text = "Locked in full game: %s" % ", ".join(PackedStringArray(locked_parts))
+		elif not bool(design_lock_state.get("selectable", true)):
+			var full_locked: bool = bool(design_lock_state.get("has_full_game_locked", false))
+			var not_unlocked: bool = bool(design_lock_state.get("has_not_unlocked", false))
+			var lock_names := ", ".join(PackedStringArray(locked_parts))
+			if full_locked and not not_unlocked:
+				_lbl_warnings.text = "Locked in full game: %s" % lock_names
+			elif not_unlocked and not full_locked:
+				_lbl_warnings.text = "Locked — not unlocked yet: %s. Unlock in the Tech Tree." % lock_names
+			else:
+				_lbl_warnings.text = "Locked in full game and not unlocked yet: %s" % lock_names
 			_lbl_warnings.modulate = Color(0.86, 0.72, 0.52)
 		else:
 			_lbl_warnings.text = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name)
@@ -2556,8 +2612,10 @@ func _on_preset_pressed(source_design: RocketDesign, is_saved: bool = false) -> 
 	if _lbl_status != null:
 		_lbl_status.text = "Loaded '%s'" % _design.design_name
 		_lbl_status.modulate = InterfaceStyle.PHOSPHOR
-		if not EntitlementsScript.is_design_unlocked(_design):
-			_lbl_status.text += " · Locked in full game"
+		var pstate: Dictionary = ProgressionScript.design_lock_state(_design)
+		if not bool(pstate.get("selectable", true)):
+			var suffix := _state_lock_tag(pstate, " · ")
+			_lbl_status.text += suffix
 			_lbl_status.modulate = InterfaceStyle.CAUTION
 		if not _skipped_on_load.is_empty():
 			_lbl_status.text += " · Unknown part skipped: %s" % ", ".join(PackedStringArray(_skipped_on_load))

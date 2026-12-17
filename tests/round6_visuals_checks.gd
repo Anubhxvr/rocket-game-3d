@@ -104,6 +104,8 @@ func add_vehicle(main: Node3D, scene_path: String, bh: float, sh: float, design:
 func run() -> void:
 	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	preload("res://scripts/save_store.gd").delete_file()
+	preload("res://scripts/save_store.gd").reset()
+	preload("res://scripts/save_store.gd").dev_unlock_all_nodes()
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await physics_frame

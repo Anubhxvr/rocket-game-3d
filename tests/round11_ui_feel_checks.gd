@@ -66,6 +66,8 @@ func _find_label(root: Node, node_name: String) -> Label:
 func run() -> void:
 	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	preload("res://scripts/save_store.gd").delete_file()
+	preload("res://scripts/save_store.gd").reset()
+	preload("res://scripts/save_store.gd").dev_unlock_all_nodes()
 	SettingsStore.delete_file()
 	SettingsStore.load_settings(true)
 	MotionScript.set_reduced(false)

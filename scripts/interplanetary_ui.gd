@@ -10,8 +10,11 @@ const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const ProgressionScript = preload("res://scripts/progression.gd")
+const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
 
 signal closed
+signal back_to_campaign_requested(mission_id: String)
 
 const MIN_TARGET := 88.0
 const DEFAULT_SEED := 1001
@@ -103,6 +106,7 @@ var _built: bool = false
 var _compact: bool = false
 var _layout_size: Vector2 = Vector2(1280.0, 720.0)
 var _payload_kg: float = 100000.0
+var _result_recorded_sig: String = ""
 var _autopilot_pref: bool = true
 var _pump_rate: float = 1.0
 var _transfer_warp: float = 5.0
@@ -817,6 +821,24 @@ func _on_missions_button_pressed() -> void:
 	open_mission_list(true)
 
 
+## Round 11B: open a mission preview as the next campaign step without
+## disturbing an existing saved fleet checkpoint (campaign card / Next flow).
+func open_mission_preview(mission_id: String) -> void:
+	ensure_built()
+	if not Rules.has_mission(mission_id):
+		return
+	campaign = null
+	selected_mission_id = str(Rules.get_mission(mission_id).get("id", "I01"))
+	_show_mission_list = false
+	active_tab = "plan"
+	_preview_note = ""
+	_status_note = ""
+	_preview_cache_plan = {}
+	visible = true
+	apply_layout(get_viewport_rect().size)
+	refresh()
+
+
 func open_mission_list(reset_campaign: bool = true) -> void:
 	ensure_built()
 	if reset_campaign:
@@ -1076,10 +1098,24 @@ func _on_result_retry_pressed() -> void:
 
 
 func _on_result_next_pressed() -> void:
-	var next_id := Rules.next_mission_id(selected_mission_id)
+	var cur_mid := selected_mission_id
+	if campaign != null:
+		cur_mid = str(campaign.mission_id())
+	var next_id := CampaignLadderScript.next_mission_id(cur_mid)
+	if next_id == "":
+		# End of the 15-step ladder: hand the player back to Campaign.
+		if CampaignLadderScript.has_mission(cur_mid):
+			emit_signal("back_to_campaign_requested", cur_mid)
+			return
+		next_id = Rules.next_mission_id(cur_mid)
 	if next_id == "":
 		open_mission_list(true)
 		return
+	if CampaignLadderScript.has_mission(next_id):
+		var next_state := ProgressionScript.step_state(next_id)
+		if next_state == ProgressionScript.STEP_FULL_GAME_LOCKED:
+			emit_signal("back_to_campaign_requested", next_id)
+			return
 	campaign = null
 	selected_mission_id = next_id
 	_show_mission_list = true
@@ -1330,6 +1366,7 @@ func refresh() -> void:
 	if not visible:
 		return
 	_preview_cache_plan = {} if campaign == null else _preview_cache_plan
+	_maybe_record_campaign_result()
 	_update_visibility()
 	_refresh_header()
 	_refresh_mission_buttons()
@@ -1342,6 +1379,41 @@ func refresh() -> void:
 	_refresh_timeline()
 	_refresh_results()
 	_refresh_tabs()
+
+
+## Round 11B: successful interplanetary arrival completes its ladder step once.
+## Replays give 0 XP (SaveStore is idempotent); trial never earns XP here
+## because ladder steps 4-15 are full-game locked in the trial.
+func _maybe_record_campaign_result() -> void:
+	if campaign == null or str(campaign.phase) != "results":
+		return
+	var res: Dictionary = campaign.results
+	if not bool(res.get("success", false)):
+		return
+	var mid := str(campaign.mission_id())
+	var sig := "%s|%.2f" % [mid, float(res.get("met_s", 0.0))]
+	if sig == _result_recorded_sig:
+		return
+	_result_recorded_sig = sig
+	if not CampaignLadderScript.has_mission(mid):
+		return
+	if not EntitlementsScript.is_full_unlocked():
+		return
+	var step := CampaignLadderScript.get_step_by_mission(mid)
+	var elapsed := float(res.get("met_s", 0.0))
+	var best_text := "Arrival on rails · %s" % str(res.get("arrival_mode", ""))
+	SaveStoreScript.record_mission(mid, {
+		"planet_id": str(step.get("world_id", "earth")),
+		"completed": true,
+		"attempts": 1,
+		"best_booster_error": -1.0,
+		"best_ship_error": -1.0,
+		"best_elapsed": elapsed,
+	})
+	ProgressionScript.complete_ladder_step(mid, {
+		"elapsed": elapsed,
+		"best_result": best_text,
+	})
 
 
 func _refresh_tabs() -> void:
@@ -1959,7 +2031,18 @@ func _refresh_results() -> void:
 	set_lbl.call("LblResultArrivalCard", str(r.get("arrival_card", "")))
 	var b_next := _refs.get("BtnResultNext") as Button
 	if b_next != null:
-		b_next.disabled = Rules.next_mission_id(campaign.mission_id()) == ""
+		var cur_mid := str(campaign.mission_id())
+		var next_mid := CampaignLadderScript.next_mission_id(cur_mid)
+		var next_step := CampaignLadderScript.get_step_by_mission(next_mid)
+		if not next_step.is_empty():
+			b_next.text = "Next: step %d — %s" % [int(next_step.get("step", 0)), str(next_step.get("title", ""))]
+			b_next.disabled = false
+		elif CampaignLadderScript.has_mission(cur_mid):
+			b_next.text = "Back to Campaign"
+			b_next.disabled = false
+		else:
+			b_next.text = "NEXT MISSION"
+			b_next.disabled = Rules.next_mission_id(cur_mid) == ""
 		_style_button(b_next, false, false)
 		b_next.add_theme_font_size_override("font_size", 10 if _compact else 11)
 	var b_retry := _refs.get("BtnResultRetry") as Button

@@ -91,6 +91,8 @@ func touch_main_rects(tc) -> Array:
 func run() -> void:
 	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	preload("res://scripts/save_store.gd").delete_file()
+	preload("res://scripts/save_store.gd").reset()
+	preload("res://scripts/save_store.gd").dev_unlock_all_nodes()
 	SettingsStore.delete_file()
 	SettingsStore.reload()
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()

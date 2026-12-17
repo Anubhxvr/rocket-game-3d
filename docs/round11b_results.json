@@ -1,0 +1,1084 @@
+{
+  "checks": {
+    "failures": [],
+    "total": 1471
+  },
+  "content": {
+    "content_version": "r11b-content-1",
+    "free_nodes": 15,
+    "ladder_steps": 15,
+    "nodes": 30,
+    "paid_node_cost_total": 6000,
+    "paid_nodes": 15,
+    "step_xp_total": 7500,
+    "tiers": 5,
+    "xp_ratio_percent": 125.0
+  },
+  "economy": {
+    "dev_helper_unlocked_paid_nodes": 15,
+    "explicit_unlock_spent": 900,
+    "owned_without_node_reason": "Not unlocked yet",
+    "trial_paid_reason": "Locked in full game",
+    "trial_steps_1_3_xp": 1100
+  },
+  "generated_by": "tests/round11b_content_checks.gd",
+  "ladder": [
+    {
+      "cumulative_xp_before": 0,
+      "label": "01",
+      "mission_id": "earth_coastal_01",
+      "step": 1,
+      "title": "Coastal Flight",
+      "trial": true,
+      "world": "Earth",
+      "world_id": "earth",
+      "xp": 300
+    },
+    {
+      "cumulative_xp_before": 300,
+      "label": "02",
+      "mission_id": "earth_orbit_01",
+      "step": 2,
+      "title": "Earth Orbit",
+      "trial": true,
+      "world": "Earth",
+      "world_id": "earth",
+      "xp": 350
+    },
+    {
+      "cumulative_xp_before": 650,
+      "label": "03",
+      "mission_id": "moon_touchdown",
+      "step": 3,
+      "title": "Lunar Touchdown",
+      "trial": true,
+      "world": "Moon",
+      "world_id": "moon",
+      "xp": 450
+    },
+    {
+      "cumulative_xp_before": 1100,
+      "label": "M01",
+      "mission_id": "I01",
+      "step": 4,
+      "title": "Earth Orbit",
+      "trial": false,
+      "world": "Earth",
+      "world_id": "earth",
+      "xp": 450
+    },
+    {
+      "cumulative_xp_before": 1550,
+      "label": "M02",
+      "mission_id": "I02",
+      "step": 5,
+      "title": "Earth Hop",
+      "trial": false,
+      "world": "Earth",
+      "world_id": "earth",
+      "xp": 450
+    },
+    {
+      "cumulative_xp_before": 2000,
+      "label": "M03",
+      "mission_id": "I03",
+      "step": 6,
+      "title": "Moon Orbit",
+      "trial": false,
+      "world": "Moon",
+      "world_id": "moon",
+      "xp": 500
+    },
+    {
+      "cumulative_xp_before": 2500,
+      "label": "M04",
+      "mission_id": "I04",
+      "step": 7,
+      "title": "Moon Landing",
+      "trial": false,
+      "world": "Moon",
+      "world_id": "moon",
+      "xp": 500
+    },
+    {
+      "cumulative_xp_before": 3000,
+      "label": "M05",
+      "mission_id": "I05",
+      "step": 8,
+      "title": "Mars Orbit",
+      "trial": false,
+      "world": "Mars",
+      "world_id": "mars",
+      "xp": 500
+    },
+    {
+      "cumulative_xp_before": 3500,
+      "label": "M06",
+      "mission_id": "I06",
+      "step": 9,
+      "title": "Mars Landing",
+      "trial": false,
+      "world": "Mars",
+      "world_id": "mars",
+      "xp": 500
+    },
+    {
+      "cumulative_xp_before": 4000,
+      "label": "M07",
+      "mission_id": "I07",
+      "step": 10,
+      "title": "Mercury Flyby",
+      "trial": false,
+      "world": "Mercury",
+      "world_id": "mercury",
+      "xp": 500
+    },
+    {
+      "cumulative_xp_before": 4500,
+      "label": "M08",
+      "mission_id": "I08",
+      "step": 11,
+      "title": "Venus Orbit",
+      "trial": false,
+      "world": "Venus",
+      "world_id": "venus",
+      "xp": 500
+    },
+    {
+      "cumulative_xp_before": 5000,
+      "label": "M09",
+      "mission_id": "I09",
+      "step": 12,
+      "title": "Jupiter Flyby",
+      "trial": false,
+      "world": "Jupiter",
+      "world_id": "jupiter",
+      "xp": 500
+    },
+    {
+      "cumulative_xp_before": 5500,
+      "label": "M10",
+      "mission_id": "I10",
+      "step": 13,
+      "title": "Saturn Flyby",
+      "trial": false,
+      "world": "Saturn",
+      "world_id": "saturn",
+      "xp": 600
+    },
+    {
+      "cumulative_xp_before": 6100,
+      "label": "M11",
+      "mission_id": "I11",
+      "step": 14,
+      "title": "Uranus Orbiter",
+      "trial": false,
+      "world": "Uranus",
+      "world_id": "uranus",
+      "xp": 700
+    },
+    {
+      "cumulative_xp_before": 6800,
+      "label": "M12",
+      "mission_id": "I12",
+      "step": 15,
+      "title": "Neptune Flyby",
+      "trial": false,
+      "world": "Neptune",
+      "world_id": "neptune",
+      "xp": 700
+    }
+  ],
+  "reachability": {
+    "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible (same real plan check used by interplanetary mission preview cards; player toggles payload to 0 kg)",
+    "exhaustive_proof": {
+      "I11": {
+        "feasible_combos": 0,
+        "max_full_refuel_dv_mps": 8528.8,
+        "max_ship_tank_kg": 1000000.0,
+        "min_p_req_combo": [
+          "raptor_cluster",
+          "scout_400",
+          "mini_vac",
+          "short_150",
+          "needle_nose",
+          "stub_fins",
+          "arctic_white"
+        ],
+        "min_p_req_combo_with_max_tank": [
+          "raptor_cluster",
+          "scout_400",
+          "vacuum_9",
+          "xl_1000",
+          "needle_nose",
+          "stub_fins",
+          "arctic_white"
+        ],
+        "min_p_req_kg": 381797.603808117,
+        "min_p_req_kg_with_max_tank": 1687184.03516097,
+        "mission_id": "I11",
+        "physical_combos_tested": 6400,
+        "required_dv_mps": 10395.0,
+        "status_at_min": "needs_bigger_tank"
+      },
+      "I12": {
+        "feasible_combos": 0,
+        "max_full_refuel_dv_mps": 8528.8,
+        "max_ship_tank_kg": 1000000.0,
+        "min_p_req_combo": [
+          "raptor_cluster",
+          "scout_400",
+          "mini_vac",
+          "short_150",
+          "needle_nose",
+          "stub_fins",
+          "arctic_white"
+        ],
+        "min_p_req_combo_with_max_tank": [
+          "raptor_cluster",
+          "scout_400",
+          "vacuum_9",
+          "xl_1000",
+          "needle_nose",
+          "stub_fins",
+          "arctic_white"
+        ],
+        "min_p_req_kg": 229854.650326769,
+        "min_p_req_kg_with_max_tank": 1038607.36989815,
+        "mission_id": "I12",
+        "physical_combos_tested": 6400,
+        "required_dv_mps": 8662.5,
+        "status_at_min": "needs_bigger_tank"
+      },
+      "livery": "arctic_white (cosmetic, fixed for the probe)",
+      "max_dv_combo": [
+        "raptor_cluster",
+        "scout_400",
+        "vacuum_9",
+        "xl_1000",
+        "needle_nose",
+        "stub_fins",
+        "arctic_white"
+      ],
+      "max_full_refuel_ship_dv_mps": 8528.8,
+      "max_ship_tank_id": "xl_1000",
+      "max_ship_tank_kg": 1000000.0,
+      "nodes_unlocked": 30,
+      "payload_kg": 0.0,
+      "physical_combos_tested": 6400
+    },
+    "hard_requirement_satisfied": false,
+    "interplanetary_ui_note": "Rules.plan is the same feasibility check called by InterplanetaryUI._preview_plan and _on_start_campaign_pressed; MissionDefs deep_space checks for the R8 mission list are separate and also still reject these steps with any combo at 100 t payload.",
+    "notes": [
+      "nodes_affordable lists one concrete paid-node unlock set bought cheapest-first from prior-step cumulative XP only (3 x 300, 5 x 300, ... up to all 15 by step 14); working_combo uses only free-tier nodes so its paid cost is 0.",
+      "Hard reachability is satisfied for steps 4-13 (I01-I10) with the trial-free Orbit Runner combo at 0 kg payload.",
+      "Steps 14 (I11 Uranus Orbiter) and 15 (I12 Neptune Flyby) are NOT reachable under the accepted R10 mission numbers and mission dv budgets: 0 of 6400 combos are feasible for either mission even with all 30 nodes unlocked; XP curve and node placement cannot fix this and mission numbers were not changed per brief.",
+      "The exhaustiveness probe fixes livery arctic_white (cosmetic) and tests all 5 booster engines x 5 booster tanks x 4 ship engines x 4 ship tanks x 4 noses x 4 fins = 6400 physical combos with payload 0 kg.",
+      "Existing R10 UI still previews I11/I12 calmly and refuses to start them because InterplanetaryRules.plan returns needs_bigger_tank."
+    ],
+    "reachable_steps": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "rows": [
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M01",
+        "mission_id": "I01",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300"
+        ],
+        "nodes_affordable_cost_xp": 900,
+        "p_req_kg": 108269.777569452,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 1100,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 4,
+        "title": "Earth Orbit",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Earth"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M02",
+        "mission_id": "I02",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000"
+        ],
+        "nodes_affordable_cost_xp": 1500,
+        "p_req_kg": 108269.777569452,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 1550,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 5,
+        "title": "Earth Hop",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Earth"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M03",
+        "mission_id": "I03",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac"
+        ],
+        "nodes_affordable_cost_xp": 1900,
+        "p_req_kg": 186426.991844465,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 2000,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 6,
+        "title": "Moon Orbit",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Moon"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M04",
+        "mission_id": "I04",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship"
+        ],
+        "nodes_affordable_cost_xp": 2300,
+        "p_req_kg": 287417.237053939,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 2500,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 7,
+        "title": "Moon Landing",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Moon"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M05",
+        "mission_id": "I05",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship",
+          "cargo_blunt"
+        ],
+        "nodes_affordable_cost_xp": 2700,
+        "p_req_kg": 350969.984172959,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 3000,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 8,
+        "title": "Mars Orbit",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Mars"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M06",
+        "mission_id": "I06",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship",
+          "cargo_blunt",
+          "orbital_cap",
+          "stub_fins"
+        ],
+        "nodes_affordable_cost_xp": 3500,
+        "p_req_kg": 451447.008882301,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 3500,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 9,
+        "title": "Mars Landing",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Mars"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M07",
+        "mission_id": "I07",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship",
+          "cargo_blunt",
+          "orbital_cap",
+          "stub_fins",
+          "grid_fins"
+        ],
+        "nodes_affordable_cost_xp": 4000,
+        "p_req_kg": 324293.770253154,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 4000,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 10,
+        "title": "Mercury Flyby",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Mercury"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M08",
+        "mission_id": "I08",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship",
+          "cargo_blunt",
+          "orbital_cap",
+          "stub_fins",
+          "grid_fins",
+          "heavy_fins"
+        ],
+        "nodes_affordable_cost_xp": 4500,
+        "p_req_kg": 398942.131157692,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 4500,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 11,
+        "title": "Venus Orbit",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Venus"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M09",
+        "mission_id": "I09",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship",
+          "cargo_blunt",
+          "orbital_cap",
+          "stub_fins",
+          "grid_fins",
+          "heavy_fins",
+          "midnight"
+        ],
+        "nodes_affordable_cost_xp": 5000,
+        "p_req_kg": 381887.318051721,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 5000,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 12,
+        "title": "Jupiter Flyby",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Jupiter"
+      },
+      {
+        "can_start": true,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "feasible": true,
+        "infeasible_text": "",
+        "label": "M10",
+        "mission_id": "I10",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship",
+          "cargo_blunt",
+          "orbital_cap",
+          "stub_fins",
+          "grid_fins",
+          "heavy_fins",
+          "midnight",
+          "solar_flare"
+        ],
+        "nodes_affordable_cost_xp": 5500,
+        "p_req_kg": 519782.907103638,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 5500,
+        "ship_tank_kg": 600000.0,
+        "status": "feasible",
+        "step": 13,
+        "title": "Saturn Flyby",
+        "working_combo": [
+          "titan_cluster",
+          "orbital_1800",
+          "vacuum_9",
+          "long_600",
+          "needle_nose",
+          "delta_fins",
+          "arctic_white"
+        ],
+        "world": "Saturn"
+      },
+      {
+        "can_start": false,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "exhaustive": {
+          "feasible_combos": 0,
+          "max_full_refuel_dv_mps": 8528.8,
+          "max_ship_tank_kg": 1000000.0,
+          "min_p_req_combo": [
+            "raptor_cluster",
+            "scout_400",
+            "mini_vac",
+            "short_150",
+            "needle_nose",
+            "stub_fins",
+            "arctic_white"
+          ],
+          "min_p_req_combo_with_max_tank": [
+            "raptor_cluster",
+            "scout_400",
+            "vacuum_9",
+            "xl_1000",
+            "needle_nose",
+            "stub_fins",
+            "arctic_white"
+          ],
+          "min_p_req_kg": 381797.603808117,
+          "min_p_req_kg_with_max_tank": 1687184.03516097,
+          "mission_id": "I11",
+          "physical_combos_tested": 6400,
+          "required_dv_mps": 10395.0,
+          "status_at_min": "needs_bigger_tank"
+        },
+        "feasible": false,
+        "infeasible_text": "Tank too small: need 1126.5 t, ship holds 600.0 t",
+        "label": "M11",
+        "mission_id": "I11",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship",
+          "cargo_blunt",
+          "orbital_cap",
+          "stub_fins",
+          "grid_fins",
+          "heavy_fins",
+          "midnight",
+          "solar_flare",
+          "gilded"
+        ],
+        "nodes_affordable_cost_xp": 6000,
+        "p_req_kg": 1126546.76981864,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 6100,
+        "reason": "Unreachable under accepted R10 mission numbers: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found 0 feasible plans. I11 needs 1687.2 t propellant with the 1000 t ship tank; max full-refuel ship dv is 8528.8 m/s vs 10395.0 m/s required. XP curve or node placement cannot fix this; mission numbers were not changed per brief.",
+        "ship_tank_kg": 600000.0,
+        "status": "needs_bigger_tank",
+        "step": 14,
+        "title": "Uranus Orbiter",
+        "working_combo": null,
+        "world": "Uranus"
+      },
+      {
+        "can_start": false,
+        "check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible",
+        "combo_paid_cost_xp": 0,
+        "exhaustive": {
+          "feasible_combos": 0,
+          "max_full_refuel_dv_mps": 8528.8,
+          "max_ship_tank_kg": 1000000.0,
+          "min_p_req_combo": [
+            "raptor_cluster",
+            "scout_400",
+            "mini_vac",
+            "short_150",
+            "needle_nose",
+            "stub_fins",
+            "arctic_white"
+          ],
+          "min_p_req_combo_with_max_tank": [
+            "raptor_cluster",
+            "scout_400",
+            "vacuum_9",
+            "xl_1000",
+            "needle_nose",
+            "stub_fins",
+            "arctic_white"
+          ],
+          "min_p_req_kg": 229854.650326769,
+          "min_p_req_kg_with_max_tank": 1038607.36989815,
+          "mission_id": "I12",
+          "physical_combos_tested": 6400,
+          "required_dv_mps": 8662.5,
+          "status_at_min": "needs_bigger_tank"
+        },
+        "feasible": false,
+        "infeasible_text": "Tank too small: need 692.1 t, ship holds 600.0 t",
+        "label": "M12",
+        "mission_id": "I12",
+        "nodes_affordable": [
+          "merlin_heavy",
+          "jupiter_array",
+          "heavy_1300",
+          "mega_1800",
+          "xl_1000",
+          "mini_vac",
+          "titan_ship",
+          "cargo_blunt",
+          "orbital_cap",
+          "stub_fins",
+          "grid_fins",
+          "heavy_fins",
+          "midnight",
+          "solar_flare",
+          "gilded"
+        ],
+        "nodes_affordable_cost_xp": 6000,
+        "p_req_kg": 692145.607823576,
+        "payload_kg": 0.0,
+        "prior_cumulative_xp": 6800,
+        "reason": "Unreachable under accepted R10 mission numbers: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found 0 feasible plans. I12 needs 1038.6 t propellant with the 1000 t ship tank; max full-refuel ship dv is 8528.8 m/s vs 8662.5 m/s required. XP curve or node placement cannot fix this; mission numbers were not changed per brief.",
+        "ship_tank_kg": 600000.0,
+        "status": "needs_bigger_tank",
+        "step": 15,
+        "title": "Neptune Flyby",
+        "working_combo": null,
+        "world": "Neptune"
+      }
+    ],
+    "unreachable_steps": [
+      14,
+      15
+    ]
+  },
+  "round": "11B",
+  "save": {
+    "migration_xp_added": 1300,
+    "replay_xp": 0,
+    "rockets_cfg_kept": true,
+    "version": 2
+  },
+  "step_xp": {
+    "I01": 450,
+    "I02": 450,
+    "I03": 500,
+    "I04": 500,
+    "I05": 500,
+    "I06": 500,
+    "I07": 500,
+    "I08": 500,
+    "I09": 500,
+    "I10": 600,
+    "I11": 700,
+    "I12": 700,
+    "earth_coastal_01": 300,
+    "earth_orbit_01": 350,
+    "moon_touchdown": 450
+  },
+  "test_setup_note": "Older dev-full tests that do not test trial/progression gating call SaveStore.dev_unlock_all_nodes() explicitly because full ownership alone no longer unlocks paid nodes (Entitlements and progression are separate gates). R11B tests assert that full ownership alone leaves paid nodes not_enough_xp / not_unlocked and the 15 free nodes unlocked.",
+  "tiers": [
+    {
+      "id": "first_flight",
+      "name": "First Flight",
+      "node_count": 8,
+      "nodes": [
+        {
+          "cost_xp": 0,
+          "id": "raptor_cluster",
+          "name": "Raptor Cluster 18"
+        },
+        {
+          "cost_xp": 0,
+          "id": "kestrel_light",
+          "name": "Kestrel Light 9"
+        },
+        {
+          "cost_xp": 0,
+          "id": "scout_400",
+          "name": "Scout Booster Tank"
+        },
+        {
+          "cost_xp": 0,
+          "id": "standard_850",
+          "name": "Standard Booster Tank"
+        },
+        {
+          "cost_xp": 0,
+          "id": "vector_3",
+          "name": "Vector Three"
+        },
+        {
+          "cost_xp": 0,
+          "id": "short_150",
+          "name": "Short Ship Tank"
+        },
+        {
+          "cost_xp": 0,
+          "id": "starship_nose",
+          "name": "Starship Nose Cone"
+        },
+        {
+          "cost_xp": 0,
+          "id": "arctic_white",
+          "name": "Arctic White"
+        }
+      ],
+      "paid": false,
+      "tier": 1,
+      "trial_locked": false
+    },
+    {
+      "id": "orbital_class",
+      "name": "Orbital Class",
+      "node_count": 7,
+      "nodes": [
+        {
+          "cost_xp": 0,
+          "id": "titan_cluster",
+          "name": "Titan Cluster 46"
+        },
+        {
+          "cost_xp": 0,
+          "id": "orbital_1800",
+          "name": "Orbital Booster Tank"
+        },
+        {
+          "cost_xp": 0,
+          "id": "vacuum_9",
+          "name": "Vacuum Nine"
+        },
+        {
+          "cost_xp": 0,
+          "id": "standard_300",
+          "name": "Standard Ship Tank"
+        },
+        {
+          "cost_xp": 0,
+          "id": "long_600",
+          "name": "Long Ship Tank"
+        },
+        {
+          "cost_xp": 0,
+          "id": "needle_nose",
+          "name": "Needle Nose"
+        },
+        {
+          "cost_xp": 0,
+          "id": "delta_fins",
+          "name": "Delta Fins"
+        }
+      ],
+      "paid": false,
+      "tier": 2,
+      "trial_locked": false
+    },
+    {
+      "id": "heavy_lift",
+      "name": "Heavy Lift",
+      "node_count": 5,
+      "nodes": [
+        {
+          "cost_xp": 300,
+          "id": "merlin_heavy",
+          "name": "Merlin Heavy 24"
+        },
+        {
+          "cost_xp": 300,
+          "id": "jupiter_array",
+          "name": "Jupiter Array 58"
+        },
+        {
+          "cost_xp": 300,
+          "id": "heavy_1300",
+          "name": "Heavy Booster Tank"
+        },
+        {
+          "cost_xp": 300,
+          "id": "mega_1800",
+          "name": "Mega Booster Tank"
+        },
+        {
+          "cost_xp": 300,
+          "id": "xl_1000",
+          "name": "XL Ship Tank"
+        }
+      ],
+      "paid": true,
+      "tier": 3,
+      "trial_locked": true
+    },
+    {
+      "id": "deep_space",
+      "name": "Deep Space",
+      "node_count": 5,
+      "nodes": [
+        {
+          "cost_xp": 400,
+          "id": "mini_vac",
+          "name": "Mini Vacuum"
+        },
+        {
+          "cost_xp": 400,
+          "id": "titan_ship",
+          "name": "Titan Ship Engine"
+        },
+        {
+          "cost_xp": 400,
+          "id": "cargo_blunt",
+          "name": "Cargo Blunt Cap"
+        },
+        {
+          "cost_xp": 400,
+          "id": "orbital_cap",
+          "name": "Orbital Cap"
+        },
+        {
+          "cost_xp": 400,
+          "id": "stub_fins",
+          "name": "Stub Fins"
+        }
+      ],
+      "paid": true,
+      "tier": 4,
+      "trial_locked": true
+    },
+    {
+      "id": "flagship_finish",
+      "name": "Flagship Finish",
+      "node_count": 5,
+      "nodes": [
+        {
+          "cost_xp": 500,
+          "id": "grid_fins",
+          "name": "Grid Fins"
+        },
+        {
+          "cost_xp": 500,
+          "id": "heavy_fins",
+          "name": "Heavy Control Surfaces"
+        },
+        {
+          "cost_xp": 500,
+          "id": "midnight",
+          "name": "Midnight"
+        },
+        {
+          "cost_xp": 500,
+          "id": "solar_flare",
+          "name": "Solar Flare"
+        },
+        {
+          "cost_xp": 500,
+          "id": "gilded",
+          "name": "Gilded Explorer"
+        }
+      ],
+      "paid": true,
+      "tier": 5,
+      "trial_locked": true
+    }
+  ],
+  "ui": {
+    "full_base_results": {
+      "non_ladder": "NEXT MISSION",
+      "step1_next_label": "Next: step 2 — Earth Orbit"
+    },
+    "full_results": {
+      "final_label": "Back to Campaign",
+      "i01_next_label": "Next: step 5 — Earth Hop",
+      "interplanetary_i01_xp_awarded": 450
+    },
+    "tech_tree_layouts": {
+      "(1280.0, 720.0)": {
+        "buttons": 32,
+        "columns": 3,
+        "labels": 107,
+        "min_target_px": 88.0,
+        "node_buttons": 30,
+        "panel": "[P: (16.0, 12.0), S: (1248.0, 696.0)]",
+        "thumbs": 30,
+        "tiers": 5
+      },
+      "(1565.0, 720.0)": {
+        "buttons": 32,
+        "columns": 3,
+        "labels": 107,
+        "min_target_px": 88.0,
+        "node_buttons": 30,
+        "panel": "[P: (16.0, 12.0), S: (1533.0, 696.0)]",
+        "thumbs": 30,
+        "tiers": 5
+      },
+      "(844.0, 390.0)": {
+        "buttons": 32,
+        "columns": 2,
+        "labels": 107,
+        "min_target_px": 88.0,
+        "node_buttons": 30,
+        "panel": "[P: (12.0, 8.0), S: (820.0, 374.0)]",
+        "thumbs": 30,
+        "tiers": 5
+      }
+    },
+    "trial_campaign": {
+      "cards": 15,
+      "trial_locked_cards": 12,
+      "world_groups": 11
+    }
+  }
+}

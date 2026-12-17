@@ -20,6 +20,8 @@ const ProfileScript = preload("res://scripts/profile.gd")
 const ContentDBScript = preload("res://scripts/content_db.gd")
 const SaveStoreScript = preload("res://scripts/save_store.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
+const ProgressionScript = preload("res://scripts/progression.gd")
+const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
 const StoreServiceScript = preload("res://scripts/store_service.gd")
 const PlanetThemeScript = preload("res://scripts/planet_theme.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
@@ -180,9 +182,12 @@ func get_launch_block_reason() -> String:
 		for cat in unknown:
 			labels.append("%s (unknown part)" % str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
 		return "Launch blocked: %s is incomplete. Missing %s. Finish the stack in the Builder." % [str(design.design_name), ", ".join(PackedStringArray(labels))]
-	if not EntitlementsScript.is_design_unlocked(design):
-		var locked_parts := EntitlementsScript.locked_parts_in_design(design)
-		return "Launch blocked: %s has locked parts (%s). Locked in full game; choose unlocked parts in the Builder." % [str(design.design_name), ", ".join(PackedStringArray(locked_parts))]
+	if not ProgressionScript.design_selectable(design):
+		var lock_state: Dictionary = ProgressionScript.design_lock_state(design)
+		var lock_reason := str(lock_state.get("reason", ""))
+		if lock_reason != "":
+			return lock_reason
+		return "Launch blocked: %s has locked parts. Choose unlocked parts in the Builder." % str(design.design_name)
 	var planet := get_selected_planet()
 	var gravity := maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
 	return launch_block_reason_for(design.twr(gravity), str(design.design_name), str(planet.get("name", "this world")), gravity)
@@ -199,7 +204,7 @@ func get_mission_block_reason() -> String:
 	if mdef.is_empty():
 		return ""
 	var design := _current_design()
-	if not design.is_complete() or not EntitlementsScript.is_design_unlocked(design):
+	if not design.is_complete() or not ProgressionScript.design_selectable(design):
 		return ""
 	var ids: Array = RocketMathScript.combo_ids_from_design(design)
 	var code: int = RocketMathScript.evaluate_mission(ids, mdef)
@@ -255,6 +260,10 @@ func set_rocket_design(design) -> void:
 ## is missing, and ProfileScript remains a compatible mirror.
 func restore_saved_selection() -> void:
 	SaveStoreScript.load_data()
+	# Round 11B: SaveStore v2 is the XP/progression source of truth; mirror it
+	# into the legacy Profile so title/results rank and stamps match (including
+	# XP granted by v1 -> v2 migration).
+	ProgressionScript.sync_profile()
 	var saved_mission := SaveStoreScript.get_selected_mission_id()
 	if MissionCatalogScript.get_ids().has(saved_mission) and ContentDBScript.has_id(ContentDBScript.KIND_MISSION, saved_mission):
 		selected_mission_id = saved_mission
@@ -1285,26 +1294,43 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		AudioManagerScript.instance.notify_voice("success" if full_success else "failure")
 	var mission := _current_mission()
 	var planet := PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
-	var xp_before := ProfileScript.get_total_xp()
-	var record := ProfileScript.record_mission(
-		str(mission.get("id", get_selected_mission_id())),
-		str(mission.get("planet_id", "earth")),
-		full_success,
-		_b(results.get("booster_success", false)),
-		_b(results.get("ship_success", false)),
-		float(results.get("elapsed_time", 0.0)),
-		float(results.get("booster_error", -1.0)),
-		float(results.get("ship_error", -1.0)),
-		int(mission.get("reward_xp", 0))
-	)
-	var saved_mission_id := str(mission.get("id", get_selected_mission_id()))
-	SaveStoreScript.record_mission(saved_mission_id, ProfileScript.get_mission_record(saved_mission_id))
-	var save_data := SaveStoreScript.load_data()
-	save_data["xp"] = ProfileScript.get_total_xp()
-	SaveStoreScript.save_data(save_data)
-	var xp_after := ProfileScript.get_total_xp()
 	var b_ok := _b(results.get("booster_success", false))
 	var s_ok := _b(results.get("ship_success", false))
+	var saved_mission_id := str(mission.get("id", get_selected_mission_id()))
+	var elapsed_for_reward := float(results.get("elapsed_time", 0.0))
+	var xp_before := SaveStoreScript.xp_total()
+	# Round 11B: mission XP comes only from first-time ladder step completion.
+	# Profile stays a compatible mirror; non-ladder missions and replays give 0 XP.
+	var record := ProfileScript.record_mission(
+		saved_mission_id,
+		str(mission.get("planet_id", "earth")),
+		full_success,
+		b_ok,
+		s_ok,
+		elapsed_for_reward,
+		float(results.get("booster_error", -1.0)),
+		float(results.get("ship_error", -1.0)),
+		0
+	)
+	SaveStoreScript.record_mission(saved_mission_id, record)
+	var ladder_result: Dictionary = {"ok": false, "first_time": false, "xp_awarded": 0}
+	if full_success and CampaignLadderScript.is_ladder_mission(saved_mission_id):
+		var ship_err := float(results.get("ship_error", record.get("best_ship_error", -1.0)))
+		var boost_err := float(results.get("booster_error", record.get("best_booster_error", -1.0)))
+		var best_text := "Both stages landed"
+		if ship_err >= 0.0:
+			best_text = "Best: %.2f m" % ship_err
+		elif boost_err >= 0.0:
+			best_text = "Best: %.2f m" % boost_err
+		if MissionCatalogScript.is_orbit_mission(mission) and ship_err < 0.0:
+			best_text = "Orbit complete"
+		ladder_result = ProgressionScript.complete_ladder_step(saved_mission_id, {
+			"elapsed": elapsed_for_reward,
+			"best_result": best_text,
+		})
+	if not bool(ladder_result.get("ok", false)):
+		ProgressionScript.sync_profile()
+	var xp_after := SaveStoreScript.xp_total()
 	var failure_cause := str(results.get("cause", ""))
 	var failure_stage := str(results.get("stage", ""))
 	var failure_fuel := float(results.get("fuel", 0.0))
@@ -1355,6 +1381,9 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		"xp_before": xp_before,
 		"xp_after": xp_after,
 		"xp_gained": xp_after - xp_before,
+		"ladder_xp_awarded": int(ladder_result.get("xp_awarded", 0)),
+		"ladder_first_time": bool(ladder_result.get("first_time", false)),
+		"ladder_step": CampaignLadderScript.step_number_for_mission(saved_mission_id),
 		"record": record,
 		"rank": ProfileScript.get_rank(),
 		"failure_reason": failure_reason,

@@ -12,6 +12,8 @@ const PartCatalog = preload("res://scripts/part_catalog.gd")
 const PlanetCatalog = preload("res://scripts/planet_catalog.gd")
 const MissionCatalog = preload("res://scripts/mission_catalog.gd")
 const MissionDefs = preload("res://scripts/mission_defs.gd")
+const InterplanetaryRules = preload("res://scripts/interplanetary_rules.gd")
+const XpRules = preload("res://scripts/xp_rules.gd")
 const RocketDesign = preload("res://scripts/rocket_design.gd")
 const RocketMath = preload("res://scripts/rocket_math.gd")
 const Profile = preload("res://scripts/profile.gd")
@@ -199,7 +201,7 @@ func _check_content_db() -> void:
 		check(mission_ids.has(str(mid)), "ContentDB missing MissionCatalog id: " + str(mid))
 	for mid in deep_expected:
 		check(mission_ids.has(mid), "ContentDB missing deep-space id: " + mid)
-	check(mission_ids.size() == 37, "ContentDB mission count must be 37, got %d" % mission_ids.size())
+	check(mission_ids.size() == 49, "ContentDB mission count must be 49, got %d" % mission_ids.size())
 	check(not mission_ids.has("leo_earth"), "leo_earth def is not a separate launch id")
 	for req in ["earth_orbit_01", "earth_coastal_01", "moon_touchdown", "earth_express", "moon_high_hop", "mars_landing", "neptune_surface"]:
 		check(mission_ids.has(req), "ContentDB missing mission: " + req)
@@ -239,7 +241,7 @@ func _check_content_db() -> void:
 	check(ContentDB.resolve("mission", "earth").is_empty(), "Cross-kind id must not resolve")
 
 	# Dynamic source count (future additions in catalogs auto-expose).
-	var source_mission_count: int = MissionCatalog.get_ids().size() + deep_expected.size()
+	var source_mission_count: int = MissionCatalog.get_ids().size() + deep_expected.size() + InterplanetaryRules.get_missions().size()
 	check(mission_ids.size() == source_mission_count, "ContentDB missions must derive from catalogs")
 	check(ContentDB.content_version() == ContentDB.CONTENT_VERSION and ContentDB.content_version() != "", "ContentDB version missing")
 	var h1: String = ContentDB.content_hash()
@@ -268,7 +270,7 @@ func _check_save_store() -> void:
 	SaveStore.delete_file()
 	var fresh: Dictionary = SaveStore.load_data(true)
 	check(bool(SaveStore.exists()), "Fresh load must create save.cfg")
-	check(int(fresh.get("version", 0)) == 1, "Fresh save version must be 1")
+	check(int(fresh.get("version", 0)) == 2, "Fresh save version must be 2")
 	check(str(fresh.get("content_version", "")) == ContentDB.content_version(), "Fresh content_version mismatch")
 	check(str(fresh.get("content_hash", "")) == ContentDB.content_hash(), "Fresh content_hash mismatch")
 	check((fresh.get("owned_products", []) as Array).is_empty(), "Fresh owned_products must be empty")
@@ -279,7 +281,7 @@ func _check_save_store() -> void:
 	check(int(fresh.get("created_at", 0)) > 0 and int(fresh.get("last_played_at", 0)) > 0, "Fresh timestamps missing")
 	for bad in ["delta_v", "tanker_count", "max_payload", "cost", "combo_index"]:
 		check(not fresh.has(bad), "Save must not store derived key: " + bad)
-	cases["fresh"] = "pass: save.cfg created with version 1, content version/hash, defaults, timestamps"
+	cases["fresh"] = "pass: save.cfg created with version 2, content version/hash, defaults, timestamps"
 
 	# 2. Legacy / no save import from pilot_profile.cfg + settings.cfg.
 	_reset_state()
@@ -294,7 +296,8 @@ func _check_save_store() -> void:
 	check(not SaveStore.exists(), "Legacy import needs save.cfg absent")
 	var legacy: Dictionary = SaveStore.load_data(true)
 	check(SaveStore.exists(), "Legacy import must write save.cfg")
-	check(int(legacy.get("xp", 0)) == Profile.get_total_xp() and int(legacy.get("xp", 0)) > 0, "Legacy xp not imported")
+	check(int(legacy.get("xp", 0)) == Profile.get_total_xp() + XpRules.step_xp("earth_coastal_01") and int(legacy.get("xp", 0)) > 0, "Legacy xp not imported with v2 ladder completion XP")
+	check(SaveStore.is_ladder_step_done("earth_coastal_01"), "Legacy completed ladder mission must count as done")
 	check((legacy.get("missions", {}) as Dictionary).has("earth_coastal_01"), "Legacy mission not imported")
 	var leg_rec: Dictionary = (legacy.get("missions", {}) as Dictionary).get("earth_coastal_01", {})
 	check(bool(leg_rec.get("completed", false)) and _checksum_mission(leg_rec), "Legacy mission record invalid")
@@ -318,7 +321,7 @@ func _check_save_store() -> void:
 	check(SaveStore.save_data(rt), "save_data failed")
 	check(str(SaveStore.get_selected_mission_id()) == "moon_touchdown", "Selected mission round-trip failed")
 	var reloaded: Dictionary = SaveStore.reload_data()
-	check(int(reloaded.get("version", 0)) == 1, "Round-trip version wrong")
+	check(int(reloaded.get("version", 0)) == 2, "Round-trip version wrong")
 	check((reloaded.get("owned_products", []) as Array) == [SaveStore.FULL_UNLOCK_PRODUCT_ID], "Owned products round-trip failed")
 	check((reloaded.get("hints_seen", []) as Array) == ["warp", "target"], "Hints dedup/round-trip failed")
 	var rt_rec: Dictionary = (reloaded.get("missions", {}) as Dictionary).get("earth_orbit_01", {})
@@ -357,7 +360,7 @@ func _check_save_store() -> void:
 	_clean_user_files()
 	_write_text(SaveStore.PATH, "garbage not a config file\n{{{ broken\n")
 	var recovered: Dictionary = SaveStore.load_data(true)
-	check(int(recovered.get("version", 0)) == 1 and (recovered.get("owned_products", []) as Array).is_empty(), "Garbage save must recover to fresh data")
+	check(int(recovered.get("version", 0)) == 2 and (recovered.get("owned_products", []) as Array).is_empty(), "Garbage save must recover to fresh v2 data")
 	check(FileAccess.file_exists("user://save_bad_1"), "Garbage save must be backed up as save_bad_1")
 	check(FileAccess.get_file_as_string("user://save_bad_1").contains("garbage not a config file"), "save_bad_1 content mismatch")
 	check(str(SaveStore.last_corrupt_backup()) == "user://save_bad_1", "last_corrupt_backup wrong")
@@ -368,7 +371,7 @@ func _check_save_store() -> void:
 	check(FileAccess.file_exists("user://save_bad_2"), "Truncated save must be backed up as save_bad_2")
 	_write_text(SaveStore.PATH, "")
 	var recovered3: Dictionary = SaveStore.load_data(true)
-	check(int(recovered3.get("version", 0)) == 1, "Empty save must recover")
+	check(int(recovered3.get("version", 0)) == 2, "Empty save must recover to v2")
 	check(FileAccess.file_exists("user://save_bad_3"), "Empty save must be backed up as save_bad_3")
 	cases["corrupt_recovery"] = "pass: garbage, truncated and empty save.cfg backed up as save_bad_1..3 and replaced fresh"
 
@@ -384,10 +387,10 @@ func _check_save_store() -> void:
 		"last_played_at": 222,
 	}
 	var migrated: Dictionary = SaveStore.migrate(0, v0_in)
-	check(int(migrated.get("version", 0)) == 1, "migrate(0, data) must return version 1")
+	check(int(migrated.get("version", 0)) == 2, "migrate(0, data) must return version 2")
 	check((migrated.get("owned_products", []) as Array) == [SaveStore.FULL_UNLOCK_PRODUCT_ID], "Migration lost owned product")
 	check(bool((migrated.get("missions", {}) as Dictionary).get("earth_orbit_01", {}).get("completed", false)), "Migration lost mission completion")
-	check(int(migrated.get("xp", 0)) == 120, "Migration lost xp")
+	check(int(migrated.get("xp", 0)) == 120 + XpRules.step_xp("earth_orbit_01"), "Migration lost xp or missed first-time ladder XP")
 	check(str(migrated.get("selected_mission_id", "")) == "moon_touchdown", "Migration lost selected mission")
 	check(str(migrated.get("selected_rocket_name", "")) == "Lunar Scout", "Migration lost selected rocket")
 	check((migrated.get("hints_seen", []) as Array) == ["steer"], "Migration hint filter wrong")
@@ -404,12 +407,12 @@ func _check_save_store() -> void:
 	cfg0.set_value("save", "hints_seen", ["landing"])
 	check(cfg0.save(SaveStore.PATH) == OK, "Could not write v0 save fixture")
 	var disk_migrated: Dictionary = SaveStore.load_data(true)
-	check(int(disk_migrated.get("version", 0)) == 1, "Disk v0 save must migrate to version 1")
-	check(int(disk_migrated.get("xp", 0)) == 77 and (disk_migrated.get("owned_products", []) as Array).has(SaveStore.FULL_UNLOCK_PRODUCT_ID), "Disk migration lost fields")
+	check(int(disk_migrated.get("version", 0)) == 2, "Disk v0 save must migrate to version 2")
+	check(int(disk_migrated.get("xp", 0)) == 77 + XpRules.step_xp("moon_touchdown") and (disk_migrated.get("owned_products", []) as Array).has(SaveStore.FULL_UNLOCK_PRODUCT_ID), "Disk migration lost fields or ladder XP")
 	check(bool((disk_migrated.get("missions", {}) as Dictionary).get("moon_touchdown", {}).get("completed", false)), "Disk migration lost mission")
 	var cfg_check := ConfigFile.new()
-	check(cfg_check.load(SaveStore.PATH) == OK and int(cfg_check.get_value("save", "version", 0)) == 1, "Disk save version not rewritten to 1")
-	cases["v0_to_v1_migration"] = "pass: migrate(0,data) and on-disk v0 save migrate to version 1 preserving fields"
+	check(cfg_check.load(SaveStore.PATH) == OK and int(cfg_check.get_value("save", "version", 0)) == 2, "Disk save version not rewritten to 2")
+	cases["v0_to_v1_migration"] = "pass: migrate(0,data) and on-disk v0 save migrate to v2 preserving fields and granting ladder XP once"
 
 	# 7. Restart persistence.
 	_reset_state()
@@ -423,7 +426,7 @@ func _check_save_store() -> void:
 	var created: int = int(SaveStore.get_data().get("created_at", 0))
 	check(_file_snapshot(SaveStore.PATH).begins_with("[save]"), "save.cfg not written")
 	var after_restart: Dictionary = SaveStore.load_data(true)
-	check(int(after_restart.get("version", 0)) == 1, "Restart version lost")
+	check(int(after_restart.get("version", 0)) == 2, "Restart version lost")
 	check((after_restart.get("owned_products", []) as Array) == [SaveStore.FULL_UNLOCK_PRODUCT_ID], "Restart owned lost")
 	check(str(after_restart.get("selected_mission_id", "")) == "earth_coastal_01", "Restart selected mission lost")
 	check(str(after_restart.get("selected_rocket_name", "")) == "Orbit Runner", "Restart selected rocket lost")

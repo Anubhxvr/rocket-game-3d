@@ -153,6 +153,8 @@ func _reset_all(use_full: bool) -> void:
 	_clean_user_files()
 	SaveStoreScript.delete_file()
 	SaveStoreScript.reset()
+	if use_full:
+		SaveStoreScript.dev_unlock_all_nodes()
 	ProfileScript.reset_profile()
 	SettingsStoreScript.delete_file()
 	SettingsStoreScript.load_settings(true)
@@ -987,6 +989,7 @@ func _section_saves() -> void:
 	check(SaveStoreScript.get_selected_rocket_name() == "Trial Carry Rocket", "Save did not set selected rocket")
 	# Now full unlock: save survives and loads with free+locked parts.
 	EntitlementsScript.set_dev_full_game_unlocked(true)
+	SaveStoreScript.dev_unlock_all_nodes()
 	_reset_keep_files_for_restart()
 	var main2: Node = await _spawn_main()
 	var menu2 = main2.get_node("UI/Menu")

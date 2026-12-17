@@ -45,6 +45,8 @@ func _saved_by_name(design_name: String) -> RocketDesign:
 func run() -> void:
 	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	preload("res://scripts/save_store.gd").delete_file()
+	preload("res://scripts/save_store.gd").reset()
+	preload("res://scripts/save_store.gd").dev_unlock_all_nodes()
 	var builder = load("res://scenes/rocket_builder.tscn").instantiate()
 	check(builder != null, "Builder scene failed to load")
 	if builder == null:

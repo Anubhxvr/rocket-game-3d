@@ -110,6 +110,8 @@ func _reset_all(use_full: bool) -> void:
 	_clean_user_files()
 	SaveStoreScript.delete_file()
 	SaveStoreScript.reset()
+	if use_full:
+		SaveStoreScript.dev_unlock_all_nodes()
 	ProfileScript.reset_profile()
 	SettingsStoreScript.delete_file()
 	SettingsStoreScript.load_settings(true)
@@ -1012,7 +1014,7 @@ func _section_save_resume() -> void:
 	check(_prepare_docked(c, true), "Save test tutorial tanker dock/transfer")
 	check(str(c.phase) == "transfer_complete", "Transfer checkpoint phase")
 	var saved_transfer: Dictionary = SaveStoreScript.get_fleet_campaign()
-	check(SaveStoreScript.load_data().get("version", 0) == 1, "Top-level save VERSION must stay 1")
+	check(SaveStoreScript.load_data().get("version", 0) == 2, "Top-level save VERSION must be 2")
 	check(int(saved_transfer.get("fleet_version", 0)) == 1, "Fleet schema version 1")
 	check(str(saved_transfer.get("mission_id", "")) == "I01" and str(saved_transfer.get("phase", "")) == "transfer_complete", "Transfer checkpoint content")
 	check((saved_transfer.get("transfer_log", []) as Array).size() == 1, "Transfer checkpoint log")
@@ -1058,7 +1060,7 @@ func _section_save_resume() -> void:
 	var arrival_res: Dictionary = d_restored.results.duplicate(true)
 	var saved_arr: Dictionary = SaveStoreScript.get_fleet_campaign()
 	check(str(saved_arr.get("checkpoint_reason", "")) == "arrival" and str(saved_arr.get("phase", "")) == "results", "Arrival checkpoint saved")
-	check(int(saved_arr.get("fleet_version", 0)) == 1 and SaveStoreScript.load_data().get("version", 0) == 1, "Arrival checkpoint versions")
+	check(int(saved_arr.get("fleet_version", 0)) == 1 and SaveStoreScript.load_data().get("version", 0) == 2, "Arrival checkpoint versions")
 	SaveStoreScript.reload_data()
 	var a_saved: Dictionary = SaveStoreScript.get_fleet_campaign()
 	var a_restored = FleetCampaignScript.from_dict(a_saved)
@@ -1094,7 +1096,7 @@ func _section_save_resume() -> void:
 		},
 	}
 	var mig: Dictionary = SaveStoreScript.migrate(0, legacy_raw)
-	check(int(mig.get("version", 0)) == 1, "Legacy save migration keeps top-level version 1")
+	check(int(mig.get("version", 0)) == 2, "Legacy save migration moves top-level save to version 2")
 	check(int(mig.get("fleet_version", 0)) == 1, "Legacy save migration adds fleet_version 1")
 	check(str((mig.get("fleet", {}) as Dictionary).get("mission_id", "")) == "I03", "Legacy fleet migrated")
 	var legacy2: Dictionary = SaveStoreScript.sanitize_data({"fleet_campaign": {"mission_id": "I01", "phase": "crew_in_leo"}})
@@ -1104,7 +1106,7 @@ func _section_save_resume() -> void:
 	SaveStoreScript.save_fleet_campaign(a_saved)
 	numbers["save_resume"] = {
 		"fleet_version": 1,
-		"top_level_version": 1,
+		"top_level_version": 2,
 		"transfer_checkpoint_phase": "transfer_complete",
 		"departure_checkpoint_phase": "cruise",
 		"arrival_checkpoint_phase": "results",
@@ -1541,7 +1543,7 @@ func _write_results() -> void:
 			"All flight numbers come from RocketMath + ComboTable + MissionDefs on the selected real ship and tanker designs; handoff V3 figures are realism labels only.",
 			"No part stats, RocketMath/ComboTable values, existing MissionDefs numbers, ascent/hop flight physics, orbit code, audio, R6 visual tuning or R7 design tokens were changed.",
 			"All 12 interplanetary campaign arrivals resolve on rails and say so on the results card; no unflown landing is claimed as flown. Existing R5 Earth-Moon flight/orbit code is untouched.",
-			"SaveStore top-level VERSION stays 1; fleet saves use fleet_version 1 with a v0/legacy migration path and unknown mission/design/part ids are skipped calmly.",
+			"SaveStore top-level VERSION is 2 for Round 11B progression fields; fleet saves use fleet_version 1 with a v0/legacy migration path and unknown mission/design/part ids are skipped calmly.",
 			"Trial gate: only M01 (earth_orbit_01) is free in trial; all other interplanetary missions are locked with calm reason Locked in full game; builder, autopilot, Free Flight and R8 trial missions stay available.",
 			"Mac export font fix: InterfaceStyle loads fonts via ResourceLoader (imported .fontdata/remap) with raw .ttf fallback, and both export presets include assets/fonts/*.ttf as non-resource files; round7_ui_checks checks the loader path, preset include, family names, glyph support and cache.",
 		],

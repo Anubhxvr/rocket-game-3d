@@ -25,6 +25,10 @@ const SCREEN_ARTICLES := {
 	"pause": "quick_pick_rocket",
 	"settings_controls": "controls_flight",
 	"results": "quick_reach_orbit",
+	"campaign": "campaign_ladder",
+	"campaign_ladder": "campaign_ladder",
+	"tech_tree": "tech_tree",
+	"builder_tech_tree": "tech_tree",
 }
 
 const HINT_ARTICLES := {
@@ -252,6 +256,28 @@ const ARTICLES := [
 		],
 		"diagram": "units",
 		"keywords": ["units", "km", "m/s", "tonnes", "ton", "mn", "twr", "mass", "thrust", "payload", "altitude", "speed"],
+	},
+	{
+		"id": "campaign_ladder",
+		"category": "Reference",
+		"title": "Campaign ladder",
+		"steps": [
+			"Campaign orders 15 steps: the three trial flights, then M01 to M12.",
+			"Each step opens when the steps before it are done, and first-time wins earn XP.",
+		],
+		"diagram": "map",
+		"keywords": ["campaign", "ladder", "steps", "missions", "xp", "order", "replay", "next", "trial"],
+	},
+	{
+		"id": "tech_tree",
+		"category": "Reference",
+		"title": "Tech tree",
+		"steps": [
+			"Tech tree has five tiers and 30 part nodes; tiers 1 and 2 start unlocked.",
+			"Earn XP from first-time ladder steps, then unlock paid nodes in tiers 3 to 5.",
+		],
+		"diagram": "part_card",
+		"keywords": ["tech tree", "xp", "unlock", "node", "tier", "parts", "full game", "builder"],
 	},
 ]
 
