@@ -508,7 +508,7 @@ func run() -> void:
 	var res_cause := _find_label(menu, "LblResultCause")
 	var res_next := _find_label(menu, "LblResultNext")
 	var btn_next := _find_button(menu, "BtnNextStep")
-	check(res_title.text == "FULL MISSION SUCCESS!", "Success title wrong: " + res_title.text)
+	check(res_title.text == "MISSION SUCCESS", "Success title wrong: " + res_title.text)
 	check(_b(res_title.get_meta("success", false)), "Success meta wrong")
 	check(res_mission.text.contains("Mars Landing") and res_mission.text.contains("Mars"), "Results mission line wrong: " + res_mission.text)
 	check(res_xp.text.contains("300") and res_xp.text.contains("Pilot") and res_xp.text.contains("STAMP"), "Results XP line wrong: " + res_xp.text)

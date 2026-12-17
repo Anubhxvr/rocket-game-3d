@@ -18,6 +18,7 @@ const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 const StagingManagerScript = preload("res://scripts/staging_manager.gd")
+const HapticsScript = preload("res://scripts/haptics.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -30,7 +31,10 @@ const BLOCKED_BLINK_HZ := 2.0
 @export var game_manager: Node
 
 # Title Screen
+@onready var title_scene: Control = get_node_or_null("TitleScene")
 @onready var btn_launch: Button = $TitleScreen/Panel/VBox/BtnLaunch
+@onready var btn_new: Button = get_node_or_null("TitleScreen/Panel/VBox/SecondaryRow/BtnNew")
+@onready var mission_cards: HBoxContainer = get_node_or_null("TitleScreen/Panel/VBox/MissionCards")
 @onready var btn_controls_title: Button = $TitleScreen/Panel/VBox/SecondaryRow/BtnControls
 @onready var btn_mission_control_title: Button = $TitleScreen/Panel/VBox/SecondaryRow/BtnMissionControl
 @onready var btn_rocket_builder_title: Button = $TitleScreen/Panel/VBox/SecondaryRow/BtnRocketBuilder
@@ -59,6 +63,15 @@ const BLOCKED_BLINK_HZ := 2.0
 @onready var btn_hud_pro: Button = $PauseMenu/SettingsPanel/Panel/VBox/HudRow/BtnHudPro
 @onready var btn_replay_hints: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnReplayHints
 @onready var btn_close_settings: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnCloseSettings
+@onready var check_haptics: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/HapticsRow/CheckHaptics")
+@onready var btn_haptics_test: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/HapticsRow/BtnHapticsTest")
+@onready var check_reduce_motion: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/CheckReduceMotion")
+@onready var check_shake: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/CheckShake")
+@onready var btn_tab_audio: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/TabRow/BtnTabAudio")
+@onready var btn_tab_video: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/TabRow/BtnTabVideo")
+@onready var btn_tab_controls: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/TabRow/BtnTabControls")
+@onready var btn_tab_accessibility: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/TabRow/BtnTabAccessibility")
+@onready var btn_open_controls_from_settings: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/BtnOpenControlsFromSettings")
 
 # Controls Panel
 @onready var btn_close_controls: Button = $ControlsPanel/Panel/VBox/BtnClose
@@ -70,6 +83,14 @@ const BLOCKED_BLINK_HZ := 2.0
 @onready var btn_next_step: Button = $ResultsScreen/Panel/VBox/BtnNextStep
 @onready var lbl_result_cause: Label = $ResultsScreen/Panel/VBox/LblResultCause
 @onready var lbl_result_next: Label = $ResultsScreen/Panel/VBox/LblResultNext
+@onready var outcome_card: PanelContainer = get_node_or_null("ResultsScreen/Panel/VBox/OutcomeCard")
+@onready var lbl_outcome_tag: Label = get_node_or_null("ResultsScreen/Panel/VBox/OutcomeCard/OutcomeVBox/LblOutcomeTag")
+@onready var lbl_outcome_headline: Label = get_node_or_null("ResultsScreen/Panel/VBox/OutcomeCard/OutcomeVBox/LblOutcomeHeadline")
+@onready var stats_row: HBoxContainer = get_node_or_null("ResultsScreen/Panel/VBox/StatsRow")
+@onready var lbl_stat_time: Label = get_node_or_null("ResultsScreen/Panel/VBox/StatsRow/LblStatTime")
+@onready var lbl_stat_booster: Label = get_node_or_null("ResultsScreen/Panel/VBox/StatsRow/LblStatBooster")
+@onready var lbl_stat_ship: Label = get_node_or_null("ResultsScreen/Panel/VBox/StatsRow/LblStatShip")
+@onready var lbl_stat_best: Label = get_node_or_null("ResultsScreen/Panel/VBox/StatsRow/LblStatBest")
 
 # Mission Control overlay state
 var _mission_control: Control = null
@@ -80,6 +101,10 @@ var _planet_buttons: Dictionary = {}
 var _mission_list: VBoxContainer = null
 var _lbl_mc_progress: Label = null
 var _lbl_active_summary: Label = null
+var _lbl_active_target: Label = null
+var _lbl_active_vehicle: Label = null
+var _lbl_active_best: Label = null
+var _lbl_active_locked: Label = null
 var _lbl_missions_header: Label = null
 var _lbl_planet_name: Label = null
 var _lbl_planet_subtitle: Label = null
@@ -99,6 +124,16 @@ var _builder_return_screen: String = "title"
 var _result_context: Dictionary = {}
 var _next_action: String = "next_mission"
 var _controls_paused_game: bool = false
+
+# Round 7: title fade (900 ms), results sequence (~3.2 s), settings tab.
+const TITLE_FADE_MS := 900
+const RESULTS_SEQUENCE_DURATION := 3.2
+var _title_fade_elapsed: float = 0.0
+var _title_fade_active: bool = false
+var _results_sequence_elapsed: float = 0.0
+var _results_sequence_active: bool = false
+var _settings_tab: String = "audio"
+var _title_cards_built: bool = false
 
 # Launch-block message + short blink beat.
 var _lbl_launch_blocked: Label = null
@@ -125,6 +160,12 @@ func _ready() -> void:
 	_sync_from_game_manager()
 	_apply_startup_settings()
 	_refresh_all()
+	_layout_responsive()
+	if get_viewport() != null and not get_viewport().size_changed.is_connected(_layout_responsive):
+		get_viewport().size_changed.connect(_layout_responsive)
+	if title_scene != null and title_scene.has_method("set_active"):
+		title_scene.set_active(true)
+	_start_title_fade()
 	# Headless checks keep the deterministic Earth default; web/desktop reload
 	# the saved mission and rocket from the pilot profile.
 	if DisplayServer.get_name() != "headless":
@@ -170,9 +211,9 @@ func _on_ui_button_pressed(btn: Button) -> void:
 	if btn == null:
 		return
 	match str(btn.name):
-		"BtnCloseSettings", "BtnCloseControls", "BtnClose", "BtnCloseTop", "BtnControls", "BtnControlsPause", "BtnTitle", "BtnMissionControlPause", "BtnResultsMissionControl":
+		"BtnCloseSettings", "BtnCloseControls", "BtnClose", "BtnCloseTop", "BtnControls", "BtnControlsPause", "BtnTitle", "BtnMissionControlPause", "BtnResultsMissionControl", "BtnOpenControlsFromSettings":
 			_play_ui("ui.back")
-		"BtnHudSimple", "BtnHudPro", "BtnQualityLow", "BtnQualityBalanced", "BtnQualityHigh", "BtnReplayHints":
+		"BtnHudSimple", "BtnHudPro", "BtnQualityLow", "BtnQualityBalanced", "BtnQualityHigh", "BtnReplayHints", "BtnTabAudio", "BtnTabVideo", "BtnTabControls", "BtnTabAccessibility", "BtnNew":
 			_play_ui("ui.toggle")
 		_:
 			_play_ui("ui.tap")
@@ -276,6 +317,11 @@ func show_title(visible_state: bool) -> void:
 		if _builder != null and is_instance_valid(_builder):
 			_builder.visible = false
 	$TitleScreen.visible = visible_state
+	if title_scene != null and title_scene.has_method("set_active"):
+		title_scene.set_active(visible_state)
+	if visible_state:
+		_start_title_fade()
+		_layout_responsive()
 	var hud := get_node_or_null("../HUD")
 	if hud:
 		hud.visible = not visible_state
@@ -289,7 +335,10 @@ func show_pause(visible_state: bool) -> void:
 		_last_render_stats = ""
 		_update_fps_label(int(round(Engine.get_frames_per_second())))
 		_update_render_stats()
+		_settings_tab = "audio"
 		_refresh_settings_ui()
+		_apply_settings_tab()
+		_layout_responsive()
 		if settings_panel != null:
 			settings_panel.visible = false
 	else:
@@ -302,6 +351,10 @@ func _process(delta: float) -> void:
 		_update_blocked_beat(delta)
 	if not is_node_ready():
 		return
+	if _title_fade_active:
+		_update_title_fade(delta)
+	if _results_sequence_active:
+		_update_results_sequence(delta)
 	if $PauseMenu.visible:
 		_update_fps_label(int(round(Engine.get_frames_per_second())))
 		_update_render_stats()
@@ -388,6 +441,12 @@ func _refresh_settings_ui() -> void:
 	if btn_replay_hints != null:
 		btn_replay_hints.text = "REPLAY FIRST-FLIGHT HINTS"
 		btn_replay_hints.set_meta("hints_reset", false)
+	if check_haptics != null:
+		check_haptics.set_pressed_no_signal(SettingsStore.haptics_enabled())
+	if check_reduce_motion != null:
+		check_reduce_motion.set_pressed_no_signal(SettingsStore.reduce_motion())
+	if check_shake != null:
+		check_shake.set_pressed_no_signal(_b(SettingsStore.get_value("camera_shake", true)))
 	_refresh_quality_ui()
 	_refresh_hud_mode_ui()
 	_refresh_result_primary_styles()
@@ -416,6 +475,38 @@ func _on_shake_toggled(toggled_on: bool) -> void:
 	SettingsStore.set_value("camera_shake", toggled_on)
 	if is_instance_valid(game_manager) and "camera_controller" in game_manager and game_manager.camera_controller:
 		game_manager.camera_controller.shake_enabled = toggled_on
+
+func _on_haptics_toggled(toggled_on: bool) -> void:
+	SettingsStore.set_haptics(toggled_on)
+	if toggled_on:
+		HapticsScript.tap()
+	_play_ui("ui.toggle")
+
+func _on_haptics_test_pressed() -> void:
+	_play_ui("ui.tap")
+	var ok := HapticsScript.pulse(35)
+	if btn_haptics_test != null:
+		btn_haptics_test.text = "SENT" if ok else "NO MOTOR"
+		btn_haptics_test.set_meta("haptics_test_ok", ok)
+
+func _on_reduce_motion_toggled(toggled_on: bool) -> void:
+	SettingsStore.set_reduce_motion(toggled_on)
+	_play_ui("ui.toggle")
+	if toggled_on:
+		_title_fade_active = false
+		_results_sequence_active = false
+		_apply_results_sequence_alpha(1.0)
+
+func _on_tab_pressed(tab: String) -> void:
+	_play_ui("ui.tap")
+	_settings_tab = tab
+	_apply_settings_tab()
+
+func _on_open_controls_from_settings_pressed() -> void:
+	_play_ui("ui.tap")
+	if settings_panel != null:
+		settings_panel.visible = false
+	show_controls(true)
 
 func _on_hud_mode_pressed(mode: String) -> void:
 	_play_ui("ui.toggle")
@@ -529,8 +620,8 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 	var mission_lbl: Label = $ResultsScreen/Panel/VBox/LblResultMission
 	var xp_lbl: Label = $ResultsScreen/Panel/VBox/LblResultXP
 	var details_lbl: Label = $ResultsScreen/Panel/VBox/LblResultDetails
-	title_lbl.text = "FULL MISSION SUCCESS!" if full_success else "MISSION FAILED"
-	title_lbl.add_theme_color_override("font_color", Color(0.25, 1.0, 0.45) if full_success else Color(1.0, 0.42, 0.36))
+	title_lbl.text = "MISSION SUCCESS" if full_success else "MISSION FAILED"
+	title_lbl.add_theme_color_override("font_color", InterfaceStyle.PHOSPHOR if full_success else InterfaceStyle.ALERT)
 	title_lbl.set_meta("success", full_success)
 
 	var mission := _selected_mission_safe()
@@ -614,13 +705,48 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 		btn_next_step.text = str(step.get("button", "FLY AGAIN"))
 		btn_next_step.set_meta("next_action", _next_action)
 		btn_next_step.set_meta("primary", true)
+	# Round 7 outcome card + stats row (calm copy, no exclamation marks).
+	var ship_state_now := str(_result_context.get("ship_state", ""))
+	var orbit_profile := str(_result_context.get("flight_profile", "")) == "orbit"
+	if lbl_outcome_tag != null:
+		lbl_outcome_tag.text = "OUTCOME"
+	if lbl_outcome_headline != null:
+		if full_success:
+			if orbit_profile and (ship_state_now == "STABLE_ORBIT" or ship_state_now == ""):
+				lbl_outcome_headline.text = "Booster recovered. Starship in orbit."
+			else:
+				lbl_outcome_headline.text = "Both vehicles recovered."
+		else:
+			lbl_outcome_headline.text = "Mission incomplete."
+	if outcome_card != null:
+		var accent := InterfaceStyle.PHOSPHOR if full_success else InterfaceStyle.ALERT
+		outcome_card.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.RAISED, accent, 12, 10.0, 1))
+	if lbl_stat_time != null:
+		lbl_stat_time.text = "TIME %.1f s" % elapsed
+	if lbl_stat_booster != null:
+		lbl_stat_booster.text = "BOOSTER OK" if b_success else "BOOSTER FAIL"
+		lbl_stat_booster.add_theme_color_override("font_color", InterfaceStyle.PHOSPHOR if b_success else InterfaceStyle.ALERT)
+	if lbl_stat_ship != null:
+		lbl_stat_ship.text = "STARSHIP OK" if s_success else "STARSHIP FAIL"
+		lbl_stat_ship.add_theme_color_override("font_color", InterfaceStyle.PHOSPHOR if s_success else InterfaceStyle.ALERT)
+	if lbl_stat_best != null:
+		var bb_now := float(record.get("best_booster_error", -1.0))
+		var bs_now := float(record.get("best_ship_error", -1.0))
+		if bb_now >= 0.0 or bs_now >= 0.0:
+			lbl_stat_best.text = "BEST %.2f m" % maxf(maxf(bb_now, 0.0), maxf(bs_now, 0.0))
+		else:
+			lbl_stat_best.text = "BEST --"
 	_refresh_result_primary_styles()
+	_layout_responsive()
+	_start_results_sequence()
 
 func _result_cause_line(full_success: bool, elapsed: float, b_success: bool, s_success: bool) -> String:
 	if str(_result_context.get("flight_profile", "")) == "orbit":
 		if full_success:
 			if str(_result_context.get("ship_state", "STABLE_ORBIT")) == "STABLE_ORBIT":
-				return "Booster SAFE_TOUCHDOWN on Platform A; Starship in a stable 100 km orbit."
+				var mission_now := _selected_mission_safe()
+				var alt_km := float(mission_now.get("orbit_altitude_km", 100.0))
+				return "Booster SAFE_TOUCHDOWN on Platform A; Starship in a stable %.0f km orbit." % alt_km
 			return "Booster SAFE_TOUCHDOWN on Platform A; Starship SAFE_TOUCHDOWN on Platform B."
 		var o_reason := str(_result_context.get("failure_reason", "")).strip_edges()
 		if o_reason != "":
@@ -708,6 +834,8 @@ func _connect_signals() -> void:
 		btn_launch.pressed.connect(_on_launch_pressed)
 	if btn_controls_title:
 		btn_controls_title.pressed.connect(_on_controls_pressed)
+	if btn_new:
+		btn_new.pressed.connect(_on_new_pressed)
 	if btn_mission_control_title:
 		btn_mission_control_title.pressed.connect(_open_mission_control)
 	if btn_rocket_builder_title:
@@ -746,6 +874,22 @@ func _connect_signals() -> void:
 		btn_hud_pro.pressed.connect(_on_hud_mode_pressed.bind("pro"))
 	if btn_replay_hints:
 		btn_replay_hints.pressed.connect(_on_replay_hints_pressed)
+	if check_haptics:
+		check_haptics.toggled.connect(_on_haptics_toggled)
+	if btn_haptics_test:
+		btn_haptics_test.pressed.connect(_on_haptics_test_pressed)
+	if check_reduce_motion:
+		check_reduce_motion.toggled.connect(_on_reduce_motion_toggled)
+	if btn_tab_audio:
+		btn_tab_audio.pressed.connect(_on_tab_pressed.bind("audio"))
+	if btn_tab_video:
+		btn_tab_video.pressed.connect(_on_tab_pressed.bind("video"))
+	if btn_tab_controls:
+		btn_tab_controls.pressed.connect(_on_tab_pressed.bind("controls"))
+	if btn_tab_accessibility:
+		btn_tab_accessibility.pressed.connect(_on_tab_pressed.bind("accessibility"))
+	if btn_open_controls_from_settings:
+		btn_open_controls_from_settings.pressed.connect(_on_open_controls_from_settings_pressed)
 
 	if slider_master:
 		slider_master.value_changed.connect(_on_master_changed)
@@ -756,10 +900,9 @@ func _connect_signals() -> void:
 	if check_mute:
 		check_mute.toggled.connect(_on_mute_toggled)
 	# Round 4: every static menu button plays a UI event through the audio layer.
-	for b in [btn_launch, btn_controls_title, btn_mission_control_title, btn_rocket_builder_title, btn_resume, btn_restart_pause, btn_settings, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_restart_results, btn_results_mission_control, btn_results_title, btn_next_step, btn_close_settings, btn_hud_simple, btn_hud_pro, btn_replay_hints, btn_quality_low, btn_quality_balanced, btn_quality_high]:
+	for b in [btn_launch, btn_new, btn_controls_title, btn_mission_control_title, btn_rocket_builder_title, btn_resume, btn_restart_pause, btn_settings, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_restart_results, btn_results_mission_control, btn_results_title, btn_next_step, btn_close_settings, btn_hud_simple, btn_hud_pro, btn_replay_hints, btn_quality_low, btn_quality_balanced, btn_quality_high, btn_haptics_test, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_open_controls_from_settings]:
 		if b != null:
 			(b as Button).pressed.connect(_on_ui_button_pressed.bind(b))
-	var check_shake := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/CheckShake") as CheckBox
 	if check_shake:
 		check_shake.set_pressed_no_signal(_b(SettingsStore.get_value("camera_shake", true)))
 		check_shake.toggled.connect(_on_shake_toggled)
@@ -785,6 +928,12 @@ func _ensure_builder() -> void:
 	_builder.closed.connect(_on_builder_closed)
 
 # ---------------------------------------------------------------- button handlers
+
+func _on_new_pressed() -> void:
+	_play_ui("ui.tap")
+	if is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
+		game_manager.select_mission(str(MissionCatalogScript.get_default_id()))
+	_open_mission_control()
 
 func _on_launch_pressed() -> void:
 	if not is_instance_valid(game_manager) or not game_manager.has_method("start_mission"):
@@ -843,6 +992,8 @@ func _open_builder(return_screen: String) -> void:
 
 func _on_builder_closed() -> void:
 	_refresh_all()
+	if title_scene != null and title_scene.has_method("set_active"):
+		title_scene.set_active(true)
 	# Esc/close returns to the screen that opened the builder.
 	if _builder_return_screen == "mission_control" and _mission_control != null:
 		_mc_open = true
@@ -869,7 +1020,7 @@ func _build_mission_control() -> void:
 
 	var bg := ColorRect.new()
 	bg.name = "DimBackground"
-	bg.color = Color(0.005, 0.015, 0.03, 0.88)
+	bg.color = Color(0.039, 0.035, 0.031, 0.86)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	mc.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -885,6 +1036,7 @@ func _build_mission_control() -> void:
 
 	var panel := PanelContainer.new()
 	panel.name = "MainPanel"
+	InterfaceStyle.apply_glass(panel, 18, 16.0)
 	margin.add_child(panel)
 	var root := VBoxContainer.new()
 	root.name = "Root"
@@ -896,20 +1048,21 @@ func _build_mission_control() -> void:
 	header.name = "Header"
 	header.add_theme_constant_override("separation", 10)
 	root.add_child(header)
-	var title := _make_label("MISSION CONTROL", 22, ACCENT_GOLD)
+	var title := _make_label("MISSION CONTROL", 24, InterfaceStyle.IVORY)
 	title.name = "LblTitle"
+	InterfaceStyle.style_label(title, "display_m", InterfaceStyle.IVORY)
 	header.add_child(title)
-	_lbl_active_summary = _make_label("", 15, ACCENT_CYAN)
+	_lbl_active_summary = _make_label("", 14, InterfaceStyle.SKY)
 	_lbl_active_summary.name = "LblActiveSummary"
 	_lbl_active_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lbl_active_summary.clip_text = true
 	_lbl_active_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_lbl_active_summary)
-	_lbl_mc_progress = _make_label("", 13, TEXT_DIM)
+	_lbl_mc_progress = _make_label("", 12, InterfaceStyle.MUTED)
 	_lbl_mc_progress.name = "LblProgress"
 	_lbl_mc_progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_lbl_mc_progress)
-	var btn_back := _make_button("BtnMissionControlBack", "BACK TO TITLE", 170.0, 44.0)
+	var btn_back := _make_button("BtnMissionControlBack", "BACK", 120.0, 44.0)
 	_style_muted_button(btn_back)
 	btn_back.pressed.connect(_close_mission_control_to_title)
 	header.add_child(btn_back)
@@ -929,12 +1082,15 @@ func _build_mission_control() -> void:
 
 	var map_panel := PanelContainer.new()
 	map_panel.name = "MapPanel"
+	map_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
 	left.add_child(map_panel)
 	var map_vbox := VBoxContainer.new()
 	map_vbox.name = "MapVBox"
 	map_vbox.add_theme_constant_override("separation", 5)
 	map_panel.add_child(map_vbox)
-	map_vbox.add_child(_make_label("SOLAR SYSTEM MAP  ·  tap a world", 12, ACCENT_CYAN))
+	var map_title := _make_label("SOLAR SYSTEM  ·  select a world", 11, InterfaceStyle.SKY)
+	InterfaceStyle.style_label(map_title, "label_sm", InterfaceStyle.SKY)
+	map_vbox.add_child(map_title)
 	var grid := GridContainer.new()
 	grid.name = "PlanetGrid"
 	grid.columns = 5
@@ -956,28 +1112,30 @@ func _build_mission_control() -> void:
 		btn.pressed.connect(_on_planet_pressed.bind(str(planet_id)))
 		grid.add_child(btn)
 		_planet_buttons[str(planet_id)] = btn
-	var map_hint := _make_label("Sun at the centre  ·  Mercury is closest  ·  Moon orbits Earth", 10, Color(0.6, 0.74, 0.85))
+	var map_hint := _make_label("Sun at the centre  ·  Mercury is closest  ·  Moon orbits Earth", 10, InterfaceStyle.MUTED)
 	map_hint.name = "LblMapHint"
 	map_vbox.add_child(map_hint)
 
 	var detail_panel := PanelContainer.new()
 	detail_panel.name = "PlanetDetailPanel"
 	detail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
 	left.add_child(detail_panel)
 	var detail_vbox := VBoxContainer.new()
 	detail_vbox.name = "PlanetDetailVBox"
 	detail_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_vbox.add_theme_constant_override("separation", 5)
 	detail_panel.add_child(detail_vbox)
-	_lbl_planet_name = _make_label("", 24, ACCENT_GOLD)
+	_lbl_planet_name = _make_label("", 24, InterfaceStyle.IVORY)
 	_lbl_planet_name.name = "LblPlanetName"
+	InterfaceStyle.style_label(_lbl_planet_name, "display_m", InterfaceStyle.IVORY)
 	detail_vbox.add_child(_lbl_planet_name)
-	_lbl_planet_line = _make_label("", 15, TEXT_MAIN)
+	_lbl_planet_line = _make_label("", 14, InterfaceStyle.IVORY)
 	_lbl_planet_line.name = "LblPlanetLine"
 	_lbl_planet_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_planet_line.custom_minimum_size = Vector2(386.0, 0.0)
 	detail_vbox.add_child(_lbl_planet_line)
-	_btn_planet_facts = _make_button("BtnPlanetFacts", "PLANET FACTS ▾", 0.0, 40.0)
+	_btn_planet_facts = _make_button("BtnPlanetFacts", "PLANET FACTS ▾", 0.0, 44.0)
 	_style_muted_button(_btn_planet_facts)
 	_btn_planet_facts.add_theme_font_size_override("font_size", 13)
 	_btn_planet_facts.pressed.connect(_toggle_planet_facts)
@@ -993,22 +1151,22 @@ func _build_mission_control() -> void:
 	_planet_facts_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_planet_facts_panel.add_theme_constant_override("separation", 4)
 	detail_scroll.add_child(_planet_facts_panel)
-	_lbl_planet_subtitle = _make_label("", 13, ACCENT_CYAN)
+	_lbl_planet_subtitle = _make_label("", 13, InterfaceStyle.SKY)
 	_lbl_planet_subtitle.name = "LblPlanetSubtitle"
 	_lbl_planet_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_planet_subtitle.custom_minimum_size = Vector2(386.0, 0.0)
 	_planet_facts_panel.add_child(_lbl_planet_subtitle)
-	_lbl_planet_stats = _make_label("", 13, TEXT_MAIN)
+	_lbl_planet_stats = _make_label("", 13, InterfaceStyle.IVORY)
 	_lbl_planet_stats.name = "LblPlanetStats"
 	_lbl_planet_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_planet_stats.custom_minimum_size = Vector2(386.0, 0.0)
 	_planet_facts_panel.add_child(_lbl_planet_stats)
-	_lbl_planet_desc = _make_label("", 13, TEXT_DIM)
+	_lbl_planet_desc = _make_label("", 13, InterfaceStyle.SAND)
 	_lbl_planet_desc.name = "LblPlanetDescription"
 	_lbl_planet_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_planet_desc.custom_minimum_size = Vector2(386.0, 0.0)
 	_planet_facts_panel.add_child(_lbl_planet_desc)
-	_lbl_planet_facts = _make_label("", 13, Color(0.82, 0.92, 1.0))
+	_lbl_planet_facts = _make_label("", 13, InterfaceStyle.SAND)
 	_lbl_planet_facts.name = "LblPlanetFacts"
 	_lbl_planet_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_planet_facts.custom_minimum_size = Vector2(386.0, 0.0)
@@ -1020,15 +1178,40 @@ func _build_mission_control() -> void:
 	right.add_theme_constant_override("separation", 8)
 	body.add_child(right)
 
+	var active_card := PanelContainer.new()
+	active_card.name = "ActiveMissionCard"
+	active_card.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.RAISED, InterfaceStyle.SOLAR, 12, 10.0, 1))
+	right.add_child(active_card)
+	var active_vbox := VBoxContainer.new()
+	active_vbox.name = "ActiveVBox"
+	active_vbox.add_theme_constant_override("separation", 2)
+	active_card.add_child(active_vbox)
+	var active_tag := _make_label("ACTIVE MISSION", 11, InterfaceStyle.SOLAR)
+	InterfaceStyle.style_label(active_tag, "label_sm", InterfaceStyle.SOLAR)
+	active_vbox.add_child(active_tag)
+	_lbl_active_target = _make_label("", 13, InterfaceStyle.IVORY)
+	_lbl_active_target.name = "LblActiveTarget"
+	active_vbox.add_child(_lbl_active_target)
+	_lbl_active_vehicle = _make_label("", 13, InterfaceStyle.SAND)
+	_lbl_active_vehicle.name = "LblActiveVehicle"
+	active_vbox.add_child(_lbl_active_vehicle)
+	_lbl_active_best = _make_label("", 13, InterfaceStyle.SAND)
+	_lbl_active_best.name = "LblActiveBest"
+	active_vbox.add_child(_lbl_active_best)
+	_lbl_active_locked = _make_label("", 13, InterfaceStyle.PHOSPHOR)
+	_lbl_active_locked.name = "LblActiveLocked"
+	active_vbox.add_child(_lbl_active_locked)
+
 	var missions_panel := PanelContainer.new()
 	missions_panel.name = "MissionsPanel"
 	missions_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	missions_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
 	right.add_child(missions_panel)
 	var missions_vbox := VBoxContainer.new()
 	missions_vbox.name = "MissionsVBox"
 	missions_vbox.add_theme_constant_override("separation", 5)
 	missions_panel.add_child(missions_vbox)
-	_lbl_missions_header = _make_label("MISSIONS", 14, ACCENT_CYAN)
+	_lbl_missions_header = _make_label("MISSIONS", 12, InterfaceStyle.SKY)
 	_lbl_missions_header.name = "LblMissionsHeader"
 	missions_vbox.add_child(_lbl_missions_header)
 	var mission_scroll := ScrollContainer.new()
@@ -1044,19 +1227,22 @@ func _build_mission_control() -> void:
 
 	var compat_panel := PanelContainer.new()
 	compat_panel.name = "RocketPanel"
+	compat_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
 	right.add_child(compat_panel)
 	var compat_vbox := VBoxContainer.new()
 	compat_vbox.name = "RocketVBox"
 	compat_vbox.add_theme_constant_override("separation", 4)
 	compat_panel.add_child(compat_vbox)
-	compat_vbox.add_child(_make_label("ROCKET COMPATIBILITY", 12, ACCENT_CYAN))
-	_lbl_rocket_compat = _make_label("", 14, TEXT_MAIN)
+	var compat_title := _make_label("ROCKET COMPATIBILITY", 11, InterfaceStyle.SKY)
+	InterfaceStyle.style_label(compat_title, "label_sm", InterfaceStyle.SKY)
+	compat_vbox.add_child(compat_title)
+	_lbl_rocket_compat = _make_label("", 13, InterfaceStyle.SAND)
 	_lbl_rocket_compat.name = "LblRocketCompat"
 	_lbl_rocket_compat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_rocket_compat.custom_minimum_size = Vector2(0.0, 46.0)
 	compat_vbox.add_child(_lbl_rocket_compat)
 
-	_lbl_launch_blocked_mc = _make_label("", 14, DANGER)
+	_lbl_launch_blocked_mc = _make_label("", 13, InterfaceStyle.ALERT)
 	_lbl_launch_blocked_mc.name = "LblLaunchBlockedMC"
 	_lbl_launch_blocked_mc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_launch_blocked_mc.visible = false
@@ -1067,12 +1253,12 @@ func _build_mission_control() -> void:
 	actions.add_theme_constant_override("separation", 10)
 	right.add_child(actions)
 	# Build Rocket is a muted secondary button; launch is the only bright one.
-	var btn_build := _make_button("BtnBuildRocket", "BUILD ROCKET", 0.0, 52.0)
+	var btn_build := _make_button("BtnBuildRocket", "BUILDER", 0.0, 48.0)
 	btn_build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_build.pressed.connect(func() -> void: _open_builder("mission_control"))
 	_style_muted_button(btn_build)
 	actions.add_child(btn_build)
-	var btn_launch := _make_button("BtnLaunchSelected", "LAUNCH SELECTED MISSION", 0.0, 52.0)
+	var btn_launch := _make_button("BtnLaunchSelected", "FLY", 0.0, 48.0)
 	btn_launch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_launch.add_theme_font_size_override("font_size", 17)
 	_apply_primary_button(btn_launch)
@@ -1112,7 +1298,10 @@ func _open_mission_control() -> void:
 	_sync_from_game_manager()
 	_mc_open = true
 	_mission_control.visible = true
+	if title_scene != null and title_scene.has_method("set_active"):
+		title_scene.set_active(true)
 	_refresh_all()
+	_layout_responsive()
 
 func _close_mission_control_to_title() -> void:
 	_play_ui("ui.back")
@@ -1127,6 +1316,8 @@ func _hide_overlays_for_flight() -> void:
 		_mission_control.visible = false
 	if _builder != null and is_instance_valid(_builder):
 		_builder.visible = false
+	if title_scene != null and title_scene.has_method("set_active"):
+		title_scene.set_active(false)
 
 func _on_planet_pressed(planet_id: String) -> void:
 	if not PlanetCatalogScript.has_planet(planet_id):
@@ -1186,17 +1377,116 @@ func _refresh_title() -> void:
 		var rec := float(planet.get("recommended_twr", 1.2))
 		lbl_title_rocket.text = "ROCKET: %s  ·  TWR %.2f at %s" % [str(design.design_name), twr, planet_name]
 		if twr < StagingManagerScript.LAUNCH_TWR_MIN:
-			lbl_title_rocket.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+			lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.ALERT)
 		elif twr < rec:
-			lbl_title_rocket.add_theme_color_override("font_color", Color(1.0, 0.78, 0.4))
+			lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.CAUTION)
 		else:
-			lbl_title_rocket.add_theme_color_override("font_color", Color(0.78, 0.92, 1.0))
+			lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.PHOSPHOR)
 	if lbl_title_progress != null:
 		lbl_title_progress.text = "XP %d  ·  %s  ·  %d/%d missions stamped" % [ProfileScript.get_total_xp(), ProfileScript.get_rank(), ProfileScript.get_completed_count(), MissionCatalogScript.get_ids().size()]
 	if btn_launch != null:
 		# Keep the button clickable so a blocked rocket shows the reason + beat.
 		btn_launch.disabled = false
+		btn_launch.text = "CONTINUE"
 		_refresh_launch_button_visual()
+	_refresh_title_cards()
+
+func _mission_target_text(mission: Dictionary) -> String:
+	if MissionCatalogScript.is_orbit_mission(mission):
+		return "Target: %.0f km orbit" % float(mission.get("orbit_altitude_km", 100.0))
+	return "Target: %.0f km hop" % (float(mission.get("ship_apogee", 0.0)) / 1000.0)
+
+func _mission_vehicle_text(mission: Dictionary) -> String:
+	return "Vehicle: %s" % str(mission.get("recommended_rocket", "Coastal Standard"))
+
+func _mission_best_text(mission: Dictionary) -> String:
+	var id := str(mission.get("id", ""))
+	if ProfileScript.is_completed(id):
+		var rec := ProfileScript.get_mission_record(id)
+		var bs := float(rec.get("best_ship_error", -1.0))
+		if bs >= 0.0:
+			return "Best: %.2f m" % bs
+		return "Best: stamped"
+	return "Best: --"
+
+func _mission_lock_info(mission: Dictionary) -> Dictionary:
+	var id := str(mission.get("id", ""))
+	var mdef: Dictionary = MissionDefsScript.get_def(id)
+	if mdef.is_empty():
+		return {"locked": false, "reason": "READY", "detail": ""}
+	var design := _current_design_safe()
+	var code: int = MissionDefsScript.evaluate_design(design, mdef)
+	if code == 0:
+		return {"locked": false, "reason": "READY", "detail": ""}
+	var detail: String = MissionDefsScript.reason_text(code, mdef, design)
+	var short := "LOCKED · check rocket"
+	match code:
+		2:
+			short = "LOCKED · cannot lift off"
+		3:
+			short = "LOCKED · low TWR"
+		4:
+			short = "LOCKED · ship engine"
+		5, 6, 7, 8, 9:
+			short = "LOCKED · low delta-v"
+		10, 11:
+			short = "LOCKED · needs tankers"
+	return {"locked": true, "reason": short, "detail": detail}
+
+func _refresh_title_cards() -> void:
+	if mission_cards == null:
+		return
+	for child in mission_cards.get_children():
+		mission_cards.remove_child(child)
+		child.queue_free()
+	var ids: Array = MissionCatalogScript.get_ids()
+	var active_id := str(_selected_mission_safe().get("id", MissionCatalogScript.get_default_id()))
+	var start_idx := ids.find(active_id)
+	if start_idx < 0:
+		start_idx = 0
+	var picks: Array = []
+	for i in 3:
+		if ids.is_empty():
+			break
+		picks.append(str(ids[(start_idx + i) % ids.size()]))
+	var compact := get_viewport_rect().size.y <= 480.0 or get_viewport_rect().size.x <= 900.0
+	for mid in picks:
+		var mission := MissionCatalogScript.get_mission(str(mid))
+		var selected := str(mid) == active_id
+		var lock := _mission_lock_info(mission)
+		var card := Button.new()
+		card.name = "TitleMissionCard_%s" % str(mid)
+		card.focus_mode = Control.FOCUS_NONE
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(0, 76 if compact else 104)
+		card.add_theme_font_override("font", InterfaceStyle.body_font(500))
+		card.add_theme_font_size_override("font_size", 10 if compact else 11)
+		var head := ("● " if selected else "") + str(mission.get("name", mid))
+		card.text = "%s\n%s\n%s\n%s\n%s" % [head, _mission_target_text(mission), _mission_vehicle_text(mission), _mission_best_text(mission), str(lock.get("reason", "READY"))]
+		card.tooltip_text = str(lock.get("detail", ""))
+		card.set_meta("mission_id", str(mid))
+		card.set_meta("active", selected)
+		card.set_meta("locked", _b(lock.get("locked", false)))
+		card.set_meta("target", _mission_target_text(mission))
+		card.set_meta("vehicle", _mission_vehicle_text(mission))
+		card.set_meta("best", _mission_best_text(mission))
+		var sb := InterfaceStyle.panel_box(InterfaceStyle.RAISED if selected else InterfaceStyle.PANEL, InterfaceStyle.SOLAR if selected else InterfaceStyle.HAIRLINE, 10, 8.0, 2 if selected else 1)
+		sb.shadow_size = 0
+		var hover := sb.duplicate() as StyleBoxFlat
+		hover.bg_color = Color(0.20, 0.18, 0.16, 0.98)
+		hover.border_color = InterfaceStyle.SOLAR
+		card.add_theme_stylebox_override("normal", sb)
+		card.add_theme_stylebox_override("hover", hover)
+		card.add_theme_stylebox_override("pressed", hover)
+		card.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		card.add_theme_color_override("font_color", InterfaceStyle.IVORY if selected else InterfaceStyle.SAND)
+		card.add_theme_color_override("font_hover_color", Color.WHITE)
+		card.pressed.connect(_on_mission_pressed.bind(str(mid)))
+		mission_cards.add_child(card)
+	_title_cards_built = true
 
 func _refresh_mission_control() -> void:
 	if _lbl_mc_progress != null:
@@ -1205,6 +1495,16 @@ func _refresh_mission_control() -> void:
 	var planet_name := str(PlanetCatalogScript.get_planet(str(mission.get("planet_id", _mc_planet_id))).get("name", ""))
 	if _lbl_active_summary != null:
 		_lbl_active_summary.text = "ACTIVE: %s  ·  %s" % [str(mission.get("name", _mc_selected_mission_id)), planet_name]
+	var lock := _mission_lock_info(mission)
+	if _lbl_active_target != null:
+		_lbl_active_target.text = _mission_target_text(mission)
+	if _lbl_active_vehicle != null:
+		_lbl_active_vehicle.text = _mission_vehicle_text(mission)
+	if _lbl_active_best != null:
+		_lbl_active_best.text = _mission_best_text(mission)
+	if _lbl_active_locked != null:
+		_lbl_active_locked.text = str(lock.get("reason", "READY"))
+		_lbl_active_locked.add_theme_color_override("font_color", InterfaceStyle.CAUTION if _b(lock.get("locked", false)) else InterfaceStyle.PHOSPHOR)
 	_update_planet_buttons()
 	_update_planet_detail(_mc_planet_id)
 	_update_rocket_compat(_mc_planet_id)
@@ -1228,34 +1528,24 @@ func _update_planet_buttons() -> void:
 		_style_planet_button(btn, planet, selected, completed)
 
 func _style_planet_button(btn: Button, planet: Dictionary, selected: bool, completed: bool) -> void:
-	var accent: Color = planet.get("accent", ACCENT_CYAN)
-	var normal := StyleBoxFlat.new()
-	if selected:
-		normal.bg_color = accent.darkened(0.34)
-		normal.border_color = accent.lightened(0.45)
-		normal.set_border_width_all(4)
-	else:
-		normal.bg_color = accent.darkened(0.78)
-		normal.border_color = accent.darkened(0.35)
-		normal.set_border_width_all(1)
-	normal.set_corner_radius_all(8)
-	normal.content_margin_left = 4.0
-	normal.content_margin_right = 4.0
-	normal.content_margin_top = 4.0
-	normal.content_margin_bottom = 4.0
+	var accent: Color = planet.get("accent", InterfaceStyle.SKY)
+	var normal := InterfaceStyle.panel_box(InterfaceStyle.RAISED if selected else InterfaceStyle.PANEL, InterfaceStyle.SOLAR if selected else InterfaceStyle.HAIRLINE, 8, 4.0, 2 if selected else 1)
+	normal.shadow_size = 0
+	if not selected and completed:
+		normal.border_color = Color(InterfaceStyle.PHOSPHOR.r, InterfaceStyle.PHOSPHOR.g, InterfaceStyle.PHOSPHOR.b, 0.65)
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = accent.darkened(0.46)
-	hover.border_color = accent.lightened(0.3)
+	hover.bg_color = Color(0.20, 0.18, 0.16, 0.98)
+	hover.border_color = InterfaceStyle.SOLAR if selected else accent
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	if selected:
-		btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+		btn.add_theme_color_override("font_color", InterfaceStyle.IVORY)
 	elif completed:
-		btn.add_theme_color_override("font_color", Color(0.64, 1.0, 0.74))
+		btn.add_theme_color_override("font_color", InterfaceStyle.PHOSPHOR)
 	else:
-		btn.add_theme_color_override("font_color", Color(0.72, 0.82, 0.9))
+		btn.add_theme_color_override("font_color", InterfaceStyle.SAND)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 
 func _planet_short_atmo(planet: Dictionary) -> String:
@@ -1334,13 +1624,20 @@ func _build_mission_button(mission: Dictionary, planet: Dictionary, selected: bo
 	btn.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.add_theme_font_size_override("font_size", 13)
+	var compact := get_viewport_rect().size.y <= 480.0 or get_viewport_rect().size.x <= 900.0
+	btn.add_theme_font_override("font", InterfaceStyle.body_font(500))
+	btn.add_theme_font_size_override("font_size", 11 if compact else 13)
 	btn.tooltip_text = str(mission.get("description", ""))
 	btn.set_meta("active", selected)
 	btn.set_meta("mission_id", mission_id)
 
 	var completed := ProfileScript.is_completed(mission_id)
 	var record := ProfileScript.get_mission_record(mission_id)
+	var lock := _mission_lock_info(mission)
+	btn.set_meta("locked", _b(lock.get("locked", false)))
+	btn.set_meta("target", _mission_target_text(mission))
+	btn.set_meta("vehicle", _mission_vehicle_text(mission))
+	btn.set_meta("best", _mission_best_text(mission))
 	var lines: Array[String] = []
 	var head := "%s  ·  %s  ·  +%d XP" % [str(mission.get("name", mission_id)), str(mission.get("difficulty", "")), int(mission.get("reward_xp", 0))]
 	if completed:
@@ -1348,6 +1645,8 @@ func _build_mission_button(mission: Dictionary, planet: Dictionary, selected: bo
 	if selected:
 		head = "● ACTIVE  ·  " + head
 	lines.append(head)
+	lines.append("%s  ·  %s" % [_mission_target_text(mission), _mission_vehicle_text(mission)])
+	lines.append("%s  ·  %s" % [_mission_best_text(mission), str(lock.get("reason", "READY"))])
 	lines.append(_wrap_text(str(mission.get("brief", mission.get("description", ""))), 94))
 	var extra := ""
 	var recommended := str(mission.get("recommended_rocket", ""))
@@ -1365,29 +1664,20 @@ func _build_mission_button(mission: Dictionary, planet: Dictionary, selected: bo
 	for i in joined.length():
 		if joined.unicode_at(i) == 10:
 			line_count += 1
-	btn.custom_minimum_size = Vector2(0.0, 20.0 + 18.0 * float(line_count))
+	btn.custom_minimum_size = Vector2(0.0, 18.0 + (15.0 if compact else 18.0) * float(line_count))
 
-	var accent: Color = planet.get("accent", ACCENT_CYAN)
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12.0
-	sb.content_margin_right = 12.0
-	sb.content_margin_top = 7.0
-	sb.content_margin_bottom = 7.0
+	var sb := InterfaceStyle.panel_box(InterfaceStyle.RAISED if selected else InterfaceStyle.PANEL, InterfaceStyle.SOLAR if selected else InterfaceStyle.HAIRLINE, 10, 10.0, 2 if selected else 1)
+	sb.shadow_size = 0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
 	if selected:
-		sb.bg_color = Color(0.08, 0.22, 0.30, 0.98)
-		sb.border_color = accent.lightened(0.45)
-		sb.set_border_width_all(3)
-		btn.add_theme_color_override("font_color", Color(0.98, 1.0, 1.0))
+		btn.add_theme_color_override("font_color", InterfaceStyle.IVORY)
 	else:
-		sb.bg_color = Color(0.045, 0.08, 0.115, 0.92)
-		sb.border_color = Color(0.15, 0.27, 0.34, 0.85)
-		sb.set_border_width_all(1)
-		btn.add_theme_color_override("font_color", Color(0.76, 0.85, 0.93))
+		btn.add_theme_color_override("font_color", InterfaceStyle.SAND)
 	btn.add_theme_stylebox_override("normal", sb)
 	var hover := sb.duplicate() as StyleBoxFlat
-	hover.bg_color = sb.bg_color.lightened(0.06) if selected else Color(0.07, 0.13, 0.18, 0.96)
-	hover.border_color = accent.lightened(0.35)
+	hover.bg_color = Color(0.20, 0.18, 0.16, 0.98)
+	hover.border_color = InterfaceStyle.SOLAR
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -1431,11 +1721,11 @@ func _update_rocket_compat(planet_id: String) -> void:
 		has_other_warning = cap < 5
 	_lbl_rocket_compat.text = text
 	if severe:
-		_lbl_rocket_compat.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
+		_lbl_rocket_compat.add_theme_color_override("font_color", InterfaceStyle.ALERT)
 	elif twr < rec or has_other_warning:
-		_lbl_rocket_compat.add_theme_color_override("font_color", Color(1.0, 0.78, 0.42))
+		_lbl_rocket_compat.add_theme_color_override("font_color", InterfaceStyle.CAUTION)
 	else:
-		_lbl_rocket_compat.add_theme_color_override("font_color", Color(0.6, 0.96, 0.68))
+		_lbl_rocket_compat.add_theme_color_override("font_color", InterfaceStyle.PHOSPHOR)
 
 # ---------------------------------------------------------------- helpers
 
@@ -1549,94 +1839,24 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- style & options
 
-func _apply_primary_button(btn: Button, text_color: Color = Color(0.96, 1.0, 0.97)) -> void:
-	if btn == null:
-		return
-	btn.set_meta("primary", true)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.08, 0.46, 0.25, 1.0)
-	normal.border_color = Color(0.35, 1.0, 0.58, 1.0)
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(9)
-	normal.content_margin_left = 14.0
-	normal.content_margin_right = 14.0
-	normal.content_margin_top = 8.0
-	normal.content_margin_bottom = 8.0
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.12, 0.58, 0.32, 1.0)
-	hover.border_color = Color(0.6, 1.0, 0.74, 1.0)
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.05, 0.32, 0.17, 1.0)
-	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.16, 0.20, 0.20, 0.9)
-	disabled.border_color = Color(0.3, 0.36, 0.38, 0.8)
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", pressed)
-	btn.add_theme_stylebox_override("disabled", disabled)
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	btn.add_theme_color_override("font_color", text_color)
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
-	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.62, 0.62))
+func _apply_primary_button(btn: Button, text_color: Color = Color(0.10, 0.08, 0.06)) -> void:
+	InterfaceStyle.apply_primary(btn, text_color)
 
 func _style_muted_button(btn: Button, selected: bool = false) -> void:
-	if btn == null:
-		return
-	btn.set_meta("primary", selected)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.055, 0.10, 0.14, 0.94)
-	normal.border_color = Color(0.2, 0.34, 0.42, 0.9) if not selected else ACCENT_CYAN
-	normal.set_border_width_all(1 if not selected else 2)
-	normal.set_corner_radius_all(8)
-	normal.content_margin_left = 12.0
-	normal.content_margin_right = 12.0
-	normal.content_margin_top = 7.0
-	normal.content_margin_bottom = 7.0
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.09, 0.17, 0.22, 0.98)
-	hover.border_color = Color(0.36, 0.58, 0.68, 0.95)
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	btn.add_theme_color_override("font_color", Color(0.82, 0.9, 0.96) if not selected else Color(0.96, 1.0, 1.0))
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	InterfaceStyle.apply_secondary(btn, selected)
 
 func _apply_selected_row_style(btn: Button) -> void:
-	if btn == null:
-		return
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.08, 0.22, 0.3, 0.98)
-	normal.border_color = ACCENT_CYAN
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(8)
-	normal.content_margin_left = 12.0
-	normal.content_margin_right = 12.0
-	normal.content_margin_top = 7.0
-	normal.content_margin_bottom = 7.0
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.11, 0.28, 0.37, 1.0)
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	InterfaceStyle.apply_secondary(btn, true)
 
 func _refresh_launch_button_visual() -> void:
 	if btn_launch != null:
 		if btn_launch.disabled:
-			_apply_primary_button(btn_launch, Color(0.55, 0.62, 0.62))
+			_apply_primary_button(btn_launch, Color(0.55, 0.52, 0.48))
 		else:
 			_apply_primary_button(btn_launch)
 	var mc_launch := _mc_launch_button()
 	if mc_launch != null:
-		var blocked := _launch_block_message != ""
-		if blocked:
-			_apply_primary_button(mc_launch, Color(1.0, 0.72, 0.66))
-		else:
-			_apply_primary_button(mc_launch)
+		_apply_primary_button(mc_launch)
 
 func _refresh_result_primary_styles() -> void:
 	if is_node_ready():
@@ -1647,15 +1867,29 @@ func _refresh_result_primary_styles() -> void:
 
 func _setup_style_and_panels() -> void:
 	InterfaceStyle.apply(self)
-	# Title: START MISSION is the only bright button; secondary actions are muted.
+	# Panels: glass over the First Light scene.
+	InterfaceStyle.apply_glass($TitleScreen/Panel as PanelContainer, 18, 16.0)
+	InterfaceStyle.apply_glass($PauseMenu/Panel as PanelContainer, 18, 16.0)
+	InterfaceStyle.apply_glass($PauseMenu/SettingsPanel/Panel as PanelContainer, 18, 16.0)
+	InterfaceStyle.apply_glass($ControlsPanel/Panel as PanelContainer, 18, 16.0)
+	InterfaceStyle.apply_glass($ResultsScreen/Panel as PanelContainer, 18, 16.0)
+	# Title: Continue is the only bright button; secondary actions are muted.
 	_apply_primary_button(btn_launch)
-	for b in [btn_mission_control_title, btn_rocket_builder_title, btn_controls_title]:
+	for b in [btn_new, btn_mission_control_title, btn_rocket_builder_title, btn_controls_title]:
 		_style_muted_button(b)
-	if lbl_active_mission != null:
-		lbl_active_mission.add_theme_color_override("font_color", Color(0.98, 0.99, 1.0))
+	# Title typography.
+	InterfaceStyle.style_label($TitleScreen/Panel/VBox/Eyebrow as Label, "label_sm", InterfaceStyle.SOLAR)
+	InterfaceStyle.style_label($TitleScreen/Panel/VBox/Title as Label, "display_l", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label($TitleScreen/Panel/VBox/Subtitle as Label, "body", InterfaceStyle.SAND)
+	InterfaceStyle.style_label(lbl_active_mission, "title", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label(lbl_active_planet, "label", InterfaceStyle.SKY)
+	InterfaceStyle.style_label(lbl_title_summary, "label_sm", InterfaceStyle.SAND)
+	InterfaceStyle.style_label(lbl_title_rocket, "label_sm", InterfaceStyle.SAND)
+	InterfaceStyle.style_label(lbl_title_progress, "label_sm", InterfaceStyle.MUTED)
+	InterfaceStyle.style_label($TitleScreen/Panel/VBox/Brief as Label, "label_sm", InterfaceStyle.MUTED)
 	# Title blocked label, inserted right above the launch button.
 	var title_box: VBoxContainer = $TitleScreen/Panel/VBox
-	var blocked_title := _make_label("", 15, DANGER)
+	var blocked_title := _make_label("", 14, InterfaceStyle.ALERT)
 	blocked_title.name = "LblLaunchBlocked"
 	blocked_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blocked_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1667,25 +1901,269 @@ func _setup_style_and_panels() -> void:
 	_apply_primary_button(btn_resume)
 	for b in [btn_restart_pause, btn_settings, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_close_settings]:
 		_style_muted_button(b)
-	# Settings panel row buttons.
-	for b in [btn_quality_low, btn_quality_balanced, btn_quality_high, btn_hud_simple, btn_hud_pro, btn_replay_hints]:
+	InterfaceStyle.style_label($PauseMenu/Panel/VBox/Title as Label, "display_m", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label($PauseMenu/Panel/VBox/LblPauseSub as Label, "body", InterfaceStyle.SAND)
+	InterfaceStyle.style_label(lbl_fps, "label_sm", InterfaceStyle.MUTED)
+	InterfaceStyle.style_label(_lbl_render_stats, "label_sm", InterfaceStyle.MUTED)
+	# Settings panel rows and tabs.
+	for b in [btn_quality_low, btn_quality_balanced, btn_quality_high, btn_hud_simple, btn_hud_pro, btn_replay_hints, btn_haptics_test, btn_open_controls_from_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility]:
 		_style_muted_button(b)
-	# Controls panel opaque background.
-	var opaque := theme.get_stylebox("panel", "PanelContainer").duplicate() as StyleBoxFlat
-	opaque.bg_color.a = 1.0
-	$ControlsPanel/Panel.add_theme_stylebox_override("panel", opaque)
+	InterfaceStyle.style_label($PauseMenu/SettingsPanel/Panel/VBox/Title as Label, "display_m", InterfaceStyle.IVORY)
+	for path in ["LblAudio", "LblGraphics", "LblHud", "LblControlsTab", "LblAccessibility"]:
+		var lbl := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/" + path) as Label
+		InterfaceStyle.style_label(lbl, "label_sm", InterfaceStyle.SKY)
+	InterfaceStyle.style_label(get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/LblControlsSummary") as Label, "body", InterfaceStyle.SAND)
+	# Controls panel.
+	InterfaceStyle.style_label($ControlsPanel/Panel/VBox/Title as Label, "title", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label($ControlsPanel/Panel/VBox/Text as Label, "body", InterfaceStyle.SAND)
+	# Results.
+	InterfaceStyle.style_label($ResultsScreen/Panel/VBox/LblResultTitle as Label, "display_l", InterfaceStyle.PHOSPHOR)
+	InterfaceStyle.style_label($ResultsScreen/Panel/VBox/LblResultMission as Label, "body", InterfaceStyle.SAND)
+	InterfaceStyle.style_label($ResultsScreen/Panel/VBox/LblResultXP as Label, "label_sm", InterfaceStyle.SKY)
+	InterfaceStyle.style_label(lbl_result_cause, "body", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label($ResultsScreen/Panel/VBox/LblResultDetails as Label, "num_sm", InterfaceStyle.SAND)
+	InterfaceStyle.style_label(lbl_result_next, "body", InterfaceStyle.SKY)
+	InterfaceStyle.style_label(lbl_outcome_tag, "label_sm", InterfaceStyle.SOLAR)
+	InterfaceStyle.style_label(lbl_outcome_headline, "title", InterfaceStyle.IVORY)
+	for lbl in [lbl_stat_time, lbl_stat_booster, lbl_stat_ship, lbl_stat_best]:
+		InterfaceStyle.style_label(lbl, "num_sm", InterfaceStyle.IVORY)
+	if outcome_card != null:
+		outcome_card.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.RAISED, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
+	if stats_row != null:
+		stats_row.add_theme_constant_override("separation", 8)
 	# Camera shake checkbox (kept in settings).
 	var settings_vbox: VBoxContainer = $PauseMenu/SettingsPanel/Panel/VBox
-	if settings_vbox.get_node_or_null("CheckShake") == null:
+	if check_shake == null:
 		var shake := CheckBox.new()
 		shake.name = "CheckShake"
 		shake.focus_mode = Control.FOCUS_NONE
-		shake.add_theme_font_size_override("font_size", 15)
+		shake.add_theme_font_size_override("font_size", 14)
 		shake.text = "Camera shake"
 		settings_vbox.add_child(shake)
 		settings_vbox.move_child(shake, btn_replay_hints.get_index())
+		check_shake = shake
 	# Results: primary next step + muted secondary navigation.
 	_refresh_result_primary_styles()
+	_apply_settings_tab()
+
+func _apply_settings_tab() -> void:
+	if not is_node_ready():
+		return
+	var tab := _settings_tab
+	var groups := {
+		"audio": ["LblAudio", "RowMaster", "RowMusic", "RowSfx", "CheckMute", "HapticsRow"],
+		"video": ["LblGraphics", "BtnQualityLow", "BtnQualityBalanced", "BtnQualityHigh", "LblHud", "HudRow"],
+		"controls": ["LblControlsTab", "LblControlsSummary", "BtnOpenControlsFromSettings"],
+		"accessibility": ["LblAccessibility", "CheckReduceMotion", "CheckShake", "BtnReplayHints"],
+	}
+	for key in groups.keys():
+		var shown: bool = key == tab
+		for node_name in groups[key]:
+			var n := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/" + str(node_name)) as Control
+			if n != null:
+				n.visible = shown
+	var tab_buttons := {"audio": btn_tab_audio, "video": btn_tab_video, "controls": btn_tab_controls, "accessibility": btn_tab_accessibility}
+	for key in tab_buttons.keys():
+		var b: Button = tab_buttons[key]
+		if b != null:
+			InterfaceStyle.apply_secondary(b, key == tab)
+
+func _start_title_fade() -> void:
+	var panel := get_node_or_null("TitleScreen/Panel") as Control
+	if panel == null:
+		return
+	if SettingsStore.reduce_motion():
+		panel.modulate.a = 1.0
+		_title_fade_active = false
+		_title_fade_elapsed = float(TITLE_FADE_MS) / 1000.0
+		return
+	_title_fade_elapsed = 0.0
+	_title_fade_active = true
+	panel.modulate.a = 0.0
+
+func _update_title_fade(delta: float) -> void:
+	var panel := get_node_or_null("TitleScreen/Panel") as Control
+	if panel == null:
+		_title_fade_active = false
+		return
+	_title_fade_elapsed += delta
+	var dur := float(TITLE_FADE_MS) / 1000.0
+	var t := clampf(_title_fade_elapsed / dur, 0.0, 1.0)
+	panel.modulate.a = InterfaceStyle.ease_out(t)
+	if t >= 1.0:
+		_title_fade_active = false
+
+func get_title_fade_ms() -> int:
+	return TITLE_FADE_MS
+
+func _start_results_sequence() -> void:
+	if SettingsStore.reduce_motion():
+		_results_sequence_active = false
+		_results_sequence_elapsed = RESULTS_SEQUENCE_DURATION
+		_apply_results_sequence_alpha(1.0)
+		return
+	_results_sequence_elapsed = 0.0
+	_results_sequence_active = true
+	_apply_results_sequence_alpha(0.0)
+
+func _update_results_sequence(delta: float) -> void:
+	_results_sequence_elapsed += delta
+	var p := clampf(_results_sequence_elapsed / RESULTS_SEQUENCE_DURATION, 0.0, 1.0)
+	_apply_results_sequence_alpha(p)
+	if p >= 1.0:
+		_results_sequence_active = false
+
+func _apply_results_sequence_alpha(progress: float) -> void:
+	var items: Array = [
+		[outcome_card, 0.0],
+		[$ResultsScreen/Panel/VBox/LblResultTitle, 0.06],
+		[$ResultsScreen/Panel/VBox/LblResultMission, 0.14],
+		[$ResultsScreen/Panel/VBox/LblResultXP, 0.22],
+		[lbl_result_cause, 0.28],
+		[stats_row, 0.36],
+		[$ResultsScreen/Panel/VBox/LblResultDetails, 0.45],
+		[lbl_result_next, 0.62],
+		[btn_next_step, 0.72],
+		[$ResultsScreen/Panel/VBox/ResultNav, 0.82],
+	]
+	for item in items:
+		var ctrl := item[0] as Control
+		if ctrl == null:
+			continue
+		var start := float(item[1])
+		var span := maxf(0.001, 1.0 - start)
+		var a := InterfaceStyle.ease_out(clampf((progress - start) / span, 0.0, 1.0))
+		ctrl.modulate.a = a
+
+func get_results_sequence_duration() -> float:
+	return RESULTS_SEQUENCE_DURATION
+
+func is_results_sequence_active() -> bool:
+	return _results_sequence_active
+
+func _set_ctrl_rect(ctrl: Control, rect: Rect2) -> void:
+	if ctrl == null:
+		return
+	ctrl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	ctrl.position = rect.position
+	ctrl.size = rect.size
+
+func _layout_responsive() -> void:
+	if not is_node_ready():
+		return
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1280, 720)
+	var compact := vp.x <= 900.0 or vp.y <= 480.0
+	var phone := vp.x <= 900.0
+	# Title panel: left glass card on desktop, full-width sheet on phone.
+	var title_panel := get_node_or_null("TitleScreen/Panel") as Control
+	if title_panel != null:
+		if compact:
+			_set_ctrl_rect(title_panel, Rect2(16, 8, vp.x - 32, vp.y - 29))
+		else:
+			var w := minf(720.0, vp.x * 0.52)
+			_set_ctrl_rect(title_panel, Rect2(48, 44, w, vp.y - 88))
+	# Title typography and redundant legacy lines on compact.
+	var title_lbl := get_node_or_null("TitleScreen/Panel/VBox/Title") as Label
+	if title_lbl != null:
+		title_lbl.add_theme_font_size_override("font_size", 32 if compact else 44)
+	var sub_lbl := get_node_or_null("TitleScreen/Panel/VBox/Subtitle") as Label
+	if sub_lbl != null:
+		sub_lbl.add_theme_font_size_override("font_size", 13 if compact else 17)
+	for path in ["LblMissionInfo", "LblRocketInfo", "LblProgress", "Brief"]:
+		var lbl := get_node_or_null("TitleScreen/Panel/VBox/" + path) as Control
+		if lbl != null:
+			lbl.visible = not compact
+	if mission_cards != null:
+		mission_cards.custom_minimum_size = Vector2(0, 76 if compact else 104)
+	# Pause panel.
+	var pause_panel := get_node_or_null("PauseMenu/Panel") as Control
+	if pause_panel != null:
+		if compact:
+			_set_ctrl_rect(pause_panel, Rect2(12, 8, vp.x - 24, vp.y - 29))
+		else:
+			_set_ctrl_rect(pause_panel, Rect2((vp.x - 560.0) * 0.5, (vp.y - 600.0) * 0.5, 560, 600))
+	# Settings panel.
+	var settings_p := get_node_or_null("PauseMenu/SettingsPanel/Panel") as Control
+	if settings_p != null:
+		if compact:
+			_set_ctrl_rect(settings_p, Rect2(12, 8, vp.x - 24, vp.y - 29))
+		else:
+			var sw := minf(680.0, vp.x - 48.0)
+			var sh := minf(680.0, vp.y - 40.0)
+			_set_ctrl_rect(settings_p, Rect2((vp.x - sw) * 0.5, (vp.y - sh) * 0.5, sw, sh))
+	# Controls panel.
+	var controls_p := get_node_or_null("ControlsPanel/Panel") as Control
+	if controls_p != null:
+		if compact:
+			_set_ctrl_rect(controls_p, Rect2(12, 8, vp.x - 24, vp.y - 29))
+		else:
+			var cw := minf(700.0, vp.x - 48.0)
+			var ch := minf(600.0, vp.y - 40.0)
+			_set_ctrl_rect(controls_p, Rect2((vp.x - cw) * 0.5, (vp.y - ch) * 0.5, cw, ch))
+	# Results panel.
+	var results_p := get_node_or_null("ResultsScreen/Panel") as Control
+	if results_p != null:
+		if compact:
+			_set_ctrl_rect(results_p, Rect2(12, 8, vp.x - 24, vp.y - 29))
+		else:
+			var rw := minf(800.0, vp.x - 48.0)
+			var rh := minf(660.0, vp.y - 40.0)
+			_set_ctrl_rect(results_p, Rect2((vp.x - rw) * 0.5, (vp.y - rh) * 0.5, rw, rh))
+	if stats_row != null:
+		stats_row.visible = not compact
+	if outcome_card != null:
+		outcome_card.visible = true
+	var res_title := get_node_or_null("ResultsScreen/Panel/VBox/LblResultTitle") as Label
+	if res_title != null:
+		res_title.add_theme_font_size_override("font_size", 28 if compact else 32)
+	var res_cause := get_node_or_null("ResultsScreen/Panel/VBox/LblResultCause") as Label
+	if res_cause != null:
+		res_cause.add_theme_font_size_override("font_size", 14 if compact else 16)
+		res_cause.custom_minimum_size = Vector2(0 if compact else 680, 0)
+	var res_details := get_node_or_null("ResultsScreen/Panel/VBox/LblResultDetails") as Label
+	if res_details != null:
+		res_details.add_theme_font_size_override("font_size", 10 if compact else 11)
+		res_details.custom_minimum_size = Vector2(0 if compact else 680, 0)
+	var res_next := get_node_or_null("ResultsScreen/Panel/VBox/LblResultNext") as Label
+	if res_next != null:
+		res_next.add_theme_font_size_override("font_size", 13 if compact else 15)
+		res_next.custom_minimum_size = Vector2(0 if compact else 680, 0)
+	# Mission Control responsive tweaks.
+	if _mission_control != null:
+		var margin := _mission_control.get_node_or_null("Margin") as MarginContainer
+		if margin != null:
+			margin.add_theme_constant_override("margin_left", 12 if compact else 20)
+			margin.add_theme_constant_override("margin_right", 12 if compact else 20)
+			margin.add_theme_constant_override("margin_top", 8 if compact else 16)
+			margin.add_theme_constant_override("margin_bottom", 21 if compact else 16)
+		var left := _mission_control.find_child("LeftColumn", true, false) as Control
+		if left != null:
+			left.custom_minimum_size = Vector2(300 if compact else 430, 0)
+		var map_hint := _mission_control.find_child("LblMapHint", true, false) as Control
+		if map_hint != null:
+			map_hint.visible = not compact
+		for pid in _planet_buttons.keys():
+			var pb: Button = _planet_buttons[pid]
+			if pb != null:
+				pb.custom_minimum_size = Vector2(52 if compact else 72, 44 if compact else 58)
+				pb.add_theme_font_size_override("font_size", 10 if compact else 11)
+		if _lbl_planet_line != null:
+			_lbl_planet_line.custom_minimum_size = Vector2(0, 0)
+		if _lbl_planet_subtitle != null:
+			_lbl_planet_subtitle.custom_minimum_size = Vector2(0, 0)
+		if _lbl_planet_stats != null:
+			_lbl_planet_stats.custom_minimum_size = Vector2(0, 0)
+		if _lbl_planet_desc != null:
+			_lbl_planet_desc.custom_minimum_size = Vector2(0, 0)
+		if _lbl_planet_facts != null:
+			_lbl_planet_facts.custom_minimum_size = Vector2(0, 0)
+		if _lbl_rocket_compat != null:
+			_lbl_rocket_compat.custom_minimum_size = Vector2(0, 0)
+	# Rebuild title cards with compact sizing.
+	if _title_cards_built:
+		_refresh_title_cards()
 
 func _set_quality(index: int) -> void:
 	_set_tier(QualityTier.tier_for_option(index))

@@ -288,7 +288,7 @@ func _process_countdown(delta: float) -> void:
 		if launch_site_node and launch_site_node.has_method("trigger_liftoff"):
 			launch_site_node.trigger_liftoff()
 		liftoff_occurred.emit()
-		stage_notification.emit("Liftoff! Hold-down release confirmed.")
+		stage_notification.emit("Liftoff. Hold-down release confirmed.")
 
 func _process_stack_ascent(delta: float) -> void:
 	if not is_instance_valid(rocket_stack):
@@ -482,9 +482,9 @@ func perform_stage_separation() -> void:
 
 	staging_occurred.emit(booster_vehicle, ship_vehicle)
 	if orbit_enabled:
-		stage_notification.emit("Staging complete! Booster returning to Platform A; Ship on orbital ascent guidance.")
+		stage_notification.emit("Staging complete. Booster returning to Platform A; Ship on orbital ascent guidance.")
 	else:
-		stage_notification.emit("Staging complete! Booster returning to Platform A; Ship climbing to near space.")
+		stage_notification.emit("Staging complete. Booster returning to Platform A; Ship climbing to near space.")
 
 ## Orbit mission: hand the ship's double-precision orbital state to the session.
 ## The Jolt ship body is frozen until a deorbit entry hands it back for landing.
@@ -515,7 +515,7 @@ func _advance_orbit(delta: float) -> void:
 		if orbit_session.phase == "STABLE_ORBIT" and not _stable_orbit_notified:
 			_stable_orbit_notified = true
 			orbit_session.warp_multiplier = 1.0
-			stage_notification.emit("STABLE ORBIT reached! Apoapsis %.1f km, periapsis %.1f km." % [orbit_session.apoapsis_alt() / 1000.0, orbit_session.periapsis_alt() / 1000.0])
+			stage_notification.emit("Stable orbit reached. Apoapsis %.1f km, periapsis %.1f km." % [orbit_session.apoapsis_alt() / 1000.0, orbit_session.periapsis_alt() / 1000.0])
 	if orbit_session.phase == "ENTRY_HANDOFF" and not _handoff_emitted:
 		_handoff_emitted = true
 		orbit_entry_jolt = true
@@ -607,9 +607,9 @@ func _check_mission_conclusion() -> void:
 
 		if full_success:
 			if orbit_enabled:
-				stage_notification.emit("FULL MISSION SUCCESS! Orbital mission complete; both vehicles accounted for!")
+				stage_notification.emit("Mission success. Orbital mission complete; both vehicles accounted for.")
 			else:
-				stage_notification.emit("FULL MISSION SUCCESS! Both Super Heavy and Starship landed safely on their assigned ocean platforms!")
+				stage_notification.emit("Mission success. Both Super Heavy and Starship landed safely on their assigned ocean platforms.")
 		else:
 			stage_notification.emit("Mission concluded. See results screen for recovery analysis.")
 

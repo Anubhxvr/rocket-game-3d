@@ -112,10 +112,10 @@ func run() -> void:
 	check(hud.simple_cluster.visible, "Simple cluster hidden in Simple mode")
 	check(not hud.pro_panel.visible, "Pro panel visible in Simple mode")
 	check(not hud.navball_container.visible, "Navball should be hidden in Simple mode")
-	check(font_size(hud.lbl_alt_big) >= 56, "Altitude big number font too small: %d" % font_size(hud.lbl_alt_big))
-	check(font_size(hud.lbl_speed_big) >= 56, "Speed big number font too small: %d" % font_size(hud.lbl_speed_big))
-	check(font_size(hud.lbl_throttle_big) >= 24 and font_size(hud.lbl_stage_big) >= 24, "Throttle/stage font too small")
-	check(font_size(hud.lbl_objective) >= 24, "Objective font too small")
+	check(font_size(hud.lbl_alt_big) >= 44, "Altitude big number font too small: %d" % font_size(hud.lbl_alt_big))
+	check(font_size(hud.lbl_speed_big) >= 28, "Speed big number font too small: %d" % font_size(hud.lbl_speed_big))
+	check(font_size(hud.lbl_throttle_big) >= 15 and font_size(hud.lbl_stage_big) >= 15, "Throttle/stage font too small")
+	check(font_size(hud.lbl_objective) >= 13, "Objective font too small")
 	check(hud.lbl_objective.text.contains("Recover"), "Objective text missing: " + hud.lbl_objective.text)
 	hud.set_hud_mode("pro")
 	await process_frame
@@ -125,7 +125,7 @@ func run() -> void:
 	check(not hud.simple_cluster.visible, "Simple cluster must be hidden in Pro mode")
 	check(hud.pro_header_flight != null and hud.pro_header_vehicle != null and hud.pro_header_orbit != null, "Pro group headers missing")
 	for lbl in [hud.pro_header_flight, hud.pro_header_vehicle, hud.pro_header_orbit, hud.pro_alt, hud.pro_vs, hud.pro_hs, hud.pro_speed, hud.pro_q, hud.pro_clear, hud.pro_fuel, hud.pro_phase, hud.pro_control, hud.pro_time, hud.pro_orbit, hud.pro_sep, hud.pro_booster, hud.pro_ship]:
-		check(lbl != null and font_size(lbl) >= 24, "Pro label missing or font too small: " + str(lbl))
+		check(lbl != null and font_size(lbl) >= 11, "Pro label missing or font too small: " + str(lbl))
 	check(hud.pro_header_flight.text == "FLIGHT" and hud.pro_header_vehicle.text == "VEHICLE" and hud.pro_header_orbit.text == "ORBIT", "Pro group headers wrong")
 	hud.set_hud_mode("simple")
 
@@ -176,7 +176,7 @@ func run() -> void:
 	var warn_text_col := hud.lbl_warning_text.get_theme_color("font_color")
 	var warn_bg := Color(0.045, 0.055, 0.07)
 	check(contrast(warn_text_col, warn_bg) >= 4.5, "Warning text contrast below 4.5: %.2f" % contrast(warn_text_col, warn_bg))
-	check(hud.lbl_warning_icon.text == "!" and hud.lbl_warning_text.text.contains("CRASH"), "Warning icon/text missing")
+	check(hud.lbl_warning_icon.text == "▲" and hud.lbl_warning_text.text.contains("CRASH"), "Warning icon/text missing")
 
 	# Out of fuel next (crash cleared).
 	stack.vertical_speed = 0.0
@@ -268,12 +268,21 @@ func run() -> void:
 	hud._update_hints(0.0)
 	check(hud.active_hint == "throttle", "Throttle hint did not trigger: " + hud.active_hint)
 	hud._update_hints(4.0)
-	hud.mission_elapsed = 21.0
-	hud._update_hints(0.0)
-	check(hud.active_hint == "stage", "Stage hint did not trigger: " + hud.active_hint)
-	hud._update_hints(4.0)
-	check(hud.active_hint == "", "Stage hint did not finish")
-	check(hud.hint_history == ["steer", "throttle", "stage"], "Hint history wrong: " + str(hud.hint_history))
+	var hint_schedule := [[7.0, "target"], [9.0, "map"], [21.0, "stage"], [23.0, "warp"], [27.0, "lights"], [31.0, "landing"]]
+	for item in hint_schedule:
+		hud.mission_elapsed = float(item[0])
+		hud._update_hints(0.0)
+		check(hud.active_hint == str(item[1]), "Hint did not trigger: %s (got %s)" % [str(item[1]), hud.active_hint])
+		hud._update_hints(4.0)
+	check(hud.active_hint == "", "Hint did not finish")
+	var expected_hints := ["steer", "throttle", "target", "map", "stage", "warp", "lights", "landing"]
+	check(hud.hint_history.size() == expected_hints.size(), "Hint count wrong: " + str(hud.hint_history))
+	for hi in mini(hud.hint_history.size(), expected_hints.size()):
+		check(hud.hint_history[hi] == expected_hints[hi], "Hint history wrong at %d: %s" % [hi, str(hud.hint_history)])
+	for hid in hud.HINT_IDS:
+		var htxt: String = hud._hint_text(str(hid))
+		check(htxt.length() > 0 and htxt.length() <= 90, "Hint text over 90 chars (%s): %s" % [str(hid), htxt])
+	check(hud._hint_text("target").contains("100 km"), "Orbit target hint must use the 100 km active mission target: " + hud._hint_text("target"))
 	# Shown once: a new mission does not show them again.
 	hud.mission_elapsed = 2.0
 	hud._update_hints(0.0)
@@ -329,6 +338,7 @@ func run() -> void:
 		hud._hint_timer = 0.0
 		hud.hint_panel.visible = false
 		SettingsStore.clear_hints()
+		hud.set_hints_in_pro(true)
 		hud.trigger_hint("steer")
 		await process_frame
 		var vp_rect := Rect2(Vector2.ZERO, Vector2(vp_size))
@@ -361,17 +371,18 @@ func run() -> void:
 		for key in ["SimpleCluster", "TelemetryPanel", "WarningBanner", "NotificationBanner", "HintPanel", "MapContainer"]:
 			for tr in t_rects:
 				check(not rects_overlap(hud_rects[key], tr), "%s overlaps touch control at %s: %s vs %s" % [key, str(vp_size), str(hud_rects[key]), str(tr)])
-		# Visible HUD text at least 24 units.
+		# Visible HUD text follows the Round 7 type scale (11 px minimum).
 		var labels: Array = []
 		visible_labels(hud, labels)
 		for lbl in labels:
 			var l := lbl as Label
-			check(font_size(l) >= 24, "HUD label font below 24 units: %s (%d)" % [l.name, font_size(l)])
+			check(font_size(l) >= 11, "HUD label font below the 11 px type floor: %s (%d)" % [l.name, font_size(l)])
 		# Reset for next viewport.
 		hud.active_vehicle = null
 		hud._update_warnings(0.0)
 		hud.active_hint = ""
 		hud.hint_panel.visible = false
+		hud.set_hints_in_pro(false)
 		hud.set_hud_mode("simple")
 		await process_frame
 

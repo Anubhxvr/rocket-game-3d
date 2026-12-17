@@ -402,7 +402,7 @@ func run() -> void:
 	var title_lbl: Label = menu.get_node("ResultsScreen/Panel/VBox/LblResultTitle")
 	var details_lbl: Label = menu.get_node("ResultsScreen/Panel/VBox/LblResultDetails")
 	var cause_lbl: Label = menu.get("lbl_result_cause")
-	check(str(title_lbl.text) == "FULL MISSION SUCCESS!", "Outcome card: title FULL MISSION SUCCESS", str(title_lbl.text))
+	check(str(title_lbl.text) == "MISSION SUCCESS", "Outcome card: title MISSION SUCCESS", str(title_lbl.text))
 	var dtxt: String = str(details_lbl.text)
 	check(dtxt.contains("Booster -> SAFE_TOUCHDOWN on Platform A"), "Outcome card: names Booster SAFE_TOUCHDOWN Platform A", dtxt)
 	check(dtxt.contains("Starship -> STABLE ORBIT") and dtxt.contains("Apo") and dtxt.contains("Peri"), "Outcome card: names Starship STABLE ORBIT with Apo/Peri", dtxt)

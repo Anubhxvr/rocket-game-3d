@@ -1,3 +1,11 @@
+# Round 7 work status — 17 December 2026
+
+Round 7 shipped: First Light design system, procedural title scene, mission control, Simple/Pro HUD layouts, touch controls, Hangar 3D preview via VehicleVisuals, pause/settings tabs with Haptics/Test, map skin, 8 onboarding hints, results redesign, calm copy, and QA fixes M7/m1/m3/m4/m6/m7/m9. Headless R1-6 tests plus `tests/round7_ui_checks.gd` pass (see `docs/FINAL_VERIFICATION.md` and `docs/ui_results.json`). `planet_missions` `PLANET_MISSIONS PASS passed=12/12 failures=[]`. No preview or production deploy.
+
+Unverified: real-device FPS, Metal compile, real-device touch/haptics, audio sync, real-device look. Screenshots are offline numpy review mock-ups marked `OFFLINE RENDER - NO GPU CAPTURE`, not Godot captures. FPS fields are null.
+
+---
+
 # Round 6 work status — 17 December 2026
 
 Round 6 shipped: per-engine overlapping plumes, engine underside detail, Raptor meshes, rocket silhouette/materials, landing legs, Max-Q collar + camera shake, staging/pad effects, booster entry burn, ship belly plasma + flap glow, plasma trail and touchdown dust; QA M4 seam heights and QA M5 livery/nose/fins in 3D pass. All R1–5b tests plus new Round 6 checks pass headless (see `docs/FINAL_VERIFICATION.md` and `docs/visuals_results.json`). No preview/production deploy; no browser/iPhone/Mac hardware.

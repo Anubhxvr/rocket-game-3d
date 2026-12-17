@@ -12,25 +12,26 @@ extends Control
 
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const InterfaceStyle = preload("res://scripts/interface_style.gd")
 
 const MARGIN := 12.0
 const BTN := 88.0
 const GAP := 4.0
 
-const COL_BG := Color(0.035, 0.055, 0.085, 1.0)
-const COL_PANEL := Color(0.07, 0.11, 0.17, 0.92)
-const COL_BORDER := Color(0.25, 0.45, 0.65, 0.9)
-const COL_TEXT := Color(0.90, 0.95, 1.0)
-const COL_DIM := Color(0.62, 0.72, 0.82)
-const COL_ORBIT := Color(0.35, 0.82, 1.0)
-const COL_PREDICT := Color(1.0, 0.72, 0.25)
-const COL_NODE := Color(1.0, 0.92, 0.35)
-const COL_EVENT := Color(1.0, 0.45, 0.3)
-const COL_PRIMARY := Color(0.20, 0.48, 0.86)
-const COL_TARGET := Color(0.78, 0.80, 0.84)
-const COL_SOI := Color(1.0, 0.62, 0.25)
-const COL_VESSEL := Color(0.55, 1.0, 0.65)
-const COL_GRID := Color(0.15, 0.22, 0.30, 0.55)
+const COL_BG := Color("0A0908")
+const COL_PANEL := Color(0.0706, 0.0667, 0.0627, 0.92)
+const COL_BORDER := Color("3D3832")
+const COL_TEXT := Color("F4EEE4")
+const COL_DIM := Color("C4B9A8")
+const COL_ORBIT := Color("8FC7E8")
+const COL_PREDICT := Color("FFB454")
+const COL_NODE := Color("FFC857")
+const COL_EVENT := Color("FF7A45")
+const COL_PRIMARY := Color("2A2623")
+const COL_TARGET := Color("C4B9A8")
+const COL_SOI := Color("FFB454")
+const COL_VESSEL := Color("74E0A8")
+const COL_GRID := Color(0.239, 0.220, 0.196, 0.55)
 
 var game_manager = null
 var hud = null
@@ -107,6 +108,8 @@ func _add_btn(id: String, text: String, cb: Callable) -> void:
 	b.custom_minimum_size = Vector2(BTN, BTN)
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	b.clip_text = true
+	InterfaceStyle.apply_secondary(b)
+	b.add_theme_font_override("font", InterfaceStyle.body_font(600))
 	b.add_theme_font_size_override("font_size", 11)
 	b.pressed.connect(cb)
 	add_child(b)
@@ -502,7 +505,7 @@ func _render_geometry(force: bool = false) -> Dictionary:
 	var p_screen := _to_screen(Vector2.ZERO)
 	var p_px := maxf(2.5, r_body * scale)
 	g.circles.append([p_screen, p_px, COL_PRIMARY, true])
-	g.arcs.append([p_screen, p_px, Color(0.55, 0.78, 1.0), 1.5])
+	g.arcs.append([p_screen, p_px, Color("8FC7E8"), 1.5])
 	g.strings.append([p_screen + Vector2(6, -6), str(session.primary.get("name", "Earth")).to_upper(), COL_TEXT, 13])
 
 	# Earth frame: Moon orbit, target body, Moon SOI circle + radius.
@@ -511,7 +514,7 @@ func _render_geometry(force: bool = false) -> Dictionary:
 		var orb_r := float(tgt.get("orbit_radius_m", 0.0))
 		var orb_px := orb_r * scale
 		if orb_px > p_px + 2.0 and orb_px < 5000.0:
-			g.arcs.append([p_screen, orb_px, Color(0.45, 0.55, 0.7, 0.55), 1.0, true])
+			g.arcs.append([p_screen, orb_px, Color(0.596, 0.557, 0.502, 0.55), 1.0, true])
 		var moon_screen := _to_screen(_moon_pos_at(float(session.time)))
 		var roi := _moon_soi_radius()
 		var soi_px := roi * scale
@@ -724,7 +727,7 @@ func _draw() -> void:
 		draw_polyline(pl[0], pl[1], pl[2], true)
 	for d in geom.dashed:
 		_draw_dashed_polyline(d[0], d[1], d[2])
-	var font := ThemeDB.fallback_font
+	var font: Font = InterfaceStyle.body_font(500)
 	for s in geom.strings:
 		draw_string(font, s[0], s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(s[3]), s[2])
 

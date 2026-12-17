@@ -14,21 +14,83 @@ const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 const OrbitMapScript = preload("res://scripts/orbit_map.gd")
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
+const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const HapticsScript = preload("res://scripts/haptics.gd")
 
 const AMBER := Color(1.0, 0.72, 0.2)
 const RED := Color(1.0, 0.35, 0.3)
 const TEXT_MAIN := Color(0.97, 0.98, 1.0)
 const TEXT_DIM := Color(0.62, 0.78, 0.9)
 const WARNING_PRIORITY := ["crash_imminent", "out_of_fuel", "off_course", "low_twr", "low_fuel"]
-const HINT_IDS := ["steer", "throttle", "stage"]
+const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing"]
+const PHONE_REF := Vector2(874.0, 402.0)
+const PHONE_SAFE_LEFT := 62.0
+const PHONE_SAFE_RIGHT := 62.0
+const PHONE_SAFE_TOP := 8.0
+const PHONE_SAFE_BOTTOM := 21.0
 const HINT_DURATION := 3.5
 const HINT_FADE := 0.6
 const BEAT_COLORS := {
-	"launch": Color(1.0, 0.78, 0.3),
-	"staging": Color(0.45, 0.88, 1.0),
-	"touchdown": Color(0.35, 1.0, 0.55),
-	"blocked": Color(1.0, 0.35, 0.3),
+	"launch": Color("FFB454"),
+	"staging": Color("8FC7E8"),
+	"touchdown": Color("74E0A8"),
+	"blocked": Color("FF5C5C"),
 }
+
+## Round 7 phone HUD chip: visual rect follows the brief; hit rect is >=88 px.
+class HudChip extends Control:
+	signal pressed
+	var label_text: String = ""
+	var icon_name: String = ""
+	var accent: Color = Color("FFB454")
+	var active: bool = false
+	var visual_size: Vector2 = Vector2(56, 56)
+	var hit_size: float = 88.0
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		custom_minimum_size = Vector2(hit_size, hit_size)
+		size = Vector2(hit_size, hit_size)
+
+	var visual_local: Rect2 = Rect2()
+
+	func set_visual_rect(rect: Rect2, safe: Rect2 = Rect2()) -> void:
+		visual_size = rect.size
+		hit_size = maxf(88.0, maxf(rect.size.x, rect.size.y))
+		size = Vector2(hit_size, hit_size)
+		position = rect.get_center() - Vector2(hit_size, hit_size) * 0.5
+		if safe.size.x > 0.0 and safe.size.y > 0.0:
+			position.x = clampf(position.x, safe.position.x, maxf(safe.position.x, safe.end.x - hit_size))
+			position.y = clampf(position.y, safe.position.y, maxf(safe.position.y, safe.end.y - hit_size))
+		visual_local = Rect2(rect.position - position, rect.size)
+		queue_redraw()
+
+	func get_visual_rect() -> Rect2:
+		return Rect2(get_global_rect().position + visual_local.position, visual_local.size)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+				pressed.emit()
+				accept_event()
+
+	func _draw() -> void:
+		var vr := visual_local if visual_local.size.x > 0.0 else Rect2((size - visual_size) * 0.5, visual_size)
+		var sb := InterfaceStyle.panel_box(Color(0.07, 0.065, 0.06, 0.90), accent if active else InterfaceStyle.HAIRLINE, 12, 4.0, 2 if active else 1)
+		sb.shadow_size = 0
+		draw_style_box(sb, vr)
+		var icon_rect := Rect2(vr.position + Vector2(vr.size.x * 0.5 - 10.0, 7.0), Vector2(20.0, 20.0))
+		if icon_name != "":
+			InterfaceStyle.draw_icon(self, icon_name, icon_rect, accent if active else InterfaceStyle.SAND, 1.8)
+		var font := InterfaceStyle.body_font(600)
+		var fs := 11
+		var lines := label_text.split("\n")
+		var y := vr.position.y + vr.size.y - 8.0 - float(lines.size() - 1) * 12.0
+		for line in lines:
+			draw_string(font, Vector2(vr.position.x, y), line, HORIZONTAL_ALIGNMENT_CENTER, vr.size.x, fs, InterfaceStyle.IVORY if active else InterfaceStyle.SAND)
+			y += 12.0
 
 # Legacy telemetry labels (kept for flight code and checks).
 @onready var lbl_vehicle_name: Label = $TopBar/HBox/LblVehicle
@@ -151,11 +213,19 @@ var _btn_telemetry_toggle: Button = null
 var orbit_map: Control = null
 var orbit_session = null
 var _orbit_map_open: bool = false
+var show_hints_in_pro: bool = false
+var _phone_layout: bool = false
+var _phone_scale: float = 1.0
+var _stage_chip: HudChip = null
+var _map_chip: HudChip = null
+var _warp_chip: HudChip = null
+var _btn_skip_hints: Button = null
 
 func _ready() -> void:
 	game_manager = get_node_or_null("../../GameManager")
 	_add_controls()
 	_add_touch_controls()
+	_build_phone_chips()
 	_add_orbit_map()
 	_add_caption_panel()
 	_build_pro_grid()
@@ -167,14 +237,19 @@ func _ready() -> void:
 		warning_panel.visible = false
 	if hint_panel:
 		hint_panel.visible = false
+		hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		hint_panel.gui_input.connect(_on_hint_gui_input)
 	if navball_control:
 		navball_control.draw.connect(_on_navball_draw)
 	if map_control:
 		map_control.draw.connect(_on_map_draw)
 	hud_mode = SettingsStore.hud_mode()
+	_phone_layout = _is_phone_layout()
+	_map_user_visible = not _phone_layout
 	_apply_hud_mode()
-	_map_user_visible = not TouchControlsScript.is_touch_device()
-	map_container.visible = _map_user_visible
+	_layout_hud()
+	if map_container != null:
+		map_container.visible = _map_user_visible and not _phone_layout
 	_update_controls_visibility()
 
 # ---------------------------------------------------------------- public API
@@ -187,31 +262,322 @@ func set_hud_mode(mode: String) -> void:
 func get_hud_mode() -> String:
 	return hud_mode
 
+func set_hints_in_pro(value: bool) -> void:
+	show_hints_in_pro = value
+	if hud_mode == "pro" and not show_hints_in_pro and active_hint != "":
+		active_hint = ""
+		_hint_timer = 0.0
+		if hint_panel != null:
+			hint_panel.visible = false
+		if _btn_skip_hints != null:
+			_btn_skip_hints.visible = false
+
+func _is_compact_phone() -> bool:
+	var vp := size
+	if vp.x < 100.0 or vp.y < 100.0:
+		vp = get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+	return vp.x <= 900.0 or vp.y <= 480.0
+
+func _is_phone_layout() -> bool:
+	if _is_compact_phone():
+		return true
+	if touch_controls != null and is_instance_valid(touch_controls):
+		if touch_controls.visible or _b(touch_controls.get("force_visible")):
+			return true
+	return false
+
+func _calc_phone_scale() -> float:
+	var vp := size
+	if vp.x < 100.0 or vp.y < 100.0:
+		vp = get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+	return minf(vp.x / PHONE_REF.x, vp.y / PHONE_REF.y)
+
+func _phone_rect(x: float, y: float, w: float, h: float) -> Rect2:
+	var s := _calc_phone_scale()
+	return Rect2(x * s, y * s, w * s, h * s)
+
+func _set_ctrl_rect(ctrl: Control, rect: Rect2) -> void:
+	if ctrl == null:
+		return
+	ctrl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	ctrl.position = rect.position
+	ctrl.size = rect.size
+
+func _set_font_size(lbl: Label, px: int) -> void:
+	if lbl != null:
+		lbl.add_theme_font_size_override("font_size", maxi(9, px))
+
 func _apply_hud_mode() -> void:
+	_phone_layout = _is_phone_layout()
 	if simple_cluster != null:
 		simple_cluster.visible = hud_mode != "pro"
 	if pro_panel != null:
 		pro_panel.visible = hud_mode == "pro"
 	if recovery_panel != null:
-		recovery_panel.visible = false
+		recovery_panel.visible = hud_mode == "pro" and not _phone_layout
 	if navball_container != null:
-		navball_container.visible = hud_mode == "pro"
+		navball_container.visible = _phone_layout or hud_mode == "pro"
+	for chip in [_stage_chip, _map_chip, _warp_chip]:
+		if chip != null:
+			chip.visible = _is_compact_phone()
 	if _btn_telemetry_toggle != null:
 		_btn_telemetry_toggle.text = "HUD: Pro" if hud_mode == "pro" else "HUD: Simple"
-	_fit_pro_panel()
+	if hud_mode == "pro" and not show_hints_in_pro and active_hint != "":
+		active_hint = ""
+		_hint_timer = 0.0
+		if hint_panel != null:
+			hint_panel.visible = false
+		if _btn_skip_hints != null:
+			_btn_skip_hints.visible = false
+	_layout_hud()
 
-## Size the Pro telemetry panel from its real content and keep it inside the viewport.
+## Kept for legacy callers: sizes the Pro panel and all HUD elements.
 func _fit_pro_panel() -> void:
-	if pro_panel == null or hud_mode != "pro":
+	_layout_hud()
+
+func _layout_hud() -> void:
+	if not is_node_ready():
 		return
 	var vp := size
 	if vp.x < 100.0 or vp.y < 100.0:
-		vp = Vector2(1280.0, 720.0)
-	var min_size := pro_panel.get_combined_minimum_size()
-	var w := minf(min_size.x, maxf(200.0, vp.x - 32.0))
-	var h := minf(min_size.y, maxf(120.0, vp.y - 64.0 - 8.0))
-	pro_panel.position = Vector2(16.0, 64.0)
-	pro_panel.size = Vector2(w, h)
+		vp = get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+	_phone_layout = _is_phone_layout()
+	_phone_scale = _calc_phone_scale() if _phone_layout else 1.0
+	if navball_container != null:
+		navball_container.visible = _phone_layout or hud_mode == "pro"
+	if recovery_panel != null:
+		recovery_panel.visible = hud_mode == "pro" and not _phone_layout
+	var top_bar := get_node_or_null("TopBar") as Control
+	var s := _phone_scale
+	if _phone_layout:
+		var compact_phone := vp.x <= 900.0 or vp.y <= 480.0
+		if compact_phone:
+			_set_ctrl_rect(top_bar, _phone_rect(62, 8, 750, 40))
+			if simple_cluster != null:
+				var sc_sb := InterfaceStyle.glass_box(12, 6.0)
+				simple_cluster.add_theme_stylebox_override("panel", sc_sb)
+				var sc_vbox := simple_cluster.get_node_or_null("VBox") as VBoxContainer
+				if sc_vbox != null:
+					sc_vbox.add_theme_constant_override("separation", 0)
+			if lbl_objective != null:
+				lbl_objective.visible = false
+			_set_ctrl_rect(simple_cluster, _phone_rect(62, 60, 300, 100))
+			_set_ctrl_rect(warning_panel, _phone_rect(502, 56, 310, 44))
+			_set_ctrl_rect(banner_panel, _phone_rect(502, 104, 310, 40))
+		else:
+			# Touch forced on a desktop viewport (QA M7): keep the Pro card at the
+			# top-left away from the Pause/More column and the lower-right pad.
+			_set_ctrl_rect(top_bar, Rect2(16, 8, maxf(200.0, vp.x - 144.0), 40))
+			_set_ctrl_rect(warning_panel, Rect2(16, 88, 360, 48))
+			_set_ctrl_rect(banner_panel, Rect2(16, 144, 360, 44))
+			var tl_y := 96.0
+			if warning_panel != null and warning_panel.visible:
+				tl_y = 144.0
+			if banner_timer > 0.0 or _banner_alpha > 0.0:
+				tl_y = 196.0
+			_set_ctrl_rect(simple_cluster, Rect2(16, tl_y, 360, 150))
+		var pro_rect := _phone_rect(62, 60, 300, 100)
+		if pro_panel != null:
+			var pro_min := pro_panel.get_combined_minimum_size()
+			if not compact_phone:
+				pro_rect.size.y = maxf(pro_rect.size.y, pro_min.y)
+				if warning_panel != null and warning_panel.visible:
+					pro_rect.position.y = maxf(pro_rect.position.y, 144.0)
+			pro_panel.clip_contents = compact_phone
+			_set_ctrl_rect(pro_panel, pro_rect)
+		var nb_size := 120.0 * s
+		var nb_center := Vector2(437.0 * s, 318.0 * s)
+		if navball_container != null:
+			navball_container.position = nb_center - Vector2(nb_size, nb_size) * 0.5
+			navball_container.size = Vector2(nb_size, nb_size)
+		var safe := Rect2(62.0 * s, 8.0 * s, 750.0 * s, 373.0 * s)
+		var compact := vp.x <= 900.0 or vp.y <= 480.0
+		if _stage_chip != null:
+			_stage_chip.set_visual_rect(_phone_rect(740, 112, 72, 72), safe)
+			_stage_chip.visible = compact
+		if _map_chip != null:
+			_map_chip.set_visual_rect(_phone_rect(756, 220, 56, 56), safe)
+			_map_chip.visible = compact
+		if _warp_chip != null:
+			_warp_chip.set_visual_rect(_phone_rect(756, 284, 56, 56), safe)
+			_warp_chip.visible = compact
+		if map_container != null:
+			if compact_phone:
+				_set_ctrl_rect(map_container, _phone_rect(254, 54, 280, 150))
+			else:
+				_set_ctrl_rect(map_container, Rect2(16, vp.y - 290.0, 280, 150))
+		if _controls_bar != null:
+			_controls_bar.visible = false
+		# Phone typography scaled from the 874x402 reference.
+		_set_font_size(lbl_vehicle_name, int(round(11 * s)))
+		_set_font_size(lbl_flight_phase, int(round(11 * s)))
+		_set_font_size(lbl_mission_time, int(round(11 * s)))
+		_set_font_size(lbl_control_mode, int(round(10 * s)))
+		_set_font_size(lbl_camera_mode, int(round(10 * s)))
+		_set_font_size(lbl_objective, int(round(12 * s)))
+		_set_font_size(lbl_alt_big, int(round(44 * s)))
+		_set_font_size(lbl_speed_big, int(round(28 * s)))
+		_set_font_size(lbl_throttle_big, int(round(13 * s)))
+		_set_font_size(lbl_stage_big, int(round(13 * s)))
+		_set_font_size(lbl_warning_text, int(round(13 * s)))
+		_set_font_size(lbl_warning_icon, int(round(18 * s)))
+		_set_font_size(lbl_banner, int(round(12 * s)))
+		_set_font_size(lbl_hint, int(round(11 * s)))
+		for lbl in [pro_header_flight, pro_header_vehicle, pro_header_orbit]:
+			_set_font_size(lbl, int(round(10 * s)))
+		for lbl in [pro_alt, pro_vs, pro_hs, pro_speed, pro_q, pro_clear, pro_fuel, pro_phase, pro_control, pro_time, pro_orbit, pro_sep, pro_booster, pro_ship]:
+			_set_font_size(lbl, int(round(11 * s)))
+	else:
+		_set_ctrl_rect(top_bar, Rect2(16, 8, vp.x - 32.0, 40))
+		_set_ctrl_rect(warning_panel, Rect2(16, 88, 360, 48))
+		_set_ctrl_rect(banner_panel, Rect2(16, 144, 360, 44))
+		var top_left_y := 96.0
+		if warning_panel != null and warning_panel.visible:
+			top_left_y = 144.0
+		if banner_timer > 0.0 or _banner_alpha > 0.0:
+			top_left_y = 196.0
+		if simple_cluster != null:
+			simple_cluster.add_theme_stylebox_override("panel", InterfaceStyle.glass_box(14, 10.0))
+			var sc_vbox_d := simple_cluster.get_node_or_null("VBox") as VBoxContainer
+			if sc_vbox_d != null:
+				sc_vbox_d.add_theme_constant_override("separation", 4)
+		if lbl_objective != null:
+			lbl_objective.visible = true
+		_set_ctrl_rect(simple_cluster, Rect2(16, top_left_y, 360, 150))
+		if pro_panel != null:
+			pro_panel.clip_contents = false
+			_set_ctrl_rect(pro_panel, Rect2(vp.x - 296.0, 300.0, 280.0, 280.0))
+		_set_ctrl_rect(recovery_panel, Rect2(vp.x - 296.0, 88.0, 280.0, 200.0))
+		if navball_container != null:
+			navball_container.position = Vector2((vp.x - 180.0) * 0.5, vp.y - 124.0 - 180.0 - 12.0)
+			navball_container.size = Vector2(180, 180)
+		_set_ctrl_rect(map_container, Rect2(16, vp.y - 290.0, 280, 150))
+		if _controls_bar != null:
+			_controls_bar.visible = true
+			_controls_bar.position = Vector2(16, vp.y - 124.0)
+		for chip in [_stage_chip, _map_chip, _warp_chip]:
+			if chip != null:
+				chip.visible = false
+		_set_font_size(lbl_vehicle_name, 13)
+		_set_font_size(lbl_flight_phase, 13)
+		_set_font_size(lbl_mission_time, 13)
+		_set_font_size(lbl_control_mode, 11)
+		_set_font_size(lbl_camera_mode, 11)
+		_set_font_size(lbl_objective, 13)
+		_set_font_size(lbl_alt_big, 52)
+		_set_font_size(lbl_speed_big, 28)
+		_set_font_size(lbl_throttle_big, 15)
+		_set_font_size(lbl_stage_big, 15)
+		_set_font_size(lbl_warning_text, 15)
+		_set_font_size(lbl_warning_icon, 22)
+		_set_font_size(lbl_banner, 13)
+		_set_font_size(lbl_hint, 13)
+		for lbl in [pro_header_flight, pro_header_vehicle, pro_header_orbit]:
+			_set_font_size(lbl, 11)
+		for lbl in [pro_alt, pro_vs, pro_hs, pro_speed, pro_q, pro_clear, pro_fuel, pro_phase, pro_control, pro_time, pro_orbit, pro_sep, pro_booster, pro_ship]:
+			_set_font_size(lbl, 15)
+	if active_hint != "":
+		_position_hint(active_hint)
+	_position_caption_panel()
+	_update_phone_chips()
+
+func _build_phone_chips() -> void:
+	_stage_chip = HudChip.new()
+	_stage_chip.name = "StageChip"
+	_stage_chip.label_text = "STAGE\nSTACK"
+	_stage_chip.icon_name = "stage"
+	_stage_chip.accent = InterfaceStyle.SOLAR
+	add_child(_stage_chip)
+	_stage_chip.pressed.connect(_on_stage_chip_pressed)
+	_map_chip = HudChip.new()
+	_map_chip.name = "MapChip"
+	_map_chip.label_text = "MAP"
+	_map_chip.icon_name = "map"
+	_map_chip.accent = InterfaceStyle.SKY
+	add_child(_map_chip)
+	_map_chip.pressed.connect(_on_map_chip_pressed)
+	_warp_chip = HudChip.new()
+	_warp_chip.name = "WarpChip"
+	_warp_chip.label_text = "WARP\n1×"
+	_warp_chip.icon_name = "warp"
+	_warp_chip.accent = InterfaceStyle.PHOSPHOR
+	add_child(_warp_chip)
+	_warp_chip.pressed.connect(_on_warp_chip_pressed)
+	_btn_skip_hints = Button.new()
+	_btn_skip_hints.name = "BtnSkipHints"
+	_btn_skip_hints.text = "SKIP"
+	_btn_skip_hints.focus_mode = Control.FOCUS_NONE
+	_btn_skip_hints.custom_minimum_size = Vector2(88, 44)
+	_btn_skip_hints.visible = false
+	InterfaceStyle.apply_secondary(_btn_skip_hints)
+	_btn_skip_hints.pressed.connect(_on_skip_hints_pressed)
+	add_child(_btn_skip_hints)
+
+func _update_phone_chips() -> void:
+	if _stage_chip != null:
+		var stage_name := "STACK"
+		if active_vehicle != null and is_instance_valid(active_vehicle):
+			stage_name = str(active_vehicle.vehicle_name).to_upper()
+		_stage_chip.label_text = "STAGE\n%s" % stage_name
+		_stage_chip.queue_redraw()
+	if _warp_chip != null:
+		var mult := 1.0
+		if orbit_session != null:
+			mult = float(orbit_session.warp_multiplier)
+		elif is_instance_valid(game_manager) and "time_warp_multiplier" in game_manager:
+			mult = float(game_manager.get("time_warp_multiplier"))
+		var mult_txt := "%dx" % int(round(mult)) if mult < 1000.0 else "%.0fk" % (mult / 1000.0)
+		_warp_chip.label_text = "WARP\n%s" % mult_txt
+		_warp_chip.queue_redraw()
+	if _map_chip != null:
+		_map_chip.active = (map_container != null and map_container.visible) or _orbit_map_open
+		_map_chip.queue_redraw()
+
+func _on_stage_chip_pressed() -> void:
+	HapticsScript.tap()
+	if AudioManager.instance != null:
+		AudioManager.instance.play_event("ui.tap")
+	if is_instance_valid(game_manager) and game_manager.has_method("request_stage"):
+		game_manager.request_stage()
+
+func _on_map_chip_pressed() -> void:
+	HapticsScript.tap()
+	if AudioManager.instance != null:
+		AudioManager.instance.play_event("ui.tap")
+	if is_instance_valid(game_manager) and game_manager.has_method("toggle_orbit_map"):
+		game_manager.toggle_orbit_map()
+	else:
+		toggle_map()
+	_update_phone_chips()
+
+func _on_warp_chip_pressed() -> void:
+	HapticsScript.tap()
+	if AudioManager.instance != null:
+		AudioManager.instance.play_event("ui.tap")
+	if is_instance_valid(game_manager) and game_manager.has_method("cycle_time_warp"):
+		game_manager.cycle_time_warp()
+	_update_phone_chips()
+
+func _on_skip_hints_pressed() -> void:
+	skip_hints()
+
+func _on_hint_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			skip_hints()
+			accept_event()
+
+func skip_hints() -> void:
+	for id in HINT_IDS:
+		SettingsStore.mark_hint_seen(str(id))
+	active_hint = ""
+	_hint_timer = 0.0
+	if hint_panel != null:
+		hint_panel.visible = false
+		hint_panel.modulate.a = 1.0
+	if _btn_skip_hints != null:
+		_btn_skip_hints.visible = false
 
 ## Results screen: hide the HUD and release any touch state.
 func _add_orbit_map() -> void:
@@ -252,12 +618,14 @@ func toggle_orbit_map() -> bool:
 	if orbit_map != null:
 		orbit_map.size = size
 		orbit_map.open_map()
+	_update_phone_chips()
 	return true
 
 func close_orbit_map() -> void:
 	_orbit_map_open = false
 	if orbit_map != null:
 		orbit_map.visible = false
+	_update_phone_chips()
 
 func hide_for_results() -> void:
 	close_orbit_map()
@@ -272,6 +640,8 @@ func toggle_map() -> bool:
 	_map_user_visible = not _map_user_visible
 	if map_container != null:
 		map_container.visible = _map_user_visible
+	_layout_hud()
+	_update_phone_chips()
 	return _map_user_visible
 
 func show_notification(text: String, duration: float = 4.0) -> void:
@@ -279,6 +649,7 @@ func show_notification(text: String, duration: float = 4.0) -> void:
 		_set_text(lbl_banner, text)
 		_set_banner_alpha(1.0)
 		banner_timer = duration
+		_layout_hud()
 
 ## Voice callout caption: always shown with the callout's words (also when muted).
 func show_caption(text: String, duration: float = 2.0) -> void:
@@ -328,10 +699,19 @@ func _position_caption_panel() -> void:
 	var s := size
 	if s.x < 100.0 or s.y < 100.0:
 		s = Vector2(1280.0, 720.0)
+	if _phone_layout and _is_compact_phone():
+		var sc := _phone_scale
+		caption_panel.size = Vector2(240.0 * sc, 40.0 * sc)
+		caption_panel.position = Vector2(254.0 * sc, 104.0 * sc)
+		if lbl_caption != null:
+			lbl_caption.add_theme_font_size_override("font_size", int(round(13.0 * sc)))
+		return
 	var w := minf(620.0, maxf(220.0, s.x - 32.0))
 	var h := 46.0
 	caption_panel.size = Vector2(w, h)
 	caption_panel.position = Vector2((s.x - w) * 0.5, 58.0)
+	if lbl_caption != null:
+		lbl_caption.add_theme_font_size_override("font_size", 20)
 
 func play_beat(kind: String) -> void:
 	if not BEAT_COLORS.has(kind):
@@ -350,6 +730,10 @@ func replay_hints() -> void:
 	if hint_panel != null:
 		hint_panel.visible = false
 		hint_panel.modulate.a = 1.0
+	if lbl_hint != null:
+		lbl_hint.text = ""
+	if _btn_skip_hints != null:
+		_btn_skip_hints.visible = false
 
 # ---------------------------------------------------------------- warnings
 
@@ -446,6 +830,7 @@ func _update_warnings(delta: float) -> void:
 		_warning_id = ""
 		if warning_panel != null and warning_panel.visible:
 			warning_panel.visible = false
+			_layout_hud()
 		return
 	var id := str(w.get("id", ""))
 	if id != _warning_id:
@@ -456,9 +841,12 @@ func _update_warnings(delta: float) -> void:
 			AudioManager.instance.play_event("warn.new")
 	_active_warning = w
 	if warning_panel != null:
+		if not warning_panel.visible:
+			warning_panel.visible = true
+			_layout_hud()
 		warning_panel.visible = true
 	_set_text(lbl_warning_text, str(w.get("text", "")))
-	_set_text(lbl_warning_icon, "!")
+	_set_text(lbl_warning_icon, "▲")
 	var col: Color = w.get("color", AMBER)
 	if lbl_warning_icon != null:
 		lbl_warning_icon.add_theme_color_override("font_color", col)
@@ -480,32 +868,80 @@ func trigger_hint(id: String) -> bool:
 		return false
 	if active_hint != "":
 		return false
+	if hud_mode == "pro" and not show_hints_in_pro:
+		return false
 	if SettingsStore.has_seen_hint(id):
 		return false
 	active_hint = id
 	_hint_timer = HINT_DURATION
 	SettingsStore.mark_hint_seen(id)
 	hint_history.append(id)
-	_set_text(lbl_hint, _hint_text(id))
+	_set_text(lbl_hint, _format_hint(_hint_text(id)))
 	_position_hint(id)
 	if hint_panel != null:
 		hint_panel.visible = true
 		hint_panel.modulate.a = 1.0
+	if _btn_skip_hints != null:
+		_btn_skip_hints.visible = not _phone_layout
 	return true
 
+func _mission_data() -> Dictionary:
+	if is_instance_valid(game_manager) and game_manager.has_method("get_selected_mission"):
+		var m = game_manager.get_selected_mission()
+		if m is Dictionary and not (m as Dictionary).is_empty():
+			return m as Dictionary
+	return {}
+
 func _hint_text(id: String) -> String:
-	var touch := TouchControlsScript.is_touch_device()
+	var touch := _phone_layout or TouchControlsScript.is_touch_device()
 	if touch_controls != null and is_instance_valid(touch_controls):
 		if "force_visible" in touch_controls and _b(touch_controls.get("force_visible")):
 			touch = true
+	var mission := _mission_data()
+	var orbit := not mission.is_empty() and str(mission.get("flight_profile", "")) == "orbit"
+	var orbit_km := float(mission.get("orbit_altitude_km", 100.0))
+	var apogee_km := float(mission.get("ship_apogee", 65000.0)) / 1000.0
+	var sep_alt_km := float(mission.get("separation_altitude", 30000.0)) / 1000.0
+	var sep_spd := float(mission.get("separation_speed", 900.0))
 	match id:
 		"steer":
 			return "Drag the right pad to steer" if touch else "W A S D to steer"
 		"throttle":
 			return "Hold THR + / - in manual mode" if touch else "Up / Down throttle in manual mode"
 		"stage":
-			return "Hold STAGE to separate" if touch else "Separates at target altitude"
+			if orbit:
+				return "Separate at %.0f km and %.0f m/s" % [sep_alt_km, sep_spd]
+			return "Hold STAGE to separate" if touch else "Separate at target altitude and speed"
+		"map":
+			return "Tap MAP to see your orbit" if touch else "Map shows your orbit and target"
+		"warp":
+			return "Use WARP to coast to the next event"
+		"lights":
+			return "Tap MORE, then LIGHTS to toggle lights" if touch else "Lights toggle engine and pad lights"
+		"target":
+			if orbit:
+				return "Target: reach %.0f km orbit" % orbit_km
+			return "Target: %.0f km hop, land both stages" % apogee_km
+		"landing":
+			if orbit:
+				return "Recover booster, then deorbit the ship"
+			return "Land softly: keep vertical speed under 4 m/s"
 	return ""
+
+func _format_hint(text: String) -> String:
+	if not (_phone_layout and _is_compact_phone()):
+		return text
+	var out := ""
+	var line := ""
+	for word in text.split(" "):
+		var w := str(word)
+		if line.length() + w.length() + 1 > 30 and line != "":
+			out += line + "\n"
+			line = w
+		else:
+			line = w if line == "" else line + " " + w
+	out += line
+	return out
 
 func _position_hint(id: String) -> void:
 	if hint_panel == null:
@@ -513,11 +949,27 @@ func _position_hint(id: String) -> void:
 	var s := size
 	if s.x < 100.0 or s.y < 100.0:
 		s = Vector2(1280.0, 720.0)
-	# Keep the hint in the clear band between the left button row and the right
-	# steering cluster, just above the bottom edge. Short single line only.
+	if _phone_layout and _is_compact_phone():
+		var sc := _phone_scale
+		var sz := Vector2(240.0 * sc, 44.0 * sc)
+		var pos := Vector2(254.0 * sc, 176.0 * sc)
+		if lbl_hint != null:
+			lbl_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+			lbl_hint.clip_text = false
+			lbl_hint.custom_minimum_size = Vector2(0.0, 0.0)
+			lbl_hint.size = Vector2(sz.x - 12.0, sz.y - 12.0)
+		hint_panel.clip_contents = true
+		hint_panel.custom_minimum_size = Vector2(sz.x, 0.0)
+		hint_panel.position = pos
+		hint_panel.size = Vector2(sz.x, maxf(sz.y, hint_panel.get_combined_minimum_size().y))
+		if _btn_skip_hints != null:
+			_btn_skip_hints.visible = false
+		return
 	if lbl_hint != null:
 		lbl_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
 		lbl_hint.custom_minimum_size = Vector2(0.0, 0.0)
+	if hint_panel != null:
+		hint_panel.clip_contents = false
 	var sz := Vector2(440.0, 52.0)
 	var pos := Vector2((s.x - sz.x) * 0.5, s.y - 128.0)
 	if id == "steer":
@@ -527,6 +979,10 @@ func _position_hint(id: String) -> void:
 	hint_panel.custom_minimum_size = sz
 	hint_panel.position = pos
 	hint_panel.size = sz
+	if _btn_skip_hints != null:
+		_btn_skip_hints.visible = hint_panel.visible
+		_btn_skip_hints.position = Vector2(pos.x + sz.x + 8.0, pos.y + 4.0)
+		_btn_skip_hints.size = Vector2(88.0, 44.0)
 
 func _update_hints(delta: float) -> void:
 	if active_hint != "":
@@ -539,10 +995,14 @@ func _update_hints(delta: float) -> void:
 			if hint_panel != null:
 				hint_panel.visible = false
 				hint_panel.modulate.a = 1.0
+			if _btn_skip_hints != null:
+				_btn_skip_hints.visible = false
 		return
 	if not is_instance_valid(game_manager):
 		return
 	if not _b(game_manager.get("is_game_active")) or _b(game_manager.get("is_paused")):
+		return
+	if hud_mode == "pro" and not show_hints_in_pro:
 		return
 	var elapsed := mission_elapsed
 	if elapsed > 1.5 and not SettingsStore.has_seen_hint("steer"):
@@ -551,6 +1011,12 @@ func _update_hints(delta: float) -> void:
 	if elapsed > 4.0 and not SettingsStore.has_seen_hint("throttle"):
 		trigger_hint("throttle")
 		return
+	if elapsed > 6.0 and not SettingsStore.has_seen_hint("target"):
+		trigger_hint("target")
+		return
+	if elapsed > 8.0 and not SettingsStore.has_seen_hint("map"):
+		trigger_hint("map")
+		return
 	var sep_alt := 32000.0
 	var sm = game_manager.get("staging_manager")
 	if sm != null and is_instance_valid(sm):
@@ -558,6 +1024,15 @@ func _update_hints(delta: float) -> void:
 	var alt := float(active_vehicle.altitude_asl) if is_instance_valid(active_vehicle) else 0.0
 	if (alt >= sep_alt * 0.6 or elapsed > 20.0) and not SettingsStore.has_seen_hint("stage"):
 		trigger_hint("stage")
+		return
+	if elapsed > 22.0 and not SettingsStore.has_seen_hint("warp"):
+		trigger_hint("warp")
+		return
+	if elapsed > 26.0 and not SettingsStore.has_seen_hint("lights"):
+		trigger_hint("lights")
+		return
+	if elapsed > 30.0 and not SettingsStore.has_seen_hint("landing"):
+		trigger_hint("landing")
 
 # ---------------------------------------------------------------- drawing / beats
 
@@ -625,6 +1100,7 @@ func _process(delta: float) -> void:
 			_set_banner_alpha(1.0)
 	elif _banner_alpha != 0.0:
 		_set_banner_alpha(0.0)
+		_layout_hud()
 
 	# Beat timer
 	if beat_time > 0.0:
@@ -687,11 +1163,12 @@ func _update_header() -> void:
 		_set_text(lbl_vehicle_name, "TRACKING: %s" % active_vehicle.vehicle_name.to_upper())
 		_set_text(lbl_control_mode, "AUTOPILOT: ON" if active_vehicle.is_autopilot else "MANUAL [G]")
 		_set_modulate(lbl_control_mode, Color(0.2, 0.9, 0.4) if active_vehicle.is_autopilot else Color(1.0, 0.7, 0.2))
-		_set_text(pro_control, "%s · CAM %s" % ["AUTO" if active_vehicle.is_autopilot else "MANUAL", camera_mode_text])
+		_set_text(pro_control, "%s · %s" % ["AUTO" if active_vehicle.is_autopilot else "MANUAL", camera_mode_text])
 	else:
 		_set_text(lbl_vehicle_name, "NO VEHICLE")
 		_set_text(pro_control, "NO VEHICLE")
 	_set_text(pro_time, time_txt)
+	_update_phone_chips()
 
 func _update_telemetry() -> void:
 	# Orbital mission telemetry (session state in double precision) until the entry
@@ -745,12 +1222,13 @@ func _update_telemetry() -> void:
 	_set_text(pro_alt, "ALT %s" % alt_txt)
 	_set_text(pro_vs, "V/S %+.0f m/s" % vy)
 	_set_text(pro_hs, "H/S %.0f m/s" % vh)
-	_set_text(pro_speed, "SPEED %.0f m/s" % total)
+	_set_text(pro_speed, "SPD %.0f m/s" % total)
 	_set_text(pro_q, "Q %.1f kPa" % (q / 1000.0))
-	_set_text(pro_clear, "CLEAR %.0f m" % clearance)
-	_set_text(pro_fuel, "FUEL %.0f kg" % float(active_vehicle.propellant_mass))
+	_set_text(pro_clear, "CLR %.0f m" % clearance)
+	_set_text(pro_fuel, "FUEL %.1f t" % (float(active_vehicle.propellant_mass) / 1000.0))
 	var phase_txt := lbl_flight_phase.text if lbl_flight_phase != null else "PRE-LAUNCH"
 	_set_text(pro_phase, "%.0f%% · %s" % [fuel_pct, _short_phase(phase_txt)])
+	_update_phone_chips()
 
 func _short_phase(phase_txt: String) -> String:
 	var p := phase_txt.to_upper()
@@ -764,7 +1242,7 @@ func _short_phase(phase_txt: String) -> String:
 		return "SEP"
 	if p.contains("PRE"):
 		return "PRE"
-	return p.substr(0, 8)
+	return p.substr(0, 4)
 
 func _update_recovery_status() -> void:
 	_set_modulate(lbl_booster_status, Color.WHITE)
@@ -788,7 +1266,7 @@ func _update_recovery_status() -> void:
 		_set_text(lbl_booster_phase, "Phase: STACK ASCENT")
 		_set_text(lbl_booster_dist, "Target: Platform A")
 		_set_text(lbl_booster_status, "Status: ATTACHED")
-		_set_text(pro_booster, "BOOSTER ATTACHED")
+		_set_text(pro_booster, "BOOSTER ATTACH")
 
 	# Ship
 	if guidance_ship and is_instance_valid(guidance_ship):
@@ -809,7 +1287,7 @@ func _update_recovery_status() -> void:
 		_set_text(lbl_ship_phase, "Phase: STACK ASCENT")
 		_set_text(lbl_ship_dist, "Target: Platform B")
 		_set_text(lbl_ship_status, "Status: ATTACHED")
-		_set_text(pro_ship, "SHIP ATTACHED")
+		_set_text(pro_ship, "SHIP ATTACH")
 
 	_update_objective()
 	_update_orbit_info()
@@ -830,12 +1308,14 @@ func _update_orbit_telemetry(sess) -> void:
 	_set_text(pro_alt, "ALT %s" % alt_txt)
 	_set_text(pro_vs, "AP %s" % _orbit_km_txt(float(sess.apoapsis_alt())))
 	_set_text(pro_hs, "PE %s" % _orbit_km_txt(float(sess.periapsis_alt())))
-	_set_text(pro_speed, "SPEED %.0f m/s" % total)
-	_set_text(pro_fuel, "FUEL %.0f kg" % fuel)
+	_set_text(pro_speed, "SPD %.0f m/s" % total)
+	_set_text(pro_fuel, "FUEL %.1f t" % (fuel / 1000.0))
 	_set_text(pro_phase, "%s" % str(sess.phase).replace("_", " "))
-	_set_text(pro_orbit, "AP %s · PE %s" % [_orbit_km_txt(float(sess.apoapsis_alt())), _orbit_km_txt(float(sess.periapsis_alt()))])
+	_set_text(pro_orbit, "AP %s" % _orbit_km_txt(float(sess.apoapsis_alt())))
+	_set_text(pro_sep, "PE %s" % _orbit_km_txt(float(sess.periapsis_alt())))
 	_set_text(pro_q, "WARP %.0fx" % float(sess.warp_multiplier))
 	_set_text(pro_clear, "FRAME %s" % str(sess.frame).to_upper())
+	_update_phone_chips()
 
 func _orbit_km_txt(m: float) -> String:
 	if not is_finite(m):
@@ -880,17 +1360,18 @@ func _on_navball_draw() -> void:
 	var rect_size := navball_control.size
 	var center := rect_size * 0.5
 	var radius := minf(center.x, center.y) - 4.0
-	navball_control.draw_circle(center, radius, Color(0.12, 0.14, 0.18, 0.85))
+	navball_control.draw_circle(center, radius, Color(0.07, 0.065, 0.06, 0.92))
 	var basis := active_vehicle.global_transform.basis
 	var up := basis.y.normalized()
 	var pitch_deg := rad_to_deg(asin(clampf(up.y, -1.0, 1.0)))
 	var pitch_pixel_offset := clampf((pitch_deg / 90.0) * radius, -radius, radius)
 	var p1 := Vector2(center.x - radius, center.y + pitch_pixel_offset)
 	var p2 := Vector2(center.x + radius, center.y + pitch_pixel_offset)
-	navball_control.draw_line(p1, p2, Color(0.3, 0.7, 1.0), 2.0)
-	navball_control.draw_line(Vector2(center.x - 12, center.y), Vector2(center.x + 12, center.y), Color.YELLOW, 2.0)
-	navball_control.draw_line(Vector2(center.x, center.y - 12), Vector2(center.x, center.y + 12), Color.YELLOW, 2.0)
-	navball_control.draw_arc(center, radius, 0.0, TAU, 32, Color(0.6, 0.7, 0.8), 2.0)
+	navball_control.draw_line(p1, p2, InterfaceStyle.SKY, 2.0)
+	navball_control.draw_line(Vector2(center.x - 12, center.y), Vector2(center.x + 12, center.y), InterfaceStyle.SOLAR, 2.0)
+	navball_control.draw_line(Vector2(center.x, center.y - 12), Vector2(center.x, center.y + 12), InterfaceStyle.SOLAR, 2.0)
+	navball_control.draw_circle(center, 3.0, InterfaceStyle.IVORY)
+	navball_control.draw_arc(center, radius, 0.0, TAU, 40, InterfaceStyle.HAIRLINE, 2.0)
 
 func get_map_bounds() -> Rect2:
 	var min_x := 0.0
@@ -918,8 +1399,8 @@ func get_map_bounds() -> Rect2:
 func _on_map_draw() -> void:
 	var rect_size := map_control.size
 	var bg_rect := Rect2(Vector2.ZERO, rect_size)
-	map_control.draw_rect(bg_rect, Color(0.05, 0.08, 0.12, 0.88))
-	map_control.draw_rect(bg_rect, Color(0.2, 0.4, 0.6), false, 1.5)
+	map_control.draw_rect(bg_rect, Color(0.07, 0.065, 0.06, 0.92))
+	map_control.draw_rect(bg_rect, InterfaceStyle.HAIRLINE, false, 1.5)
 	var bounds := get_map_bounds()
 	var map_min_x := bounds.position.x
 	var map_max_x := bounds.end.x
@@ -932,91 +1413,86 @@ func _on_map_draw() -> void:
 		return Vector2(lerpf(10.0, rect_size.x - 10.0, tx), lerpf(rect_size.y - 10.0, 10.0, tz))
 	var coast_p1: Vector2 = to_screen.call(0.0, map_min_z)
 	var coast_p2: Vector2 = to_screen.call(0.0, map_max_z)
-	map_control.draw_line(coast_p1, coast_p2, Color(0.4, 0.6, 0.3, 0.6), 2.0)
+	map_control.draw_line(coast_p1, coast_p2, Color(InterfaceStyle.PHOSPHOR.r, InterfaceStyle.PHOSPHOR.g, InterfaceStyle.PHOSPHOR.b, 0.55), 2.0)
 	var pad_screen: Vector2 = to_screen.call(0.0, 0.0)
-	map_control.draw_circle(pad_screen, 4.0, Color.WHITE)
+	map_control.draw_circle(pad_screen, 4.0, InterfaceStyle.IVORY)
 	var plat_a_screen: Vector2 = to_screen.call(platform_a_pos.x, platform_a_pos.z)
-	map_control.draw_circle(plat_a_screen, 5.0, Color(0.2, 0.8, 1.0))
-	map_control.draw_string(ThemeDB.fallback_font, plat_a_screen + Vector2(-15, -8), "Plat A", HORIZONTAL_ALIGNMENT_CENTER, -1, 12, Color(0.2, 0.8, 1.0))
+	map_control.draw_circle(plat_a_screen, 5.0, InterfaceStyle.SKY)
+	map_control.draw_string(InterfaceStyle.body_font(500), plat_a_screen + Vector2(-15, -8), "Plat A", HORIZONTAL_ALIGNMENT_CENTER, -1, 11, InterfaceStyle.SKY)
 	var plat_b_screen: Vector2 = to_screen.call(platform_b_pos.x, platform_b_pos.z)
-	map_control.draw_circle(plat_b_screen, 5.0, Color(1.0, 0.6, 0.2))
-	map_control.draw_string(ThemeDB.fallback_font, plat_b_screen + Vector2(-15, -8), "Plat B", HORIZONTAL_ALIGNMENT_CENTER, -1, 12, Color(1.0, 0.6, 0.2))
+	map_control.draw_circle(plat_b_screen, 5.0, InterfaceStyle.SOLAR)
+	map_control.draw_string(InterfaceStyle.body_font(500), plat_b_screen + Vector2(-15, -8), "Plat B", HORIZONTAL_ALIGNMENT_CENTER, -1, 11, InterfaceStyle.SOLAR)
 	if booster_vehicle and is_instance_valid(booster_vehicle):
 		var b_screen: Vector2 = to_screen.call(booster_vehicle.global_position.x, booster_vehicle.global_position.z)
-		map_control.draw_circle(b_screen, 4.0, Color(0.3, 1.0, 0.3))
+		map_control.draw_circle(b_screen, 4.0, InterfaceStyle.PHOSPHOR)
 		var b_vel := Vector2(booster_vehicle.linear_velocity.x, -booster_vehicle.linear_velocity.z) * px_per_m * 6.0
 		if b_vel.length() > 28.0:
 			b_vel = b_vel.normalized() * 28.0
-		map_control.draw_line(b_screen, b_screen + b_vel, Color(0.3, 1.0, 0.3), 1.5)
+		map_control.draw_line(b_screen, b_screen + b_vel, InterfaceStyle.PHOSPHOR, 1.5)
 	if ship_vehicle and is_instance_valid(ship_vehicle):
 		var s_screen: Vector2 = to_screen.call(ship_vehicle.global_position.x, ship_vehicle.global_position.z)
-		map_control.draw_circle(s_screen, 4.0, Color(1.0, 0.9, 0.2))
+		map_control.draw_circle(s_screen, 4.0, InterfaceStyle.SOLAR)
 		var s_vel := Vector2(ship_vehicle.linear_velocity.x, -ship_vehicle.linear_velocity.z) * px_per_m * 6.0
 		if s_vel.length() > 28.0:
 			s_vel = s_vel.normalized() * 28.0
-		map_control.draw_line(s_screen, s_screen + s_vel, Color(1.0, 0.9, 0.2), 1.5)
+		map_control.draw_line(s_screen, s_screen + s_vel, InterfaceStyle.SOLAR, 1.5)
 	if active_vehicle and is_instance_valid(active_vehicle) and active_vehicle.vehicle_name == "Stack":
 		var st_screen: Vector2 = to_screen.call(active_vehicle.global_position.x, active_vehicle.global_position.z)
-		map_control.draw_circle(st_screen, 4.5, Color.WHITE)
+		map_control.draw_circle(st_screen, 4.5, InterfaceStyle.IVORY)
 
 # ---------------------------------------------------------------- UI construction
 
 func _style_panels() -> void:
-	# Compact content margins so the HUD cluster and Pro panel stay clear of
-	# the lower-left touch buttons at 1280x720 and 1565x720.
-	var compact := StyleBoxFlat.new()
-	compact.bg_color = Color(0.03, 0.055, 0.085, 0.92)
-	compact.border_color = Color(0.16, 0.38, 0.46, 0.95)
-	compact.set_border_width_all(1)
-	compact.set_corner_radius_all(8)
-	compact.shadow_color = Color(0.0, 0.0, 0.0, 0.32)
-	compact.shadow_size = 5
-	compact.shadow_offset = Vector2(0, 2)
-	compact.content_margin_left = 10.0
-	compact.content_margin_right = 10.0
-	compact.content_margin_top = 4.0
-	compact.content_margin_bottom = 4.0
-	if simple_cluster != null:
-		simple_cluster.add_theme_stylebox_override("panel", compact)
-	if pro_panel != null:
-		pro_panel.add_theme_stylebox_override("panel", compact)
-	# Compact top bar so it fits above the HUD cluster and clear of touch pause.
+	var glass := InterfaceStyle.glass_box(14, 10.0)
+	for panel in [simple_cluster, pro_panel, recovery_panel, map_container, navball_container]:
+		if panel != null:
+			if panel == pro_panel:
+				panel.add_theme_stylebox_override("panel", InterfaceStyle.glass_box(12, 8.0))
+			else:
+				panel.add_theme_stylebox_override("panel", glass)
 	var top_bar := get_node_or_null("TopBar") as PanelContainer
 	if top_bar != null:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.03, 0.055, 0.085, 0.88)
-		sb.border_color = Color(0.16, 0.38, 0.46, 0.85)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 12.0
-		sb.content_margin_right = 12.0
+		var sb := InterfaceStyle.glass_box(12, 8.0)
 		sb.content_margin_top = 4.0
 		sb.content_margin_bottom = 4.0
 		top_bar.add_theme_stylebox_override("panel", sb)
 	if warning_panel != null:
-		_style_warning_panel(AMBER)
+		_style_warning_panel(InterfaceStyle.CAUTION)
+	if banner_panel != null:
+		banner_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 8.0, 1))
 	if hint_panel != null:
-		var hb := StyleBoxFlat.new()
-		hb.bg_color = Color(0.04, 0.08, 0.11, 0.94)
-		hb.border_color = Color(0.45, 0.88, 1.0, 0.95)
-		hb.set_border_width_all(2)
-		hb.set_corner_radius_all(8)
-		hb.content_margin_left = 10.0
-		hb.content_margin_right = 10.0
-		hb.content_margin_top = 4.0
-		hb.content_margin_bottom = 4.0
-		hint_panel.add_theme_stylebox_override("panel", hb)
+		hint_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.SKY, 12, 8.0, 1))
+	# Typography: Space Grotesk display, Inter body, JetBrains Mono numbers.
+	InterfaceStyle.style_label(lbl_vehicle_name, "label_sm", InterfaceStyle.SOLAR)
+	InterfaceStyle.style_label(lbl_flight_phase, "label_sm", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label(lbl_mission_time, "num_sm", InterfaceStyle.SKY)
+	InterfaceStyle.style_label(lbl_control_mode, "label_sm", InterfaceStyle.PHOSPHOR)
+	InterfaceStyle.style_label(lbl_camera_mode, "label_sm", InterfaceStyle.MUTED)
+	InterfaceStyle.style_label(lbl_objective, "label", InterfaceStyle.SKY)
+	for path in ["SimpleCluster/VBox/BigRow/AltBox/LblAltCap", "SimpleCluster/VBox/BigRow/SpeedBox/LblSpeedCap"]:
+		InterfaceStyle.style_label(get_node_or_null(path) as Label, "label_sm", InterfaceStyle.MUTED)
+	InterfaceStyle.style_label(lbl_alt_big, "num_xl", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label(lbl_speed_big, "num_lg", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label(lbl_throttle_big, "num_sm", InterfaceStyle.SOLAR)
+	InterfaceStyle.style_label(lbl_stage_big, "num_sm", InterfaceStyle.SKY)
+	InterfaceStyle.style_label(lbl_warning_icon, "title", InterfaceStyle.CAUTION)
+	InterfaceStyle.style_label(lbl_warning_text, "body", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label(lbl_banner, "body", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label(lbl_hint, "body", InterfaceStyle.IVORY)
+	if lbl_hint != null:
+		lbl_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lbl_hint.clip_text = false
+	for lbl in [lbl_booster_phase, lbl_booster_dist, lbl_booster_status, lbl_ship_phase, lbl_ship_dist, lbl_ship_status]:
+		InterfaceStyle.style_label(lbl, "label_sm", InterfaceStyle.SAND)
+	if caption_panel != null:
+		caption_panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.SKY, 12, 8.0, 1))
+	if lbl_caption != null:
+		InterfaceStyle.style_label(lbl_caption, "title", InterfaceStyle.IVORY)
 
 func _style_warning_panel(color: Color) -> void:
 	if warning_panel == null:
 		return
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.045, 0.055, 0.07, 0.96)
-	sb.border_color = color
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12.0
-	sb.content_margin_right = 12.0
+	var sb := InterfaceStyle.panel_box(Color(0.07, 0.065, 0.06, 0.95), color, 12, 8.0, 2)
 	sb.content_margin_top = 4.0
 	sb.content_margin_bottom = 4.0
 	warning_panel.add_theme_stylebox_override("panel", sb)
@@ -1025,20 +1501,23 @@ func _build_pro_grid() -> void:
 	var vbox := get_node_or_null("TelemetryPanel/VBox") as VBoxContainer
 	if vbox == null:
 		return
+	for child in vbox.get_children():
+		if child is CanvasItem:
+			(child as CanvasItem).visible = false
 	pro_header_flight = _make_pro_header("ProHeaderFlight", "FLIGHT")
 	vbox.add_child(pro_header_flight)
 	var grid := GridContainer.new()
 	grid.name = "ProGrid"
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 0)
 	vbox.add_child(grid)
 	pro_alt = _make_pro_label("ProAlt", "ALT 0 m")
 	pro_vs = _make_pro_label("ProVS", "V/S +0 m/s")
 	pro_hs = _make_pro_label("ProHS", "H/S 0 m/s")
-	pro_speed = _make_pro_label("ProSpeed", "SPEED 0 m/s")
+	pro_speed = _make_pro_label("ProSpeed", "SPD 0 m/s")
 	pro_q = _make_pro_label("ProQ", "Q 0.0 kPa")
-	pro_clear = _make_pro_label("ProClear", "CLEAR 0 m")
+	pro_clear = _make_pro_label("ProClear", "CLR 0 m")
 	for lbl in [pro_alt, pro_vs, pro_hs, pro_speed, pro_q, pro_clear]:
 		grid.add_child(lbl)
 	pro_header_vehicle = _make_pro_header("ProHeaderVehicle", "VEHICLE")
@@ -1046,12 +1525,12 @@ func _build_pro_grid() -> void:
 	var grid2 := GridContainer.new()
 	grid2.name = "ProGridVehicle"
 	grid2.columns = 2
-	grid2.add_theme_constant_override("h_separation", 10)
+	grid2.add_theme_constant_override("h_separation", 4)
 	grid2.add_theme_constant_override("v_separation", 0)
 	vbox.add_child(grid2)
-	pro_fuel = _make_pro_label("ProFuel", "FUEL 0 kg")
-	pro_phase = _make_pro_label("ProPhase", "0% · PRE-LAUNCH")
-	pro_control = _make_pro_label("ProControl", "AUTO · CAM CHASE")
+	pro_fuel = _make_pro_label("ProFuel", "FUEL 0 t")
+	pro_phase = _make_pro_label("ProPhase", "0% · PRE")
+	pro_control = _make_pro_label("ProControl", "AUTO · CHASE")
 	pro_time = _make_pro_label("ProTime", "T+00:00")
 	for lbl in [pro_fuel, pro_phase, pro_control, pro_time]:
 		grid2.add_child(lbl)
@@ -1060,13 +1539,13 @@ func _build_pro_grid() -> void:
 	var grid3 := GridContainer.new()
 	grid3.name = "ProGridOrbit"
 	grid3.columns = 2
-	grid3.add_theme_constant_override("h_separation", 10)
+	grid3.add_theme_constant_override("h_separation", 4)
 	grid3.add_theme_constant_override("v_separation", 0)
 	vbox.add_child(grid3)
-	pro_orbit = _make_pro_label("ProOrbit", "APO 65 km")
-	pro_sep = _make_pro_label("ProSep", "SEP 31.4 km")
-	pro_booster = _make_pro_label("ProBooster", "BOOSTER ATTACHED")
-	pro_ship = _make_pro_label("ProShip", "SHIP ATTACHED")
+	pro_orbit = _make_pro_label("ProOrbit", "AP 65 km")
+	pro_sep = _make_pro_label("ProSep", "SEP 31 km")
+	pro_booster = _make_pro_label("ProBooster", "BOOSTER ATTACH")
+	pro_ship = _make_pro_label("ProShip", "SHIP ATTACH")
 	for lbl in [pro_orbit, pro_sep, pro_booster, pro_ship]:
 		grid3.add_child(lbl)
 
@@ -1075,37 +1554,35 @@ func _make_pro_header(node_name: String, text: String) -> Label:
 	label.name = node_name
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 24)
-	label.add_theme_color_override("font_color", Color(0.45, 0.88, 1.0))
+	InterfaceStyle.style_label(label, "label_sm", InterfaceStyle.SKY)
 	return label
 
 func _pro_column_width() -> float:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = InterfaceStyle.mono_font(500)
 	if font == null:
-		return 180.0
-	var samples := ["ALT 999.9 km", "V/S -999 m/s", "H/S 999 m/s", "SPEED 9999 m/s", "Q 99.9 kPa", "CLEAR 99,999 m", "FUEL 1,150,000 kg", "100% · TERMINAL", "AUTO · CAM CHASE", "T+00:00", "APO 999 km", "SEP 999.9 km", "BOOSTER 999.9 km", "SHIP 999.9 km"]
+		return 120.0
+	var samples := ["ALT 999.9 km", "V/S -999 m/s", "H/S 999 m/s", "SPD 9999 m/s", "Q 99.9 kPa", "CLR 99.9 km", "FUEL 1,150 t", "100% · TERM", "AUTO · CHASE", "T+00:00", "AP 999 km", "SEP 999 km", "BOOSTER ATTACH", "SHIP ATTACH"]
 	var w := 0.0
 	for s in samples:
-		w = maxf(w, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
-	return ceilf(w) + 4.0
+		w = maxf(w, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
+	return ceilf(w) + 2.0
 
 func _make_pro_label(node_name: String, text: String) -> Label:
 	var label := Label.new()
 	label.name = node_name
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 24)
-	label.add_theme_color_override("font_color", TEXT_MAIN)
+	InterfaceStyle.style_label(label, "num_sm", InterfaceStyle.IVORY)
 	label.custom_minimum_size = Vector2(_pro_column_width(), 0.0)
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return label
 
 func _add_controls() -> void:
-	preload("res://scripts/interface_style.gd").apply(self)
+	InterfaceStyle.apply(self)
 	_controls_bar = HBoxContainer.new()
 	_controls_bar.name = "ControlsBar"
-	_controls_bar.position = Vector2(16, 650)
+	_controls_bar.position = Vector2(16, 596)
 	_controls_bar.add_theme_constant_override("separation", 8)
 	add_child(_controls_bar)
 	var controls := Button.new()
@@ -1113,7 +1590,8 @@ func _add_controls() -> void:
 	controls.text = "Controls"
 	controls.focus_mode = Control.FOCUS_NONE
 	controls.custom_minimum_size = Vector2(0, 40)
-	controls.add_theme_font_size_override("font_size", 24)
+	InterfaceStyle.apply_secondary(controls)
+	controls.add_theme_font_size_override("font_size", 13)
 	controls.pressed.connect(func() -> void:
 		if AudioManager.instance != null:
 			AudioManager.instance.play_event("ui.tap")
@@ -1126,7 +1604,8 @@ func _add_controls() -> void:
 	_btn_telemetry_toggle.text = "HUD: Simple"
 	_btn_telemetry_toggle.focus_mode = Control.FOCUS_NONE
 	_btn_telemetry_toggle.custom_minimum_size = Vector2(0, 40)
-	_btn_telemetry_toggle.add_theme_font_size_override("font_size", 24)
+	InterfaceStyle.apply_secondary(_btn_telemetry_toggle)
+	_btn_telemetry_toggle.add_theme_font_size_override("font_size", 13)
 	_btn_telemetry_toggle.pressed.connect(func() -> void:
 		if AudioManager.instance != null:
 			AudioManager.instance.play_event("ui.toggle")
@@ -1147,11 +1626,8 @@ func _update_controls_visibility() -> void:
 	if touch_controls != null and is_instance_valid(touch_controls):
 		if "force_visible" in touch_controls and _b(touch_controls.get("force_visible")):
 			touch_visible = true
-	_controls_bar.visible = not touch_visible
+	_controls_bar.visible = not touch_visible and not _phone_layout
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
-		if active_hint != "":
-			_position_hint(active_hint)
-		_position_caption_panel()
-		_fit_pro_panel()
+		_layout_hud()

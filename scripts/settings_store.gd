@@ -33,6 +33,8 @@ static func defaults() -> Dictionary:
 		"sfx": 80.0,
 		"mute": false,
 		"camera_shake": true,
+		"haptics": true,
+		"reduce_motion": false,
 		"hints_seen": [],
 	}
 
@@ -93,6 +95,10 @@ static func sanitize(raw) -> Dictionary:
 		d["mute"] = _to_bool(src.get("mute"), _b(d["mute"]))
 	if src.has("camera_shake"):
 		d["camera_shake"] = _to_bool(src.get("camera_shake"), _b(d["camera_shake"]))
+	if src.has("haptics"):
+		d["haptics"] = _to_bool(src.get("haptics"), _b(d["haptics"]))
+	if src.has("reduce_motion"):
+		d["reduce_motion"] = _to_bool(src.get("reduce_motion"), _b(d["reduce_motion"]))
 	if src.has("hints_seen"):
 		d["hints_seen"] = _sanitize_hints(src.get("hints_seen"))
 	d["version"] = VERSION
@@ -199,6 +205,18 @@ static func mark_hint_seen(hint_id: String) -> void:
 
 static func clear_hints() -> void:
 	set_value("hints_seen", [])
+
+static func haptics_enabled() -> bool:
+	return _b(get_value("haptics", true))
+
+static func set_haptics(value: bool) -> void:
+	set_value("haptics", _b(value))
+
+static func reduce_motion() -> bool:
+	return _b(get_value("reduce_motion", false))
+
+static func set_reduce_motion(value: bool) -> void:
+	set_value("reduce_motion", _b(value))
 
 ## Round 4: round 3 keys master/music/sfx (0..100 %) + mute drive the six-bus mix.
 ## "Effects" trims SFX, Engine, UI and Voice together from their layout trims.

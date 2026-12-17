@@ -15,7 +15,15 @@ static func _b(v) -> bool:
 ## controls sit inside the display safe area. Custom touch handling reads the
 ## touch index so steering and throttle work with two thumbs at the same time.
 
+const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const HapticsScript = preload("res://scripts/haptics.gd")
+
 const DESIGN_SIZE := Vector2(1280.0, 720.0)
+const PHONE_REF := Vector2(874.0, 402.0)
+const PHONE_SAFE_LEFT := 62.0
+const PHONE_SAFE_RIGHT := 62.0
+const PHONE_SAFE_TOP := 8.0
+const PHONE_SAFE_BOTTOM := 21.0
 const STEER_ACTIONS := ["pitch_up", "pitch_down", "yaw_left", "yaw_right"]
 const MANUAL_ACTION_BUTTONS := ["BtnThrottleUp", "BtnThrottleDown"]
 const MAIN_BUTTON_SIZE := 112.0
@@ -28,11 +36,12 @@ const GAP := 12.0
 const MIN_TARGET := 88.0
 const STAGE_HOLD_TIME := 0.35
 const MOUSE_TOUCH_INDEX := 100000
-const TOUCH_RELEASE := Color(0.92, 0.96, 1.0, 1.0)
-const TOUCH_MUTED := Color(0.66, 0.74, 0.82, 1.0)
+const TOUCH_RELEASE := Color(0.956, 0.933, 0.894, 1.0)
+const TOUCH_MUTED := Color(0.596, 0.557, 0.502, 1.0)
 
 ## Touch button drawn as a Control so it can track its own touch index.
 class TouchButton extends Control:
+	const Style = preload("res://scripts/interface_style.gd")
 	var label_text: String = ""
 	var font_size: int = 24
 	var hold_time: float = 0.0
@@ -41,7 +50,7 @@ class TouchButton extends Control:
 	var pressed_now: bool = false
 	var dimmed: bool = false
 	var highlighted: bool = false
-	var accent: Color = Color(0.32, 0.78, 0.92, 1.0)
+	var accent: Color = Color("8FC7E8")
 	var touch_index: int = -1
 	var min_target: float = 88.0
 
@@ -51,41 +60,35 @@ class TouchButton extends Control:
 		custom_minimum_size = Vector2(min_target, min_target)
 
 	func _style() -> StyleBoxFlat:
-		var sb := StyleBoxFlat.new()
-		var bg := Color(0.045, 0.075, 0.105, 0.92)
-		var border := Color(0.24, 0.48, 0.56, 0.85)
+		var bg := Color(0.0706, 0.0667, 0.0627, 0.88)
+		var border := Style.HAIRLINE
 		if dimmed:
-			bg = Color(0.04, 0.055, 0.075, 0.80)
-			border = Color(0.20, 0.26, 0.32, 0.70)
+			bg = Color(0.0706, 0.0667, 0.0627, 0.55)
+			border = Color(0.24, 0.22, 0.20, 0.80)
 		if highlighted:
-			bg = Color(0.06, 0.15, 0.18, 0.95)
+			bg = Color(0.10, 0.16, 0.14, 0.95)
 			border = accent
 		if pressed_now:
-			bg = Color(0.10, 0.26, 0.32, 0.98)
-			border = accent.lightened(0.35)
-		sb.bg_color = bg
-		sb.border_color = border
-		sb.set_border_width_all(4 if (pressed_now or highlighted) else 2)
-		sb.set_corner_radius_all(16)
-		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-		sb.shadow_size = 4
-		sb.shadow_offset = Vector2(0, 2)
+			bg = Color(0.16, 0.14, 0.12, 0.98)
+			border = accent.lightened(0.25)
+		var sb := Style.panel_box(bg, border, 14, 0.0, 2 if (pressed_now or highlighted) else 1)
+		sb.shadow_size = 0
 		return sb
 
 	func _draw() -> void:
 		var rect := Rect2(Vector2.ZERO, size)
 		draw_style_box(_style(), rect)
-		var font: Font = ThemeDB.fallback_font
+		var font: Font = Style.body_font(600)
 		if font == null:
 			return
 		# Hold ring (Stage): track + progress arc.
 		if hold_time > 0.0:
 			var center := size * 0.5
 			var radius := minf(size.x, size.y) * 0.40
-			draw_arc(center, radius, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.14), 6.0, true)
+			draw_arc(center, radius, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.14), 4.0, true)
 			if hold_progress > 0.0:
 				var end_angle := -PI * 0.5 + TAU * clampf(hold_progress, 0.0, 1.0)
-				draw_arc(center, radius, -PI * 0.5, end_angle, 48, accent, 7.0, true)
+				draw_arc(center, radius, -PI * 0.5, end_angle, 48, accent, 5.0, true)
 			if hold_fired:
 				draw_circle(center, radius * 0.42, Color(accent.r, accent.g, accent.b, 0.22))
 		# Label (multi-line, centred).
@@ -93,9 +96,9 @@ class TouchButton extends Control:
 		var line_h := float(font_size) * 1.06
 		var total_h := line_h * float(lines.size())
 		var top := (size.y - total_h) * 0.5 + float(font_size) * 0.82
-		var color := Color(0.60, 0.68, 0.76, 1.0) if dimmed else Color(0.94, 0.97, 1.0, 1.0)
+		var color := Style.MUTED if dimmed else Style.IVORY
 		if pressed_now or highlighted or hold_fired:
-			color = Color(1.0, 0.99, 0.92, 1.0)
+			color = Style.SOLAR
 		var y := top
 		for line in lines:
 			draw_string(font, Vector2(0.0, y), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, color)
@@ -108,10 +111,11 @@ class TouchButton extends Control:
 ## Dynamic steering pad. Reads one touch index and maps the drag vector to the
 ## four steering actions, so a second thumb can press throttle/stage at once.
 class SteerPad extends Control:
+	const Style = preload("res://scripts/interface_style.gd")
 	signal vector_changed(v: Vector2)
 	var active_index: int = -1
 	var stick: Vector2 = Vector2.ZERO
-	var accent: Color = Color(0.32, 0.78, 0.92, 1.0)
+	var accent: Color = Color("8FC7E8")
 	var font_size: int = 24
 	var min_target: float = 88.0
 
@@ -123,22 +127,22 @@ class SteerPad extends Control:
 	func _draw() -> void:
 		var center := size * 0.5
 		var radius := minf(size.x, size.y) * 0.5 - 6.0
-		draw_circle(center, radius, Color(0.04, 0.07, 0.10, 0.88))
-		draw_arc(center, radius, 0.0, TAU, 64, Color(0.24, 0.48, 0.56, 0.9), 3.0, true)
+		draw_circle(center, radius, Color(0.0706, 0.0667, 0.0627, 0.88))
+		draw_arc(center, radius, 0.0, TAU, 64, Style.HAIRLINE, 2.0, true)
 		# Axis guides.
-		draw_line(Vector2(center.x - radius * 0.55, center.y), Vector2(center.x + radius * 0.55, center.y), Color(0.5, 0.7, 0.8, 0.22), 2.0)
-		draw_line(Vector2(center.x, center.y - radius * 0.55), Vector2(center.x, center.y + radius * 0.55), Color(0.5, 0.7, 0.8, 0.22), 2.0)
-		var font: Font = ThemeDB.fallback_font
+		draw_line(Vector2(center.x - radius * 0.55, center.y), Vector2(center.x + radius * 0.55, center.y), Color(Style.SAND.r, Style.SAND.g, Style.SAND.b, 0.20), 1.5)
+		draw_line(Vector2(center.x, center.y - radius * 0.55), Vector2(center.x, center.y + radius * 0.55), Color(Style.SAND.r, Style.SAND.g, Style.SAND.b, 0.20), 1.5)
+		var font: Font = Style.body_font(600)
 		if font != null:
-			draw_string(font, Vector2(0.0, 30.0), "STEER", HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, Color(0.78, 0.88, 0.96, 0.9))
+			draw_string(font, Vector2(0.0, 30.0), "STEER", HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, Style.MUTED)
 		# Thumb knob.
 		var knob_center := center + stick * (radius * 0.50)
 		var knob_r := radius * 0.30
-		var knob_col := accent if active_index >= 0 else Color(0.22, 0.44, 0.52, 0.95)
+		var knob_col := accent if active_index >= 0 else Style.RAISED
 		draw_circle(knob_center, knob_r, knob_col)
-		draw_arc(knob_center, knob_r, 0.0, TAU, 40, Color(0.86, 0.97, 1.0, 0.95), 3.0, true)
+		draw_arc(knob_center, knob_r, 0.0, TAU, 40, Style.IVORY if active_index >= 0 else Style.HAIRLINE, 2.0, true)
 		if active_index >= 0:
-			draw_arc(center, radius - 10.0, 0.0, TAU, 64, Color(accent.r, accent.g, accent.b, 0.35), 3.0, true)
+			draw_arc(center, radius - 8.0, 0.0, TAU, 64, Color(accent.r, accent.g, accent.b, 0.35), 2.0, true)
 
 	func begin(index: int, local_pos: Vector2) -> void:
 		active_index = index
@@ -288,9 +292,9 @@ func _make_button(node_name: String, text: String, px: float, accent: Color, hol
 	return b
 
 func _build_ui() -> void:
-	var cyan := Color(0.32, 0.78, 0.92, 1.0)
-	var amber := Color(1.0, 0.74, 0.30, 1.0)
-	var green := Color(0.38, 0.88, 0.58, 1.0)
+	var cyan := InterfaceStyle.SKY
+	var amber := InterfaceStyle.SOLAR
+	var green := InterfaceStyle.PHOSPHOR
 
 	# Main thumb controls (edges).
 	_make_button("BtnThrottleUp", "THR\n+", MAIN_BUTTON_SIZE, cyan)
@@ -417,10 +421,18 @@ func _place(c: Control, rect: Rect2, mode: String) -> void:
 		c.offset_bottom = rect.end.y
 	c.size = rect.size
 
+func _is_phone_layout() -> bool:
+	return size.x <= 900.0 or size.y <= 480.0
+
 func _layout() -> void:
 	if not _built or not is_inside_tree():
 		return
 	if size.x <= 1.0 or size.y <= 1.0:
+		return
+	if _is_phone_layout():
+		_layout_phone()
+		layout_count += 1
+		queue_redraw()
 		return
 	var safe := _compute_safe_area()
 	last_safe_rect = safe
@@ -474,13 +486,62 @@ func _layout() -> void:
 	layout_count += 1
 	queue_redraw()
 
+## Round 7 phone layout: 874x402 pt reference scaled to the viewport.
+## Safe areas: left/right 62, bottom 21, top 8. Targets stay >= 88 px.
+func _layout_phone() -> void:
+	var s := minf(size.x / PHONE_REF.x, size.y / PHONE_REF.y)
+	var safe := Rect2(PHONE_SAFE_LEFT * s, PHONE_SAFE_TOP * s, size.x - (PHONE_SAFE_LEFT + PHONE_SAFE_RIGHT) * s, size.y - (PHONE_SAFE_TOP + PHONE_SAFE_BOTTOM) * s)
+	if safe_area_override.size.x > 1.0 and safe_area_override.size.y > 1.0:
+		safe = _compute_safe_area()
+	last_safe_rect = safe
+	var left := PHONE_SAFE_LEFT * s
+	var bottom := size.y - PHONE_SAFE_BOTTOM * s
+	var gap := 8.0
+	var main := maxf(MIN_TARGET, 88.0 * s)
+	var small := maxf(MIN_TARGET, 88.0 * s)
+	var y_left := bottom - 12.0 * s - main
+	_place(_buttons["BtnThrottleUp"], Rect2(left, y_left, main, main), "tl")
+	_place(_buttons["BtnThrottleDown"], Rect2(left + main + gap, y_left, main, main), "tl")
+	_place(_buttons["BtnStage"], Rect2(left + 2.0 * (main + gap), y_left, main, main), "tl")
+	var pad_size := maxf(MIN_TARGET, 150.0 * s)
+	var pad_x := 500.0 * s
+	var pad_y := bottom - 12.0 * s - pad_size
+	pad.custom_minimum_size = Vector2(pad_size, pad_size)
+	pad.size = Vector2(pad_size, pad_size)
+	_place(pad, Rect2(pad_x, pad_y, pad_size, pad_size), "tl")
+	var auto_y := pad_y - gap - small
+	_place(_buttons["BtnAutopilot"], Rect2(pad_x, auto_y, small, small), "tl")
+	_place(_buttons["BtnCamera"], Rect2(pad_x + small + gap, auto_y, small, small), "tl")
+	var pause_y := 176.0 * s
+	_place(_buttons["BtnPause"], Rect2(left, pause_y, small, small), "tl")
+	_place(_buttons["BtnMore"], Rect2(left + small + gap, pause_y, small, small), "tl")
+	if drawer != null:
+		var item_size := Vector2(maxf(MIN_TARGET, 96.0 * s), maxf(MIN_TARGET, 88.0 * s))
+		var dw := item_size.x * 3.0 + gap * 2.0
+		var dh := item_size.y * 2.0 + gap
+		var dx := 254.0 * s
+		var dy := 54.0 * s
+		drawer.anchor_left = 0.0
+		drawer.anchor_right = 0.0
+		drawer.anchor_top = 0.0
+		drawer.anchor_bottom = 0.0
+		drawer.offset_left = dx
+		drawer.offset_right = dx + dw
+		drawer.offset_top = dy
+		drawer.offset_bottom = dy + dh
+		drawer.size = Vector2(dw, dh)
+		for i in _drawer_items.size():
+			var item := _drawer_items[i] as Control
+			item.position = Vector2(float(i % 3) * (item_size.x + gap), float(i / 3) * (item_size.y + gap))
+			item.size = item_size
+
 func _draw() -> void:
 	if show_safe_area_debug and last_safe_rect.size.x > 1.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.35, 0.35, 0.85), false, 2.0)
 		draw_rect(last_safe_rect, Color(0.30, 1.0, 0.50, 0.95), false, 4.0)
-		var font: Font = ThemeDB.fallback_font
+		var font: Font = InterfaceStyle.body_font(600)
 		if font != null:
-			draw_string(font, last_safe_rect.position + Vector2(12.0, 32.0), "SAFE AREA", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.45, 1.0, 0.60, 0.95))
+			draw_string(font, last_safe_rect.position + Vector2(12.0, 32.0), "SAFE AREA", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, InterfaceStyle.PHOSPHOR)
 		debug_draw_count += 1
 
 # ---------------------------------------------------------------- geometry helpers
@@ -821,6 +882,7 @@ func _activate_tap(control: Control) -> void:
 		return
 	var node_name := str(control.name)
 	_record_action(node_name)
+	HapticsScript.tap()
 	if AudioManager.instance != null:
 		AudioManager.instance.play_event("ui.tap")
 	match node_name:
@@ -860,6 +922,7 @@ func _activate_hold(control: Control) -> void:
 		return
 	var node_name := str(control.name)
 	_record_action(node_name)
+	HapticsScript.staging()
 	if AudioManager.instance != null:
 		AudioManager.instance.play_event("ui.tap")
 	if node_name == "BtnStage":

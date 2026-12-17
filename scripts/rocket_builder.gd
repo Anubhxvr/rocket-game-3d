@@ -37,10 +37,10 @@ const PART_FIELD := {
 	"livery": "livery_id",
 }
 
-const ACCENT_CYAN := Color(0.55, 0.9, 1.0)
-const ACCENT_GOLD := Color(1.0, 0.84, 0.36)
-const TEXT_MAIN := Color(0.9, 0.95, 1.0)
-const TEXT_DIM := Color(0.66, 0.82, 0.92)
+const ACCENT_CYAN := Color("8FC7E8")
+const ACCENT_GOLD := Color("FFB454")
+const TEXT_MAIN := Color("F4EEE4")
+const TEXT_DIM := Color("C4B9A8")
 
 var game_manager: Node = null
 
@@ -48,7 +48,7 @@ var _design: RocketDesign = null
 var _dirty: bool = false
 var _part_groups: Dictionary = {}
 var _part_buttons: Dictionary = {}
-var _preview: RocketPreviewControl = null
+var _preview: Control = null
 var _line_name: LineEdit = null
 var _lbl_planet: Label = null
 var _lbl_wet: Label = null
@@ -197,6 +197,108 @@ class RocketPreviewControl extends Control:
 			var y: float = ground_y - (size.y - 40.0) * float(i) / 5.0
 			draw_line(Vector2(12.0, y), Vector2(size.x - 12.0, y), Color(0.2, 0.4, 0.5, 0.16), 1.0)
 
+## Round 7 Hangar preview: uses the same VehicleVisuals as flight inside a
+## SubViewport. The 3D stack is built from rocket_stack.tscn with the current
+## design (livery, nose, fins, engines) so the Hangar matches the launch pad.
+class HangarPreview extends Control:
+	const StackScene = preload("res://scenes/rocket_stack.tscn")
+	const Visuals = preload("res://scripts/vehicle_visuals.gd")
+	var design: RocketDesign = null
+	var viewport: SubViewport = null
+	var container: SubViewportContainer = null
+	var rocket: RigidBody3D = null
+	var camera: Camera3D = null
+	var _built: bool = false
+
+	func _init() -> void:
+		set_meta("hangar_3d_preview", true)
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_build()
+
+	func _build() -> void:
+		if _built:
+			return
+		_built = true
+		container = SubViewportContainer.new()
+		container.name = "HangarPreview"
+		container.stretch = true
+		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(container)
+		viewport = SubViewport.new()
+		viewport.name = "HangarViewport"
+		viewport.own_world_3d = true
+		viewport.transparent_bg = false
+		viewport.size = Vector2i(360, 420)
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		container.add_child(viewport)
+		var env := WorldEnvironment.new()
+		env.name = "HangarEnvironment"
+		var e := Environment.new()
+		e.background_mode = Environment.BG_COLOR
+		e.background_color = Color("0A0908")
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		e.ambient_light_color = Color("C4B9A8")
+		e.ambient_light_energy = 0.35
+		env.environment = e
+		viewport.add_child(env)
+		var key := DirectionalLight3D.new()
+		key.name = "HangarKey"
+		key.rotation_degrees = Vector3(-35.0, 35.0, 0.0)
+		key.light_color = Color("FFE2B8")
+		key.light_energy = 1.4
+		key.shadow_enabled = false
+		viewport.add_child(key)
+		var rim := OmniLight3D.new()
+		rim.name = "HangarRim"
+		rim.position = Vector3(-40.0, 80.0, -60.0)
+		rim.light_color = Color("8FC7E8")
+		rim.light_energy = 1.2
+		rim.omni_range = 240.0
+		viewport.add_child(rim)
+		camera = Camera3D.new()
+		camera.name = "HangarCamera"
+		camera.fov = 32.0
+		camera.position = Vector3(0.0, 70.0, 210.0)
+		viewport.add_child(camera)
+		camera.look_at(Vector3(0.0, 62.0, 0.0), Vector3.UP)
+		camera.current = true
+		_spawn_rocket()
+
+	func _spawn_rocket() -> void:
+		if viewport == null or design == null:
+			return
+		if rocket != null and is_instance_valid(rocket):
+			rocket.queue_free()
+			rocket = null
+		rocket = StackScene.instantiate() as RigidBody3D
+		if rocket == null:
+			return
+		rocket.name = "HangarRocket"
+		rocket.freeze = true
+		if rocket.has_method("configure_rocket_design"):
+			rocket.configure_rocket_design(design)
+		viewport.add_child(rocket)
+		rocket.freeze = true
+		rocket.set_physics_process(false)
+		rocket.set_process(false)
+		rocket.collision_layer = 0
+		rocket.collision_mask = 0
+		Visuals.apply_tier(rocket, Visuals.TIER_BALANCED)
+		if camera != null:
+			var h: float = maxf(1.0, design.stack_height_m())
+			camera.position = Vector3(0.0, h * 0.52, h * 1.75 + 40.0)
+			camera.look_at(Vector3(0.0, h * 0.48, 0.0), Vector3.UP)
+
+	func set_design(next_design: RocketDesign) -> void:
+		design = next_design
+		if not _built and is_inside_tree():
+			_build()
+		elif _built:
+			_spawn_rocket()
+
 # ---------------------------------------------------------------- lifecycle
 
 func _ready() -> void:
@@ -263,7 +365,7 @@ func select_part(category: String, id: String) -> void:
 func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.name = "Background"
-	bg.color = Color(0.01, 0.025, 0.045, 0.94)
+	bg.color = Color(0.039, 0.035, 0.031, 0.94)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -279,6 +381,7 @@ func _build_ui() -> void:
 
 	var main_panel := PanelContainer.new()
 	main_panel.name = "MainPanel"
+	main_panel.add_theme_stylebox_override("panel", InterfaceStyle.glass_box(16, 12.0))
 	margin.add_child(main_panel)
 
 	var main_vbox := VBoxContainer.new()
@@ -293,8 +396,9 @@ func _build_header() -> HBoxContainer:
 	header.name = "Header"
 	header.add_theme_constant_override("separation", 10)
 
-	var title := _make_label("ROCKET BUILDER / HANGAR", 21, ACCENT_GOLD)
+	var title := _make_label("HANGAR", 24, ACCENT_GOLD)
 	title.name = "LblTitle"
+	title.add_theme_font_override("font", InterfaceStyle.display_font(600))
 	header.add_child(title)
 
 	var name_lbl := _make_label("NAME", 11, ACCENT_CYAN)
@@ -308,9 +412,10 @@ func _build_header() -> HBoxContainer:
 	_line_name.text = _design.design_name
 	_line_name.add_theme_font_size_override("font_size", 14)
 	_line_name.add_theme_color_override("font_color", TEXT_MAIN)
-	_line_name.add_theme_color_override("font_placeholder_color", Color(0.55, 0.68, 0.78))
+	_line_name.add_theme_color_override("font_placeholder_color", InterfaceStyle.MUTED)
 	_line_name.add_theme_color_override("caret_color", ACCENT_CYAN)
-	_line_name.add_theme_stylebox_override("normal", _line_style(Color(0.22, 0.48, 0.55, 0.9)))
+	_line_name.add_theme_font_override("font", InterfaceStyle.body_font(400))
+	_line_name.add_theme_stylebox_override("normal", _line_style(InterfaceStyle.HAIRLINE))
 	_line_name.add_theme_stylebox_override("focus", _line_style(ACCENT_CYAN))
 	_line_name.text_changed.connect(_on_name_changed)
 	_line_name.text_submitted.connect(func(_text: String) -> void:
@@ -345,6 +450,7 @@ func _build_parts_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = "PartsPanel"
 	panel.custom_minimum_size = Vector2(408.0, 0.0)
+	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "PartsVBox"
@@ -412,8 +518,9 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	name_label.text = str(part.get("name", pid))
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.clip_text = true
+	name_label.add_theme_font_override("font", InterfaceStyle.body_font(500))
 	name_label.add_theme_font_size_override("font_size", 13)
-	name_label.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	name_label.add_theme_color_override("font_color", InterfaceStyle.IVORY)
 	box.add_child(name_label)
 
 	var stats_label := Label.new()
@@ -421,8 +528,9 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	stats_label.text = _part_stats_text(category, part)
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats_label.clip_text = true
+	stats_label.add_theme_font_override("font", InterfaceStyle.mono_font(400))
 	stats_label.add_theme_font_size_override("font_size", 11)
-	stats_label.add_theme_color_override("font_color", Color(0.68, 0.86, 0.95))
+	stats_label.add_theme_color_override("font_color", InterfaceStyle.SAND)
 	box.add_child(stats_label)
 
 	button.pressed.connect(_on_part_button_pressed.bind(category, pid))
@@ -433,6 +541,7 @@ func _build_stats_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = "StatsPanel"
 	panel.custom_minimum_size = Vector2(318.0, 0.0)
+	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "StatsVBox"
@@ -488,7 +597,7 @@ func _build_stats_panel() -> PanelContainer:
 	mission_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mission_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(mission_scroll)
-	_lbl_mission_list = _make_label("", 10, Color(0.78, 0.9, 0.98))
+	_lbl_mission_list = _make_label("", 10, InterfaceStyle.SAND)
 	_lbl_mission_list.name = "LblMissionList"
 	_lbl_mission_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_mission_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -508,8 +617,9 @@ func _build_stats_panel() -> PanelContainer:
 	_lbl_warnings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_warnings.custom_minimum_size = Vector2(0.0, 58.0)
 	_lbl_warnings.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lbl_warnings.add_theme_font_override("font", InterfaceStyle.body_font(400))
 	_lbl_warnings.add_theme_font_size_override("font_size", 12)
-	_lbl_warnings.add_theme_color_override("font_color", Color(0.6, 0.75, 0.85))
+	_lbl_warnings.add_theme_color_override("font_color", InterfaceStyle.SAND)
 	vbox.add_child(_lbl_warnings)
 
 	var preset_header := _named_label("LblPresetsHeader", "PRESETS & SAVED", 13, ACCENT_CYAN)
@@ -529,7 +639,7 @@ func _build_stats_panel() -> PanelContainer:
 	_preset_list.add_theme_constant_override("separation", 4)
 	scroll.add_child(_preset_list)
 
-	_lbl_status = _make_label("", 12, Color(0.45, 0.95, 0.6))
+	_lbl_status = _make_label("", 12, InterfaceStyle.PHOSPHOR)
 	_lbl_status.name = "LblSavedStatus"
 	_lbl_status.clip_text = true
 	vbox.add_child(_lbl_status)
@@ -540,23 +650,25 @@ func _build_preview_panel() -> PanelContainer:
 	panel.name = "PreviewPanel"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(320.0, 0.0)
+	panel.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 12, 10.0, 1))
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "PreviewVBox"
 	vbox.add_theme_constant_override("separation", 6)
 	panel.add_child(vbox)
 
-	vbox.add_child(_named_label("LblPreviewHeader", "PREVIEW", 13, ACCENT_CYAN))
+	vbox.add_child(_named_label("LblPreviewHeader", "HANGAR PREVIEW", 13, ACCENT_CYAN))
 
-	_preview = RocketPreviewControl.new()
+	_preview = HangarPreview.new()
 	_preview.name = "Preview"
 	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_preview.custom_minimum_size = Vector2(240.0, 280.0)
+	_preview.clip_contents = true
 	vbox.add_child(_preview)
 
-	_lbl_preview_info = _make_label("", 12, Color(0.78, 0.88, 0.96))
+	_lbl_preview_info = _make_label("", 12, InterfaceStyle.SAND)
 	_lbl_preview_info.name = "LblPreviewInfo"
 	_lbl_preview_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_preview_info.clip_text = true
@@ -569,21 +681,20 @@ func _build_preview_panel() -> PanelContainer:
 
 	var btn_save := _make_button("BtnSave", "SAVE DESIGN", 110.0, 48.0)
 	btn_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_save.add_theme_font_size_override("font_size", 14)
+	btn_save.add_theme_font_size_override("font_size", 13)
 	btn_save.pressed.connect(_on_save_pressed)
 	actions.add_child(btn_save)
 
 	var btn_use := _make_button("BtnUse", "USE ROCKET", 110.0, 48.0)
 	btn_use.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_use.add_theme_font_size_override("font_size", 14)
-	btn_use.add_theme_color_override("font_color", Color(0.45, 1.0, 0.6))
-	btn_use.add_theme_color_override("font_hover_color", Color(0.7, 1.0, 0.8))
+	btn_use.add_theme_font_size_override("font_size", 13)
+	InterfaceStyle.apply_primary(btn_use)
 	btn_use.pressed.connect(_on_use_pressed)
 	actions.add_child(btn_use)
 
 	var btn_close := _make_button("BtnClose", "CLOSE", 96.0, 48.0)
 	btn_close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_close.add_theme_font_size_override("font_size", 14)
+	btn_close.add_theme_font_size_override("font_size", 13)
 	btn_close.pressed.connect(close_builder)
 	actions.add_child(btn_close)
 	return panel
@@ -594,6 +705,7 @@ func _make_label(text: String, font_size: int = 13, color: Color = TEXT_MAIN) ->
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", InterfaceStyle.body_font(500))
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	return label
@@ -604,8 +716,9 @@ func _named_label(node_name: String, text: String, font_size: int = 13, color: C
 	return label
 
 func _make_stat_label(node_name: String, font_size: int = 13) -> Label:
-	var label := _make_label("", font_size, Color(0.88, 0.95, 1.0))
+	var label := _make_label("", font_size, InterfaceStyle.IVORY)
 	label.name = node_name
+	label.add_theme_font_override("font", InterfaceStyle.mono_font(500))
 	label.clip_text = false
 	return label
 
@@ -617,20 +730,12 @@ func _make_button(node_name: String, text: String, min_width: float = 0.0, min_h
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	InterfaceStyle.apply_secondary(button)
 	button.add_theme_font_size_override("font_size", 13)
 	return button
 
 func _line_style(border: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.04, 0.09, 0.13, 0.96)
-	box.border_color = border
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
-	box.content_margin_left = 10.0
-	box.content_margin_right = 10.0
-	box.content_margin_top = 4.0
-	box.content_margin_bottom = 4.0
-	return box
+	return InterfaceStyle.panel_box(InterfaceStyle.PANEL, border, 10, 8.0, 1)
 
 func _part_stats_text(category: String, part: Dictionary) -> String:
 	match category:
@@ -943,7 +1048,7 @@ func _on_save_pressed() -> void:
 	var ok := RocketDesignScript.save_design(_design)
 	if _lbl_status != null:
 		_lbl_status.text = ("Saved '%s'" if ok else "Could not save '%s'") % _design.design_name
-		_lbl_status.modulate = Color(0.45, 0.95, 0.6) if ok else Color(1.0, 0.45, 0.4)
+		_lbl_status.modulate = InterfaceStyle.PHOSPHOR if ok else InterfaceStyle.ALERT
 	_refresh_presets()
 	refresh_stats()
 

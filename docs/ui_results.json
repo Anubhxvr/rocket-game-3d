@@ -1,0 +1,643 @@
+{
+  "round": 7,
+  "date": "2026-12-17",
+  "title": "Round 7 UI/UX redesign and First Light opening scene",
+  "pass": true,
+  "summary": "First Light design system, title scene, menu/mission control, Simple/Pro HUD layouts, touch controls, Hangar 3D preview, pause/settings tabs, map skin, onboarding hints and results redesign are implemented. Headless R1-6 tests and the new round7 UI checks pass with zero failures. Real-device FPS, Metal compile, touch/haptics, audio sync and real-device look are unmeasured in this VM.",
+  "renderer": {
+    "engine": "Godot 4.7.2.stable.official.ed1daf0bf",
+    "project_renderer": "Mobile",
+    "web_renderer": "GL Compatibility",
+    "forward_plus": false,
+    "metal_shader_compile": "not measured in VM (no macOS/Metal device)",
+    "headless_log_line": "AETHER_RENDERER platform=linux renderer=Mobile driver=Vulkan"
+  },
+  "design_tokens": {
+    "palette": {
+      "void": "#0A0908",
+      "base": "#121110",
+      "glass": "#121110 @ 0.80 (blur 18)",
+      "panel": "#1C1A18",
+      "raised": "#2A2623",
+      "hairline": "#3D3832",
+      "ivory": "#F4EEE4",
+      "sand": "#C4B9A8",
+      "muted": "#988E80",
+      "solar": "#FFB454",
+      "ember": "#FF7A45",
+      "phosphor": "#74E0A8",
+      "caution": "#FFC857",
+      "alert": "#FF5C5C",
+      "sky": "#8FC7E8"
+    },
+    "palette_check": "all 14 color tokens match exact hex; glass alpha 0.80; checked by tests/round7_ui_checks.gd",
+    "type": {
+      "display": "Space Grotesk (OFL)",
+      "body": "Inter (OFL)",
+      "numbers": "JetBrains Mono (OFL)",
+      "scale": {
+        "display_xl": "44/64",
+        "display_l": "32/40",
+        "display_m": "24/28",
+        "title": "20/22",
+        "body": "17/17",
+        "label": "13",
+        "label_sm": "11",
+        "num_xl": "44/52",
+        "num_lg": "28/32",
+        "num_md": "20/22",
+        "num_sm": "15/16"
+      },
+      "fonts_local": "assets/fonts/{SpaceGrotesk,Inter,JetBrainsMono}.ttf with OFL license files; no paid fonts"
+    },
+    "motion_ms": [
+      0,
+      100,
+      180,
+      280,
+      450,
+      900,
+      1300,
+      2000
+    ],
+    "motion_notes": "calm ease-out; no bounce except staging and alert; reduce motion skips title/results sequences and HUD motion",
+    "icons": "drawn in code (InterfaceStyle); 0 kr assets"
+  },
+  "layout_checks": {
+    "phone": {
+      "viewport": "844x390",
+      "reference": "874x402",
+      "scale": 0.965675,
+      "top_bar": {
+        "x": 59.87,
+        "y": 7.73,
+        "w": 724.26,
+        "h": 38.63,
+        "reference": "x=62 y=8 w=750 h=40"
+      },
+      "altitude_block": {
+        "x": 59.87,
+        "y": 57.94,
+        "reference": "x=62 y=60",
+        "note": "compact phone SimpleCluster; objective hidden; height 100 px fit; no overlap with Pause at y=169.96"
+      },
+      "alert_slot": {
+        "x": 484.77,
+        "y": 54.08,
+        "w": 299.36,
+        "h": 42.49,
+        "reference": "x=502 y=56 w=310 h=44"
+      },
+      "navball": {
+        "center_x": 422.0,
+        "center_y": 307.07,
+        "size": 115.88,
+        "reference": "120 pt centered at (437,318)"
+      },
+      "chips_visual": {
+        "stage": {
+          "x": 714.6,
+          "y": 108.2,
+          "w": 69.5,
+          "h": 69.5,
+          "reference": "x=740 y=112 72x72"
+        },
+        "map": {
+          "x": 730.1,
+          "y": 212.4,
+          "w": 54.1,
+          "h": 54.1,
+          "reference": "x=756 y=220 56x56"
+        },
+        "warp": {
+          "x": 730.1,
+          "y": 274.3,
+          "w": 54.1,
+          "h": 54.1,
+          "reference": "x=756 y=284 56x56"
+        }
+      },
+      "touch_targets": "all 14 phone touch controls >= 88 px and inside safe rect",
+      "safe_rect": {
+        "left": 59.87,
+        "top": 7.73,
+        "right": 784.13,
+        "bottom": 362.0,
+        "reference": "left/right 62 pt, top 8, bottom 21"
+      },
+      "overlap": "no overlaps between HUD panels, hint, navball, touch main controls, or MORE drawer vs MORE button (checked at 844x390)",
+      "pro_phone": "Pro mode clips compact card at top-left, Simple and Recovery hidden, inside viewport, clear of navball"
+    },
+    "desktop_1280x720": {
+      "top_bar": {
+        "x": 16,
+        "y": 8,
+        "w": 1248,
+        "h": 40
+      },
+      "alert_slot": {
+        "x": 16,
+        "y": 88,
+        "w": 360,
+        "h": 48
+      },
+      "stage_stack": {
+        "x": 984,
+        "y": 88,
+        "w": 280,
+        "h": 200
+      },
+      "telemetry_side_card": {
+        "x": 984,
+        "y": 300,
+        "w": 280,
+        "note": "x=width-296, w=280; height >= content minimum; clip/ellipsis keeps text inside"
+      },
+      "navball": {
+        "x": 550,
+        "y": 404,
+        "size": 180
+      },
+      "bottom_row_y": 596,
+      "map_rect": {
+        "x": 16,
+        "y": 430,
+        "w": 280,
+        "h": 150
+      },
+      "simple_panel": {
+        "x": 16,
+        "y": 96,
+        "w": 360,
+        "h": 150,
+        "y_with_warning": 144,
+        "y_with_notification": 196
+      },
+      "altitude_font_px": 52,
+      "pro_vs_simple": "Pro hides Simple panel and shows stage stack + telemetry card; no overlap with top bar, Simple panel or each other",
+      "m7_forced_touch": "Pro panel inside viewport, width < 590, height >= content, no overlap with TopBar or touch main controls"
+    },
+    "desktop_1565x720": {
+      "top_bar": {
+        "x": 16,
+        "y": 8,
+        "w": 1533,
+        "h": 40
+      },
+      "alert_slot": {
+        "x": 16,
+        "y": 88,
+        "w": 360,
+        "h": 48
+      },
+      "stage_stack": {
+        "x": 1269,
+        "y": 88,
+        "w": 280
+      },
+      "telemetry_side_card": {
+        "x": 1269,
+        "y": 300,
+        "w": 280
+      },
+      "navball": {
+        "x": 692.5,
+        "y": 404,
+        "size": 180
+      },
+      "bottom_row_y": 596,
+      "map_rect": {
+        "x": 16,
+        "y": 430,
+        "w": 280,
+        "h": 150
+      },
+      "m7_forced_touch": "Pro panel inside viewport, width < 590, height >= content, no overlap with TopBar or touch main controls"
+    },
+    "touch_target_min_px": 88,
+    "checked_by": "tests/round7_ui_checks.gd (phone layout asserts, desktop 1280x720 + 1565x720 asserts, QA M7 forced-touch checks)"
+  },
+  "qa_fixes": {
+    "M7": {
+      "pass": true,
+      "fix": "Pro HUD no longer overlaps the Simple panel and stays 280 px wide (was 298 px overflow). Desktop Pro card x=width-296 y=300 w=280; stage stack x=width-296 y=88 w=280; verified at 1280x720 and 1565x720 and with forced touch overlay (width < 590, clear of TopBar/touch controls)."
+    },
+    "m1": {
+      "pass": true,
+      "fix": "MORE drawer opens without covering the MORE button; outside tap closes it. Verified on phone 844x390."
+    },
+    "m3": {
+      "pass": true,
+      "fix": "Help pauses flight; closing Help resumes. Verified in active mission."
+    },
+    "m4": {
+      "pass": true,
+      "fix": "Touch Lights toggles _lights_enabled and shows the Lights banner."
+    },
+    "m6": {
+      "pass": true,
+      "fix": "Esc from Pause -> Settings returns to Pause (consumed)."
+    },
+    "m7": {
+      "pass": true,
+      "fix": "Esc in builder closes the Hangar and returns to the opener screen (title/Mission Control).",
+      "note": "Final fix with R9 note."
+    },
+    "m9": {
+      "pass": true,
+      "fix": "Replay hints clears seen hints and refreshes fresh text; steer hint appears at mission start; skip marks all 8 hints seen; 100 km active mission target for earth_orbit_01."
+    }
+  },
+  "title_scene": {
+    "pass": true,
+    "budget": {
+      "triangles": 5234,
+      "triangle_budget": 25000,
+      "particles": 56,
+      "particle_budget": 60,
+      "shadowed_lights": 1,
+      "ssao_enabled": false,
+      "camera_crane_ratio": 0.025,
+      "camera_crane_period_s": 24.0,
+      "ignite_push_ratio": 0.28,
+      "ignite_push_duration_s": 1.2,
+      "title_fade_ms": 900,
+      "earth_limb": true,
+      "sun": true,
+      "stars": true
+    },
+    "scene": "procedural Earth limb, sun, stars; 1 shadowed directional light; no SSAO on Mobile/Metal; title panel fades in 900 ms; reduce motion skips.",
+    "fps_target": "60 fps target on device; not measured in VM"
+  },
+  "onboarding": {
+    "hint_count": 8,
+    "hint_ids": [
+      "steer",
+      "throttle",
+      "stage",
+      "map",
+      "warp",
+      "lights",
+      "target",
+      "landing"
+    ],
+    "max_chars": 90,
+    "target_check": "earth_orbit_01 uses 100 km orbit target in hints, not 70 km",
+    "visibility": "Simple HUD shows hints; Pro HUD hides them by default; show_hints_in_pro toggle exists",
+    "skippable": true,
+    "replay": "replay_hints() clears seen state and shows fresh text; skip_hints() marks all 8 seen",
+    "copy": "calm flight director; short sentences; no exclamation marks"
+  },
+  "results": {
+    "sequence_s": 3.2,
+    "hold_s": 2.5,
+    "outcome_card": true,
+    "both_vehicle_rule": "kept; headless outcome text 'Booster recovered. Starship in orbit.'",
+    "stats": true,
+    "replay_next": true,
+    "results_freeze": "kept",
+    "copy": "no exclamation marks in tested result copy",
+    "reduce_motion": "skips sequence; items end fully visible",
+    "math_changes": "none"
+  },
+  "settings_audio": {
+    "buses": [
+      "Master",
+      "Music",
+      "SFX",
+      "Engine",
+      "UI",
+      "Voice"
+    ],
+    "ambience_bus": false,
+    "master_limiter": "AudioEffectHardLimiter ceiling -0.3 dB (last effect on Master), unchanged",
+    "audio_controls": [
+      "Master",
+      "Music",
+      "Effects",
+      "Mute"
+    ],
+    "haptics": "Haptics toggle (default on) + Test button; SettingsStore persists; HapticsScript tap/beat/alert",
+    "tabs": [
+      "Audio",
+      "Video",
+      "Controls",
+      "Accessibility"
+    ],
+    "pause_semantics": "Pause freezes flight; Settings returns to Pause; Esc from Settings returns to Pause"
+  },
+  "map_controls": {
+    "pass": true,
+    "skin": "First Light palette and fonts; background void, border hairline, orbit sky, vessel phosphor, predict solar",
+    "r5_preserved": "22 map buttons and labels unchanged; warp ladder 1/10/100/1,000/10,000/100,000/1,000,000x; physics 1x/2x/4x; auto-stop event-10 s / node-duration/2; only skin/layout changed",
+    "button_size_px": 88
+  },
+  "builder": {
+    "pass": true,
+    "entry": "one clear BUILDER button from title and Mission Control",
+    "hangar": "3D preview in SubViewport using rocket_stack + VehicleVisuals.build/apply_tier (same visuals as flight); R6 visual nodes present; stack, parts, livery, nose, fins shown; 31 part buttons unchanged",
+    "part_stats_math": "no new part stats; RocketMath/ComboTable values unchanged"
+  },
+  "copy_tone": {
+    "pass": true,
+    "checked": "title, Mission Control, results, HUD alerts/staging, hints; no exclamation marks; no 'awesome', 'epic', 'blast off'; hints <= 90 chars; calm flight-director wording",
+    "missing_guard": "warning icon changed to triangle glyph; staging copy rewritten without exclamation marks"
+  },
+  "tests": {
+    "round7_ui_checks": {
+      "status": "PASS",
+      "sections": 10,
+      "failures": 0
+    },
+    "hud_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "touch_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "menu_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "builder_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "settings_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "round2_checks_mobile": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "round2_checks_gl_compatibility": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "round3_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "qa_round4b_checks": {
+      "status": "PASS",
+      "failures": 0,
+      "sections": 14
+    },
+    "round6_visuals_checks": {
+      "status": "PASS",
+      "checks": 841,
+      "failures": 0
+    },
+    "rocket_spec_checks": {
+      "status": "PASS",
+      "checks": 374,
+      "failures": 0
+    },
+    "rocket_design_checks": {
+      "status": "PASS",
+      "checks": 654,
+      "failures": 0
+    },
+    "flight_numbers_checks": {
+      "status": "PASS",
+      "checks": 208,
+      "failures": 0
+    },
+    "orbit_checks": {
+      "status": "PASS",
+      "passed": 98,
+      "failures": 0,
+      "runs": 3
+    },
+    "orbit_return_checks": {
+      "status": "PASS",
+      "passed": 41,
+      "failures": 0
+    },
+    "orbit_math_checks": {
+      "status": "PASS",
+      "passed": 68,
+      "failures": 0
+    },
+    "orbit_session_checks": {
+      "status": "PASS",
+      "passed": 74,
+      "failures": 0
+    },
+    "contracts": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "edge_contracts": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "profile_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "staging_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "camera_checks": {
+      "status": "PASS"
+    },
+    "planet_theme_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "world_checks": {
+      "status": "PASS",
+      "checks": 84,
+      "failures": 0
+    },
+    "worlds_checks": {
+      "status": "PASS",
+      "checks": 1078,
+      "failures": 0
+    },
+    "visual_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "perf_checks": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "scenario_sweep": {
+      "status": "PASS",
+      "scenarios": 21,
+      "failures": 0
+    },
+    "regression": {
+      "status": "PASS",
+      "failures": 0
+    },
+    "planet_missions": {
+      "status": "PASS",
+      "passed": 12,
+      "failures": 0,
+      "note": "PLANET_MISSIONS PASS passed=12/12 failures=[] (long headless run on this VM)"
+    },
+    "audio": {
+      "status": "PASS",
+      "note": "R4 audio checks and round7 bus/limiter assertions pass"
+    }
+  },
+  "fps": {
+    "measured": false,
+    "status": "not_measured_in_vm",
+    "note": "No display, Xvfb, browser, GPU or Metal device in this VM. Headless tests use --fixed-fps 60 as a simulation step, not a performance measurement. Do not read 60 fps from this file.",
+    "targets": {
+      "iPhone 17 (High)": "60 fps target",
+      "Mac Apple Silicon (High)": "60 fps target",
+      "slow Intel Mac (High)": "30+ fps target",
+      "browser (Low)": "60 fps target",
+      "title_scene": "60 fps target"
+    },
+    "per_device_tier": {
+      "iPhone 17": {
+        "tier": "High",
+        "fps": null,
+        "measured": false,
+        "note": "unmeasured; real device touch/haptics/thermal/Metal not available in VM"
+      },
+      "Mac Apple Silicon": {
+        "tier": "High",
+        "fps": null,
+        "measured": false,
+        "note": "unmeasured; real GPU/Metal compile not available in VM"
+      },
+      "slow Intel Mac": {
+        "tier": "High",
+        "fps": null,
+        "measured": false,
+        "note": "unmeasured; 30+ fps target"
+      },
+      "browser": {
+        "tier": "Low",
+        "fps": null,
+        "measured": false,
+        "note": "unmeasured; no browser/display in VM"
+      },
+      "headless_vm": {
+        "tier": "Mobile",
+        "fps": null,
+        "measured": false,
+        "note": "fixed-fps 60 simulation step only"
+      }
+    }
+  },
+  "screenshots": {
+    "source": "tools/render_round7_screenshots.py (offline numpy software renders; each PNG stamped 'OFFLINE RENDER - NO GPU CAPTURE'; these are review mock-ups, not Godot framebuffer captures)",
+    "directory": "docs/screenshots/round7/",
+    "count": 14,
+    "files": [
+      {
+        "file": "title_first_light_1280x720.png",
+        "screen": "Title / First Light opening scene",
+        "size": "1280x720",
+        "content": "title/First Light; Continue/New; mission cards with target, vehicle, best, locked state"
+      },
+      {
+        "file": "mission_control_1280x720.png",
+        "screen": "Mission control",
+        "size": "1280x720",
+        "content": "active mission target/vehicle/best/locked; single primary FLY; secondary BUILDER"
+      },
+      {
+        "file": "hud_simple_phone_844x390.png",
+        "screen": "Simple HUD phone",
+        "size": "844x390",
+        "content": "874x402 reference scaled 0.9657; altitude block, alert slot, navball 120 pt, stage/map/warp chips, touch safe areas"
+      },
+      {
+        "file": "hud_pro_desktop_1280x720.png",
+        "screen": "Pro HUD desktop 1280x720",
+        "size": "1280x720",
+        "content": "Pro telemetry card, stage stack, navball 180, bottom row y=height-124, Simple panel hidden"
+      },
+      {
+        "file": "hud_pro_desktop_1565x720.png",
+        "screen": "Pro HUD desktop 1565x720 (QA M7)",
+        "size": "1565x720",
+        "content": "same Pro layout; right cards at x=width-296 w=280; no overlap"
+      },
+      {
+        "file": "more_drawer_phone_844x390.png",
+        "screen": "MORE drawer (QA m1)",
+        "size": "844x390",
+        "content": "6-item drawer clear of MORE; outside tap closes"
+      },
+      {
+        "file": "help_paused_phone_844x390.png",
+        "screen": "Help paused (QA m3)",
+        "size": "844x390",
+        "content": "Help opens over paused flight; closing resumes"
+      },
+      {
+        "file": "touch_lights_phone_844x390.png",
+        "screen": "Touch Lights (QA m4)",
+        "size": "844x390",
+        "content": "MORE > LIGHTS toggles lights; banner confirms"
+      },
+      {
+        "file": "pause_to_settings_1280x720.png",
+        "screen": "Pause to Settings (QA m6)",
+        "size": "1280x720",
+        "content": "Settings Audio tab from Pause; Esc returns to Pause"
+      },
+      {
+        "file": "builder_esc_1280x720.png",
+        "screen": "Builder / Hangar Esc (QA m7)",
+        "size": "1280x720",
+        "content": "Hangar 3D preview via VehicleVisuals; Esc closes builder to opener"
+      },
+      {
+        "file": "replay_hints_phone_844x390.png",
+        "screen": "Replay hints (QA m9)",
+        "size": "844x390",
+        "content": "fresh steer hint; 8 hints; 100 km active mission target; skippable"
+      },
+      {
+        "file": "results_1280x720.png",
+        "screen": "Results redesign",
+        "size": "1280x720",
+        "content": "outcome card; both-vehicle rule; 2.5 s hold; ~3.2 s sequence; replay/next"
+      },
+      {
+        "file": "settings_844x390.png",
+        "screen": "Settings",
+        "size": "844x390",
+        "content": "Audio/Video/Controls/Accessibility tabs; Master/Music/Effects/Mute + Haptics/Test"
+      },
+      {
+        "file": "map_controls_1280x720.png",
+        "screen": "Map controls skin",
+        "size": "1280x720",
+        "content": "First Light skin; R5 22 labels/controls, warp ladder, physics, auto-stop unchanged"
+      }
+    ]
+  },
+  "unverified": [
+    "real iPhone 17 / Mac / slow Intel Mac GPU FPS and frame pacing (all FPS fields null)",
+    "Metal shader compile and real-device rendering on macOS/iOS",
+    "no-SSAO behavior on physical Mobile/Metal hardware (verified in scene config only)",
+    "real-device touch feel, haptics strength, safe-area cutout behavior on physical phones",
+    "audio balance, sync and output; limiter audible behavior",
+    "real-device look of First Light title scene and HUD glass/blur",
+    "screenshots in docs/screenshots/round7/ are offline software mock-ups, not Godot screen captures"
+  ],
+  "notes": [
+    "No preview deploy and no production deploy.",
+    "0 kr: local OFL fonts only; all icons drawn in code; no paid assets.",
+    "Consistency: same math/results every tier; no changes to orbital math, part stats, RocketMath/ComboTable values, mission rules, R5 warp ladder/auto-stop/both-vehicle rule, R4 buses/limiter/events, or R6 visuals.",
+    "R5 warp ladder kept: 1/10/100/1,000/10,000/100,000/1,000,000x; physics 1x/2x/4x; auto-stop event-10 s, node-duration/2.",
+    "R7 intentionally updated old UI tests (menu_checks, hud_checks, orbit_checks, orbit_return_checks) to the new First Light contract while keeping behavior checks.",
+    "M7 note: final fix with R9 note (builder Esc returns to opener)."
+  ]
+}

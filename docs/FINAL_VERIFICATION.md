@@ -1,4 +1,44 @@
-# Round 6 verification — 17 December 2026
+# Round 7 verification — 17 December 2026
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no display, no browser, no Mac/iPhone, no GPU/Metal. No preview or production deploy.
+
+| Check | Latest result |
+|---|---|
+| `tests/round7_ui_checks.gd` | `ROUND7_UI_CHECKS PASS failures=[]` |
+| `tests/hud_checks.gd` | `HUD_CHECKS PASS failures=[]` |
+| `tests/touch_checks.gd` | `TOUCH_CHECKS PASS failures=[]` |
+| `tests/menu_checks.gd` | `MENU_CHECKS PASS failures=[]` |
+| `tests/builder_checks.gd` | `BUILDER_CHECKS PASS failures=[]` |
+| `tests/settings_checks.gd` | `SETTINGS_CHECKS PASS failures=[]` |
+| `tests/round2_checks.gd` | PASS on Mobile (`ROUND2_CHECKS PASS failures=[]`) and `--rendering-method gl_compatibility` |
+| `tests/round3_checks.gd` | `ROUND3_CHECKS PASS failures=[]` |
+| `tests/qa_round4b_checks.gd` | `QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]` |
+| `tests/round6_visuals_checks.gd` | `ROUND6_VISUALS_CHECKS PASS checks=841 failures=[]` |
+| `tests/rocket_spec_checks.gd` | `ROCKET_SPEC_CHECKS PASS checks=374 failures=[]` |
+| `tests/rocket_design_checks.gd` | `ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]` |
+| `tests/flight_numbers_checks.gd` | `FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[]` |
+| `tests/orbit_checks.gd` | `ORBIT_CHECKS PASS passed=98 failures=0 runs=3` |
+| `tests/orbit_return_checks.gd` | `ORBIT_RETURN_CHECKS PASS passed=41 failures=0` |
+| `tests/orbit_math_checks.gd` | PASS passed=68 failures=0 |
+| `tests/orbit_session_checks.gd` | PASS passed=74 failures=0 |
+| `tests/world_checks.gd` / `worlds_checks.gd` | PASS 84 / 1078 |
+| `tests/contracts`, `edge_contracts`, `profile_checks`, `staging_checks`, `camera_checks`, `planet_theme_checks`, `visual_checks`, `perf_checks`, `audio` | PASS |
+| `tests/scenario_sweep.gd` | `SCENARIO_SWEEP PASS failures=[] scenarios=21` |
+| `tests/regression.gd` | `REGRESSION PASS failures=[]` |
+| `tests/planet_missions_checks.gd` | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+
+## Round 7 deliverables
+
+- Design tokens: 14 palette tokens exact, glass alpha 0.80, type scale and motion tokens checked in `tests/round7_ui_checks.gd`; local OFL fonts in `assets/fonts/`.
+- Title/First Light: 5,234 tris <= 25,000; 56 particles <= 60; 1 shadowed light; SSAO false; crane 2.5%/24 s; ignite +28%/1.2 s; fade 900 ms.
+- QA fixes: M7 (Pro card 280 px wide, clear of Simple panel/top bar at 1280x720 and 1565x720; forced-touch Pro < 590 px and clear of TopBar/touch), m1 (MORE drawer clear of MORE; outside tap closes), m3 (Help pauses; close resumes), m4 (Touch Lights toggles + banner), m6 (Esc Pause→Settings returns to Pause), m7 (Esc builder closes to opener; final fix with R9 note), m9 (replay hints fresh steer text; 8 hints; 100 km target; skip marks all 8).
+- R5/R4/R6 preserved: warp ladder 1/10/100/1,000/10,000/100,000/1,000,000x, physics 1x/2x/4x, auto-stop event−10 s/node−duration/2, 22 map buttons, six audio buses + −0.3 dB limiter, no Ambience bus, R6 visuals 841 checks pass; no orbital math, part stat, RocketMath/ComboTable or mission rule changes.
+- Screenshots: 14 offline numpy review mock-ups in `docs/screenshots/round7/` (`tools/render_round7_screenshots.py`), each marked `OFFLINE RENDER - NO GPU CAPTURE`; not Godot captures.
+- Not measured in VM: real iPhone 17/Mac GPU FPS, Metal shader compile, real-device touch/haptics, audio sync, real-device look; FPS fields in `docs/ui_results.json` are null. Do not read 60 fps from `--fixed-fps 60`.
+
+---
+
+# Round 6 verification — 17 December 2026 (base 231a1bb)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no browser, no Mac/iPhone. No preview or production deploy.
 

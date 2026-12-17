@@ -195,7 +195,7 @@ func run() -> void:
 	var details_lbl: Label = menu.get_node("ResultsScreen/Panel/VBox/LblResultDetails")
 	var cause_lbl: Label = menu.get("lbl_result_cause")
 	var dtxt: String = str(details_lbl.text)
-	check(str(title_lbl.text) == "FULL MISSION SUCCESS!", "Return outcome card: FULL MISSION SUCCESS", str(title_lbl.text))
+	check(str(title_lbl.text) == "MISSION SUCCESS", "Return outcome card: MISSION SUCCESS", str(title_lbl.text))
 	check(dtxt.contains("Booster -> SAFE_TOUCHDOWN on Platform A"), "Return outcome card: names Booster SAFE_TOUCHDOWN Platform A", dtxt)
 	check(dtxt.contains("Starship -> SAFE_TOUCHDOWN on Platform B"), "Return outcome card: names Starship SAFE_TOUCHDOWN Platform B", dtxt)
 	check(dtxt.contains("Outcome hold 2.5 s"), "Return outcome card: shows hold 2.5 s", dtxt)
