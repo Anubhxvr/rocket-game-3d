@@ -42,6 +42,7 @@ func near(a: float, b: float, eps: float = 0.0001) -> bool:
 	return absf(a - b) <= eps
 
 func run() -> void:
+	preload("res://scripts/save_store.gd").delete_file()
 	PlanetThemeScript.clear_cache()
 	var themes: Dictionary = PlanetThemeScript.load_all()
 	var ids: Array = PlanetCatalogScript.get_ids()

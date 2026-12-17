@@ -270,6 +270,8 @@ func main_world() -> Node:
 	return _world_ref
 
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	preload("res://scripts/save_store.gd").delete_file()
 	_shutdown_audio()
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)

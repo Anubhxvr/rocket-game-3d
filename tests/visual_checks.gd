@@ -263,6 +263,8 @@ func check_gimbal_rig(body: FlightController, label: String, expected_bells: int
 	body.set_physics_process(true)
 
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	preload("res://scripts/save_store.gd").delete_file()
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await physics_frame

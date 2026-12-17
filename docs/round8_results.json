@@ -1,0 +1,314 @@
+{
+  "checks_run": 921,
+  "combo_numbers": {
+    "full_max_leo_payload_kg": 39645.7,
+    "full_max_leo_payload_runtime_kg": 39645.75,
+    "full_orbit_ok": 1509,
+    "full_physical_combos": 6400,
+    "lunar_scout": {
+      "free": true,
+      "moon_touchdown_code": 0
+    },
+    "note": "34,781.1 kg trial and 39,645.7 kg full match the brief's Python oracle; runtime RocketMath max_payload_leo measured 34,781.107 / 39,645.750 kg and ComboTable v2 float32 stores 39,645.742 kg.",
+    "orbit_runner": {
+      "free": true,
+      "max_payload_leo_kg": 34781.107,
+      "orbit_def_code": 0
+    },
+    "trial_max_combo": "titan_cluster orbital_1800 vacuum_9 long_600 needle_nose delta_fins",
+    "trial_max_leo_payload_kg": 34781.1,
+    "trial_max_leo_payload_runtime_kg": 34781.107,
+    "trial_orbit_ok": 27,
+    "trial_physical_combos": 108
+  },
+  "content_db": {
+    "content_hash": "6409a8e19926c584c83f976c1f4f9cce3326309bdc38163a13edfb634baa0b09",
+    "content_version": "r8-content-1",
+    "missions": 37,
+    "parts": 30,
+    "presets": 9,
+    "stainless_alias": "free default finish (not counted in 30)",
+    "worlds": 9
+  },
+  "failures": [],
+  "files": [
+    "scripts/content_db.gd",
+    "scripts/save_store.gd",
+    "scripts/entitlements.gd",
+    "scripts/store_service.gd",
+    "scripts/apple_store.gd",
+    "scripts/game_manager.gd",
+    "scripts/menu_controller.gd",
+    "scripts/rocket_builder.gd",
+    "scripts/settings_store.gd",
+    "project.godot",
+    "tests/round8_checks.gd",
+    "tests/audio.gd",
+    "tests/builder_checks.gd",
+    "tests/hud_checks.gd",
+    "tests/menu_checks.gd",
+    "tests/native_mission.gd",
+    "tests/orbit_checks.gd",
+    "tests/orbit_return_checks.gd",
+    "tests/planet_missions_checks.gd",
+    "tests/qa_round4b_checks.gd",
+    "tests/regression.gd",
+    "tests/round6_visuals_checks.gd",
+    "tests/round7_ui_checks.gd",
+    "tests/staging_checks.gd",
+    "tests/test_runner.gd",
+    "tests/touch_checks.gd",
+    "tests/visual_capture.gd",
+    "tests/visual_checks.gd",
+    "tests/world_checks.gd",
+    "docs/round8_results.json",
+    "docs/AGENT_BOARD.md",
+    "docs/ROUND_STATE.md",
+    "docs/FINAL_VERIFICATION.md",
+    "docs/WORK_STATUS.md",
+    "README.md"
+  ],
+  "pass": true,
+  "round": 8,
+  "save_cases": {
+    "corrupt_recovery": "pass: garbage, truncated and empty save.cfg backed up as save_bad_1..3 and replaced fresh",
+    "fresh": "pass: save.cfg created with version 1, content version/hash, defaults, timestamps",
+    "legacy_no_save": "pass: pilot_profile.cfg and settings hints imported once into save.cfg",
+    "restart_persistence": "pass: owned, missions, selected ids and hints survive reload/restart",
+    "round_trip": "pass: owned, missions, xp, selected ids and hints round-trip",
+    "settings_v1_rockets_cfg_kept": "pass: SaveStore reset leaves settings.cfg v1 and rockets.cfg designs readable",
+    "trial_to_full_carry_over": "pass: missions, bests, saved/selected rockets, hints, xp and created_at all preserved",
+    "unknown_ids_skipped": "pass: unknown product/mission/hint ids skipped, bad selected id falls back, xp clamps",
+    "v0_to_v1_migration": "pass: migrate(0,data) and on-disk v0 save migrate to version 1 preserving fields"
+  },
+  "store_matrix": [
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "1_fresh_install_not_owned"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "2_purchase_success_owned_persisted"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "3_purchase_cancel_not_owned_no_spam"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "4_purchase_failed_not_owned_calm_error"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "5_purchase_pending_stays_locked_until_resolved"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "6_restore_found_owned"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "7_restore_empty_calm_locked"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "8_restore_failed_locked"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "9_restart_after_purchase_owned_from_save"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "10_reinstall_empty_save_restore_owned"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "11_web_null_store_unavailable_not_owned"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "12_trial_to_full_keeps_progress"
+    },
+    {
+      "detail": "ok",
+      "pass": true,
+      "test": "13_already_owned_no_double_grant"
+    }
+  ],
+  "test": "tests/round8_checks.gd",
+  "trial_split": {
+    "free": [
+      "raptor_cluster",
+      "kestrel_light",
+      "titan_cluster",
+      "scout_400",
+      "standard_850",
+      "orbital_1800",
+      "vector_3",
+      "vacuum_9",
+      "short_150",
+      "standard_300",
+      "long_600",
+      "starship_nose",
+      "needle_nose",
+      "delta_fins",
+      "arctic_white"
+    ],
+    "free_count": 15,
+    "locked": [
+      "merlin_heavy",
+      "jupiter_array",
+      "heavy_1300",
+      "mega_1800",
+      "mini_vac",
+      "titan_ship",
+      "xl_1000",
+      "cargo_blunt",
+      "orbital_cap",
+      "grid_fins",
+      "heavy_fins",
+      "stub_fins",
+      "midnight",
+      "solar_flare",
+      "gilded"
+    ],
+    "locked_count": 15,
+    "stainless_alias": "free default finish for everyone, not counted in the 30 design ids"
+  },
+  "unverified": [
+    "Real StoreKit 2 purchase and restore on a physical iOS device",
+    "TestFlight build and App Store Connect product setup",
+    "Real device behaviour, sandbox account login and receipt validation",
+    "Apple StoreKit plugin integration (no plugin is bundled in this repo; adapter falls back to NullStore)",
+    "Web browser preview runtime (NullStore path is unit-tested headlessly; no preview deploy this round)"
+  ],
+  "base_commit": "407c261850baa27664c45c734c9bca5d56a9e4aa",
+  "status": "infrastructure round shipped; full R1-7 suite green in VM; no preview/production deploy",
+  "full_suite": {
+    "environment": "Godot 4.7.2.stable.official.ed1daf0bf headless Linux x86_64; no display/browser/iOS/StoreKit plugin",
+    "round8_checks": {
+      "pass": true,
+      "checks": 921,
+      "failures": 0,
+      "matrix_rows": 13,
+      "save_cases": 9
+    },
+    "results": {
+      "round7_ui_checks": "ROUND7_UI_CHECKS PASS failures=[]",
+      "hud_checks": "HUD_CHECKS PASS failures=[]",
+      "touch_checks": "TOUCH_CHECKS PASS failures=[]",
+      "menu_checks": "MENU_CHECKS PASS failures=[]",
+      "builder_checks": "BUILDER_CHECKS PASS failures=[]",
+      "settings_checks": "SETTINGS_CHECKS PASS failures=[]",
+      "round2_checks": "ROUND2_CHECKS PASS failures=[] (Mobile and --rendering-method gl_compatibility)",
+      "round3_checks": "ROUND3_CHECKS PASS failures=[]",
+      "qa_round4b_checks": "QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]",
+      "round6_visuals_checks": "ROUND6_VISUALS_CHECKS PASS checks=841 failures=[]",
+      "rocket_spec_checks": "ROCKET_SPEC_CHECKS PASS checks=374 failures=[]",
+      "rocket_design_checks": "ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]",
+      "flight_numbers_checks": "FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[] maxpay=39645.7421875 maxdv0=12853.0942382812",
+      "orbit_checks": "ORBIT_CHECKS PASS passed=98 failures=0 runs=3",
+      "orbit_return_checks": "ORBIT_RETURN_CHECKS PASS passed=41 failures=0",
+      "orbit_math_checks": "ORBIT_MATH_CHECKS PASS passed=68 failures=0",
+      "orbit_session_checks": "ORBIT_SESSION_CHECKS PASS passed=74 failures=0",
+      "world_checks": "WORLD_CHECKS PASS checks=84 failures=[]",
+      "worlds_checks": "WORLDS_CHECKS PASS checks=1078 failures=[]",
+      "contracts": "CONTRACTS PASS[]",
+      "edge_contracts": "EDGE_CONTRACTS PASS failures=[]",
+      "profile_checks": "PROFILE_CHECKS PASS failures=[]",
+      "staging_checks": "STAGING_CHECKS PASS failures=[]",
+      "camera_checks": "CAMERA_CHECKS PASS",
+      "planet_theme_checks": "PLANET_THEME_CHECKS PASS failures=[]",
+      "visual_checks": "VISUAL_CHECKS PASS failures=[]",
+      "perf_checks": "PERF_CHECKS PASS failures=[]",
+      "audio": "AUDIO_CHECKS PASS failures=[]",
+      "scenario_sweep": "SCENARIO_SWEEP PASS failures=[] scenarios=21",
+      "regression": "REGRESSION PASS failures=[]",
+      "planet_missions_checks": "PLANET_MISSIONS PASS passed=12/12 failures=[]"
+    },
+    "all_pass": true
+  },
+  "existing_test_updates": {
+    "reason": "Default trial now gates locked parts/worlds/missions and SaveStore is loaded on boot; tests that exercise full-game content or load main/title need the dev unlock/save reset.",
+    "dev_unlock_added": [
+      "tests/audio.gd",
+      "tests/builder_checks.gd",
+      "tests/hud_checks.gd",
+      "tests/menu_checks.gd",
+      "tests/native_mission.gd",
+      "tests/orbit_checks.gd",
+      "tests/orbit_return_checks.gd",
+      "tests/planet_missions_checks.gd",
+      "tests/qa_round4b_checks.gd",
+      "tests/regression.gd",
+      "tests/round6_visuals_checks.gd",
+      "tests/round7_ui_checks.gd",
+      "tests/staging_checks.gd",
+      "tests/test_runner.gd",
+      "tests/touch_checks.gd",
+      "tests/visual_capture.gd",
+      "tests/visual_checks.gd",
+      "tests/world_checks.gd"
+    ],
+    "save_cleanup_added": [
+      "tests/audio.gd",
+      "tests/builder_checks.gd",
+      "tests/hud_checks.gd",
+      "tests/menu_checks.gd",
+      "tests/native_mission.gd",
+      "tests/orbit_checks.gd",
+      "tests/orbit_return_checks.gd",
+      "tests/qa_round4b_checks.gd",
+      "tests/regression.gd",
+      "tests/round6_visuals_checks.gd",
+      "tests/round7_ui_checks.gd",
+      "tests/staging_checks.gd",
+      "tests/touch_checks.gd",
+      "tests/visual_checks.gd",
+      "tests/world_checks.gd",
+      "tests/camera_checks.gd",
+      "tests/contracts.gd",
+      "tests/perf_checks.gd",
+      "tests/planet_theme_checks.gd",
+      "tests/round2_checks.gd",
+      "tests/scenario_sweep.gd"
+    ]
+  },
+  "qa_m7": "Esc-in-builder consumed and closes to opener (re-checked in round7_ui_checks and round8_checks); final builder Esc confirmation remains in R9.",
+  "not_built": [
+    "full store screens",
+    "campaign ladder",
+    "XP tech tree",
+    "share codes",
+    "photo mode",
+    "codex",
+    "challenges"
+  ],
+  "unchanged": [
+    "orbital math",
+    "part stats",
+    "RocketMath/ComboTable values",
+    "MissionDefs numbers",
+    "audio buses/events",
+    "R6 visuals",
+    "R5 warp ladder/auto-stop",
+    "R7 design tokens",
+    "settings.cfg v1",
+    "rockets.cfg designs"
+  ],
+  "no_paid_plugins": true,
+  "no_preview_or_production_deploy": true
+}

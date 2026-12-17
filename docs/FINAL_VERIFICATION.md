@@ -1,3 +1,47 @@
+# Round 8 verification — 17 December 2026 (base 407c261)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no display, no browser, no iOS toolchain, no StoreKit plugin, no GPU/Metal. 0 kr, no paid plugins, no preview/production deploy.
+
+| Check | Latest result |
+|---|---|
+| `tests/round8_checks.gd` | `ROUND8_CHECKS PASS checks=921 failures=[] matrix=13` |
+| `tests/round7_ui_checks.gd` | `ROUND7_UI_CHECKS PASS failures=[]` |
+| `tests/hud_checks.gd` | `HUD_CHECKS PASS failures=[]` |
+| `tests/touch_checks.gd` | `TOUCH_CHECKS PASS failures=[]` |
+| `tests/menu_checks.gd` | `MENU_CHECKS PASS failures=[]` |
+| `tests/builder_checks.gd` | `BUILDER_CHECKS PASS failures=[]` |
+| `tests/settings_checks.gd` | `SETTINGS_CHECKS PASS failures=[]` |
+| `tests/round2_checks.gd` | PASS on Mobile (`ROUND2_CHECKS PASS failures=[]`) and `--rendering-method gl_compatibility` |
+| `tests/round3_checks.gd` | `ROUND3_CHECKS PASS failures=[]` |
+| `tests/qa_round4b_checks.gd` | `QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]` |
+| `tests/round6_visuals_checks.gd` | `ROUND6_VISUALS_CHECKS PASS checks=841 failures=[]` |
+| `tests/rocket_spec_checks.gd` | `ROCKET_SPEC_CHECKS PASS checks=374 failures=[]` |
+| `tests/rocket_design_checks.gd` | `ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]` |
+| `tests/flight_numbers_checks.gd` | `FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[] build_ms=88.104 load_ms=1.617 maxpay=39645.7421875 maxdv0=12853.0942382812` |
+| `tests/orbit_checks.gd` | `ORBIT_CHECKS PASS passed=98 failures=0 runs=3` |
+| `tests/orbit_return_checks.gd` | `ORBIT_RETURN_CHECKS PASS passed=41 failures=0` |
+| `tests/orbit_math_checks.gd` | `ORBIT_MATH_CHECKS PASS passed=68 failures=0 []` |
+| `tests/orbit_session_checks.gd` | `ORBIT_SESSION_CHECKS PASS passed=74 failures=0 []` |
+| `tests/world_checks.gd` / `worlds_checks.gd` | `WORLD_CHECKS PASS checks=84 failures=[]` / `WORLDS_CHECKS PASS checks=1078 failures=[]` |
+| `tests/contracts`, `edge_contracts`, `profile_checks`, `staging_checks`, `camera_checks`, `planet_theme_checks`, `visual_checks`, `perf_checks`, `audio` | PASS |
+| `tests/scenario_sweep.gd` | `SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=25419` |
+| `tests/regression.gd` | `REGRESSION PASS failures=[]` |
+| `tests/planet_missions_checks.gd` | `PLANET_MISSIONS PASS passed=12/12 failures=[]` |
+
+## Round 8 deliverables
+
+- ContentDB: 30 part design ids (26 physical + 4 non-default liveries; `stainless` free alias not counted), 9 worlds, 37 mission ids (`earth_orbit_01` + 12 hops + 24 deep-space defs, no standalone `leo_earth`), 9 presets; content version `r8-content-1`, sha256 hash `6409a8e19926c584c83f976c1f4f9cce3326309bdc38163a13edfb634baa0b09`; `has_id`, `resolve`, `all_ids`; unknown ids empty.
+- SaveStore: `user://save.cfg` version 1, atomic write, corrupt/truncated/empty backups `save_bad_1..3` and fresh recovery, v0→v1 migration, legacy import, unknown id skip, round-trip/restart persistence, trial→full carry-over, settings.cfg v1 + rockets.cfg intact; 9 save cases pass.
+- Entitlements/trial: exact 15 free / 15 locked design ids, `stainless` free; Earth/Moon worlds only; exactly `earth_coastal_01`, `earth_orbit_01`, `moon_touchdown`; calm lock reasons; builder cannot select locked parts; locked saved/preset rocket blocked; mission cards show `LOCKED · world locked` / `LOCKED · mission locked`; builder/autopilot/Free Flight stay available.
+- Measured cut: 108 trial buildable physical combos, 27 reach Earth orbit, max LEO payload 34,781.1 kg trial vs 39,645.7 kg full (runtime RocketMath 34,781.107 / 39,645.750; ComboTable float32 full 39,645.742); full 6,400 combos / 1,509 orbit; Orbit Runner free and reaches Earth orbit (`leo_earth` code 0, 34,781.1 kg); Lunar Scout free and works on `moon_touchdown` (code 0). No part stats, RocketMath/ComboTable or MissionDefs numbers changed.
+- StoreService: product `com.aetherspaceprogram.fullunlock` (non-consumable), bundle `com.aetherspaceprogram.game`; NullStore (web/unavailable, never owned, calm message), MockStore scripted outcomes, isolated AppleStore (iOS + plugin guard, fallback NullStore, no paid plugin); 13-test store matrix all pass; in-flight purchase/restore messages suppressed.
+- Existing tests updated only for the default trial/dev switch and save path: added `Entitlements.set_dev_full_game_unlocked(true)` to tests that exercise full-game content (18 files) and SaveStore cleanup at start of main/UI tests; no assertions weakened.
+- QA m7: Esc-in-builder still consumed/closes to opener (round7_ui_checks and round8_checks); final builder Esc behaviour will be confirmed again in R9.
+- Results doc: `docs/round8_results.json` (pass, 13 matrix rows, trial split, combo numbers, save cases, files, unverified).
+- Unverified by design: real StoreKit 2 purchase/restore, TestFlight, App Store Connect product setup, sandbox/receipt validation, real-device behaviour, web browser runtime this round. No preview deploy, no production deploy.
+
+---
+
 # Round 7 verification — 17 December 2026
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no display, no browser, no Mac/iPhone, no GPU/Metal. No preview or production deploy.

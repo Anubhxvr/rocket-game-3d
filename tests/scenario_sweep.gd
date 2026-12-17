@@ -190,6 +190,7 @@ func check_timestep_pair(base_name: String, alt_name: String, by_name: Dictionar
 		failures.append("timestep %s/%s: landing error difference %.3f m exceeds %.2f m" % [base_name, alt_name, diff, TIMESTEP_ERROR_TOLERANCE_M])
 
 func run() -> void:
+	preload("res://scripts/save_store.gd").delete_file()
 	var wall_start := Time.get_ticks_msec()
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)

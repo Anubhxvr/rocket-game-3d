@@ -15,6 +15,7 @@ const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
+const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 
 const CATEGORY_TITLES := {
@@ -355,6 +356,12 @@ func select_part(category: String, id: String) -> void:
 		return
 	if PartCatalogScript.get_part(category, id).is_empty():
 		return
+	if not EntitlementsScript.is_part_unlocked(id):
+		# Trial lock: keep the current design and show a calm locked state.
+		if _lbl_status != null:
+			_lbl_status.text = "Locked part: %s. Choose an unlocked part." % id
+			_lbl_status.modulate = InterfaceStyle.MUTED
+		return
 	_design.set(PART_FIELD[category], id)
 	_dirty = true
 	_sync_part_buttons()
@@ -494,7 +501,11 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	button.custom_minimum_size = Vector2(0.0, 64.0)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.tooltip_text = str(part.get("description", ""))
+	var unlocked: bool = EntitlementsScript.is_part_unlocked(pid)
+	button.disabled = not unlocked
+	button.set_meta("locked", not unlocked)
+	button.set_meta("part_name", str(part.get("name", pid)))
+	button.tooltip_text = str(part.get("description", "")) + ("" if unlocked else " · Locked in the trial.")
 
 	var pad := MarginContainer.new()
 	pad.name = "TextPad"
@@ -515,7 +526,7 @@ func _make_part_button(category: String, part: Dictionary, group: ButtonGroup) -
 
 	var name_label := Label.new()
 	name_label.name = "Name"
-	name_label.text = str(part.get("name", pid))
+	name_label.text = str(part.get("name", pid)) + ("" if unlocked else "  ·  LOCKED")
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.clip_text = true
 	name_label.add_theme_font_override("font", InterfaceStyle.body_font(500))
@@ -818,6 +829,13 @@ func _sync_part_buttons() -> void:
 		for pid in PartCatalogScript.get_part_ids(category):
 			var btn: Button = _part_buttons.get("%s/%s" % [category, pid])
 			if btn != null:
+				var unlocked: bool = EntitlementsScript.is_part_unlocked(pid)
+				btn.disabled = not unlocked
+				btn.set_meta("locked", not unlocked)
+				var lbl := btn.get_node_or_null("TextPad/TextBox/Name") as Label
+				if lbl != null:
+					var base_name := str(btn.get_meta("part_name", pid))
+					lbl.text = base_name + ("" if unlocked else "  ·  LOCKED")
 				btn.set_pressed_no_signal(current == pid)
 
 func _refresh_presets() -> void:
@@ -845,11 +863,14 @@ func _refresh_presets() -> void:
 		var button := _make_button("PresetItem", "", 0.0, 40.0)
 		button.name = ("SavedButton_" if entry["saved"] else "PresetButton_") + _slug(d.design_name)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.text = "%s%s  ·  TWR %.2f" % [("SAVED  " if entry["saved"] else ""), d.design_name, d.twr(gravity)]
-		button.tooltip_text = "%s · %.0f t wet · %.0f m/s delta-v" % [
+		var preset_locked: bool = not EntitlementsScript.is_design_unlocked(d)
+		button.text = "%s%s  ·  TWR %.2f%s" % [("SAVED  " if entry["saved"] else ""), d.design_name, d.twr(gravity), ("  ·  LOCKED" if preset_locked else "")]
+		button.set_meta("locked", preset_locked)
+		button.tooltip_text = "%s · %.0f t wet · %.0f m/s delta-v%s" % [
 			d.design_name,
 			d.stack_wet_mass_kg() / 1000.0,
 			d.stack_delta_v(),
+			(" · Locked parts in the trial." if preset_locked else ""),
 		]
 		button.pressed.connect(_on_preset_pressed.bind(d))
 		_preset_list.add_child(button)
@@ -987,6 +1008,10 @@ func refresh_stats() -> void:
 		var warn_text: String = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name) if valid else "Unknown part"
 		_lbl_warnings.text = warn_text
 		_lbl_warnings.modulate = Color(0.42, 0.95, 0.56) if cap == 5 else (Color(1.0, 0.4, 0.36) if cap <= 1 else Color(1.0, 0.72, 0.4))
+	var locked_parts: Array = EntitlementsScript.locked_parts_in_design(_design)
+	if not locked_parts.is_empty() and _lbl_warnings != null:
+		_lbl_warnings.text = "Locked parts: %s. Change them in the parts list." % ", ".join(PackedStringArray(locked_parts))
+		_lbl_warnings.modulate = Color(1.0, 0.78, 0.42)
 
 	if _preview != null:
 		_preview.set_design(_design)
@@ -1030,6 +1055,8 @@ func _on_preset_pressed(source_design: RocketDesign) -> void:
 	_dirty = true
 	if _lbl_status != null:
 		_lbl_status.text = "Loaded '%s'" % _design.design_name
+		if not EntitlementsScript.is_design_unlocked(_design):
+			_lbl_status.text += " · locked parts"
 	refresh_stats()
 
 func _sync_name_from_field() -> void:

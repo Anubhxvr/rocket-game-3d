@@ -49,6 +49,7 @@ func is_allowed_caster(mi: MeshInstance3D) -> bool:
 	return false
 
 func run() -> void:
+	preload("res://scripts/save_store.gd").delete_file()
 	# --- Naming and renderer configuration ---
 	check(str(ProjectSettings.get_setting("application/config/name")) == "Aether Space Program", "Project/window title must be Aether Space Program")
 	check(_b(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)), "use_custom_user_dir must be on so saves survive the game name")

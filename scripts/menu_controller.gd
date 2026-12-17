@@ -14,6 +14,7 @@ const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
+const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
@@ -1411,10 +1412,23 @@ func _mission_best_text(mission: Dictionary) -> String:
 
 func _mission_lock_info(mission: Dictionary) -> Dictionary:
 	var id := str(mission.get("id", ""))
+	# Round 8 entitlement gate first: trial worlds Earth/Moon and trial mission
+	# ids only; locked rocket parts lock launch calmly as well.
+	var ent_reason: String = EntitlementsScript.mission_lock_reason(id)
+	if ent_reason != "":
+		return {"locked": true, "reason": "LOCKED · " + ent_reason.to_lower().trim_suffix("."), "detail": ent_reason}
+	var design_now := _current_design_safe()
+	if not EntitlementsScript.is_design_unlocked(design_now):
+		var locked_parts: Array = EntitlementsScript.locked_parts_in_design(design_now)
+		return {
+			"locked": true,
+			"reason": "LOCKED · locked parts",
+			"detail": "Rocket has locked parts: %s. Change the rocket in the Builder." % ", ".join(PackedStringArray(locked_parts)),
+		}
 	var mdef: Dictionary = MissionDefsScript.get_def(id)
 	if mdef.is_empty():
 		return {"locked": false, "reason": "READY", "detail": ""}
-	var design := _current_design_safe()
+	var design := design_now
 	var code: int = MissionDefsScript.evaluate_design(design, mdef)
 	if code == 0:
 		return {"locked": false, "reason": "READY", "detail": ""}

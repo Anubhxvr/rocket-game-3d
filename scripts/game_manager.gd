@@ -17,6 +17,10 @@ const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
+const ContentDBScript = preload("res://scripts/content_db.gd")
+const SaveStoreScript = preload("res://scripts/save_store.gd")
+const EntitlementsScript = preload("res://scripts/entitlements.gd")
+const StoreServiceScript = preload("res://scripts/store_service.gd")
 const PlanetThemeScript = preload("res://scripts/planet_theme.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
@@ -91,10 +95,13 @@ func _ready() -> void:
 	SettingsStore.load_settings()
 	SettingsStore.apply_audio()
 	QualityTier.log_renderer_once()
+	SaveStoreScript.load_data()
 	if DisplayServer.get_name() != "headless":
 		get_window().title = str(ProjectSettings.get_setting("application/config/name", "Aether Space Program"))
 	selected_mission_id = MissionCatalogScript.get_default_id()
 	rocket_design = RocketDesignScript.default_design()
+	# Round 8: load the save on boot (also imports legacy profile/settings once).
+	restore_saved_selection()
 	_debug_stats = _query_param("stats") != ""
 	_setup_default_inputs()
 	_connect_platform_signals()
@@ -153,10 +160,19 @@ func get_rocket_design() -> RocketDesign:
 	return _current_design()
 
 ## Returns "" when the selected rocket can lift off from the selected mission's
-## world. TWR below StagingManager.LAUNCH_TWR_MIN cannot lift off and blocks launch.
+## world. Round 8 checks mission/world entitlement and locked rocket parts
+## first, then TWR below StagingManager.LAUNCH_TWR_MIN.
 func get_launch_block_reason() -> String:
-	var planet := get_selected_planet()
+	var mission_id := get_selected_mission_id()
+	if not EntitlementsScript.is_mission_unlocked(mission_id):
+		var mission := _current_mission()
+		var mreason := EntitlementsScript.mission_lock_reason(mission_id)
+		return "Launch blocked: %s is locked. %s" % [str(mission.get("name", mission_id)), mreason]
 	var design := _current_design()
+	if not EntitlementsScript.is_design_unlocked(design):
+		var locked_parts := EntitlementsScript.locked_parts_in_design(design)
+		return "Launch blocked: %s has locked parts (%s). Choose an unlocked rocket in the Builder." % [str(design.design_name), ", ".join(PackedStringArray(locked_parts))]
+	var planet := get_selected_planet()
 	var gravity := maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
 	return launch_block_reason_for(design.twr(gravity), str(design.design_name), str(planet.get("name", "this world")), gravity)
 
@@ -180,10 +196,11 @@ func can_launch_selected() -> bool:
 	return get_launch_block_reason() == ""
 
 func select_mission(mission_id: String) -> bool:
-	if not MissionCatalogScript.get_ids().has(mission_id):
+	if not MissionCatalogScript.get_ids().has(mission_id) or not ContentDBScript.has_id(ContentDBScript.KIND_MISSION, mission_id):
 		return false
 	selected_mission_id = mission_id
 	ProfileScript.set_selected_mission_id(mission_id)
+	SaveStoreScript.set_selected_mission_id(mission_id)
 	mission_changed.emit(mission_id)
 	if not is_game_active:
 		_apply_preview_environment()
@@ -197,18 +214,22 @@ func set_rocket_design(design) -> void:
 	else:
 		rocket_design = design
 	ProfileScript.set_selected_rocket_name(str(_current_design().design_name))
+	SaveStoreScript.set_selected_rocket_name(str(_current_design().design_name))
 	rocket_changed.emit(_current_design())
 	if not is_game_active and stack_scene:
 		_spawn_initial_stack()
 
-## Load the saved mission and rocket selection from the pilot profile.
+## Load the saved mission and rocket selection. Round 8: SaveStore is the
+## source of truth; its load imports legacy pilot_profile.cfg when save.cfg
+## is missing, and ProfileScript remains a compatible mirror.
 func restore_saved_selection() -> void:
-	var saved_mission := ProfileScript.get_selected_mission_id()
-	if MissionCatalogScript.get_ids().has(saved_mission):
+	SaveStoreScript.load_data()
+	var saved_mission := SaveStoreScript.get_selected_mission_id()
+	if MissionCatalogScript.get_ids().has(saved_mission) and ContentDBScript.has_id(ContentDBScript.KIND_MISSION, saved_mission):
 		selected_mission_id = saved_mission
 	else:
 		selected_mission_id = MissionCatalogScript.get_default_id()
-	var saved_name := ProfileScript.get_selected_rocket_name()
+	var saved_name := SaveStoreScript.get_selected_rocket_name()
 	var resolved: RocketDesign = null
 	for design in RocketDesignScript.load_saved_designs():
 		if str(design.design_name) == saved_name:
@@ -229,6 +250,7 @@ func restore_saved_selection() -> void:
 
 ## End the current flight and show the title screen with a fresh stack on the pad.
 func return_to_menu() -> void:
+	StoreServiceScript.set_in_flight(false)
 	get_tree().paused = false
 	is_paused = false
 	is_game_active = false
@@ -521,6 +543,7 @@ func start_mission() -> bool:
 		menu_controller.show_title(false)
 	results_active = false
 	is_game_active = true
+	StoreServiceScript.set_in_flight(true)
 	get_tree().paused = false
 	is_paused = false
 	_release_flight_inputs()
@@ -1236,6 +1259,11 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		float(results.get("ship_error", -1.0)),
 		int(mission.get("reward_xp", 0))
 	)
+	var saved_mission_id := str(mission.get("id", get_selected_mission_id()))
+	SaveStoreScript.record_mission(saved_mission_id, ProfileScript.get_mission_record(saved_mission_id))
+	var save_data := SaveStoreScript.load_data()
+	save_data["xp"] = ProfileScript.get_total_xp()
+	SaveStoreScript.save_data(save_data)
 	var xp_after := ProfileScript.get_total_xp()
 	var b_ok := _b(results.get("booster_success", false))
 	var s_ok := _b(results.get("ship_success", false))

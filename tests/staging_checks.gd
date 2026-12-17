@@ -19,6 +19,8 @@ func tick(count: int = 1) -> void:
 		await physics_frame
 
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	preload("res://scripts/save_store.gd").delete_file()
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	gm = main.get_node("GameManager")

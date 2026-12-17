@@ -23,6 +23,7 @@ func _ready() -> void:
 	platform_a = get_node("../World/PlatformA")
 	platform_b = get_node("../World/PlatformB")
 
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	game_manager.start_mission()
 	print("Mission started. Pre-launch countdown active.")
 

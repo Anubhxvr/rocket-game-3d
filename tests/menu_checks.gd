@@ -57,6 +57,8 @@ func _is_primary(btn: Button) -> bool:
 	return btn != null and _b(btn.get_meta("primary", false))
 
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	preload("res://scripts/save_store.gd").delete_file()
 	SettingsStore.delete_file()
 	SettingsStore.load_settings(true)
 	ProfileScript.reset_profile()

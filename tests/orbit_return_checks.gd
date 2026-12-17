@@ -31,6 +31,8 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	preload("res://scripts/save_store.gd").delete_file()
 	if AudioManagerScript.instance:
 		AudioManagerScript.instance.set_mute(true)
 	var main = load("res://scenes/main.tscn").instantiate()

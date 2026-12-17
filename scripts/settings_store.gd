@@ -202,9 +202,20 @@ static func mark_hint_seen(hint_id: String) -> void:
 	if not seen.has(hint_id):
 		seen.append(hint_id)
 		set_value("hints_seen", seen)
+		_mirror_hints_to_save()
 
 static func clear_hints() -> void:
 	set_value("hints_seen", [])
+	_mirror_hints_to_save()
+
+## Round 8: hint state lives in both settings.cfg v1 and save.cfg. Only mirror
+## when save.cfg already exists so legacy import still works on first boot.
+static func _mirror_hints_to_save() -> void:
+	if not FileAccess.file_exists("user://save.cfg"):
+		return
+	var save_script = load("res://scripts/save_store.gd")
+	if save_script != null:
+		save_script.set_hints_seen(hints_seen())
 
 static func haptics_enabled() -> bool:
 	return _b(get_value("haptics", true))

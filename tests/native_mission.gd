@@ -9,6 +9,8 @@ func capture(name: String) -> void:
 	RenderingServer.force_draw()
 	root.get_texture().get_image().save_png("res://docs/" + name + ".png")
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	preload("res://scripts/save_store.gd").delete_file()
 	var scene: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	var gm: GameManager = scene.get_node("GameManager")

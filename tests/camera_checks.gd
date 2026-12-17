@@ -38,6 +38,7 @@ func _simulate(cam: CameraController, vehicle: Node3D, mode: int, delta: float, 
 	return {"pos": cam.global_position, "basis": cam.global_basis}
 
 func run() -> void:
+	preload("res://scripts/save_store.gd").delete_file()
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var gm: GameManager = main.get_node("GameManager")

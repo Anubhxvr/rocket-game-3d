@@ -28,6 +28,12 @@ Audio="*res://scripts/audio_manager.gd"
 ; 0 = Ambient: the iOS Ring/Silent switch mutes the game (native iOS only).
 general/ios/session_category=0
 
+[game]
+
+; Round 8 test/dev switch: true unlocks all content without a purchase.
+; Default must stay false so the trial cut is active.
+full_game_unlocked=false
+
 [display]
 
 window/size/viewport_width=1280

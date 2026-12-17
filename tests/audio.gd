@@ -1107,6 +1107,8 @@ func _write_results() -> void:
 # ---------------------------------------------------------------- main
 
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	preload("res://scripts/save_store.gd").delete_file()
 	full_mission = OS.get_cmdline_user_args().has("--full-mission")
 	_backup_user_files()
 	SettingsStore.delete_file()

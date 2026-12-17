@@ -26,6 +26,7 @@ func _low_detail(gm: GameManager) -> float:
 		return sky_val
 	return -1.0
 func run() -> void:
+	preload("res://scripts/save_store.gd").delete_file()
 	for angle in [0.0, 0.001, PI - 0.001, PI]:
 		var target := Vector3.UP.rotated(Vector3.RIGHT, angle)
 		var error := FlightController.attitude_error(Vector3.UP, target, Vector3.RIGHT)

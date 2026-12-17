@@ -1,0 +1,490 @@
+class_name SaveStore
+extends RefCounted
+## Round 8 save skeleton (single owner for user://save.cfg).
+## Stores ids and recorded bests only; derived numbers always come from
+## RocketMath/ComboTable. Keeps user://settings.cfg v1 and user://rockets.cfg
+## working; legacy pilot_profile.cfg / settings hints are imported once when
+## save.cfg does not exist. Missing, truncated or garbage files are backed up
+## as save_bad_<n> and replaced with a fresh save.
+
+const ContentDB = preload("res://scripts/content_db.gd")
+
+const PATH := "user://save.cfg"
+const TMP_PATH := "user://save.cfg.tmp"
+const SECTION := "save"
+const VERSION := 1
+const DEFAULT_MISSION_ID := "earth_orbit_01"
+const DEFAULT_ROCKET_NAME := "Coastal Standard"
+const FULL_UNLOCK_PRODUCT_ID := "com.aetherspaceprogram.fullunlock"
+const GAME_BUNDLE_ID := "com.aetherspaceprogram.game"
+const KNOWN_PRODUCTS := [FULL_UNLOCK_PRODUCT_ID, GAME_BUNDLE_ID]
+const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing"]
+
+static var _data: Dictionary = {}
+static var _loaded: bool = false
+static var _last_corrupt_backup: String = ""
+static var _cached_disk_text: String = "<uninitialized>"
+
+
+static func _disk_text() -> String:
+	if not FileAccess.file_exists(PATH):
+		return "<missing>"
+	return FileAccess.get_file_as_string(PATH)
+
+
+static func _now() -> int:
+	return int(Time.get_unix_time_from_system())
+
+
+static func default_data() -> Dictionary:
+	return {
+		"version": VERSION,
+		"content_version": ContentDB.content_version(),
+		"content_hash": ContentDB.content_hash(),
+		"xp": 0,
+		"owned_products": [],
+		"missions": {},
+		"selected_mission_id": DEFAULT_MISSION_ID,
+		"selected_rocket_name": DEFAULT_ROCKET_NAME,
+		"hints_seen": [],
+		"created_at": 0,
+		"last_played_at": 0,
+	}
+
+
+static func _to_float(value, fallback: float = -1.0) -> float:
+	if value is int or value is float:
+		var f := float(value)
+		if is_finite(f):
+			return f
+	return fallback
+
+
+static func _to_int(value, fallback: int = 0) -> int:
+	if value is int:
+		return int(value)
+	if value is float and is_finite(float(value)):
+		return int(value)
+	if value is String and str(value).strip_edges().is_valid_int():
+		return str(value).strip_edges().to_int()
+	return fallback
+
+
+static func _default_record(planet_id: String = "") -> Dictionary:
+	return {
+		"planet_id": planet_id,
+		"completed": false,
+		"attempts": 0,
+		"best_booster_error": -1.0,
+		"best_ship_error": -1.0,
+		"best_elapsed": -1.0,
+	}
+
+
+static func sanitize_record(raw, fallback_planet: String = "") -> Dictionary:
+	var rec := _default_record(fallback_planet)
+	if raw is Dictionary:
+		var pid = raw.get("planet_id", fallback_planet)
+		rec["planet_id"] = str(pid) if pid != null else fallback_planet
+		rec["completed"] = true if raw.get("completed", false) else false
+		rec["attempts"] = max(0, _to_int(raw.get("attempts", 0), 0))
+		rec["best_booster_error"] = _to_float(raw.get("best_booster_error", -1.0), -1.0)
+		rec["best_ship_error"] = _to_float(raw.get("best_ship_error", -1.0), -1.0)
+		rec["best_elapsed"] = _to_float(raw.get("best_elapsed", -1.0), -1.0)
+	return rec
+
+
+static func _sanitize_list(value) -> Array:
+	var out: Array = []
+	var raw: Array = []
+	if value is Array:
+		raw = value
+	elif value is PackedStringArray:
+		for item in value:
+			raw.append(str(item))
+	elif value is String:
+		raw = Array(str(value).split(",", false))
+	for item in raw:
+		var id := str(item).strip_edges()
+		if id != "" and not out.has(id):
+			out.append(id)
+	return out
+
+
+static func sanitize_data(raw) -> Dictionary:
+	var d := default_data()
+	var now := _now()
+	if not (raw is Dictionary):
+		d["created_at"] = now
+		d["last_played_at"] = now
+		return d
+	var src: Dictionary = raw
+	d["version"] = VERSION
+	d["content_version"] = ContentDB.content_version()
+	d["content_hash"] = ContentDB.content_hash()
+	d["xp"] = max(0, _to_int(src.get("xp", 0), 0))
+	for item in _sanitize_list(src.get("owned_products", [])):
+		if KNOWN_PRODUCTS.has(item) and not (d["owned_products"] as Array).has(item):
+			(d["owned_products"] as Array).append(item)
+	var raw_missions = src.get("missions", {})
+	if raw_missions is Dictionary:
+		var clean: Dictionary = {}
+		for key in raw_missions.keys():
+			var mid := str(key).strip_edges()
+			if mid == "" or not ContentDB.has_id(ContentDB.KIND_MISSION, mid):
+				continue
+			var fallback_world := str(ContentDB.resolve(ContentDB.KIND_MISSION, mid).get("world_id", ""))
+			clean[mid] = sanitize_record(raw_missions[key], fallback_world)
+		d["missions"] = clean
+	var sel_mission := str(src.get("selected_mission_id", DEFAULT_MISSION_ID)).strip_edges()
+	if sel_mission == "" or not ContentDB.has_id(ContentDB.KIND_MISSION, sel_mission):
+		sel_mission = DEFAULT_MISSION_ID
+	d["selected_mission_id"] = sel_mission
+	var sel_rocket := str(src.get("selected_rocket_name", DEFAULT_ROCKET_NAME)).strip_edges()
+	if sel_rocket == "":
+		sel_rocket = DEFAULT_ROCKET_NAME
+	d["selected_rocket_name"] = sel_rocket
+	for item in _sanitize_list(src.get("hints_seen", [])):
+		if HINT_IDS.has(item) and not (d["hints_seen"] as Array).has(item):
+			(d["hints_seen"] as Array).append(item)
+	var created := _to_int(src.get("created_at", 0), 0)
+	var played := _to_int(src.get("last_played_at", 0), 0)
+	d["created_at"] = created if created > 0 else now
+	d["last_played_at"] = played if played > 0 else now
+	return d
+
+
+static func migrate(old_version: int, data) -> Dictionary:
+	var raw: Dictionary = {}
+	if data is Dictionary:
+		raw = (data as Dictionary).duplicate(true)
+	if old_version < VERSION:
+		# v0 -> v1 stub: establish the version field and fill missing defaults,
+		# preserving every legacy profile / settings / entitlement field.
+		var old := raw
+		if old_version <= 0 and old.has("profile") and old["profile"] is Dictionary:
+			for k in (old["profile"] as Dictionary).keys():
+				if not old.has(k):
+					old[k] = old["profile"][k]
+		raw = old
+		raw["version"] = VERSION
+		if not raw.has("content_version"):
+			raw["content_version"] = ContentDB.content_version()
+		if not raw.has("owned_products"):
+			raw["owned_products"] = []
+		if not raw.has("missions"):
+			raw["missions"] = {}
+		if not raw.has("hints_seen"):
+			raw["hints_seen"] = []
+	var out := sanitize_data(raw)
+	out["version"] = VERSION
+	return out
+
+
+static func _read_legacy() -> Dictionary:
+	var imported := false
+	var raw: Dictionary = {}
+	if FileAccess.file_exists("user://pilot_profile.cfg"):
+		var cfg := ConfigFile.new()
+		if cfg.load("user://pilot_profile.cfg") == OK and cfg.has_section("profile"):
+			raw["xp"] = cfg.get_value("profile", "xp", 0)
+			raw["missions"] = cfg.get_value("profile", "missions", {})
+			raw["selected_mission_id"] = cfg.get_value("profile", "selected_mission_id", DEFAULT_MISSION_ID)
+			raw["selected_rocket_name"] = cfg.get_value("profile", "selected_rocket_name", DEFAULT_ROCKET_NAME)
+			raw["version"] = 0
+			imported = true
+	if FileAccess.file_exists("user://settings.cfg"):
+		var scfg := ConfigFile.new()
+		if scfg.load("user://settings.cfg") == OK and scfg.has_section("settings"):
+			raw["hints_seen"] = scfg.get_value("settings", "hints_seen", [])
+			imported = true
+	return {"has_legacy": imported, "raw": raw}
+
+
+static func _read_disk() -> Dictionary:
+	# Returns {"state": "ok"|"missing"|"corrupt"|"legacy", "raw": Dictionary, "old_version": int}
+	if not FileAccess.file_exists(PATH):
+		return {"state": "missing", "raw": {}, "old_version": 0}
+	var file := FileAccess.open(PATH, FileAccess.READ)
+	if file == null:
+		return {"state": "corrupt", "raw": {}, "old_version": 0}
+	var text := file.get_as_text()
+	file.close()
+	if text.strip_edges() == "" or not text.strip_edges().begins_with("[" + SECTION + "]") or not text.ends_with("\n"):
+		return {"state": "corrupt", "raw": {}, "old_version": 0}
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) != OK:
+		return {"state": "corrupt", "raw": {}, "old_version": 0}
+	if not cfg.has_section(SECTION):
+		return {"state": "corrupt", "raw": {}, "old_version": 0}
+	var keys := cfg.get_section_keys(SECTION)
+	if keys.is_empty():
+		return {"state": "corrupt", "raw": {}, "old_version": 0}
+	var raw := {}
+	for key in keys:
+		raw[key] = cfg.get_value(SECTION, key)
+	var old_version := _to_int(raw.get("version", 0), 0)
+	if not raw.has("version"):
+		old_version = 0
+	return {"state": "ok", "raw": raw, "old_version": old_version}
+
+
+static func _write_disk(data: Dictionary) -> bool:
+	var cfg := ConfigFile.new()
+	for key in data.keys():
+		cfg.set_value(SECTION, key, data[key])
+	var err := cfg.save(TMP_PATH)
+	if err != OK:
+		var direct_ok := cfg.save(PATH) == OK
+		_cached_disk_text = _disk_text()
+		return direct_ok
+	var dir := DirAccess.open("user://")
+	if dir != null:
+		if dir.rename(TMP_PATH.get_file(), PATH.get_file()) == OK:
+			_cached_disk_text = _disk_text()
+			return true
+		dir.remove(TMP_PATH.get_file())
+	var direct_ok := cfg.save(PATH) == OK
+	_cached_disk_text = _disk_text()
+	return direct_ok
+
+
+static func _backup_corrupt() -> String:
+	var dir := DirAccess.open("user://")
+	if dir == null:
+		return ""
+	var n := 1
+	while dir.file_exists("save_bad_%d" % n):
+		n += 1
+	var bad_name := "save_bad_%d" % n
+	if dir.rename(PATH.get_file(), bad_name) == OK:
+		_last_corrupt_backup = "user://" + bad_name
+		return _last_corrupt_backup
+	# Fallback copy then remove original.
+	var src := FileAccess.open(PATH, FileAccess.READ)
+	if src != null:
+		var contents := src.get_buffer(src.get_length())
+		src.close()
+		var dst := FileAccess.open("user://" + bad_name, FileAccess.WRITE)
+		if dst != null:
+			dst.store_buffer(contents)
+			dst.close()
+			dir.remove(PATH.get_file())
+			_last_corrupt_backup = "user://" + bad_name
+	return _last_corrupt_backup
+
+
+static func last_corrupt_backup() -> String:
+	return _last_corrupt_backup
+
+
+static func load_data(force: bool = false) -> Dictionary:
+	if _loaded and not force:
+		# Detect external edits/deletions (corrupt recovery, inspect tools).
+		if _disk_text() == _cached_disk_text:
+			return _data.duplicate(true)
+	_loaded = true
+	var read := _read_disk()
+	if str(read.state) == "corrupt":
+		_backup_corrupt()
+		_data = migrate(0, {})
+		_write_disk(_data)
+		return _data.duplicate(true)
+	if str(read.state) == "missing":
+		var legacy := _read_legacy()
+		if bool(legacy.get("has_legacy", false)):
+			_data = migrate(0, legacy.get("raw", {}))
+		else:
+			_data = migrate(0, {})
+		_write_disk(_data)
+		return _data.duplicate(true)
+	var old_version := int(read.get("old_version", VERSION))
+	var raw: Dictionary = read.get("raw", {})
+	if old_version < VERSION:
+		_data = migrate(old_version, raw)
+		_write_disk(_data)
+	else:
+		_data = sanitize_data(raw)
+		_cached_disk_text = _disk_text()
+	return _data.duplicate(true)
+
+
+static func reload_data() -> Dictionary:
+	return load_data(true)
+
+
+static func get_data() -> Dictionary:
+	return load_data()
+
+
+static func exists() -> bool:
+	return FileAccess.file_exists(PATH)
+
+
+static func save_data(data: Dictionary) -> bool:
+	var clean := sanitize_data(data)
+	clean["version"] = VERSION
+	_data = clean
+	_loaded = true
+	return _write_disk(clean)
+
+
+static func delete_file() -> void:
+	_loaded = false
+	_data = default_data()
+	_last_corrupt_backup = ""
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	if FileAccess.file_exists(TMP_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PATH))
+	_cached_disk_text = _disk_text()
+
+
+static func reset() -> Dictionary:
+	delete_file()
+	_data = migrate(0, {})
+	_loaded = true
+	_write_disk(_data)
+	return _data.duplicate(true)
+
+
+static func touch_last_played() -> void:
+	var d := load_data()
+	d["last_played_at"] = _now()
+	save_data(d)
+
+
+static func owned_product_ids() -> Array:
+	return (load_data().get("owned_products", []) as Array).duplicate()
+
+
+static func set_owned_product_ids(ids: Array) -> bool:
+	var d := load_data()
+	d["owned_products"] = ids
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func add_owned_product(product_id: String) -> bool:
+	var id := str(product_id).strip_edges()
+	if not KNOWN_PRODUCTS.has(id):
+		return false
+	var ids := owned_product_ids()
+	if ids.has(id):
+		return false
+	ids.append(id)
+	return set_owned_product_ids(ids)
+
+
+static func remove_owned_product(product_id: String) -> bool:
+	var id := str(product_id).strip_edges()
+	var ids := owned_product_ids()
+	if not ids.has(id):
+		return false
+	ids.erase(id)
+	return set_owned_product_ids(ids)
+
+
+static func mission_record(mission_id: String) -> Dictionary:
+	var d := load_data()
+	var missions: Dictionary = d.get("missions", {})
+	if missions.has(mission_id) and missions[mission_id] is Dictionary:
+		return sanitize_record(missions[mission_id])
+	return _default_record()
+
+
+static func mission_ids() -> Array:
+	var missions: Dictionary = load_data().get("missions", {})
+	var ids: Array = missions.keys()
+	ids.sort()
+	return ids
+
+
+static func unlocked_mission_ids() -> Array:
+	return mission_ids()
+
+
+static func completed_mission_ids() -> Array:
+	var d := load_data()
+	var out: Array = []
+	for mid in (d.get("missions", {}) as Dictionary).keys():
+		var rec = d["missions"][mid]
+		if rec is Dictionary and bool(rec.get("completed", false)):
+			out.append(str(mid))
+	out.sort()
+	return out
+
+
+static func record_mission(mission_id: String, record: Dictionary) -> bool:
+	var mid := str(mission_id).strip_edges()
+	if mid == "" or not ContentDB.has_id(ContentDB.KIND_MISSION, mid):
+		return false
+	var d := load_data()
+	var missions: Dictionary = d.get("missions", {})
+	missions[mid] = sanitize_record(record, str(ContentDB.resolve(ContentDB.KIND_MISSION, mid).get("world_id", "")))
+	d["missions"] = missions
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func get_selected_mission_id() -> String:
+	return str(load_data().get("selected_mission_id", DEFAULT_MISSION_ID))
+
+
+static func set_selected_mission_id(mission_id: String) -> bool:
+	var d := load_data()
+	var clean := str(mission_id).strip_edges()
+	d["selected_mission_id"] = clean if ContentDB.has_id(ContentDB.KIND_MISSION, clean) else DEFAULT_MISSION_ID
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func get_selected_rocket_name() -> String:
+	return str(load_data().get("selected_rocket_name", DEFAULT_ROCKET_NAME))
+
+
+static func set_selected_rocket_name(rocket_name: String) -> bool:
+	var d := load_data()
+	var clean := str(rocket_name).strip_edges()
+	d["selected_rocket_name"] = clean if clean != "" else DEFAULT_ROCKET_NAME
+	d["last_played_at"] = _now()
+	return save_data(d)
+
+
+static func hints_seen() -> Array:
+	return (load_data().get("hints_seen", []) as Array).duplicate()
+
+
+static func set_hints_seen(hints: Array) -> bool:
+	var d := load_data()
+	d["hints_seen"] = hints
+	return save_data(d)
+
+
+static func mark_hint_seen(hint_id: String) -> bool:
+	var id := str(hint_id).strip_edges()
+	if not HINT_IDS.has(id):
+		return false
+	var hints := hints_seen()
+	if hints.has(id):
+		return false
+	hints.append(id)
+	return set_hints_seen(hints)
+
+
+static func clear_hints() -> bool:
+	return set_hints_seen([])
+
+
+static func sync_profile(profile_data: Dictionary) -> bool:
+	if not (profile_data is Dictionary):
+		return false
+	var d := load_data()
+	d["xp"] = max(0, _to_int(profile_data.get("xp", d.get("xp", 0)), 0))
+	if profile_data.get("missions", null) is Dictionary:
+		d["missions"] = (profile_data["missions"] as Dictionary).duplicate(true)
+	if profile_data.has("selected_mission_id"):
+		d["selected_mission_id"] = profile_data["selected_mission_id"]
+	if profile_data.has("selected_rocket_name"):
+		d["selected_rocket_name"] = profile_data["selected_rocket_name"]
+	return save_data(d)

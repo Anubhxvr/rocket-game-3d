@@ -9,6 +9,7 @@ func capture() -> void:
 	await process_frame
 	RenderingServer.force_draw()
 	root.get_texture().get_image().save_png("res://docs/title.png")
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	main.get_node("GameManager").start_mission()
 	await create_timer(7.0).timeout
 	await process_frame

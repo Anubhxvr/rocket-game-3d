@@ -1,3 +1,15 @@
+# Round 8 work status — 17 December 2026
+
+Round 8 shipped infrastructure only: `scripts/content_db.gd` (30 parts / 9 worlds / 37 missions / 9 presets, content version + hash), `scripts/save_store.gd` (`user://save.cfg` v1, migration, corrupt backup `save_bad_<n>`, legacy import, trial→full carry-over), `scripts/entitlements.gd` (single ownership service, dev switch default false, 15-of-30 trial cut, Earth/Moon + 3 trial missions), `scripts/store_service.gd` (NullStore/MockStore, product `com.aetherspaceprogram.fullunlock`, bundle `com.aetherspaceprogram.game`, 13-test matrix) and isolated `scripts/apple_store.gd` (iOS StoreKit guard, safe NullStore fallback). Wired into GameManager/MenuController/RocketBuilder/SettingsStore with calm locked markers; `settings.cfg` v1 and `rockets.cfg` remain readable. No store screens, ladder, XP tree or other content features; no math/stat/RocketMath/ComboTable/audio/R6 visuals/R7 token changes.
+
+`tests/round8_checks.gd`: `ROUND8_CHECKS PASS checks=921 failures=[] matrix=13`. Full R1–7 suite re-run: all PASS, including `round7_ui_checks`, `hud_checks`, `touch_checks`, `menu_checks`, `builder_checks`, `settings_checks`, `round2_checks` (Mobile + GL Compatibility), `round3_checks`, `qa_round4b_checks` 14/14, `round6_visuals_checks` 841, `rocket_spec_checks` 374, `rocket_design_checks` 654, `flight_numbers_checks` 208, `orbit_checks` 98 (3 runs), `orbit_return_checks` 41, `orbit_math_checks` 68, `orbit_session_checks` 74, `world_checks` 84, `worlds_checks` 1078, `contracts`, `edge_contracts`, `profile_checks`, `staging_checks`, `camera_checks`, `planet_theme_checks`, `visual_checks`, `perf_checks`, `audio`, `scenario_sweep` 21/21, `regression`, and `planet_missions` `PLANET_MISSIONS PASS passed=12/12 failures=[]`.
+
+Trial cut measured: 15 free / 15 locked; 108 trial buildable physical combos, 27 reach Earth orbit, max LEO payload 34,781.1 kg vs 39,645.7 kg full; Orbit Runner free and reaches orbit; Lunar Scout free and works on Moon. Docs: `docs/round8_results.json`, `docs/AGENT_BOARD.md`, `docs/ROUND_STATE.md`, `docs/FINAL_VERIFICATION.md`, `README.md`.
+
+Unverified: real StoreKit 2 purchase/restore on device, TestFlight, App Store Connect product setup, sandbox/receipt validation, real-device behaviour; web browser runtime re-check (NullStore is unit-tested headlessly). No preview deploy, no production deploy.
+
+---
+
 # Round 7 work status — 17 December 2026
 
 Round 7 shipped: First Light design system, procedural title scene, mission control, Simple/Pro HUD layouts, touch controls, Hangar 3D preview via VehicleVisuals, pause/settings tabs with Haptics/Test, map skin, 8 onboarding hints, results redesign, calm copy, and QA fixes M7/m1/m3/m4/m6/m7/m9. Headless R1-6 tests plus `tests/round7_ui_checks.gd` pass (see `docs/FINAL_VERIFICATION.md` and `docs/ui_results.json`). `planet_missions` `PLANET_MISSIONS PASS passed=12/12 failures=[]`. No preview or production deploy.

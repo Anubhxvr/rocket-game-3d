@@ -265,6 +265,7 @@ func run_mission(mission_id: String) -> void:
 	await process_frame
 
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
 	_backup_user_files()
 	var ids := _selected_ids()
 	for mission_id in ids:

@@ -23,6 +23,8 @@ func sky_near(a: Dictionary, b: Dictionary, tol: float = 0.002) -> bool:
 		and color_near(a.ground_bottom, b.ground_bottom, tol) and near(a.star_opacity, b.star_opacity, tol)
 
 func run() -> void:
+	preload("res://scripts/entitlements.gd").set_dev_full_game_unlocked(true)
+	preload("res://scripts/save_store.gd").delete_file()
 	# --- Sea-level constants and clamping below sea level ---
 	check(near(Atmosphere.get_density(0.0), 1.225, 1e-6), "Sea-level density")
 	check(near(Atmosphere.get_density(-25.0), 1.225, 1e-6), "Below-sea-level density clamp")

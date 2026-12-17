@@ -47,6 +47,7 @@ func shader_param(mat: Material, param: String) -> float:
 	return -1.0
 
 func run() -> void:
+	preload("res://scripts/save_store.gd").delete_file()
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await physics_frame
