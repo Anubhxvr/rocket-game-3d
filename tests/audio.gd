@@ -324,7 +324,7 @@ func _check_assets() -> void:
 			if f.ends_with(".wav") or f.ends_with(".ogg"):
 				names.append(f)
 	names.sort()
-	check(names.size() == 30, "Expected 30 audio files (3 loops + 2 music + 13 one-shots + 12 voice), got %d" % names.size())
+	check(names.size() == 31, "Expected 31 audio files (3 loops + 2 music + 1 cloud rush + 13 one-shots + 12 voice), got %d" % names.size())
 	for fname in names:
 		var path := AUDIO_DIR + str(fname)
 		var size := FileAccess.get_file_as_bytes(path).size()
@@ -337,7 +337,11 @@ func _check_assets() -> void:
 				var o := ogg as AudioStreamOggVorbis
 				check(o.loop, "%s must loop" % fname)
 				check(absf(o.loop_offset) < 0.001, "%s loop offset must be 0" % fname)
-				asset_rows[fname] = {"kind": "music", "bytes": size, "duration_s": _snap(o.get_length(), 3), "channels": 2, "loop": true, "loop_offset": o.loop_offset}
+				if str(fname) == "cloud_rush.ogg":
+					check(o.get_length() >= 1.0 and o.get_length() <= 5.0, "cloud_rush.ogg loop length must be 1-5 s, got %.3f" % o.get_length())
+					asset_rows[fname] = {"kind": "cloud-rush", "bytes": size, "duration_s": _snap(o.get_length(), 3), "channels": 2, "loop": true, "loop_offset": o.loop_offset}
+				else:
+					asset_rows[fname] = {"kind": "music", "bytes": size, "duration_s": _snap(o.get_length(), 3), "channels": 2, "loop": true, "loop_offset": o.loop_offset}
 			continue
 		var info := parse_wav(path)
 		check(bool(info.get("ok", false)), "WAV parse failed: " + str(fname))

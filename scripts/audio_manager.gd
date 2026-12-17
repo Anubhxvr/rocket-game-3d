@@ -41,6 +41,7 @@ const EVENTS := {
 	"engine.ignite": {"streams": [AUDIO_DIR + "engine_ignite.wav"], "bus": "Engine", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 1, "cooldown_ms": 150},
 	"engine.shutdown": {"streams": [AUDIO_DIR + "engine_shutdown.wav"], "bus": "Engine", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 1, "cooldown_ms": 150},
 	"engine.loop": {"streams": [AUDIO_DIR + "engine_low.wav", AUDIO_DIR + "engine_mid.wav", AUDIO_DIR + "engine_high.wav"], "bus": "Engine", "base_db": 0.0, "pitch": [0.94, 1.06], "max_voices": 3, "cooldown_ms": 0, "kind": "loop"},
+	"cloud.rush": {"streams": [AUDIO_DIR + "cloud_rush.ogg"], "bus": "SFX", "base_db": 0.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 0, "kind": "loop"},
 	"rcs.puff": {"streams": [AUDIO_DIR + "rcs_puff.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.97, 1.03], "max_voices": 4, "cooldown_ms": 70},
 	"clamps.release": {"streams": [AUDIO_DIR + "clamps_release.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 2, "cooldown_ms": 120},
 	"stage.separate": {"streams": [AUDIO_DIR + "stage_separate.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 2, "cooldown_ms": 200},
@@ -111,6 +112,10 @@ var _suspended_voice: bool = false
 
 # Engine rig.
 var _engine_rig: Node = null
+var _engine_lowpass: AudioEffectLowPassFilter = null
+var _cloud_rush_player: AudioStreamPlayer = null
+var _cloud_rush_gain: float = 0.0
+var _cloud_lowpass_hz: float = 18000.0
 var _boot_loaded: bool = false
 var _boot_preparing: bool = false
 var _boot_paths: Array[String] = []
@@ -154,6 +159,7 @@ func _finish_init() -> void:
 	_build_pools()
 	_setup_music()
 	_setup_engine_rig()
+	_setup_cloud_fx()
 	_apply_bus_volumes()
 	if web_audio_unlocked:
 		_start_music_transition("title", true)
@@ -357,6 +363,78 @@ func _setup_engine_rig() -> void:
 	if rig.has_signal("shutdown"):
 		rig.shutdown.connect(func() -> void: play_event("engine.shutdown"))
 
+## Round 16: one low-pass on the Engine bus only, plus a dedicated cloud rush
+## player on the SFX bus. Uses one of the fixed SFX pool players so the node
+## count and 6-bus layout stay unchanged.
+func _setup_cloud_fx() -> void:
+	var engine_idx := AudioServer.get_bus_index("Engine")
+	if engine_idx >= 0:
+		for i in AudioServer.get_bus_effect_count(engine_idx):
+			var fx = AudioServer.get_bus_effect(engine_idx, i)
+			if fx is AudioEffectLowPassFilter:
+				_engine_lowpass = fx as AudioEffectLowPassFilter
+				break
+		if _engine_lowpass == null:
+			var lp := AudioEffectLowPassFilter.new()
+			lp.cutoff_hz = 18000.0
+			lp.resonance = 0.5
+			AudioServer.add_bus_effect(engine_idx, lp)
+			_engine_lowpass = lp
+		_engine_lowpass.cutoff_hz = 18000.0
+	var sfx_pool: Array = _pools.get("SFX", [])
+	if not sfx_pool.is_empty():
+		_cloud_rush_player = sfx_pool[sfx_pool.size() - 1] as AudioStreamPlayer
+		if _cloud_rush_player != null:
+			_cloud_rush_player.bus = "SFX"
+			_cloud_rush_player.volume_db = SILENCE_DB
+			var stream := _load_stream(AUDIO_DIR + "cloud_rush.ogg")
+			if stream is AudioStreamOggVorbis:
+				var ogg := stream as AudioStreamOggVorbis
+				ogg.loop = true
+				ogg.loop_offset = 0.0
+			_cloud_rush_player.stream = stream
+			_pool_event[_cloud_rush_player] = ""
+
+## Called by CloudSystem every process frame. Cutoff applies to Engine bus only.
+func set_cloud_fx(lowpass_hz: float, rush_gain: float, _tier: int = 2) -> void:
+	_cloud_lowpass_hz = clampf(lowpass_hz, 2200.0, 18000.0)
+	if _engine_lowpass != null:
+		_engine_lowpass.cutoff_hz = _cloud_lowpass_hz
+	_cloud_rush_gain = clampf(rush_gain, 0.0, 1.0)
+	var p := _cloud_rush_player
+	if p == null:
+		return
+	if _cloud_rush_gain <= 0.0001:
+		p.volume_db = SILENCE_DB
+		if p.playing:
+			p.stop()
+	else:
+		if p.stream != null:
+			if not p.playing:
+				p.play()
+			p.volume_db = linear_to_db(_cloud_rush_gain)
+
+func _reset_cloud_fx() -> void:
+	_cloud_rush_gain = 0.0
+	_cloud_lowpass_hz = 18000.0
+	if _cloud_rush_player != null:
+		_cloud_rush_player.stop()
+		_cloud_rush_player.volume_db = SILENCE_DB
+	if _engine_lowpass != null:
+		_engine_lowpass.cutoff_hz = 18000.0
+
+func get_engine_lowpass_effect() -> AudioEffectLowPassFilter:
+	return _engine_lowpass
+
+func get_cloud_rush_player() -> AudioStreamPlayer:
+	return _cloud_rush_player
+
+func get_cloud_rush_gain() -> float:
+	return _cloud_rush_gain
+
+func get_cloud_lowpass_hz() -> float:
+	return _cloud_lowpass_hz
+
 func _connect_web_hooks() -> void:
 	if not OS.has_feature("web"):
 		return
@@ -558,6 +636,8 @@ func _pick_pool_player(bus: String, now: int) -> AudioStreamPlayer:
 		return null
 	for p in pool:
 		var player := p as AudioStreamPlayer
+		if player == _cloud_rush_player:
+			continue
 		if not player.playing and not player.stream_paused:
 			return player
 	# All players busy: steal the one that finishes first and release its slot.
@@ -565,6 +645,8 @@ func _pick_pool_player(bus: String, now: int) -> AudioStreamPlayer:
 	var oldest_end := 0x7FFFFFFF
 	for p in pool:
 		var player := p as AudioStreamPlayer
+		if player == _cloud_rush_player:
+			continue
 		var end_ms := int(_player_end_ms.get(player, 0))
 		if end_ms < oldest_end:
 			oldest_end = end_ms
@@ -737,6 +819,7 @@ func reset_mission_audio() -> void:
 	_set_voice_duck(false)
 	if _engine_rig != null:
 		_engine_rig.reset()
+	_reset_cloud_fx()
 
 func get_engine_rig() -> Node:
 	return _engine_rig
@@ -945,6 +1028,9 @@ func _exit_tree() -> void:
 		_voice_player.stream = null
 	if _engine_rig != null and is_instance_valid(_engine_rig):
 		_engine_rig.reset()
+	if _cloud_rush_player != null and is_instance_valid(_cloud_rush_player):
+		_cloud_rush_player.stop()
+		_cloud_rush_player.stream = null
 	OS.delay_msec(100)
 	if instance == self:
 		instance = null

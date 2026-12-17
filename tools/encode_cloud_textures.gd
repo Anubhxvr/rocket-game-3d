@@ -4,17 +4,21 @@ extends SceneTree
 ## Run: Godot --headless --path . --script tools/encode_cloud_textures.gd -- --src-dir <dir> --out-dir <dir>
 
 const MAP_LIMIT := 60 * 1024
+const PUFF_ATLAS_LIMIT := 90 * 1024
+const PUFF_ATLAS_HALF_LIMIT := 45 * 1024
 const TOTAL_LIMIT := 600 * 1024
 const JOBS := [
-	["earth_clouds_a.png", "earth_clouds_a.webp", true],
-	["venus_clouds_a.png", "venus_clouds_a.webp", true],
-	["jupiter_clouds_a.png", "jupiter_clouds_a.webp", true],
-	["saturn_clouds_a.png", "saturn_clouds_a.webp", true],
-	["uranus_clouds_a.png", "uranus_clouds_a.webp", true],
-	["neptune_clouds_a.png", "neptune_clouds_a.webp", true],
-	["mars_clouds_a.png", "mars_clouds_a.webp", true],
-	["earth_clouds_b.png", "earth_clouds_b.webp", false],
-	["sky_noise.png", "sky_noise.webp", false],
+	["earth_clouds_a.png", "earth_clouds_a.webp", MAP_LIMIT],
+	["venus_clouds_a.png", "venus_clouds_a.webp", MAP_LIMIT],
+	["jupiter_clouds_a.png", "jupiter_clouds_a.webp", MAP_LIMIT],
+	["saturn_clouds_a.png", "saturn_clouds_a.webp", MAP_LIMIT],
+	["uranus_clouds_a.png", "uranus_clouds_a.webp", MAP_LIMIT],
+	["neptune_clouds_a.png", "neptune_clouds_a.webp", MAP_LIMIT],
+	["mars_clouds_a.png", "mars_clouds_a.webp", MAP_LIMIT],
+	["earth_clouds_b.png", "earth_clouds_b.webp", TOTAL_LIMIT],
+	["sky_noise.png", "sky_noise.webp", TOTAL_LIMIT],
+	["puff_atlas.png", "puff_atlas.webp", PUFF_ATLAS_LIMIT],
+	["puff_atlas_half.png", "puff_atlas_half.webp", PUFF_ATLAS_HALF_LIMIT],
 ]
 
 func _arg_value(args: PackedStringArray, key: String, fallback: String) -> String:
@@ -39,7 +43,7 @@ func _initialize() -> void:
 			print("CLOUD_ENCODE FAIL load ", src, " err=", err)
 			ok = false
 			continue
-		var limit := MAP_LIMIT if bool(job[2]) else TOTAL_LIMIT
+		var limit := int(job[2])
 		var best_size := -1
 		var best_q := 0.85
 		for q in [0.85, 0.82, 0.80]:

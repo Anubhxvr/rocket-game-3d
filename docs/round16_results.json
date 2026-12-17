@@ -1,0 +1,635 @@
+{
+	"assets": {
+		"atlas_deterministic": true,
+		"cloud_bytes": 271244,
+		"cloud_limit": 614400,
+		"cloud_rush_bytes": 40443,
+		"cloud_rush_duration_s": 3.0,
+		"puff_atlases": {
+			"puff_atlas.webp": {
+				"bytes": 47598,
+				"height": 1024,
+				"limit": 92160,
+				"sha256": "224f7869f6ce8d71e51c9f458a3ab5b9dcb1513c4aa57d8ae1b24f15995b6a34",
+				"width": 1024
+			},
+			"puff_atlas_half.webp": {
+				"bytes": 15860,
+				"height": 512,
+				"limit": 46080,
+				"sha256": "575ee2661b830663979251520a5a0152a627b7e31426882b4054822f680b6b10",
+				"width": 512
+			}
+		},
+		"webp_count": 11
+	},
+	"audio": {
+		"buses": 6,
+		"cloud_rush_event": "cloud.rush",
+		"cutoff_hz": [
+			18000.0,
+			2200.0
+		],
+		"lowpass_bus": "Engine",
+		"lowpass_only_engine": true,
+		"rush_bus": "SFX",
+		"rush_gain": {
+			"balanced": 0.15,
+			"high": 0.25,
+			"low": 0.0
+		},
+		"rush_loop": true
+	},
+	"camera": {
+		"cloud_freq_hz": [
+			3.4,
+			5.1,
+			6.3
+		],
+		"effective": "max(contact, cloud)",
+		"low_continuous_shake": false,
+		"low_nudge_once": true,
+		"low_nudge_px": 2.0,
+		"reduced_motion_cloud_trauma": 0.0
+	},
+	"checks_run": 300,
+	"db": {
+		"jupiter": {
+			"alpha": 0.35,
+			"alt_km": 4.0,
+			"color": "#E8D3B0",
+			"count": 8,
+			"count_low": 4,
+			"coverage": 0.35,
+			"flat": true,
+			"half_km": 2.0,
+			"high_only": false,
+			"max_h": 0.8,
+			"max_w": 6.0,
+			"min_h": 0.3,
+			"min_w": 2.5,
+			"name": "entry_haze"
+		},
+		"l2": {
+			"balanced": true,
+			"high": true,
+			"low": true
+		},
+		"saturn": {
+			"alpha": 0.3,
+			"alt_km": 4.0,
+			"color": "#E9D9B5",
+			"count": 6,
+			"count_low": 3,
+			"coverage": 0.3,
+			"flat": true,
+			"half_km": 2.0,
+			"high_only": false,
+			"max_h": 0.8,
+			"max_w": 6.5,
+			"min_h": 0.3,
+			"min_w": 2.5,
+			"name": "haze_deck"
+		}
+	},
+	"decks": {
+		"earth_plan": {
+			"balanced": {
+				"groups": 2,
+				"instances": 46,
+				"low_merged": false
+			},
+			"high": {
+				"groups": 3,
+				"instances": 60,
+				"low_merged": false
+			},
+			"low": {
+				"groups": 1,
+				"instances": 16,
+				"low_merged": true
+			}
+		},
+		"low_merged": true,
+		"low_shader_half_atlas": true,
+		"outer_fade_m": 4000.0,
+		"proxies_at_3km": {
+			"balanced": 2,
+			"high": 3,
+			"low": 1
+		},
+		"web_shader_low": true,
+		"wrap_tile_m": 64000.0
+	},
+	"density": {
+		"caps": {
+			"balanced": 0.35,
+			"high": 0.55,
+			"low": 0.2
+		},
+		"deterministic": true,
+		"droplets_max": 32,
+		"droplets_min": 16,
+		"entry": 0.05,
+		"low_flat": 0.2,
+		"outside_zero": true,
+		"sample_density": 0.0,
+		"sample_point": [
+			-30000.0,
+			48000.0,
+			-30000.0
+		],
+		"whiteout_start": 0.15
+	},
+	"failures": [],
+	"flight": {
+		"exit": {
+			"audio_s": 1.0,
+			"fog_s": 1.5,
+			"trauma_s": 1.2,
+			"whiteout_s": 0.8
+		},
+		"fog_1_5s": 0.6,
+		"lowpass_hz": [
+			18000.0,
+			2200.0
+		],
+		"lowpass_in_s": 0.25,
+		"reduced_motion_trauma": 0.0,
+		"rush_gain": {
+			"balanced": 0.15,
+			"high": 0.25,
+			"low": 0.0
+		},
+		"wetness_dry_per_s": 0.05,
+		"whiteout_caps": {
+			"balanced": 0.35,
+			"high": 0.55,
+			"low": 0.2
+		}
+	},
+	"not_verified_on_device": [
+		"No Mac/iPhone 17 landscape 844x390 run; no GPU/Metal shader compile or fill-rate/FPS measurement.",
+		"No screenshots or visual review of deck sprites, soft depth, Low merged deck, overlay, droplets, rush streaks or Low 2 px nudge.",
+		"Real-device touch, audio sync and Engine low-pass listening test not measured.",
+		"Intel Mac check machine was not run (planned after 08:00)."
+	],
+	"overlay": {
+		"below_hud": true,
+		"droplet_range": [
+			16,
+			32
+		],
+		"glow_over_decks": true,
+		"high_only": true,
+		"rush_lifetime_s": 0.4,
+		"rush_quads": 8,
+		"whiteout_under_hud": true
+	},
+	"pass": true,
+	"r16c_handoff": {
+		"bound": "dv_max = k * 9.81 * 2 * half_m / 300; worst Venus half 6 km = 11.77 m/s <= 15; k=0.06 gives 23.5 > 15",
+		"k": 0.03,
+		"not_in_this_step": "FlightController drag gate, k proof, 37x9 and 3-hop regression"
+	},
+	"round": 16,
+	"screenshots": "not captured",
+	"screenshots_note": "Headless has no GPU renderer; no PNG files were written for round 16 step 1.",
+	"shaders": {
+		"low_no_depth_screen": true,
+		"mobile_depth_texture": true
+	},
+	"step": "step1_visuals_audio_shake_no_drag",
+	"sun_throttle": {
+		"high_applies_20": 20,
+		"low_applies_2s": 3,
+		"low_hz": 2.0,
+		"low_hz_limit": 2.0
+	},
+	"system_smoke": {
+		"at_40km": {
+			"deck_budget": 3,
+			"shell_draw_call_proxy": 2,
+			"visible_deck_groups": 0
+		},
+		"earth_total_proxy": {
+			"balanced": 4,
+			"high": 5,
+			"low": 2
+		},
+		"shells_only_draw_call_proxy": "unchanged"
+	},
+	"test_counts": {
+		"existing_unique_runs": 43,
+		"new_runs": 1,
+		"new_test_runs": 1,
+		"total_after_round": 44
+	},
+	"suite": {
+		"runs": 44,
+		"passed": 44,
+		"total_s": 2310,
+		"note": "First pass 43/44 PASS (round3_checks failed only on gitignored missing build/macos/AetherSpaceProgram.zip). macOS zip rebuilt headlessly with installed 4.7.2.stable template (68,359,418 B) and round3_checks reran PASS (1 s). All 44 runs green on final code. Logs in /tmp/r16_suite/ (not committed).",
+		"round3_rebuild_zip_bytes": 68359418,
+		"round3_rerun": "ROUND3_CHECKS PASS failures=[]",
+		"tests": [
+			{
+				"test": "audio.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 35,
+				"summary": "AUDIO_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "builder_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 4,
+				"summary": "BUILDER_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "camera_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 5,
+				"summary": "CAMERA_CHECKS PASS"
+			},
+			{
+				"test": "contracts.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 5,
+				"summary": "CONTRACTS PASS[]"
+			},
+			{
+				"test": "edge_contracts.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 0,
+				"summary": "EDGE_CONTRACTS PASS failures=[]"
+			},
+			{
+				"test": "flight_numbers_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 1,
+				"summary": "FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[] build_ms=76.033 load_ms=1.33 maxpay=39645.7421875 maxdv0=12853.0942382812"
+			},
+			{
+				"test": "hud_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 4,
+				"summary": "HUD_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "menu_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 28,
+				"summary": "MENU_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "orbit_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 215,
+				"summary": "ORBIT_CHECKS PASS passed=98 failures=0 runs=3"
+			},
+			{
+				"test": "orbit_math_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 1,
+				"summary": "ORBIT_MATH_CHECKS PASS passed=68 failures=0 []"
+			},
+			{
+				"test": "orbit_return_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 162,
+				"summary": "ORBIT_RETURN_CHECKS PASS passed=41 failures=0"
+			},
+			{
+				"test": "orbit_session_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 16,
+				"summary": "ORBIT_SESSION_CHECKS PASS passed=74 failures=0 []"
+			},
+			{
+				"test": "perf_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 6,
+				"summary": "PERF_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "planet_missions_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 820,
+				"summary": "PLANET_MISSIONS PASS passed=12/12 failures=[]"
+			},
+			{
+				"test": "planet_theme_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 3,
+				"summary": "PLANET_THEME_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "profile_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 0,
+				"summary": "PROFILE_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "qa_round4b_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 16,
+				"summary": "QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]"
+			},
+			{
+				"test": "regression.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 213,
+				"summary": "REGRESSION PASS failures=[]"
+			},
+			{
+				"test": "rocket_design_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 0,
+				"summary": "ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]"
+			},
+			{
+				"test": "rocket_spec_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 0,
+				"summary": "ROCKET_SPEC_CHECKS PASS checks=374 failures=[]"
+			},
+			{
+				"test": "round10_interplanetary_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 10,
+				"summary": "ROUND10_INTERPLANETARY_CHECKS PASS sections=8/8 checks=2133 failures=[]"
+			},
+			{
+				"test": "round11_ui_feel_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 6,
+				"summary": "ROUND11_UI_FEEL_CHECKS PASS sections=15/15 checks=918 failures=[]"
+			},
+			{
+				"test": "round11b_content_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 54,
+				"summary": "ROUND11B_CONTENT_CHECKS PASS checks=1156 failures=[]"
+			},
+			{
+				"test": "round12_flight_safety_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 35,
+				"summary": "ROUND12_FLIGHT_SAFETY_CHECKS PASS checks=1187 failures=[]"
+			},
+			{
+				"test": "round13_ui_kit_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 39,
+				"summary": "ROUND13_UI_KIT_CHECKS PASS checks=941 failures=[]"
+			},
+			{
+				"test": "round14_ui_screens_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 20,
+				"summary": "ROUND14_UI_SCREENS_CHECKS PASS checks=421 failures=[]"
+			},
+			{
+				"test": "round14b_ui_layout_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 37,
+				"summary": "ROUND14B_LAYOUT PASS"
+			},
+			{
+				"test": "round14c_loading_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 10,
+				"summary": "ROUND14C_LOADING PASS"
+			},
+			{
+				"test": "round15_cloud_core_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 24,
+				"summary": "ROUND15_CLOUD_CORE_CHECKS PASS checks=569 failures=[]"
+			},
+			{
+				"test": "round16_cloud_flight_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 13,
+				"summary": "ROUND16_CLOUD_FLIGHT_CHECKS PASS checks=300 failures=[]"
+			},
+			{
+				"test": "round2_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 6,
+				"summary": "ROUND2_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "round3_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 1,
+				"summary": "ROUND3_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "round6_visuals_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 6,
+				"summary": "ROUND6_VISUALS_CHECKS PASS checks=841 failures=[]"
+			},
+			{
+				"test": "round7_ui_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 8,
+				"summary": "ROUND7_UI_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "round8_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 14,
+				"summary": "ROUND8_CHECKS PASS checks=970 failures=[] matrix=13"
+			},
+			{
+				"test": "round9_builder_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 171,
+				"summary": "ROUND9_BUILDER_CHECKS PASS sections=9/9 checks=3311 failures=[]"
+			},
+			{
+				"test": "scenario_sweep.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 32,
+				"summary": "SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=30280"
+			},
+			{
+				"test": "settings_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 0,
+				"summary": "SETTINGS_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "staging_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 15,
+				"summary": "STAGING_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "test_mission_simulation.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 260,
+				"summary": "REGRESSION PASS failures=[]"
+			},
+			{
+				"test": "touch_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 5,
+				"summary": "TOUCH_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "visual_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 6,
+				"summary": "VISUAL_CHECKS PASS failures=[]"
+			},
+			{
+				"test": "world_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 5,
+				"summary": "WORLD_CHECKS PASS checks=84 failures=[]"
+			},
+			{
+				"test": "worlds_checks.gd",
+				"ok": true,
+				"exit": 0,
+				"script_errors": 0,
+				"secs": 0,
+				"summary": "WORLDS_CHECKS PASS checks=1078 failures=[]"
+			}
+		]
+	},
+	"base_check": {
+		"base_commit": "9567fb428b0030b4251a89023ec98d15ef3dc762",
+		"exit": 1,
+		"result": "FAIL (missing new cloud_decks/cloud_density/cloud_flight/cloud_overlay scripts and new R16 seams; parse errors on base worktree)",
+		"log": "/tmp/r16_base_test.log (not committed)"
+	},
+	"files": {
+		"new": [
+			"scripts/cloud_density.gd",
+			"scripts/cloud_decks.gd",
+			"scripts/cloud_flight.gd",
+			"scripts/cloud_overlay.gd",
+			"assets/cloud_deck.gdshader",
+			"assets/cloud_deck_low.gdshader",
+			"assets/clouds/puff_atlas.webp",
+			"assets/clouds/puff_atlas_half.webp",
+			"assets/audio/cloud_rush.ogg",
+			"assets/audio/cloud_rush.ogg.import",
+			"tools/render_audio_fx.py",
+			"tests/round16_cloud_flight_checks.gd",
+			"docs/round16_results.json"
+		],
+		"edited": [
+			"scripts/cloud_db.gd",
+			"scripts/cloud_system.gd",
+			"scripts/camera_controller.gd",
+			"scripts/audio_manager.gd",
+			"scripts/game_manager.gd",
+			"tools/render_cloud_textures.py",
+			"tools/encode_cloud_textures.gd",
+			"tools/check_audio_assets.py",
+			"tests/round15_cloud_core_checks.gd",
+			"tests/audio.gd",
+			"docs/ROUND_STATE.md",
+			"docs/WORK_STATUS.md",
+			"docs/FINAL_VERIFICATION.md",
+			"docs/AGENT_BOARD.md",
+			"README.md"
+		],
+		"existing_expectation_updates": [
+			"tests/round15_cloud_core_checks.gd: l2 false->true and cloud WebP count 9->11 only",
+			"tests/audio.gd: audio file count 30->31 with cloud_rush.ogg checked as loop (1-5 s)",
+			"tools/check_audio_assets.py: validate cloud_rush.ogg as cloud-loop OGG Vorbis"
+		]
+	}
+}

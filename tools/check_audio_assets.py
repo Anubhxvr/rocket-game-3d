@@ -13,6 +13,7 @@ DIR = os.path.join(ROOT, "assets", "audio")
 
 LOOPS = ["engine_low.wav", "engine_mid.wav", "engine_high.wav"]
 MUSIC = ["music_title.ogg", "music_flight.ogg"]
+CLOUD_LOOPS = ["cloud_rush.ogg"]
 ONESHOTS = [
     "ui_tap.wav", "ui_toggle.wav", "ui_back.wav", "ui_deny.wav", "warn_new.wav",
     "engine_ignite.wav", "engine_shutdown.wav",
@@ -101,6 +102,39 @@ def main():
             "subtype": "%s/%s" % (info.format, info.subtype), "peak_db": round(db(peak), 2),
             "rms_db": round(db(rms), 2), "seam_pct": None, "dc": round(float(np.max(np.abs(np.mean(data, axis=0)))), 6),
             "bytes": size,
+        })
+
+    for name in CLOUD_LOOPS:
+        path = os.path.join(DIR, name)
+        if not os.path.isfile(path):
+            fail("missing " + name)
+            continue
+        info = sf.info(path)
+        data, sr = sf.read(path, dtype="float64", always_2d=True)
+        size = os.path.getsize(path)
+        total_bytes += size
+        peak = float(np.max(np.abs(data)))
+        rms = float(np.sqrt(np.mean(np.square(data))))
+        dc = float(np.max(np.abs(np.mean(data, axis=0))))
+        dur = len(data) / sr
+        if info.samplerate != 48000:
+            fail(name + " samplerate != 48000: %d" % info.samplerate)
+        if info.format != "OGG" or info.subtype != "VORBIS":
+            fail(name + " not OGG Vorbis: %s/%s" % (info.format, info.subtype))
+        if info.channels != 2:
+            fail(name + " must be stereo")
+        if peak > 10 ** (-2.5 / 20.0):
+            fail("%s peak %.2f dBFS above -2.5" % (name, db(peak)))
+        if dur < 1.0 or dur > 5.0:
+            fail("%s cloud loop must be 1-5 s, got %.2f s" % (name, dur))
+        if dc >= 0.002:
+            fail("%s DC offset %.5f" % (name, dc))
+        if abs(float(data[0, 0])) >= 0.02 or abs(float(data[-1, 0])) >= 0.02:
+            fail("%s loop endpoints not near zero: %.5f / %.5f" % (name, data[0, 0], data[-1, 0]))
+        rows.append({
+            "file": name, "kind": "cloud-loop", "dur_s": round(dur, 3), "sr": sr, "ch": info.channels,
+            "subtype": "%s/%s" % (info.format, info.subtype), "peak_db": round(db(peak), 2),
+            "rms_db": round(db(rms), 2), "seam_pct": None, "dc": round(dc, 6), "bytes": size,
         })
 
     for name in ONESHOTS:

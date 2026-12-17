@@ -232,6 +232,28 @@ def sky_noise_fields(w, h):
     return r, g, b
 
 
+def write_png_rgba(path, w, h, r, g, b, a):
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        base = y * w
+        for x in range(w):
+            i = base + x
+            raw.append(int(clamp01(r[i]) * 255.0 + 0.5))
+            raw.append(int(clamp01(g[i]) * 255.0 + 0.5))
+            raw.append(int(clamp01(b[i]) * 255.0 + 0.5))
+            raw.append(int(clamp01(a[i]) * 255.0 + 0.5))
+
+    def chunk(tag, data):
+        c = struct.pack(">I", len(data)) + tag + data
+        return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
+    with open(path, "wb") as f:
+        f.write(png)
+
+
 def write_png_rgb(path, w, h, r, g, b):
     raw = bytearray()
     for y in range(h):
@@ -251,6 +273,96 @@ def write_png_rgb(path, w, h, r, g, b):
     png += chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
     with open(path, "wb") as f:
         f.write(png)
+
+
+def upsample2_rgba(src, w, h):
+    nw, nh = w * 2, h * 2
+    out = [0.0] * (nw * nh)
+    for y in range(nh):
+        sy = (y + 0.5) * 0.5 - 0.5
+        y0 = int(math.floor(sy))
+        ty = sy - y0
+        ty = ty * ty * (3.0 - 2.0 * ty)
+        ya = y0 % h
+        yb = (y0 + 1) % h
+        ra = ya * w
+        rb = yb * w
+        row = y * nw
+        for x in range(nw):
+            sx = (x + 0.5) * 0.5 - 0.5
+            x0 = int(math.floor(sx))
+            tx = sx - x0
+            tx = tx * tx * (3.0 - 2.0 * tx)
+            xa = x0 % w
+            xb = (x0 + 1) % w
+            a = src[ra + xa]
+            b = src[ra + xb]
+            c = src[rb + xa]
+            d = src[rb + xb]
+            top = a + (b - a) * tx
+            bot = c + (d - c) * tx
+            out[row + x] = top + (bot - top) * ty
+    return out
+
+
+def downsample2(src, w, h):
+    nw, nh = w // 2, h // 2
+    out = [0.0] * (nw * nh)
+    for y in range(nh):
+        for x in range(nw):
+            i = (y * 2) * w + x * 2
+            j = (y * 2 + 1) * w + x * 2
+            out[y * nw + x] = (src[i] + src[i + 1] + src[j] + src[j + 1]) * 0.25
+    return out
+
+
+def puff_atlas_images():
+    """4 soft top-lit puff variants in a 1024x1024 RGBA atlas plus a 512 half copy."""
+    cell = 512
+    full_w, full_h = cell * 2, cell * 2
+    channels = [[0.0] * (full_w * full_h) for _ in range(4)]
+    for variant in range(4):
+        low = 128
+        dens = fbm_field(low, low, 4, 4, 4, 4100 + variant * 97)
+        fine = fbm_field(low, low, 10, 10, 3, 5100 + variant * 89)
+        r = [0.0] * (low * low)
+        g = [0.0] * (low * low)
+        b = [0.0] * (low * low)
+        a = [0.0] * (low * low)
+        offx = (variant - 1.5) * 0.045
+        offy = ((variant % 2) - 0.5) * 0.035
+        for y in range(low):
+            v = (y + 0.5) / float(low)
+            for x in range(low):
+                i = y * low + x
+                u = (x + 0.5) / float(low)
+                dx = (u - 0.5 - offx) / (0.34 + 0.03 * (variant % 2))
+                dy = (v - 0.52 - offy) / 0.24
+                rad = math.sqrt(dx * dx + dy * dy)
+                edge = 1.0 - smoothstep(0.62, 1.0, rad)
+                n = dens[i] * 0.72 + fine[i] * 0.28
+                body = smoothstep(0.34, 0.78, n + (1.0 - min(1.0, rad)) * 0.32)
+                alpha = clamp01(edge * body * (0.86 + 0.14 * (variant / 3.0)))
+                # Baked top light: bright top, cooler/darker base, noise breakup.
+                light = clamp01(1.06 - 0.34 * v + 0.12 * (n - 0.5) + 0.05 * (variant - 1.5))
+                r[i] = light
+                g[i] = light * 0.985
+                b[i] = light * 0.965
+                a[i] = alpha
+        # Upsample twice (128 -> 256 -> 512) and write into the 2x2 cell.
+        r = upsample2_periodic(upsample2_periodic(r, low, low), low * 2, low * 2)
+        g = upsample2_periodic(upsample2_periodic(g, low, low), low * 2, low * 2)
+        b = upsample2_periodic(upsample2_periodic(b, low, low), low * 2, low * 2)
+        a = upsample2_periodic(upsample2_periodic(a, low, low), low * 2, low * 2)
+        cx = (variant % 2) * cell
+        cy = (variant // 2) * cell
+        for y in range(cell):
+            srcrow = y * cell
+            dstrow = (cy + y) * full_w + cx
+            for ch, arr in enumerate((r, g, b, a)):
+                channels[ch][dstrow:dstrow + cell] = arr[srcrow:srcrow + cell]
+    half = [downsample2(arr, full_w, full_h) for arr in channels]
+    return channels, half
 
 
 def find_godot(explicit):
@@ -294,6 +406,9 @@ def generate(raw_dir):
                   upsample2_periodic(b, 256, 128))
     r, g, b = sky_noise_fields(256, 256)
     write_png_rgb(os.path.join(raw_dir, "sky_noise.png"), 256, 256, r, g, b)
+    channels, half = puff_atlas_images()
+    write_png_rgba(os.path.join(raw_dir, "puff_atlas.png"), 1024, 1024, channels[0], channels[1], channels[2], channels[3])
+    write_png_rgba(os.path.join(raw_dir, "puff_atlas_half.png"), 512, 512, half[0], half[1], half[2], half[3])
 
 
 def main():
@@ -317,7 +432,7 @@ def main():
     if not args.keep_raw and not args.raw_dir:
         shutil.rmtree(raw_dir, ignore_errors=True)
     total = 0
-    expected = [w[0] + "_clouds_a.webp" for w in WORLDS] + ["earth_clouds_b.webp", "sky_noise.webp"]
+    expected = [w[0] + "_clouds_a.webp" for w in WORLDS] + ["earth_clouds_b.webp", "sky_noise.webp", "puff_atlas.webp", "puff_atlas_half.webp"]
     for name in expected:
         path = os.path.join(out_dir, name)
         if not os.path.isfile(path):
@@ -325,7 +440,14 @@ def main():
             return 1
         size = os.path.getsize(path)
         total += size
-        limit = MAP_LIMIT if name.endswith("_clouds_a.webp") else TOTAL_LIMIT
+        if name.endswith("_clouds_a.webp"):
+            limit = MAP_LIMIT
+        elif name == "puff_atlas.webp":
+            limit = 90 * 1024
+        elif name == "puff_atlas_half.webp":
+            limit = 45 * 1024
+        else:
+            limit = TOTAL_LIMIT
         print("CLOUD_ASSET %s bytes=%d sha256=%s limit=%d ok=%s" % (name, size, sha256_file(path), limit, size <= limit))
         if size > limit:
             return 1

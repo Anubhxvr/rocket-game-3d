@@ -49,10 +49,25 @@ var trauma: float = 0.0
 var trauma_time: float = 0.0
 var last_shake_offset: Vector3 = Vector3.ZERO
 var last_shake_angle_rad: float = 0.0
+# Round 16 cloud trauma is separate from contact trauma.
+# Effective shake = max(contact trauma, cloud trauma).
+var cloud_trauma: float = 0.0
+var cloud_trauma_time: float = 0.0
+var cloud_nudge_px: float = 0.0
+var cloud_nudge_count: int = 0
+var cloud_nudge_time: float = 0.0
+var last_shake_source: String = "none"
 const TRAUMA_DECAY_PER_S := 1.2
 const TRAUMA_MAX_OFFSET_M := 0.06
 const TRAUMA_MAX_ANGLE_DEG := 0.4
 const TRAUMA_FREQ_HZ := 18.0
+const CLOUD_TRAUMA_MAX_OFFSET_M := 0.08
+const CLOUD_TRAUMA_MAX_ANGLE_DEG := 0.5
+const CLOUD_FREQ_LO_HZ := 3.4
+const CLOUD_FREQ_MID_HZ := 5.1
+const CLOUD_FREQ_HI_HZ := 6.3
+const CLOUD_NUDGE_PX := 2.0
+const CLOUD_NUDGE_TIME_S := 0.18
 
 func _ready() -> void:
 	current = true
@@ -105,8 +120,31 @@ func reset_shake() -> void:
 	trauma = 0.0
 	shake_intensity = 0.0
 	trauma_time = 0.0
+	cloud_trauma = 0.0
+	cloud_trauma_time = 0.0
+	cloud_nudge_px = 0.0
+	cloud_nudge_time = 0.0
 	last_shake_offset = Vector3.ZERO
 	last_shake_angle_rad = 0.0
+	last_shake_source = "none"
+
+## Round 16: cloud buffet trauma. Low tier gets no continuous shake; reduced
+## motion zeroes cloud trauma.
+func set_cloud_trauma(amount: float, p_tier: int = QualityTier.Tier.HIGH, p_reduced: bool = false) -> void:
+	if not shake_enabled or p_reduced or int(p_tier) == QualityTier.Tier.LOW:
+		cloud_trauma = 0.0
+		return
+	cloud_trauma = clampf(amount, 0.0, 1.5)
+
+func trigger_low_cloud_nudge() -> void:
+	if cloud_nudge_px > 0.001:
+		return
+	cloud_nudge_px = CLOUD_NUDGE_PX
+	cloud_nudge_time = 0.0
+	cloud_nudge_count += 1
+
+func effective_trauma() -> float:
+	return maxf(trauma, cloud_trauma)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if current_mode == CameraMode.ORBIT:
@@ -134,6 +172,11 @@ func _process(delta: float) -> void:
 		trauma = 0.0
 		shake_intensity = 0.0
 	trauma_time += delta
+	cloud_trauma_time += delta
+	if cloud_nudge_px > 0.001:
+		cloud_nudge_time += delta
+		cloud_nudge_px = maxf(0.0, CLOUD_NUDGE_PX * (1.0 - cloud_nudge_time / CLOUD_NUDGE_TIME_S))
+	v_offset = -cloud_nudge_px * 0.004
 
 	if not is_instance_valid(tracked_vehicle):
 		return
@@ -215,24 +258,43 @@ func _process(delta: float) -> void:
 				global_position = global_position.lerp(desired_pos, dt_factor)
 				_smooth_look_at(look_target, look_factor)
 
-	# Apply trauma^2 screen shake: 12-25 Hz, +-0.06 m and 0.15-0.4 deg at full trauma.
-	if shake_enabled and trauma > 0.001:
-		var amp := trauma * trauma
-		var freq := TRAUMA_FREQ_HZ
-		var shake_offset := Vector3(
-			sin(trauma_time * TAU * freq) * TRAUMA_MAX_OFFSET_M * amp,
-			sin(trauma_time * TAU * (freq * 1.17) + 1.3) * TRAUMA_MAX_OFFSET_M * amp,
-			sin(trauma_time * TAU * (freq * 0.83) + 2.1) * TRAUMA_MAX_OFFSET_M * 0.5 * amp
-		)
-		var shake_angle := deg_to_rad(TRAUMA_MAX_ANGLE_DEG) * amp
-		global_position += shake_offset
-		rotate_object_local(Vector3.RIGHT, sin(trauma_time * TAU * freq + 0.7) * shake_angle)
-		rotate_object_local(Vector3.UP, sin(trauma_time * TAU * (freq * 1.31) + 1.9) * shake_angle * 0.7)
-		last_shake_offset = shake_offset
-		last_shake_angle_rad = shake_angle
+	# Apply effective trauma^2 shake: contact = 12-25 Hz (unchanged), cloud = 3-7 Hz
+	# buffet. Whichever of contact/cloud trauma is larger drives the frame.
+	var effective := effective_trauma()
+	if shake_enabled and effective > 0.001:
+		if cloud_trauma > trauma:
+			var c_amp := cloud_trauma * cloud_trauma
+			var shake_offset := Vector3(
+				sin(cloud_trauma_time * TAU * CLOUD_FREQ_LO_HZ) * CLOUD_TRAUMA_MAX_OFFSET_M * c_amp,
+				sin(cloud_trauma_time * TAU * CLOUD_FREQ_MID_HZ + 1.1) * CLOUD_TRAUMA_MAX_OFFSET_M * c_amp,
+				sin(cloud_trauma_time * TAU * CLOUD_FREQ_HI_HZ + 2.3) * CLOUD_TRAUMA_MAX_OFFSET_M * 0.5 * c_amp
+			)
+			var shake_angle := deg_to_rad(CLOUD_TRAUMA_MAX_ANGLE_DEG) * c_amp
+			global_position += shake_offset
+			rotate_object_local(Vector3.RIGHT, sin(cloud_trauma_time * TAU * CLOUD_FREQ_MID_HZ + 0.6) * shake_angle)
+			rotate_object_local(Vector3.UP, sin(cloud_trauma_time * TAU * (CLOUD_FREQ_HI_HZ * 0.82) + 1.7) * shake_angle * 0.7)
+			last_shake_offset = shake_offset
+			last_shake_angle_rad = shake_angle
+			last_shake_source = "cloud"
+		else:
+			var amp := trauma * trauma
+			var freq := TRAUMA_FREQ_HZ
+			var shake_offset := Vector3(
+				sin(trauma_time * TAU * freq) * TRAUMA_MAX_OFFSET_M * amp,
+				sin(trauma_time * TAU * (freq * 1.17) + 1.3) * TRAUMA_MAX_OFFSET_M * amp,
+				sin(trauma_time * TAU * (freq * 0.83) + 2.1) * TRAUMA_MAX_OFFSET_M * 0.5 * amp
+			)
+			var shake_angle := deg_to_rad(TRAUMA_MAX_ANGLE_DEG) * amp
+			global_position += shake_offset
+			rotate_object_local(Vector3.RIGHT, sin(trauma_time * TAU * freq + 0.7) * shake_angle)
+			rotate_object_local(Vector3.UP, sin(trauma_time * TAU * (freq * 1.31) + 1.9) * shake_angle * 0.7)
+			last_shake_offset = shake_offset
+			last_shake_angle_rad = shake_angle
+			last_shake_source = "contact"
 	else:
 		last_shake_offset = Vector3.ZERO
 		last_shake_angle_rad = 0.0
+		last_shake_source = "none"
 	# Safety floor: never let the camera fall below sea level.
 	global_position.y = maxf(global_position.y, 1.0)
 

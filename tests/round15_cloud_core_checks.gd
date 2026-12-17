@@ -187,12 +187,12 @@ func _section_sources_and_db() -> void:
 	var balanced: Dictionary = CloudDBScript.TIER_LAYERS.get("balanced", {})
 	var low: Dictionary = CloudDBScript.TIER_LAYERS.get("low", {})
 	check(str(high.get("l0", "")) == "half_res" and int(high.get("l1_shells", 0)) == 2 and bool(high.get("l1_detail", false)), "High layer table wrong")
-	check(not bool(high.get("l2", true)) and int(high.get("l2_round", 0)) == 16, "High L2 must stay off until R16")
+	check(bool(high.get("l2", false)) and int(high.get("l2_round", 0)) == 16, "High L2 must be on in R16")
 	check(str(high.get("l3", "")) == "mask" and is_equal_approx(float(high.get("sun_hz", 0.0)), 30.0) and is_equal_approx(float(high.get("whiteout_cap", 0.0)), 0.55), "High L3/sun/cap wrong")
 	check(str(balanced.get("l0", "")) == "baked" and int(balanced.get("l1_shells", 0)) == 2 and not bool(balanced.get("l1_detail", true)), "Balanced layer table wrong")
-	check(not bool(balanced.get("l2", true)) and str(balanced.get("l3", "")) == "pad_blob" and is_equal_approx(float(balanced.get("sun_hz", 0.0)), 10.0) and is_equal_approx(float(balanced.get("whiteout_cap", 0.0)), 0.35), "Balanced L3/sun/cap wrong")
+	check(bool(balanced.get("l2", false)) and str(balanced.get("l3", "")) == "pad_blob" and is_equal_approx(float(balanced.get("sun_hz", 0.0)), 10.0) and is_equal_approx(float(balanced.get("whiteout_cap", 0.0)), 0.35), "Balanced L3/sun/cap wrong")
 	check(str(low.get("l0", "")) == "off" and int(low.get("l1_shells", 0)) == 1 and not bool(low.get("l1_detail", true)), "Low layer table wrong")
-	check(not bool(low.get("l2", true)) and str(low.get("l3", "")) == "off" and is_equal_approx(float(low.get("sun_hz", 0.0)), 2.0) and is_equal_approx(float(low.get("whiteout_cap", 0.0)), 0.20), "Low L3/sun/cap wrong")
+	check(bool(low.get("l2", false)) and str(low.get("l3", "")) == "off" and is_equal_approx(float(low.get("sun_hz", 0.0)), 2.0) and is_equal_approx(float(low.get("whiteout_cap", 0.0)), 0.20), "Low L3/sun/cap wrong")
 	check(CloudDBScript.tier_layers(QualityTier.Tier.HIGH) == high and CloudDBScript.tier_layers(QualityTier.Tier.BALANCED) == balanced and CloudDBScript.tier_layers(QualityTier.Tier.LOW) == low, "tier_layers lookup mismatch")
 	check(CloudDBScript.tier_key(QualityTier.Tier.HIGH) == "high" and CloudDBScript.tier_key(QualityTier.Tier.BALANCED) == "balanced" and CloudDBScript.tier_key(QualityTier.Tier.LOW) == "low", "tier_key mismatch")
 
@@ -310,7 +310,7 @@ func _section_assets() -> void:
 	for f in DirAccess.get_files_at("res://assets/clouds"):
 		if str(f).ends_with(".webp"):
 			webp_count += 1
-	check(webp_count == 9, "Expected 9 cloud WebP assets, found %d" % webp_count)
+	check(webp_count == 11, "Expected 11 cloud WebP assets, found %d" % webp_count)
 	check(generated_ok, "One or more cloud assets failed size/dimension/determinism checks")
 	report["assets"] = assets
 	report["asset_total_bytes"] = total

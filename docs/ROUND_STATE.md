@@ -1,3 +1,34 @@
+# Round 16 state (step 1 only) — 17 December 2026 (Layer 2 decks + fly-through visuals/audio/shake)
+
+Base: `9567fb428b0030b4251a89023ec98d15ef3dc762` (round 14c, 43/43 suite). Branch: `freebuff/aae69df04374bf29069a2790` -> push to `main` (Anubhxvr/rocket-game-3d). This commit ships **step 1 only**; R16c gameplay drag gate and regression wait for the next message.
+
+## Shipped in round 16 step 1
+
+- **Offline puff atlases**: `tools/render_cloud_textures.py` now also writes 4 soft top-lit RGBA puff variants into `puff_atlas.png` 1024x1024 and half `puff_atlas_half.png` 512x512; `tools/encode_cloud_textures.gd` encodes lossy WebP q0.85 with limits 90 KB / 45 KB. Results: `puff_atlas.webp` 47,598 B, `puff_atlas_half.webp` 15,860 B; all 11 cloud WebP total **271,244 B** <= 600 KB; hashes match a fresh generator run.
+- **Cloud data**: `scripts/cloud_db.gd` l2 true on High/Balanced/Low; Jupiter/Saturn entry decks at 4.0 km with `half_km` 2.0 recorded; Jupiter coverage/alpha 0.35, Saturn 0.30; Earth/Mars/Venus deck rows have `half_km` + `coverage`; deck fade/timing constants added. No new colour hex outside `cloud_db.gd`.
+- **Layer 2 decks**: `scripts/cloud_decks.gd` seeded 64x64 km wrap tile, 4 km outer fade, per-world counts, one MultiMesh draw per deck group: Earth High 3 groups / 60 sprites (28+18+14), Balanced 2 / 46 (28+18), Low merged 1 / 16 (8+8, half atlas + low shader); other deck worlds 1/1/1; Moon/Mercury/Uranus/Neptune 0. `draw_call_proxy()` stays shells-only (Earth 2/2/1 at 40 km); new `deck_draw_proxy()` and `total_draw_proxy()` (Earth 5/4/2).
+- **Shaders**: `assets/cloud_deck.gdshader` (Mobile High/Balanced) is unshaded, no depth write, no shadows, premultiplied alpha, soft depth via `hint_depth_texture`; `assets/cloud_deck_low.gdshader` (Low and all web Compatibility, selected by `use_low_shader`) has no depth/screen texture reads and hard distance fade. Low sun/deck tint applies through the existing 0.55 s cooldown (<=2 Hz).
+- **Density + flight state**: `scripts/cloud_density.gd` is node-free and deterministic, returns density/deck_id/alt/wetness/whiteout/fog/trauma/audio/droplets/frost; density 0 outside decks, entry 0.05, whiteout starts 0.15, caps 0.55/0.35/0.20, Low flat 0.20, droplets 16-32. `scripts/cloud_flight.gd` timings: fog 0.6 over 1.5 s, Engine low-pass 18k->2.2k in 0.25 s, rush gain 0.25 High / 0.15 Balanced / 0 Low, trauma 0.40*buffer, exit whiteout 0.8 s / fog 1.5 s / audio <=1 s / trauma <=1.2 s, wetness dries 0.05/s, reduced motion cloud trauma 0.
+- **Overlay**: `scripts/cloud_overlay.gd` draws whiteout and fog below HUD/contact flash, 16-32 droplets when in cloud, 8 High-only rush streaks with 0.4 s lifetime, and reentry glow over decks; GameManager places it under `UI` before `HUD`.
+- **Audio + camera**: `tools/render_audio_fx.py` generates deterministic seamless stereo 48 kHz `assets/audio/cloud_rush.ogg` (40,443 B, 2.4 s, loop=true import); one low-pass on the Engine bus only (no new bus; 6-bus layout and AudioManager child count 18 kept); cloud rush uses one reserved SFX pool player on SFX. Camera has separate `cloud_trauma` and `effective_trauma() = max(contact, cloud)`, 3-7 Hz cloud buffet, reduced motion -> cloud trauma 0, Low -> one 2 px nudge only. No drag gate in FlightController.
+- **Existing expectation updates only as approved**: `tests/round15_cloud_core_checks.gd` l2 false->true and cloud WebP count 9->11; `tests/audio.gd` 30->31 with `cloud_rush.ogg` checked as a 1-5 s loop; `tools/check_audio_assets.py` validates the cloud loop. Nothing else weakened or deleted.
+
+## Verification
+
+- New `tests/round16_cloud_flight_checks.gd`: `ROUND16_CLOUD_FLIGHT_CHECKS PASS checks=300 failures=[]` (exit 0). On base `9567fb4` worktree it exits 1 (missing new scripts/seams). Covers assets/atlas determinism, loop OGG, db rows, shader contracts, deck plans/proxies/wrap, Low sun throttle, density thresholds/caps/determinism, flight timings, overlay state, Engine-only low-pass, rush gain and camera cloud trauma/nudge.
+- Full suite: **44 runs = 43 existing + round 16**, first pass 43/44 in 2310 s; only `round3_checks` failed on the gitignored missing macOS zip. Rebuilt `build/macos/AetherSpaceProgram.zip` headlessly (68,359,418 B, untracked) and `round3_checks` reran PASS. All 44 green on final code; per-run results in `docs/round16_results.json` (`suite`). Logs in `/tmp/r16_suite/` (not committed).
+- Headless cloud run `tools/render_audio_fx.py` needs numpy + soundfile (same packages as audio generator); used the existing local package target, no new runtime dependency in the game.
+
+## Unverified / needs device
+
+- No Mac/Intel Mac/iPhone 17 landscape 844x390 run; no GPU/Metal shader compile or fill-rate/FPS measurement. No screenshots or visual review of deck sprites, soft depth, Low merged deck, overlay, droplets, rush streaks or Low 2 px nudge. Real-device audio/low-pass listening and touch not tested. Intel Mac check machine is planned after 08:00. No preview/production deploy.
+
+## R16c handoff (not built here)
+
+- Remaining: drag gate in `FlightController`, closed-form k proof, 37x9 / 3-hop regression. Use `k = 0.03`; bound `dv_max = k * 9.81 * 2 * half_m / 300`; worst Venus half 6 km gives 11.77 m/s <= 15; k=0.06 gives 23.5 > 15 (rejected).
+
+---
+
 # Round 14c state — 17 December 2026 (clean loading screen, real progress, startup stall work)
 
 Base: `bf069c1062b3cde8b08ec2770203550df6ba3d44` (round 15 accepted on `main`). Branch: `freebuff/743c996ad0bcc16a8fd8b67f` -> push to `main` (Anubhxvr/rocket-game-3d).

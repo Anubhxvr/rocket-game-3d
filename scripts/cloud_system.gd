@@ -5,6 +5,8 @@ extends Node3D
 ## One sun direction comes from the scene DirectionalLight3D, never a constant.
 
 const CloudDBScript = preload("res://scripts/cloud_db.gd")
+const CloudDecksScript = preload("res://scripts/cloud_decks.gd")
+const CloudFlightScript = preload("res://scripts/cloud_flight.gd")
 const ShellShader = preload("res://assets/cloud_shell.gdshader")
 const DEFAULT_WORLD := "earth"
 const SHELL_SEGMENTS := 64
@@ -19,6 +21,9 @@ var tier: int = QualityTier.Tier.HIGH
 var sun_dir: Vector3 = Vector3(0.0, 0.5, 0.8).normalized()
 var sun_color: Color = Color.WHITE
 var sun_apply_count: int = 0
+var decks: CloudDecks = null
+var flight: CloudFlight = null
+var _overlay: Node = null
 
 var _sun_cooldown: float = 0.0
 var _pending_sun: bool = false
@@ -40,11 +45,18 @@ func _ready() -> void:
 	set_process(true)
 
 func _ensure_root() -> void:
-	if _shell_root != null and is_instance_valid(_shell_root):
-		return
-	_shell_root = Node3D.new()
-	_shell_root.name = "Shells"
-	add_child(_shell_root)
+	if _shell_root == null or not is_instance_valid(_shell_root):
+		_shell_root = Node3D.new()
+		_shell_root.name = "Shells"
+		add_child(_shell_root)
+	if decks == null or not is_instance_valid(decks):
+		decks = CloudDecksScript.new()
+		decks.name = "Decks"
+		add_child(decks)
+	if flight == null or not is_instance_valid(flight):
+		flight = CloudFlightScript.new()
+		flight.name = "CloudFlight"
+		add_child(flight)
 
 func bind_scene(world_node: Node3D, environment_world: WorldEnvironment, sun_light: DirectionalLight3D, camera_controller: Camera3D = null) -> void:
 	_world_node = world_node
@@ -101,6 +113,10 @@ func attach_planet(p_world_id: String, p_center: Vector3, p_radius: float) -> vo
 		_shell_nodes.append(mi)
 		_shell_materials.append(mat)
 	_apply_tier_layers()
+	if flight != null:
+		flight.reset()
+		flight.world_id = world_id
+		flight.tier = tier
 	update_altitude(altitude_m)
 	if _sun_light != null and is_instance_valid(_sun_light):
 		sync_sun_from_light()
@@ -141,6 +157,8 @@ func set_tier(p_tier: int) -> void:
 		_sun_cooldown = 0.0
 		if _pending_sun:
 			_flush_sun()
+	if flight != null:
+		flight.tier = tier
 	_apply_tier_layers()
 	update_altitude(altitude_m)
 
@@ -149,6 +167,14 @@ func _process(delta: float) -> void:
 	for mat in _shell_materials:
 		if mat != null:
 			mat.set_shader_parameter("time_sec", _elapsed)
+	var cam_pos := _camera_position()
+	if decks != null:
+		decks.update_camera(cam_pos, _elapsed)
+	if flight != null:
+		var v_rel := _camera_speed()
+		var sample_pos := Vector3(cam_pos.x, altitude_m, cam_pos.z)
+		flight.step(delta, world_id, sample_pos, _elapsed, v_rel, tier, Motion.is_reduced())
+		_push_flight_state()
 	if _sun_cooldown > 0.0:
 		_sun_cooldown = maxf(0.0, _sun_cooldown - delta)
 	if _sun_light != null and is_instance_valid(_sun_light):
@@ -170,9 +196,59 @@ func _flush_sun() -> void:
 		if mat != null:
 			mat.set_shader_parameter("sun_dir", sun_dir)
 			mat.set_shader_parameter("sun_color", Vector3(sun_color.r, sun_color.g, sun_color.b))
+	if decks != null:
+		decks.apply_sun(sun_dir, sun_color, _elapsed)
 	sun_apply_count += 1
 	_pending_sun = false
+	# Low tier (including web Low shader path) throttles sun tint to <= 2 Hz.
 	_sun_cooldown = LOW_SUN_INTERVAL_S if tier == QualityTier.Tier.LOW else 0.0
+
+func _camera_position() -> Vector3:
+	if _camera != null and is_instance_valid(_camera):
+		return _camera.global_position
+	return Vector3(center.x, altitude_m, center.z)
+
+func _camera_speed() -> float:
+	if _camera is CameraController:
+		var vel: Vector3 = (_camera as CameraController).last_velocity
+		return vel.length()
+	return 0.0
+
+func _push_flight_state() -> void:
+	if flight == null:
+		return
+	if _camera != null and is_instance_valid(_camera) and _camera.has_method("set_cloud_trauma"):
+		_camera.call("set_cloud_trauma", flight.trauma, tier, Motion.is_reduced())
+	if tier == QualityTier.Tier.LOW and flight.just_entered and not Motion.is_reduced():
+		if _camera != null and is_instance_valid(_camera) and _camera.has_method("trigger_low_cloud_nudge"):
+			_camera.call("trigger_low_cloud_nudge")
+	var audio = AudioManager.instance
+	if audio != null and audio.has_method("set_cloud_fx"):
+		audio.set_cloud_fx(flight.lowpass_hz, flight.rush_gain, tier)
+	if _overlay != null and is_instance_valid(_overlay) and _overlay.has_method("set_visual_state"):
+		var in_c := flight.density >= CloudDBScript.ENTRY_DENSITY
+		_overlay.call("set_visual_state", flight.whiteout, flight.fog, flight.wetness, flight.frost, flight.droplets, tier, in_c, flight.reentry_glow)
+
+func set_overlay(overlay_node: Node) -> void:
+	_overlay = overlay_node
+
+func get_flight() -> CloudFlight:
+	_ensure_root()
+	return flight
+
+func get_decks() -> CloudDecks:
+	_ensure_root()
+	return decks
+
+func deck_draw_proxy() -> int:
+	if decks == null:
+		return 0
+	return decks.deck_draw_proxy()
+
+## Draw-call budget proxy = active shell layers + active deck groups
+## (Earth High 2+3=5, Balanced 2+2=4, Low 1+1=2).
+func total_draw_proxy() -> int:
+	return active_shell_count() + deck_draw_proxy()
 
 func _apply_tier_layers() -> void:
 	_ensure_root()
@@ -181,6 +257,9 @@ func _apply_tier_layers() -> void:
 	var cap := CloudDBScript.shell_limit(tier, world_id)
 	var use_detail := bool(layer.get("l1_detail", false)) and world_id == "earth"
 	var has_l1 := bool(row.get("l1", false))
+	# Layer 2: local decks rebuild for the active world/tier (Low merged deck).
+	if decks != null:
+		decks.set_world(world_id, tier)
 	# Layer 1: shell count, detail/erosion and visibility.
 	for i in _shell_nodes.size():
 		var mi := _shell_nodes[i]

@@ -31,6 +31,7 @@ const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const TimeWarpScript = preload("res://scripts/time_warp.gd")
 const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 const FailureCauseScript = preload("res://scripts/failure_cause.gd")
+const CloudOverlayScript = preload("res://scripts/cloud_overlay.gd")
 ## Synthetic Jolt handoff point for a deorbit return: the ship enters the 3D
 ## world 10 km uprange of Platform B at 30 km altitude, belly-flop attitude,
 ## with the entry speed from the orbital drag model.
@@ -428,6 +429,20 @@ func _bind_cloud_system() -> void:
 		cloud_system = get_node_or_null("../CloudSystem") as Node3D
 	if cloud_system != null and cloud_system.has_method("bind_scene"):
 		cloud_system.bind_scene(world_node, environment_world, directional_sun, camera_controller)
+	# Round 16 overlay sits under UI before HUD, so whiteout is below HUD and the
+	# contact flash, while drawing over the 3D deck layer.
+	var ui := get_node_or_null("../UI")
+	if ui != null:
+		var overlay := ui.get_node_or_null("CloudOverlay") as CloudOverlay
+		if overlay == null:
+			overlay = CloudOverlayScript.new()
+			overlay.name = "CloudOverlay"
+			ui.add_child(overlay)
+		var hud := ui.get_node_or_null("HUD")
+		if hud != null:
+			ui.move_child(overlay, hud.get_index())
+		if cloud_system != null and cloud_system.has_method("set_overlay"):
+			cloud_system.set_overlay(overlay)
 
 func _atmosphere_planet_setup(mission: Dictionary, planet: Dictionary) -> void:
 	var planet_id := str(planet.get("id", "earth"))

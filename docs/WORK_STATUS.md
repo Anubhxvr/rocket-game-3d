@@ -1,3 +1,17 @@
+# Round 16 work status — 17 December 2026 (step 1 only: Layer 2 decks + fly-through visuals/audio/shake)
+
+Round 16 step 1 adds local cloud decks (Layer 2), fly-through density/overlay, Engine-only low-pass + `cloud_rush.ogg`, and cloud camera trauma on base `9567fb4` (round 14c). 0 kr, offline generated assets, High look full, no deploy. Drag gate in `FlightController` is NOT in this step; R16c owns drag, k proof and 37x9/3-hop regression.
+
+New files: `scripts/cloud_density.gd`, `scripts/cloud_decks.gd`, `scripts/cloud_flight.gd`, `scripts/cloud_overlay.gd`, `assets/cloud_deck.gdshader`, `assets/cloud_deck_low.gdshader`, `assets/clouds/puff_atlas.webp`, `assets/clouds/puff_atlas_half.webp`, `assets/audio/cloud_rush.ogg` (+ `.import`), `tools/render_audio_fx.py`, `tests/round16_cloud_flight_checks.gd`, `docs/round16_results.json`. Edited: `scripts/cloud_db.gd`, `scripts/cloud_system.gd`, `scripts/camera_controller.gd`, `scripts/audio_manager.gd`, `scripts/game_manager.gd`, `tools/render_cloud_textures.py`, `tools/encode_cloud_textures.gd`, `tools/check_audio_assets.py`, `tests/round15_cloud_core_checks.gd` (l2 false->true and WebP 9->11 only), `tests/audio.gd` (30->31, cloud_rush loop only), docs + README.
+
+Results: puff atlas 47,598 B / half 15,860 B; 11 cloud WebP total 271,244 B <= 600 KB; `cloud_rush.ogg` 40,443 B 2.4 s seamless loop. Earth deck proxies High 3 groups/60 sprites, Balanced 2/46, Low merged 1/16; total 5/4/2 with shell layers; `draw_call_proxy()` stays shells-only (40 km 2/2/1). Density 0 outside decks, entry 0.05, whiteout start 0.15, caps 0.55/0.35/0.20, Low flat 0.20, droplets 16-32. Flight: fog 0.6/1.5 s, low-pass 18k->2.2k/0.25 s, rush 0.25/0.15/0, trauma 0.40*buffer, exit 0.8/1.5/<=1/<=1.2 s, wetness dries 0.05/s, reduced motion cloud trauma 0, Low one 2 px nudge. Low sun tint <=2 Hz; low-pass on Engine bus only; 6 buses and AudioManager 18 children unchanged.
+
+Tests: new `tests/round16_cloud_flight_checks.gd` `PASS checks=300 failures=[]`; base `9567fb4` exits 1 (missing new scripts/seams). Full suite **44/44** on final code (first pass 43/44 in 2310 s; `round3_checks` only failed on missing gitignored macOS zip, rebuilt headlessly 68,359,418 B and reran PASS). Per-run details in `docs/round16_results.json`.
+
+Screenshots: **not captured** (headless dummy renderer, 0 PNGs). Unverified/needs device: real Metal/iPhone look/frame time, shader compile/fill rate, overlay/deck/droplet/streak/2 px nudge visuals, audio low-pass listening, macOS runtime, touch; no Intel Mac run yet (planned after 08:00). R16c handoff: `k=0.03`, `dv_max = k * 9.81 * 2 * half_m / 300`, worst Venus half 6 km = 11.77 m/s <= 15; k=0.06 gives 23.5 > 15.
+
+---
+
 # Round 14c work status — 17 December 2026
 
 Round 14c adds a clean opaque Aether Space Program loading screen with real asset/work progress at app open (`scenes/boot.tscn` main scene) and before the first UI mission launch, moves the hidden 6,400-row ComboTable startup work to a worker thread, and instruments the startup path for the real Mac stall gate. 0 kr, offline, High look full, no deploy; physics, missions, presets, ladder, save format, clouds, `RocketMath` and `ComboTable` math/values are untouched.

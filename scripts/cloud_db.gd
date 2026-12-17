@@ -11,6 +11,26 @@ const SHELL_RADII := [1.010, 1.022]
 const ALT_FADE_MIN_M := 8000.0
 const ALT_FADE_MAX_M := 35000.0
 const DECK_TILE_KM := 64.0
+const DECK_OUTER_FADE_M := 4000.0
+const DECK_NEAR_FADE_M := 800.0
+const DECK_GEOM_FADE_M := 400.0
+const DECK_VISIBLE_MARGIN_M := 2500.0
+const PUFF_ATLAS_PATH := "res://assets/clouds/puff_atlas.webp"
+const PUFF_ATLAS_LOW_PATH := "res://assets/clouds/puff_atlas_half.webp"
+const RUSH_GAINS := {"high": 0.25, "balanced": 0.15, "low": 0.0}
+const ENTRY_DENSITY := 0.05
+const WHITEOUT_START_DENSITY := 0.15
+const FOG_MAX := 0.6
+const FOG_TIME_S := 1.5
+const LOWPASS_OPEN_HZ := 18000.0
+const LOWPASS_CLOSED_HZ := 2200.0
+const LOWPASS_IN_S := 0.25
+const LOWPASS_OUT_S := 1.0
+const RUSH_IN_S := 0.25
+const WHITEOUT_OUT_S := 0.8
+const TRAUMA_MAX := 0.40
+const TRAUMA_OUT_S := 1.2
+const WETNESS_DRY_PER_S := 0.05
 const GROUND_SHADOW_STRENGTH := 0.22
 const CLOUD_BLOB_STRENGTH := 0.22
 const CLOUD_BLOB_RADIUS_M := 1400.0
@@ -19,21 +39,21 @@ const CLOUD_BLOB_RADIUS_M := 1400.0
 const CIRRUS_FADE_ALT_M := 25000.0
 const WHITEOUT_CAPS := {"high": 0.55, "balanced": 0.35, "low": 0.20}
 
-## R15 tier layer table. Layer 2 decks stay disabled until round 16.
+## R16 tier layer table. Layer 2 decks are enabled on all tiers.
 const TIER_LAYERS := {
 	"high": {
 		"tier": 2, "l0": "half_res", "l1_shells": 2, "l1_detail": true,
-		"l2": false, "l2_round": 16, "l3": "mask", "sun_hz": 30.0,
+		"l2": true, "l2_round": 16, "l3": "mask", "sun_hz": 30.0,
 		"whiteout_cap": 0.55, "draw_proxy_shells": 2,
 	},
 	"balanced": {
 		"tier": 1, "l0": "baked", "l1_shells": 2, "l1_detail": false,
-		"l2": false, "l2_round": 16, "l3": "pad_blob", "sun_hz": 10.0,
+		"l2": true, "l2_round": 16, "l3": "pad_blob", "sun_hz": 10.0,
 		"whiteout_cap": 0.35, "draw_proxy_shells": 2,
 	},
 	"low": {
 		"tier": 0, "l0": "off", "l1_shells": 1, "l1_detail": false,
-		"l2": false, "l2_round": 16, "l3": "off", "sun_hz": 2.0,
+		"l2": true, "l2_round": 16, "l3": "off", "sun_hz": 2.0,
 		"whiteout_cap": 0.20, "draw_proxy_shells": 1,
 	},
 }
@@ -53,7 +73,8 @@ const WORLDS := {
 			"detail": false,
 		}],
 		"decks": [{
-			"name": "orange_deck", "alt_km": 48.0, "count": 14, "count_low": 8,
+			"name": "orange_deck", "alt_km": 48.0, "half_km": 6.0, "coverage": 0.95,
+			"count": 14, "count_low": 8,
 			"min_w": 2.5, "max_w": 7.0, "min_h": 0.8, "max_h": 2.2,
 			"color": "#E7C27F", "alpha": 0.8, "high_only": false, "flat": false,
 		}],
@@ -75,17 +96,20 @@ const WORLDS := {
 		],
 		"decks": [
 			{
-				"name": "cumulus", "alt_km": 1.8, "count": 28, "count_low": 8,
+				"name": "cumulus", "alt_km": 1.8, "half_km": 1.0, "coverage": 0.55,
+				"count": 28, "count_low": 8,
 				"min_w": 2.5, "max_w": 7.0, "min_h": 0.9, "max_h": 2.0,
 				"color": "#F4F7FF", "alpha": 0.85, "high_only": false, "flat": false,
 			},
 			{
-				"name": "stratus", "alt_km": 0.9, "count": 18, "count_low": 8,
+				"name": "stratus", "alt_km": 0.9, "half_km": 0.45, "coverage": 0.45,
+				"count": 18, "count_low": 8,
 				"min_w": 3.0, "max_w": 8.0, "min_h": 0.35, "max_h": 0.8,
 				"color": "#E8EDF5", "alpha": 0.70, "high_only": false, "flat": true,
 			},
 			{
-				"name": "altocumulus", "alt_km": 5.5, "count": 16, "count_low": 0, "count_high": 14,
+				"name": "altocumulus", "alt_km": 5.5, "half_km": 0.8, "coverage": 0.35,
+				"count": 16, "count_low": 0, "count_high": 14,
 				"min_w": 1.5, "max_w": 3.5, "min_h": 0.4, "max_h": 1.1,
 				"color": "#F4F7FF", "alpha": 0.60, "high_only": true, "flat": false,
 			},
@@ -104,7 +128,8 @@ const WORLDS := {
 			"detail": false,
 		}],
 		"decks": [{
-			"name": "dust_ice_haze", "alt_km": 18.0, "count": 10, "count_low": 4,
+			"name": "dust_ice_haze", "alt_km": 18.0, "half_km": 3.0, "coverage": 0.25,
+			"count": 10, "count_low": 4,
 			"min_w": 2.0, "max_w": 6.0, "min_h": 0.2, "max_h": 0.7,
 			"color": "#D9C4AE", "alpha": 0.25, "high_only": false, "flat": true,
 		}],
@@ -118,9 +143,10 @@ const WORLDS := {
 			"detail": false,
 		}],
 		"decks": [{
-			"name": "entry_haze", "alt_km": 0.0, "count": 8, "count_low": 4,
+			"name": "entry_haze", "alt_km": 4.0, "half_km": 2.0, "coverage": 0.35,
+			"count": 8, "count_low": 4,
 			"min_w": 2.5, "max_w": 6.0, "min_h": 0.3, "max_h": 0.8,
-			"color": "#E8D3B0", "alpha": 0.30, "high_only": false, "flat": true,
+			"color": "#E8D3B0", "alpha": 0.35, "high_only": false, "flat": true,
 		}],
 	},
 	"saturn": {
@@ -132,9 +158,10 @@ const WORLDS := {
 			"detail": false,
 		}],
 		"decks": [{
-			"name": "haze_deck", "alt_km": 3.0, "count": 6, "count_low": 3,
+			"name": "haze_deck", "alt_km": 4.0, "half_km": 2.0, "coverage": 0.30,
+			"count": 6, "count_low": 3,
 			"min_w": 2.5, "max_w": 6.5, "min_h": 0.3, "max_h": 0.8,
-			"color": "#E9D9B5", "alpha": 0.28, "high_only": false, "flat": true,
+			"color": "#E9D9B5", "alpha": 0.30, "high_only": false, "flat": true,
 		}],
 	},
 	"uranus": {

@@ -1,3 +1,32 @@
+# Round 16 step 1 verification — 17 December 2026 (base 9567fb4)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no Metal, no macOS runtime, no iPhone. 0 kr, offline generated assets, High look full, no deploy. This is **step 1 only**: Layer 2 decks, fly-through visuals/audio/shake and tests; no drag gate in `FlightController`, no k proof, no 37x9/3-hop regression. Logs: `/tmp/r16_suite/`, `/tmp/r16_test.log`, `/tmp/r16_base_test.log` (not committed).
+
+| Check | Latest result |
+|---|---|
+| `tests/round16_cloud_flight_checks.gd` (new) | `ROUND16_CLOUD_FLIGHT_CHECKS PASS checks=300 failures=[]`, exit 0 |
+| Same new test on base `9567fb4` worktree | exit 1 (missing new `cloud_decks`/`cloud_density`/`cloud_flight`/`cloud_overlay` scripts and R16 seams; parse errors) |
+| `tests/round15_cloud_core_checks.gd` | `ROUND15_CLOUD_CORE_CHECKS PASS checks=569 failures=[]` (only approved expectations updated: l2 true, 11 WebP) |
+| `tests/audio.gd` | `AUDIO_CHECKS PASS failures=[]` (`AUDIO_PAYLOAD files=31 total_bytes=3075734 total_mb=2.933 music_mb=1.042`) |
+| `tools/check_audio_assets.py` | `AUDIO_ASSETS PASS` (31 files; `cloud_rush.ogg` cloud-loop validated) |
+| `tests/round14c_loading_checks.gd` | `ROUND14C_LOADING PASS` (boot still passes with 31 audio streams) |
+| `tests/round3_checks.gd` | Failed first pass only on missing gitignored `build/macos/AetherSpaceProgram.zip`; rebuilt headlessly 68,359,418 B and reran `ROUND3_CHECKS PASS failures=[]` |
+| Full suite | **44/44 green on final code** (43 existing + round 16; first pass 43/44 in 2310 s; all per-run summaries in `docs/round16_results.json` `suite`) |
+
+## Round 16 step 1 deliverables
+
+- **Assets**: 1024x1024 RGBA `puff_atlas.webp` 47,598 B <= 90 KB and 512x512 `puff_atlas_half.webp` 15,860 B <= 45 KB from `tools/render_cloud_textures.py` + `tools/encode_cloud_textures.gd`; all 11 cloud WebP total 271,244 B <= 600 KB; deterministic regenerated hashes match. `tools/render_audio_fx.py` generates deterministic seamless stereo 48 kHz `cloud_rush.ogg` 40,443 B / 2.4 s, imported loop=true.
+- **Data + decks**: `cloud_db.gd` l2 true in all tiers, Jupiter/Saturn decks at 4.0 km with half 2.0 km recorded, Jupiter 0.35 / Saturn 0.30 coverage+alpha, Earth/Mars/Venus `half_km` + `coverage`. `cloud_decks.gd`: seeded 64 km wrap tile, 4 km outer fade, Earth High 3 groups/60 sprites, Balanced 2/46, Low merged 1/16 with low shader + half atlas; other deck worlds 1/1/1; `draw_call_proxy()` shells-only unchanged, `deck_draw_proxy()` and `total_draw_proxy()` (Earth 5/4/2).
+- **Shaders/wiring**: `cloud_deck.gdshader` Mobile High/Balanced with `hint_depth_texture` soft depth, premultiplied, no depth write/shadows; `cloud_deck_low.gdshader` Low and all web Compatibility with no depth/screen reads and hard distance fade; Low sun/deck tint <=2 Hz. `CloudSystem` builds decks/flight, pushes overlay/audio/camera state, keeps shell seam.
+- **Density/flight/overlay**: deterministic node-free `cloud_density.gd` (0 outside decks, entry 0.05, whiteout 0.15, caps 0.55/0.35/0.20, Low flat 0.20, droplets 16-32); `cloud_flight.gd` timings fog 0.6/1.5 s, low-pass 18k->2.2k/0.25 s, rush 0.25/0.15/0, trauma 0.40*buffer, exit 0.8/1.5/<=1/<=1.2 s, wetness drying 0.05/s; `cloud_overlay.gd` whiteout/fog under HUD+contact flash, droplets, 8 High rush streaks 0.4 s, reentry glow over decks.
+- **Audio/camera**: Engine bus only low-pass (6 buses unchanged; AudioManager 18 children unchanged; rush on reserved SFX pool player); separate `cloud_trauma`, effective max(contact, cloud), 3-7 Hz cloud buffet, reduced motion cloud trauma 0, Low one 2 px nudge and no continuous shake. No `FlightController` drag edits.
+
+## Unverified / needs Mac/iPhone
+
+- No Mac/Intel Mac/iPhone 17 landscape 844x390 run; no Metal/GPU shader compile, fill-rate or FPS measurement; no screenshots or visual review of decks, soft depth, Low merged deck, overlay, droplets, rush streaks or Low nudge; real-device audio low-pass and touch not tested. No preview/production deploy. R16c drag + k proof remains for the next message (`k=0.03`; `dv_max = k * 9.81 * 2 * half_m / 300`; worst Venus half 6 km = 11.77 m/s <= 15; k=0.06 gives 23.5 > 15).
+
+---
+
 # Round 14c verification — 17 December 2026 (base bf069c1)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no Metal, no macOS runtime. 0 kr, offline, High look full, no deploy, no cloud screenshots. Protected systems unchanged: flight/orbital physics, missions, presets, ladder, save format, clouds, `RocketMath`/`ComboTable` math/values. Logs: `/tmp/r14c_new_test.log`, `/tmp/r14c_old_test.log`, `/tmp/r14c_suite/`, `/tmp/r14c_measure_cold.json`, `/tmp/r14c_measure_warm.json`.
