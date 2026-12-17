@@ -552,6 +552,9 @@ func _should_show() -> bool:
 		return false
 	if _b(game_manager.get("is_paused")):
 		return false
+	var hud_now = game_manager.get("hud_controller")
+	if hud_now != null and is_instance_valid(hud_now) and hud_now.has_method("is_orbit_map_open") and bool(hud_now.is_orbit_map_open()):
+		return false
 	var menu = game_manager.get("menu_controller")
 	if menu != null and is_instance_valid(menu):
 		var results = menu.get_node_or_null("ResultsScreen")
@@ -1005,6 +1008,10 @@ func _on_more_pressed() -> void:
 	_layout()
 
 func _on_map_pressed() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("toggle_orbit_map"):
+		var shown_orbit = game_manager.toggle_orbit_map()
+		_notify("Map shown" if shown_orbit else "Map hidden")
+		return
 	var hud = game_manager.get("hud_controller") if is_instance_valid(game_manager) else null
 	if hud != null and is_instance_valid(hud) and hud.has_method("toggle_map"):
 		var shown = hud.toggle_map()

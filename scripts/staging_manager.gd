@@ -7,6 +7,10 @@ const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
+const OrbitalSessionScript = preload("res://scripts/orbital_session.gd")
+## Round 5: both-vehicle end waits 2.5 s after every vehicle is final before the
+## outcome card opens (it can be cancelled by starting a deorbit during the hold).
+const CONCLUSION_HOLD_S := 2.5
 ## One shared launch threshold: the launch guard and the countdown both use this
 ## value so a rocket that passes the guard can always lift off.
 const LAUNCH_TWR_MIN := 1.05
@@ -16,6 +20,7 @@ signal liftoff_occurred()
 signal staging_occurred(booster_node: Node3D, ship_node: Node3D)
 signal mission_concluded(is_full_success: bool, results: Dictionary)
 signal stage_notification(msg: String)
+signal orbit_entry_handoff(handoff: Dictionary)
 
 enum MissionState {
 	PRELAUNCH,
@@ -73,6 +78,14 @@ var launch_site_node: Node3D = null
 var mission_params: Dictionary = {}
 var rocket_design = null # RocketDesign resource or null for baseline defaults
 
+# Round 5 orbital flight state (only used when flight_profile == "orbit").
+var orbit_enabled: bool = false
+var orbit_session: OrbitalSession = null
+var orbit_entry_jolt: bool = false
+var _hold_timer: float = 0.0
+var _handoff_emitted: bool = false
+var _stable_orbit_notified: bool = false
+
 ## Called by GameManager before a mission starts: mission flight profile and rocket.
 func configure_mission(mission: Dictionary, design) -> void:
 	mission_params = {
@@ -80,7 +93,13 @@ func configure_mission(mission: Dictionary, design) -> void:
 		"ship_ascent_reserve": float(mission.get("ship_ascent_reserve", 100000.0)),
 		"recovery_timeout": float(mission.get("recovery_timeout", 900.0)),
 		"ship_propellant": float(mission.get("ship_propellant", 300000.0)),
+		"flight_profile": str(mission.get("flight_profile", "twin_landing")),
+		"orbit_altitude_m": float(mission.get("orbit_altitude_m", 100000.0)),
+		"target_body_id": str(mission.get("target_body_id", "earth")),
+		"planet_id": str(mission.get("planet_id", "earth")),
+		"booster_reserve_min": float(mission.get("booster_reserve_min", 700000.0)),
 	}
+	orbit_enabled = str(mission_params.get("flight_profile", "twin_landing")) == "orbit" or bool(mission.get("orbit_mission", false))
 	if mission.has("separation_altitude"):
 		staging_altitude = float(mission["separation_altitude"])
 	if mission.has("separation_speed"):
@@ -156,6 +175,11 @@ func setup_manager(stack: FlightControllerScript, booster_scn: PackedScene, ship
 	ship_vehicle = null
 	guidance_booster = null
 	guidance_ship = null
+	orbit_session = null
+	orbit_entry_jolt = false
+	_hold_timer = 0.0
+	_handoff_emitted = false
+	_stable_orbit_notified = false
 	rocket_stack = stack
 	booster_scene = booster_scn
 	ship_scene = ship_scn
@@ -203,6 +227,7 @@ func _stack_failure_results(cause: String, elapsed: float) -> Dictionary:
 ## emit the conclusion signal with a complete result dictionary.
 func _conclude(is_full_success: bool, results: Dictionary) -> void:
 	current_state = MissionState.MISSION_COMPLETE
+	_hold_timer = 0.0
 	if launch_site_node and is_instance_valid(launch_site_node):
 		if launch_site_node.has_method("stop_emitters"):
 			launch_site_node.stop_emitters()
@@ -219,6 +244,7 @@ func _physics_process(delta: float) -> void:
 			_process_stack_ascent(delta)
 		MissionState.SEPARATED_FLIGHT:
 			mission_elapsed_time += delta
+			_advance_orbit(delta)
 			_check_mission_conclusion()
 
 func _process_countdown(delta: float) -> void:
@@ -295,6 +321,13 @@ func _process_stack_ascent(delta: float) -> void:
 			var vel_tilt := vel_dir.angle_to(Vector3.UP)
 			if vel_tilt >= kick_rad * 0.8 or alt >= PITCH_KICK_END_ALTITUDE or ascent_kick_timer >= PITCH_KICK_MAX_TIME:
 				ascent_kick_done = true
+		elif orbit_enabled:
+			# Orbital ascent guidance: a smooth pitch program that puts most of the
+			# velocity downrange before staging, so the ship can reach 100 km apoapsis.
+			ascent_phase = "ORBITAL_PITCH"
+			var pitch_frac := clampf((alt - 12000.0) / 20000.0, 0.0, 1.0)
+			var theta := deg_to_rad(clampf(pitch_frac * 85.0, 0.0, 86.0))
+			desired_up = (Vector3.UP * cos(theta) + Vector3.RIGHT * sin(theta)).normalized()
 		else:
 			# Gravity turn: follow the direction of travel (prograde).
 			ascent_phase = "GRAVITY_TURN"
@@ -302,6 +335,9 @@ func _process_stack_ascent(delta: float) -> void:
 		_steer_stack(desired_up)
 		rocket_stack.set_engine(true, 1.0)
 	if alt >= staging_altitude and speed >= staging_speed:
+		perform_stage_separation()
+	elif rocket_stack.propellant_mass <= _ship_tank_capacity() + maxf(0.0, float(mission_params.get("booster_reserve_min", 50000.0))) and orbit_enabled:
+		# Orbit mission: keep a small booster return reserve instead of stranding it.
 		perform_stage_separation()
 	elif rocket_stack.propellant_mass <= _ship_tank_capacity() + 1.0:
 		# Booster propellant is gone before both staging targets were reached.
@@ -420,12 +456,16 @@ func perform_stage_separation() -> void:
 			separating_ship.remove_collision_exception_with(separating_booster))
 	ship_vehicle.angular_velocity = stack_ang_vel
 
-	# Attach Ship Guidance
-	guidance_ship = GuidanceShipScript.new()
-	guidance_ship.name = "GuidanceShip"
-	ship_vehicle.add_child(guidance_ship)
-	guidance_ship.setup(ship_vehicle, platform_b_pos)
-	guidance_ship.apply_mission_params(mission_params)
+	# Attach Ship Guidance (landing missions) or the orbital session (orbit mission).
+	if orbit_enabled:
+		guidance_ship = null
+		_attach_orbit_session(ship_dry, ship_cap, ship_thrust, ship_height)
+	else:
+		guidance_ship = GuidanceShipScript.new()
+		guidance_ship.name = "GuidanceShip"
+		ship_vehicle.add_child(guidance_ship)
+		guidance_ship.setup(ship_vehicle, platform_b_pos)
+		guidance_ship.apply_mission_params(mission_params)
 
 	# Remove stack
 	rocket_stack.freeze = true
@@ -435,23 +475,94 @@ func perform_stage_separation() -> void:
 	rocket_stack = null
 
 	staging_occurred.emit(booster_vehicle, ship_vehicle)
-	stage_notification.emit("Staging complete! Booster returning to Platform A; Ship climbing to near space.")
+	if orbit_enabled:
+		stage_notification.emit("Staging complete! Booster returning to Platform A; Ship on orbital ascent guidance.")
+	else:
+		stage_notification.emit("Staging complete! Booster returning to Platform A; Ship climbing to near space.")
+
+## Orbit mission: hand the ship's double-precision orbital state to the session.
+## The Jolt ship body is frozen until a deorbit entry hands it back for landing.
+func _attach_orbit_session(ship_dry: float, ship_cap: float, ship_thrust: float, ship_height: float) -> void:
+	orbit_session = OrbitalSessionScript.new("earth", "moon")
+	orbit_session.configure_ship(ship_dry, ship_vehicle.propellant_mass, ship_cap, ship_thrust, _ship_engine_isp(), ship_height)
+	orbit_session.target_altitude = float(mission_params.get("orbit_altitude_m", 100000.0))
+	orbit_session.target_body_altitude = 100000.0
+	orbit_session.time = last_staging_time
+	orbit_session.begin_after_staging(ship_vehicle.global_position, ship_vehicle.linear_velocity)
+	orbit_entry_jolt = false
+	_handoff_emitted = false
+	_hold_timer = 0.0
+	if is_instance_valid(ship_vehicle):
+		ship_vehicle.set_engine(false, 0.0)
+		ship_vehicle.freeze = true
+		ship_vehicle.collision_layer = 0
+		ship_vehicle.collision_mask = 0
+
+func _advance_orbit(delta: float) -> void:
+	if orbit_session == null or not orbit_enabled:
+		return
+	if not orbit_entry_jolt and orbit_session.phase != "ENTRY_HANDOFF":
+		orbit_session.advance(delta)
+		mission_elapsed_time = maxf(mission_elapsed_time, orbit_session.time)
+		if is_instance_valid(ship_vehicle):
+			ship_vehicle.propellant_mass = clampf(orbit_session.ship_prop, 0.0, ship_vehicle.max_propellant)
+		if orbit_session.phase == "STABLE_ORBIT" and not _stable_orbit_notified:
+			_stable_orbit_notified = true
+			orbit_session.warp_multiplier = 1.0
+			stage_notification.emit("STABLE ORBIT reached! Apoapsis %.1f km, periapsis %.1f km." % [orbit_session.apoapsis_alt() / 1000.0, orbit_session.periapsis_alt() / 1000.0])
+	if orbit_session.phase == "ENTRY_HANDOFF" and not _handoff_emitted:
+		_handoff_emitted = true
+		orbit_entry_jolt = true
+		orbit_entry_handoff.emit(orbit_session.entry_handoff)
+
+func reset_conclusion_hold() -> void:
+	_hold_timer = 0.0
+
+func _orbit_ship_status() -> int:
+	if orbit_session == null:
+		return -1
+	if orbit_entry_jolt or is_instance_valid(guidance_ship):
+		if is_instance_valid(ship_vehicle) and str(ship_vehicle.recovery_result) != "":
+			return 1 if str(ship_vehicle.recovery_result) == "SAFE_TOUCHDOWN" else -1
+		return _stage_status(guidance_ship)
+	match orbit_session.phase:
+		"STABLE_ORBIT":
+			return 1
+		"FAILED":
+			return -1
+	return 0
 
 func _check_mission_conclusion() -> void:
 	if current_state != MissionState.SEPARATED_FLIGHT:
 		return
 
 	var b_status := _stage_status(guidance_booster)
-	var s_status := _stage_status(guidance_ship)
+	var s_status := _orbit_ship_status() if orbit_enabled else _stage_status(guidance_ship)
 
 	if b_status != 0 and s_status != 0:
+		# Round 5: both-vehicle end holds 2.5 s before the outcome card opens.
+		if orbit_enabled:
+			_hold_timer += get_physics_process_delta_time()
+			if _hold_timer < CONCLUSION_HOLD_S:
+				return
+		else:
+			_hold_timer = 0.0
 		var b_success := b_status == 1
 		var s_success := s_status == 1
 		var full_success := b_success and s_success
 		var b_fuel := booster_vehicle.propellant_mass if is_instance_valid(booster_vehicle) else 0.0
 		var s_fuel := ship_vehicle.propellant_mass if is_instance_valid(ship_vehicle) else 0.0
+		if orbit_enabled and orbit_session != null and not is_instance_valid(ship_vehicle):
+			s_fuel = orbit_session.ship_prop
 		var b_cause := _stage_cause(guidance_booster, booster_vehicle)
 		var s_cause := _stage_cause(guidance_ship, ship_vehicle)
+		if orbit_enabled and orbit_session != null:
+			if orbit_session.phase == "STABLE_ORBIT":
+				s_cause = "STABLE_ORBIT"
+			elif s_success:
+				s_cause = "SAFE_TOUCHDOWN"
+			elif orbit_session.phase == "FAILED":
+				s_cause = str(orbit_session.ship_final) if str(orbit_session.ship_final) != "" else "ORBIT_FAILED"
 
 		var results := {
 			"full_success": full_success,
@@ -468,14 +579,37 @@ func _check_mission_conclusion() -> void:
 			"cause": "RECOVERY_FAILED" if not full_success else "",
 			"stage": "Booster" if not b_success else ("Ship" if not s_success else "Stack"),
 			"stack_failure": false,
+			"flight_profile": "orbit" if orbit_enabled else "twin_landing",
+			"booster_state": b_cause,
+			"ship_state": s_cause,
+			"hold_time_s": CONCLUSION_HOLD_S if orbit_enabled else 0.0,
 		}
+		if orbit_enabled and orbit_session != null:
+			var stable_rec: Dictionary = orbit_session.stable_orbit_record
+			if stable_rec.has("apoapsis_m") and stable_rec.has("periapsis_m"):
+				results["orbit_apoapsis_km"] = float(stable_rec.apoapsis_m) / 1000.0
+				results["orbit_periapsis_km"] = float(stable_rec.periapsis_m) / 1000.0
+				results["orbit_e"] = float(stable_rec.get("e", 0.0))
+			else:
+				var el := orbit_session.elements()
+				if bool(el.get("valid", false)):
+					if not bool(el.get("hyperbolic", false)):
+						results["orbit_apoapsis_km"] = (float(el.apoapsis) - orbit_session.body_radius()) / 1000.0
+					results["orbit_periapsis_km"] = (float(el.periapsis) - orbit_session.body_radius()) / 1000.0
+					results["orbit_e"] = float(el.e)
+			results["orbit_body"] = str(stable_rec.get("body", orbit_session.frame))
 
 		if full_success:
-			stage_notification.emit("FULL MISSION SUCCESS! Both Super Heavy and Starship landed safely on their assigned ocean platforms!")
+			if orbit_enabled:
+				stage_notification.emit("FULL MISSION SUCCESS! Orbital mission complete; both vehicles accounted for!")
+			else:
+				stage_notification.emit("FULL MISSION SUCCESS! Both Super Heavy and Starship landed safely on their assigned ocean platforms!")
 		else:
 			stage_notification.emit("Mission concluded. See results screen for recovery analysis.")
 
 		_conclude(full_success, results)
+	else:
+		_hold_timer = 0.0
 
 func _stage_cause(guide, body) -> String:
 	if is_instance_valid(body) and str(body.recovery_result) != "":

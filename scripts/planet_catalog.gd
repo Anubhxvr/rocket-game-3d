@@ -100,6 +100,10 @@ const _PLANETS := {
 		],
 		"surface_gravity": 9.80665,
 		"radius_m": 6371000.0,
+		"mu": 3.980484e14,
+		"parent_id": "",
+		"orbit_radius_m": 0.0,
+		"orbit_period_s": 0.0,
 		"surface_density": 1.225,
 		"scale_height": 7500.0,
 		"surface_pressure": 101325.0,
@@ -137,6 +141,11 @@ const _PLANETS := {
 		],
 		"surface_gravity": 1.62,
 		"radius_m": 1737400.0,
+		"mu": 4.890065e12,
+		"parent_id": "earth",
+		"orbit_radius_m": 384400000.0,
+		"orbit_period_s": 2359041.4566,
+		"airless": true,
 		"surface_density": 0.0,
 		"scale_height": 7500.0,
 		"surface_pressure": 0.0,
@@ -355,7 +364,17 @@ static func get_ids() -> Array:
 static func has_planet(id: String) -> bool:
 	return _PLANETS.has(id)
 
-const _PHYSICS_FIELDS := ["radius_m", "surface_gravity", "surface_density", "scale_height", "surface_pressure", "atmosphere_top"]
+const _PHYSICS_FIELDS := ["radius_m", "surface_gravity", "surface_density", "scale_height", "surface_pressure", "atmosphere_top", "mu", "parent_id", "orbit_radius_m", "orbit_period_s", "airless"]
+
+## Gravitational parameter μ (m^3/s^2) from the theme; falls back to g0 * R^2.
+static func get_mu(id: String) -> float:
+	var p := get_planet(id)
+	var mu := float(p.get("mu", 0.0))
+	if mu > 0.0:
+		return mu
+	var r := float(p.get("radius_m", 6371000.0))
+	var g := float(p.get("surface_gravity", 9.80665))
+	return g * r * r
 
 ## Physics reads the physical fields held by the world's PlanetTheme resource.
 ## The dictionary values above stay as fallbacks (and are identical to the themes).
@@ -369,5 +388,10 @@ static func get_planet(id: String) -> Dictionary:
 			for field in _PHYSICS_FIELDS:
 				var value = theme.get(field)
 				if value != null:
-					out[field] = float(value)
+					if field == "parent_id":
+						out[field] = str(value)
+					elif field == "airless":
+						out[field] = bool(value)
+					else:
+						out[field] = float(value)
 	return out

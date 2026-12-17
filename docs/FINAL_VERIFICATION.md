@@ -1,3 +1,17 @@
+# Round 5 verification — 16 December 2026 (orbital flight, map, warp, nodes, transfers)
+
+Round 5 was built on round 4b (`30467b1`) and adds the Earth–Moon orbital game. Full measurements, tables and test counts are in `docs/orbit_results.json` and `docs/ROUND_STATE.md`.
+
+- **Headless suite (Linux VM, Godot 4.7.2, Mobile/Vulkan renderer label, headless):** `orbit_math_checks` PASS 68/68, `orbit_session_checks` PASS 74/74, `orbit_checks` PASS 98/98 (3 fresh orbital runs), `orbit_return_checks` PASS 41/41; all R1–4b tests pass: contracts, edge_contracts, camera_checks, staging_checks, touch_checks, hud_checks, menu_checks, settings_checks, profile_checks, world_checks (84), worlds_checks (1078), builder_checks (36 parts), rocket_design_checks (688), visual_checks, perf_checks, planet_theme_checks, round2_checks (Mobile + GL Compatibility), round3_checks, scenario_sweep (21/21), regression (3 trials), qa_round4b_checks (14/14 sections), planet_missions_checks (12/12 twin-landing, all both stages SAFE_TOUCHDOWN), audio.gd fast (`AUDIO_CHECKS PASS`).
+- **Orbit reach:** 3 fresh Orbital Clipper ascents reached STABLE_ORBIT with Apo 100.56 km / Peri 99.92 km (|Apo−100| ≤ 10 km, |Peri−100| ≤ 10 km), 80,095 kg propellant left, ~380 s mission time. Reference values: 100 km 7,843.0 m/s / 5,184.05 s; 200 km 7,783.1 m/s / 5,304.68 s; escape 100 km 11,091.7 m/s; Hohmann 100→200 km 59.91 m/s / 2,622.12 s; deorbit 100→25 km 22.89 m/s.
+- **Both-vehicle end + hold + card + freeze:** booster SAFE_TOUCHDOWN Platform A (0.95 m) + Starship STABLE ORBIT; both-final 2.5 s hold (150 frames) before the card; outcome names both vehicles; results freeze pause tree, hide HUD/touch, block keys and freeze the clock; restart/return clear it.
+- **Full return:** one-tap deorbit 22.87 m/s retrograde at apoapsis (25.00 km predicted periapsis, 22.87 m/s achieved); warp stops at event−10.0 s and entry at 1×; handoff at 30.0 km; belly-flop → flip → landing burn → touchdown → **SAFE_TOUCHDOWN Platform B** (0.91 m error, 26,709 kg left); booster SAFE_TOUCHDOWN Platform A (0.95 m); 2.5 s hold + outcome card + freeze.
+- **Map (2D canvas Control):** 22 buttons ≥88×88 inside 12 px safe margin, no overlaps at 844×390 and 1280×720; Simple/Pro tiers; pan/zoom/Centre/Back; node edit + dashed predicted conic + cancel/re-plan; transfer plan with SOI marker + cancel. CPU cost 0.43 ms/frame (844×390) and 0.63 ms/frame (1280×720), <1 ms.
+- **Moon transfer/capture:** departure node 3,156.5 m/s, transfer 430,216.5 s, wait 3,545.2 s (≤10 periods), 3 patched events, SOI entry at 354,294.4 s, Circularize capture 644.6 m/s → Moon Apo 99.58 km / Peri 98.30 km.
+- **Not verified:** device FPS per tier/device, browser/iPhone/Mac rendered look and touch feel, rendered screenshots for this round, real browser flight. No preview or production deploy (as instructed). Round 5b not started.
+
+---
+
 # Round 4b verification — 16 December 2026 (QA bug-fix round)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), 2 vCPU, 3 GB RAM, no display, no Mac/iPhone. Base commit `c808f0760b2ac95672c5c14428d42d14cdfb73d7` (round 4). Logs: `/tmp/r4b_*.log`. Commands run from the repo root with `--headless --path . --fixed-fps 60`; `regression.gd` and `scenario_sweep.gd` also use `--disable-render-loop`; `test_inertia.gd` is at the repo root; `round2_checks.gd` ran with the default Mobile renderer and with `--rendering-method gl_compatibility`. User files in `~/.local/share/AetherSpaceProgram` were cleared before each check.
@@ -51,7 +65,7 @@ All 20 findings (C1, M1–M8, m1–m11) are fixed and covered by `tests/qa_round
 - No iPhone 17 or Intel Mac hardware: real-device audio, FPS, touch feel and persistence not run.
 - Preview deploy not attempted this round (rule); live preview still serves round 3. Production not deployed.
 - Real-speaker mix balance and synthesized asset taste not judged by ear.
-- Round 5 (orbit ascent, deorbit, reentry, map, warp) not started.
+- Round 5 shipped after this verification; see the Round 5 section at the top of this file.
 
 ---
 

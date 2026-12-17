@@ -6,9 +6,10 @@ extends RefCounted
 
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 
-const DEFAULT_ID := "earth_coastal_01"
+const DEFAULT_ID := "earth_orbit_01"
 
 const _ORDER := [
+	"earth_orbit_01",
 	"earth_coastal_01",
 	"earth_express",
 	"earth_heavy_haul",
@@ -23,9 +24,8 @@ const _ORDER := [
 	"jupiter_clouds",
 ]
 
-## Round 4/5: landing missions end with the ship on Platform B ("ship landed").
-## Orbit missions (added in round 5) set "orbit_mission" = true and use
-## "orbit reached" instead.
+## Round 5: flight_profile is "orbit" (Earth-Moon orbital game) or
+## "twin_landing" (the 12 existing landing missions).
 static func is_landing_mission(mission: Dictionary) -> bool:
 	if mission == null:
 		return true
@@ -33,7 +33,12 @@ static func is_landing_mission(mission: Dictionary) -> bool:
 		return false
 	if bool(mission.get("orbit_target", false)):
 		return false
+	if str(mission.get("flight_profile", "twin_landing")) == "orbit":
+		return false
 	return true
+
+static func is_orbit_mission(mission: Dictionary) -> bool:
+	return mission != null and not is_landing_mission(mission)
 
 static func get_ids() -> Array:
 	return _ORDER.duplicate()
@@ -43,6 +48,7 @@ static func get_default_id() -> String:
 
 # Suggested rocket preset for each mission (menu hint + planet mission checks).
 const RECOMMENDED_ROCKETS := {
+	"earth_orbit_01": "Orbital Clipper",
 	"earth_coastal_01": "Coastal Standard",
 	"earth_express": "Interplanetary Heavy",
 	"earth_heavy_haul": "Interplanetary Heavy",
@@ -81,6 +87,12 @@ static func get_missions_for_planet(planet_id: String) -> Array:
 
 static func _build() -> Dictionary:
 	var out := {}
+	out["earth_orbit_01"] = _make_orbit(
+		"earth_orbit_01", "Earth Orbit / 01", "earth",
+		"Reach a stable 100 km orbit around Earth, land the booster on Platform A, then deorbit and land the ship on Platform B.",
+		"Launch on the Orbital Clipper, stage above 55 km, follow prograde to a 100 km apoapsis, coast and circularize. Deorbit with a retrograde burn to a 25 km periapsis, survive entry and land the ship on Platform B.",
+		"Moderate", 300, 100000.0, 55000.0, 1700.0, 100000.0, 18000.0, 1200000.0,
+		900.0, 60.0, 45000.0, -60.0)
 	out["earth_coastal_01"] = _make(
 		"earth_coastal_01", "Coastal Flight / 01", "earth",
 		"The classic two-stage coastal launch and twin sea recovery on Earth.",
@@ -155,6 +167,23 @@ static func _build() -> Dictionary:
 		900.0, 65.0, 2200.0, -75.0)
 	return out
 
+static func _make_orbit(
+		id: String, name: String, planet_id: String, description: String, brief: String,
+		difficulty: String, reward_xp: int, orbit_altitude_m: float, separation_altitude: float,
+		separation_speed: float, ship_ascent_reserve: float, recovery_timeout: float,
+		ship_propellant: float, a_x: float, a_z: float, b_x: float, b_z: float) -> Dictionary:
+	var mission := _make(id, name, planet_id, description, brief, difficulty, reward_xp,
+		orbit_altitude_m, separation_altitude, separation_speed, ship_ascent_reserve,
+		recovery_timeout, ship_propellant, a_x, a_z, b_x, b_z)
+	mission["flight_profile"] = "orbit"
+	mission["orbit_mission"] = true
+	mission["orbit_target"] = true
+	mission["orbit_altitude_m"] = orbit_altitude_m
+	mission["orbit_altitude_km"] = orbit_altitude_m / 1000.0
+	mission["target_body_id"] = "earth"
+	mission["pitch_kick_deg"] = 32.0
+	return mission
+
 static func _make(
 		id: String, name: String, planet_id: String, description: String, brief: String,
 		difficulty: String, reward_xp: int, ship_apogee: float, separation_altitude: float,
@@ -179,4 +208,5 @@ static func _make(
 		"ship_propellant": ship_propellant,
 		"platform_a": Vector3(a_x, 2.0, a_z),
 		"platform_b": Vector3(b_x, 2.0, b_z),
+		"flight_profile": "twin_landing",
 	}

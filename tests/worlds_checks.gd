@@ -118,8 +118,8 @@ func check_earth_baseline() -> void:
 func check_missions() -> void:
 	var ids: Array = MissionCatalogScript.get_ids()
 	check(ids.size() >= 10, "Expected at least 10 missions, got %d" % ids.size())
-	check(MissionCatalogScript.get_default_id() == "earth_coastal_01", "Default mission id")
-	check(ids.has("earth_coastal_01"), "Default mission must be in ids")
+	check(MissionCatalogScript.get_default_id() == "earth_orbit_01", "Default mission id")
+	check(ids.has("earth_orbit_01") and ids.has("earth_coastal_01"), "Default mission must be in ids")
 	var seen := {}
 	for id in ids:
 		check(not seen.has(id), "Duplicate mission id " + str(id))
@@ -140,7 +140,7 @@ func check_missions() -> void:
 			var pos = m.get(key)
 			check(typeof(pos) == TYPE_VECTOR3 and finite_vec(pos) and near(pos.y, 2.0, 1e-6) and pos.x > 0.0 and pos.x <= 250000.0 and absf(pos.z) <= 150.0, label + ": bad " + key)
 	# Unknown id falls back to default.
-	check(MissionCatalogScript.get_mission("no_such_mission").get("id") == "earth_coastal_01", "Unknown mission must fall back to default")
+	check(MissionCatalogScript.get_mission("no_such_mission").get("id") == "earth_orbit_01", "Unknown mission must fall back to default")
 	# Default mission equals baseline numbers.
 	var d: Dictionary = MissionCatalogScript.get_mission("earth_coastal_01")
 	check(d.planet_id == "earth", "Default mission planet")

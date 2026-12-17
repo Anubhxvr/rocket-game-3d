@@ -1,5 +1,6 @@
 extends SceneTree
 ## Staging contract checks: momentum, fuel ownership, collision suppression, once-only firing, reset.
+const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 var failures: Array[String] = []
 var main: Node3D
 var gm: GameManager
@@ -22,6 +23,13 @@ func run() -> void:
 	root.add_child(main)
 	gm = main.get_node("GameManager")
 	sm = main.get_node("StagingManager")
+	# Round 5: default mission is earth_orbit_01 (no GuidanceShip); this landing
+	# staging contract uses the Earth Coastal twin-landing baseline.
+	gm.select_mission("earth_coastal_01")
+	for preset in RocketDesignScript.presets():
+		if preset.design_name == "Coastal Standard":
+			gm.set_rocket_design(preset)
+			break
 	await tick(10)
 
 	var stack: FlightController = gm.current_stack

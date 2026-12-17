@@ -1,56 +1,42 @@
-# Round 4b state — 16 December 2026 (QA bug-fix round)
+# Round 5 state — 16 December 2026 (orbital flight, map, warp, nodes, transfers)
 
-Base: `c808f0760b2ac95672c5c14428d42d14cdfb73d7` (round 4, audio rebuild, pushed).
-Branch: `freebuff/41c87f7a24d36d56889b53ba` → pushed to `main` (Anubhxvr/rocket-game-3d).
+Base: `30467b1` (round 4b, verified on `main`). Branch: `freebuff/41c87f7a24d36d56889b53ba` → pushed to `main` (Anubhxvr/rocket-game-3d).
 
-## Rules kept this round
+## Shipped in round 5
 
-- Budget 0 kr: no paid assets, tools, accounts or services.
-- Same chat, same repo; no new git repo, no force push, no history rewrite.
-- Preview deploy NOT attempted (live preview belongs to another chat; production not deployed).
-- Round 4 audio untouched: `scripts/audio_manager.gd`, `scripts/engine_rig.gd`, `scenes/engine_rig.tscn`, `default_bus_layout.tres`, `assets/audio/*`, `tests/audio.gd` and the round-4 sections of `docs/audio_results.json` were not changed. No audio code was edited in round 4b.
-- Quality guard: look and audio kept; no feature cut to pass a test.
-- Round 5 (orbit ascent, deorbit, reentry, map, warp) NOT started.
+- **64-bit orbital model** — `scripts/orbit_math.gd`: separate double state (x,y,z,vx,vy,vz), state↔elements (a,e,i,Ω,ω,ν), elliptic and hyperbolic Kepler, circular/equatorial safe, vis-viva, SOI radius `r_orbit·(m/m_parent)^(2/5)`, patched-conic trace with max 3 SOI patches then `prediction_stops`, predicted atmosphere entry/impact/SOI events, impulsive burn helpers and rocket-equation propellant.
+- **Bodies** — Earth/Moon in the PlanetTheme table only: Earth R 6,371,000 m, μ 3.980484e14, atmosphere top 50 km, scale height 7,500 m; Moon R 1,737,400 m, μ 4.890065e12, airless, parent Earth, orbit 384,400,000 m, matching period. No drag/entry on the Moon. Earth/Moon themes extended; catalogue overlay copies `parent_id`/`airless` as strings/bools.
+- **Session** — `scripts/orbital_session.gd`: phases STABLE_ORBIT, RAISE_APOAPSIS, CIRCULARIZE, NODE_WAIT/NODE_BURN, DEORBIT_COAST/DEORBIT_BURN, ENTRY_COAST/ENTRY, ENTRY_HANDOFF, FAILED/LANDED; orbital ascent guidance (climb-rate radial/tangential split); circularize/deorbit/transfer planning; finite node burns (midpoint start, full throttle, cut at ±1% or ±2 m/s, real propellant, honest shortfall); live node prediction, node execution log; one-tap Circularize. Cancel always via `cancel_execution()`/`cancel_transfer()`. Deorbit predicts post-burn entry events during coast; entry burns at 1×; handoff at 30 km passes state/propellant to the Jolt ship.
+- **Time warp** — `scripts/time_warp.gd` + GameManager: analytic steps 1×, 10×, 100×, 1,000×, 10,000×, 100,000×, 1,000,000× for vacuum coasting only; physics 1×/2×/4× substeps; >4× rejected under thrust or atmosphere; entry forces 1×; stops at event−10 s or node burn start; manual input drops to 1×; stable orbit auto-drops to 1×; pause freezes clock.
+- **Mission/staging** — `scripts/mission_catalog.gd`, `profile.gd`: `earth_orbit_01` is the default mission (`flight_profile=orbit`, 100 km circular); 12 existing missions stay `twin_landing`. `StagingManager` orbit path: orbital pitch schedule, automatic boosting reserve staging, OrbitalSession attach, frozen ship until handoff, both-final check + **2.5 s hold** + orbit result fields, entry handoff signal.
+- **GameManager** — orbit warp API, `request_deorbit`, `request_circularize`, `request_plan_transfer`, `cycle_transfer_target`, entry handoff (Jolt ship at Platform B−10 km, 30 km, belly-flop attitude, velocity from entry state), orbit results context, map toggle hiding 3D World, results freeze.
+- **2D map** — `scripts/orbit_map.gd` (Control canvas, not a 3D viewport): primary, Moon orbit, Moon + SOI circle + radius, live orbit, Apo/Peri, predicted events, node + dashed predicted conic, transfer path/SOI markers, vessel, time/warp; Simple/Pro tiers; 22 buttons ≥88×88 at 844×390 and 1280×720; drag pan, wheel/+/− zoom, pinch, Centre Vessel→Primary→Target, Back, auto-fit; grid/markers cached; measured **0.43 ms/frame** at 844×390 and **0.63 ms/frame** at 1280×720.
+- **HUD/touch/menu** — HUD orbit telemetry overrides + HH:MM:SS timer, map wiring (`set_orbit_session`, `toggle_orbit_map`, `close_orbit_map`), touch More > MAP opens the orbital map, touch hidden while map open; outcome card names both vehicles (Booster SAFE_TOUCHDOWN Platform A / Starship STABLE ORBIT Apo/Peri or SAFE_TOUCHDOWN Platform B, or FAILED with cause) plus cause line and hold.
+- **Preset** — "Orbital Clipper" from new parts (`raptor_orbital_heavy`, `vacuum_orbital`, `orbital_1800`, `orbital_1500`, `needle_nose`, `stub_fins`): stack wet 4,171.2 t, TWR 2.93, stack Δv 6,726.7 m/s (booster 5,899.8, ship 9,650.8), ship dry 126.2 t / prop 1.5 Mt / 36 MN / 385 s. New parts: `raptor_orbital`, `raptor_orbital_heavy`, `vacuum_orbital`, `orbital_1200`, `orbital_1500` (catalog 36 parts).
 
-## Findings fixed (20/20, each with a test)
+## Measured results (Linux headless, Godot 4.7.2, Mobile/Vulkan)
 
-| ID | Fix | Main file:line | Test |
-|----|-----|----------------|------|
-| C1 | Manual landing gear: `deploy_legs(h < 150)` outside autopilot guard, edge-triggered | `scripts/recovery_guidance.gd:176-179` | `qa_round4b_checks` 12_C1_manual_touchdown |
-| M1 | Input focus/modal guard; R only when active and unpaused | `scripts/game_manager.gd:534-578` | `qa_round4b_checks` 1_M1_builder_probe |
-| M2 | Shared `LAUNCH_TWR_MIN = 1.05` in guard, countdown, menu, validate | `scripts/staging_manager.gd:12,257`, `scripts/game_manager.gd:139-159` | `qa_round4b_checks` 2_M2_twr_threshold |
-| M3 | Complete stack failure results (cause, stage, elapsed, fuel) + cause line + stronger-rocket next step | `scripts/staging_manager.gd:180-216`, `scripts/game_manager.gd:889-945`, `scripts/menu_controller.gd:554-649` | `qa_round4b_checks` 3_M3_stack_failure |
-| M4 | Independent stage visual scaling; legs in body space | `scripts/flight_controller.gd:315-353`, `scripts/vehicle_visuals.gd:103-112` | `qa_round4b_checks` 4_M4_heights |
-| M5 | Livery/nose/fins applied to 3D stack, booster, ship | `scripts/vehicle_visuals.gd:6-112`, `assets/vehicle_surface.gdshader:4-20` | `qa_round4b_checks` 5_M5_design_visuals |
-| M6 | Results freeze: pause tree, release input, hide HUD/touch, ignore shortcuts | `scripts/game_manager.gd:851-867`, `scripts/hud_controller.gd:211-218` | `qa_round4b_checks` 11_M6_results_freeze |
-| M7 | Pro HUD hides SimpleCluster, content-sized panel inside viewport | `scripts/hud_controller.gd:184-209,992-1010` | `qa_round4b_checks` 6_M7_pro_hud + `hud_checks` |
-| M8 | OFF COURSE only in FLIP_MANEUVER / LANDING_BURN / TERMINAL_TOUCHDOWN | `scripts/hud_controller.gd:325-339` | `qa_round4b_checks` 7_M8_off_course + `hud_checks` |
-| m1 | MORE drawer below both buttons; outside tap closes without firing | `scripts/touch_controls.gd:452-458,639-650` | `qa_round4b_checks` 8_m1_m2_touch + `touch_checks` |
-| m2 | STAGE not in manual-only dim list; no message overwrite | `scripts/touch_controls.gd:20,945-952` | `qa_round4b_checks` 8_m1_m2_touch + `touch_checks` |
-| m3 | Help pauses active flight, closing resumes only if it paused | `scripts/menu_controller.gd:466-483` | `qa_round4b_checks` 10_... + `touch_checks` |
-| m4 | Lights search from root (not sun/engine light), shared flag, reset on title/restart | `scripts/game_manager.gd:828-849`, `scripts/flight_controller.gd:530` | `qa_round4b_checks` 10_... |
-| m5 | Music slider verified audible, mute works, persists (no code change) | `scripts/audio_manager.gd:232-254,655-686` | `qa_round4b_checks` 10_... |
-| m6 | Esc closes topmost: Settings → Pause → resume | `scripts/menu_controller.gd:485-503` | `qa_round4b_checks` 9_m6_m7_escape |
-| m7 | Esc closes builder and returns to opener (title or Mission Control) | `scripts/menu_controller.gd:811-824` | `qa_round4b_checks` 9_m6_m7_escape |
-| m8 | Engine rig stops on pause, conclusion, return_to_menu (verified, no audio code change) | `scripts/game_manager.gd:211-222,868-871` | `qa_round4b_checks` m8_engine_rig_stop |
-| m9 | Replay hints button text/meta reset in `_refresh_settings_ui()` | `scripts/menu_controller.gd:385-387` | `qa_round4b_checks` m9_replay_hints |
-| m10 | No zero-fuel fail while contact_time > 0 and touchdown safe | `scripts/recovery_guidance.gd:159-167` | `qa_round4b_checks` 12_C1_manual_touchdown |
-| m11 | `LaunchSite.stop_emitters()` on every conclusion path | `scripts/launch_site.gd:81-83`, `scripts/staging_manager.gd:204-213` | `qa_round4b_checks` 3_M3_stack_failure |
+- **Reference numbers** (`docs/orbit_results.json`): 100 km v 7,843.0 m/s (P 5,184.05 s); 200 km v 7,783.1 m/s (P 5,304.68 s); escape 100 km 11,091.7 m/s; Hohmann 100→200 km 30.01+29.90 = 59.91 m/s, 2,622.12 s; deorbit 100→25 km 22.89 m/s retrograde; Moon SOI 66,150.8 km.
+- **3 fresh orbital runs** (real ascent, Orbital Clipper): all reached STABLE_ORBIT, Apo **100.56 km**, Peri **99.92 km**, propellant **80,095 kg** left, orbit time ≈**380 s** (per run in `docs/orbit_results.json` `orbital_runs`).
+- **Stable-orbit mission outcome**: Booster SAFE_TOUCHDOWN Platform A (error 0.95 m, 315,239 kg), Starship STABLE ORBIT; both-final holds **150 frames = 2.5 s** before the card opens; outcome card "FULL MISSION SUCCESS!" names both; results freeze (tree paused, HUD/touch hidden, keys dead, clock frozen).
+- **Full return** (`tests/orbit_return_checks.gd`): one-tap Deorbit planned 22.87 m/s retrograde to 25.00 km predicted periapsis, achieved 22.87 m/s; warp at deorbit burn 1×; entry-coast stop target = atmosphere entry − **10.0 s**; warp at entry 1×; handoff at 30.0 km (prop 78.8 t, engine off, belly-flop entry); phases BELLY FLOP ENTRY → FLIP MANEUVER → LANDING BURN → TERMINAL TOUCHDOWN → LANDED SUCCESS; Starship **SAFE_TOUCHDOWN Platform B** error **0.91 m**, 26,709 kg fuel left; Booster SAFE_TOUCHDOWN Platform A error 0.95 m; both-final hold 2.5 s; outcome card names both; results freeze.
+- **Moon transfer** (`orbit_session_checks`): departure node 3,156.5 m/s, transfer time 430,216.5 s, wait 3,545.2 s (≤10 Moon periods), 3 patched events, SOI entry at 354,294.4 s; Circularize capture node 644.6 m/s; Moon orbit Apo 99.58 km / Peri 98.30 km.
+- **Node/math/warp**: Hohmann execute vs predicted error 0.004 km, Δv 30.01 m/s, propellant matches rocket equation; 10-orbit elements drift ≤1.4e−16 relative; 4× vs 1× burn Apo/Peri ≤1.4e−5 relative; 3-patch stop verified; node cancel/re-plan/low-fuel covered.
+- **Map cost**: 0.43 ms/frame at 844×390, 0.63 ms/frame at 1280×720 (CPU view+geometry; limit 1 ms). 22 buttons ≥88×88, inside 12 px safe margin, no overlaps at both sizes.
+- **FPS per device/tier**: NOT measured (no browser/phone/Mac hardware in this VM); fields are present as `null` in `docs/orbit_results.json` `fps.targets`.
 
-Full per-finding record: `docs/qa_fixes_results.json`.
+## Tests (all headless, current code)
 
-## Test numbers (Linux headless VM, Godot 4.7.2)
+- `tests/orbit_math_checks.gd`: **PASS 68/68** (`docs/orbit_math_results.json`).
+- `tests/orbit_session_checks.gd`: **PASS 74/74** (`docs/orbit_session_results.json`).
+- `tests/orbit_checks.gd`: **PASS 98/98**, 3 fresh orbital runs, map Simple/Pro at 844×390 + 1280×720, node/transfer/cancel, outcome hold/card/freeze, restart clear.
+- `tests/orbit_return_checks.gd`: **PASS 41/41**, full orbit→deorbit→entry→belly-flop→Platform B.
+- Existing suite (all exit 0): contracts, edge_contracts, camera_checks, staging_checks, touch_checks, hud_checks, menu_checks, settings_checks, profile_checks, world_checks (84), worlds_checks (1078), builder_checks (36 parts), rocket_design_checks (688), visual_checks, perf_checks, planet_theme_checks, round2_checks (Mobile + GL Compatibility), round3_checks, scenario_sweep (21/21), regression (3 landing trials, old values), qa_round4b_checks (14 sections), planet_missions_checks (**12/12 twin_landing**, all both stages SAFE_TOUCHDOWN), audio.gd fast (`AUDIO_CHECKS PASS`).
+- Updated existing tests for the default mission change: staging/menu/profile/world/worlds/regression/audio/planet_missions now select `earth_coastal_01` explicitly for legacy landing checks or expect `earth_orbit_01` as default; `builder_checks` part count 36; `rocket_design_checks` booster_engine parts 7.
 
-- New: `tests/qa_round4b_checks.gd` — `QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]` (covers audit checks 1–12 and all 20 findings).
-- Existing 24 headless runs: all exit 0, 0 failures.
-  contracts, regression, edge_contracts, world_checks, worlds_checks, camera_checks, staging_checks, visual_checks, planet_theme_checks, touch_checks, hud_checks, builder_checks, rocket_design_checks (601), profile_checks, menu_checks, settings_checks, round3_checks, scenario_sweep (21), test_inertia, perf_checks, planet_missions_checks (12/12), round2_checks Mobile, round2_checks GL Compatibility, audio.gd fast.
-- `tests/audio.gd` fast: `AUDIO_CHECKS PASS failures=[]`.
-- `tests/audio.gd -- --full-mission` (real time): exit 0, `AUDIO_CHECKS PASS failures=[]`, duration 394.6 s, Master peak -6.02 dB, booster/ship SAFE_TOUCHDOWN, 0 new audio nodes. `docs/audio_results.json` kept byte-identical to round 4 (not overwritten).
-- Updated existing tests: `tests/hud_checks.gd`, `tests/touch_checks.gd`, `tests/menu_checks.gd`, `tests/visual_checks.gd`, `tests/regression.gd` (unpause after results freeze before independent controller checks).
+## Not verified / open
 
-## Open items / unverified
-
-- No iPhone 17 or Intel Mac hardware: real-device audio, FPS, touch feel and persistence not run.
-- Preview deploy not attempted this round; live preview still serves round 3. Production not deployed.
-- Real-speaker mix balance and synthesized asset taste not judged by ear.
-- Round 5 (orbit ascent, deorbit, reentry, map, warp) not started.
+- No real browser, iPhone 17 or Mac hardware: device FPS per tier/device (map idle, warp 1,000×/100,000×, orbital view), High/Mobile visual look of orbit/entry, real-device touch feel and map ease are unverified. Map CPU cost is measured headlessly only.
+- No rendered screenshots this round in the headless VM (map Simple/Pro, flight 100/200 km Low+High, orbit results, return phases). The 2D map is drawn with Control primitives and covered by geometry/layout checks; a human visual review on a rendered build is still needed.
+- Preview and production were NOT deployed (as instructed). No round 5b (combo numbers) started.
+- Not modelled per brief: other-body gravity beyond patched conics, rotation/ground track, 3D map, multi-node, docking/rendezvous, in-flight save; R3 export untouched. Trial/entitlements remain R8; full look R7; reentry plumes R6.

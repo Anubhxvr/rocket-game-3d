@@ -73,7 +73,7 @@ func check_catalog() -> void:
 	check(near(float(fresh_part.get("thrust_n", 0.0)), 18000000.0, 1e-3), "get_part returns an independent copy")
 	var copy_parts := PartCatalog.get_parts("booster_engine")
 	copy_parts.clear()
-	check(PartCatalog.get_parts("booster_engine").size() == 5, "get_parts returns an independent copy")
+	check(PartCatalog.get_parts("booster_engine").size() == 7, "get_parts returns an independent copy")
 	check(PartCatalog.get_part("booster_engine", "does_not_exist").is_empty(), "Unknown part returns empty")
 	check(PartCatalog.get_part("unknown_category", "x").is_empty(), "Unknown category returns empty")
 

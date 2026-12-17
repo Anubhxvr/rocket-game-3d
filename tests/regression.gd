@@ -1,4 +1,5 @@
 extends SceneTree
+const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 var failures: Array[String] = []
 var report: Array = []
 var main: Node3D
@@ -37,6 +38,13 @@ func run() -> void:
 	root.add_child(main)
 	gm = main.get_node("GameManager")
 	sm = main.get_node("StagingManager")
+	# Round 5: default mission is earth_orbit_01; this regression flies the legacy
+	# Earth Coastal twin-landing mission and checks the old landing values.
+	gm.select_mission("earth_coastal_01")
+	for preset in RocketDesignScript.presets():
+		if preset.design_name == "Coastal Standard":
+			gm.set_rocket_design(preset)
+			break
 	var fixed_a := gm.platform_a.global_position
 	var fixed_b := gm.platform_b.global_position
 	await tick(10)

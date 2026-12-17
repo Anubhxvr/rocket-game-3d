@@ -92,6 +92,9 @@ func run() -> void:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var gm: GameManager = main.get_node("GameManager")
+	# Round 5: default mission is earth_orbit_01; this check covers the legacy
+	# landing MissionConfig wiring, so select the Earth Coastal baseline explicitly.
+	gm.select_mission("earth_coastal_01")
 	check(gm.platform_a != null and gm.platform_b != null, "Platforms exist in main scene")
 	check(gm.platform_a.position.is_equal_approx(config.platform_a), "Platform A position applied from config")
 	check(gm.platform_b.position.is_equal_approx(config.platform_b), "Platform B position applied from config")

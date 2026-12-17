@@ -25,7 +25,7 @@ func run() -> void:
 	var data := Profile.get_data()
 	check(int(data.get("xp", -1)) == 0, "default xp is 0")
 	check(data.get("missions", {}) is Dictionary and data.get("missions", {}).is_empty(), "default missions empty")
-	check(str(data.get("selected_mission_id", "")) == "earth_coastal_01", "default selected mission")
+	check(str(data.get("selected_mission_id", "")) == "earth_orbit_01", "default selected mission")
 	check(str(data.get("selected_rocket_name", "")) == "Coastal Standard", "default rocket name")
 	check(Profile.get_rank() == "Cadet", "default rank Cadet")
 	check(not FileAccess.file_exists(Profile.SAVE_PATH), "reset removes save file")
@@ -88,7 +88,7 @@ func run() -> void:
 	var cleaned := Profile.get_data()
 	check(int(cleaned.get("xp", -1)) == 0, "negative xp sanitized to 0")
 	check(cleaned.get("missions", null) is Dictionary and cleaned.get("missions", {}).is_empty(), "bad missions sanitized to empty")
-	check(str(cleaned.get("selected_mission_id", "")) == "earth_coastal_01", "empty mission selection falls back to default")
+	check(str(cleaned.get("selected_mission_id", "")) == "earth_orbit_01", "empty mission selection falls back to default")
 	check(str(cleaned.get("selected_rocket_name", "")) == "Coastal Standard", "empty rocket name falls back to default")
 
 	# --- selected mission / rocket setters
@@ -98,7 +98,7 @@ func run() -> void:
 	check(Profile.get_selected_rocket_name() == "Titan Ultra", "set_selected_rocket_name persists")
 	Profile.set_selected_mission_id("")
 	Profile.set_selected_rocket_name("")
-	check(Profile.get_selected_mission_id() == "earth_coastal_01", "set empty mission id falls back to default")
+	check(Profile.get_selected_mission_id() == "earth_orbit_01", "set empty mission id falls back to default")
 	check(Profile.get_selected_rocket_name() == "Coastal Standard", "set empty rocket name falls back to default")
 
 	# --- rank thresholds
@@ -131,7 +131,7 @@ func run() -> void:
 	check(not FileAccess.file_exists(Profile.SAVE_PATH), "reset removes save file")
 	check(Profile.get_total_xp() == 0, "reset clears xp")
 	check(Profile.get_completed_count() == 0, "reset clears missions")
-	check(Profile.get_selected_mission_id() == "earth_coastal_01", "reset restores default mission")
+	check(Profile.get_selected_mission_id() == "earth_orbit_01", "reset restores default mission")
 	check(Profile.get_selected_rocket_name() == "Coastal Standard", "reset restores default rocket")
 
 	Profile.reset_profile()

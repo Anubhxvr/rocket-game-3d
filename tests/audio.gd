@@ -571,7 +571,11 @@ func _check_legs_edge_and_once_callouts() -> void:
 	# Landing vs orbit missions: ship landed only on landing missions; orbit reached replaces it.
 	check(not MissionCatalogScript.is_landing_mission({"orbit_mission": true}), "Orbit missions must not be landing missions")
 	for id in MissionCatalogScript.get_ids():
-		check(MissionCatalogScript.is_landing_mission(MissionCatalogScript.get_mission(str(id))), "Round 4 mission %s must be a landing mission" % str(id))
+		var m: Dictionary = MissionCatalogScript.get_mission(str(id))
+		if str(id) == "earth_orbit_01":
+			check(not MissionCatalogScript.is_landing_mission(m), "Round 5 default mission earth_orbit_01 must be an orbit mission")
+		else:
+			check(MissionCatalogScript.is_landing_mission(m), "Round 4 mission %s must be a landing mission" % str(id))
 	await wait_real(2.0)
 	audio.reset_mission_audio()
 	await wait_real(0.2)
@@ -582,6 +586,9 @@ func _check_legs_edge_and_once_callouts() -> void:
 	await wait_real(0.2)
 
 func _check_results_wait_for_conclusion() -> void:
+	# Round 5: default mission is earth_orbit_01; this landing-callout check uses
+	# the Earth Coastal twin-landing mission.
+	gm.select_mission("earth_coastal_01")
 	audio.reset_mission_audio()
 	await wait_real(0.2)
 	audio._reset_stats()

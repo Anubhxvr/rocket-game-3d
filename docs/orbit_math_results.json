@@ -1,0 +1,90 @@
+{
+	"failures": [],
+	"passed": 68,
+	"report": [
+		{
+			"name": "ref_100km",
+			"period": 5184.04815184171,
+			"v": 7843.00047604969
+		},
+		{
+			"name": "ref_200km",
+			"period": 5304.67923359718,
+			"v": 7783.09278193243
+		},
+		{
+			"name": "ref_escape_100km",
+			"v": 11091.6776429281
+		},
+		{
+			"dv1": 30.0108254761481,
+			"dv2": 29.8959881150886,
+			"name": "hohmann_100_200",
+			"phase_deg": 2.05056860681755,
+			"transfer_time": 2622.12403706067
+		},
+		{
+			"dv": 22.8912999930608,
+			"name": "deorbit_100_25"
+		},
+		{
+			"name": "moon_soi_m",
+			"value": 66150766.1865191
+		},
+		{
+			"events": [
+				{
+					"body": "SynMoon",
+					"state": {
+						"vx": 43.4662667764428,
+						"vy": 40.9719457084853,
+						"vz": 0.0,
+						"x": -3850591.56839561,
+						"y": -1633014.92843547,
+						"z": 0.0
+					},
+					"time": 85848.8185961579,
+					"type": "soi_entry"
+				},
+				{
+					"body": "SynMoon",
+					"state": {
+						"vx": -202.964541976205,
+						"vy": 390.909051295963,
+						"vz": 0.0,
+						"x": 190682.497243664,
+						"y": 60333.947698784,
+						"z": 0.0
+					},
+					"time": 126043.666380967,
+					"type": "atmosphere_entry"
+				}
+			],
+			"name": "synthetic_soi",
+			"patches": 1,
+			"prediction_stops": false,
+			"soi": 4182558.21036509,
+			"three_patch_stop": {
+				"events": [
+					{
+						"body": "SynMoon",
+						"time": 1368959.97252282,
+						"type": "soi_entry"
+					},
+					{
+						"body": "SynMoon",
+						"time": 1368959.97252282,
+						"type": "soi_exit"
+					},
+					{
+						"body": "SynMoon",
+						"time": 1368959.97252282,
+						"type": "soi_entry"
+					}
+				],
+				"patches": 4,
+				"prediction_stops": true
+			}
+		}
+	]
+}

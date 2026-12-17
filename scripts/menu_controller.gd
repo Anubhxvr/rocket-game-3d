@@ -72,7 +72,7 @@ const BLOCKED_BLINK_HZ := 2.0
 var _mission_control: Control = null
 var _mc_open: bool = false
 var _mc_planet_id: String = "earth"
-var _mc_selected_mission_id: String = "earth_coastal_01"
+var _mc_selected_mission_id: String = MissionCatalogScript.get_default_id()
 var _planet_buttons: Dictionary = {}
 var _mission_list: VBoxContainer = null
 var _lbl_mc_progress: Label = null
@@ -560,6 +560,27 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 			cause = "LAUNCH_FAILED"
 		var fuel := float(_result_context.get("failure_fuel", booster_fuel))
 		text = "Mission Duration: %.1f seconds\n\n%s -> %s\nRemaining Propellant: %.0f kg" % [elapsed, st, cause, fuel]
+	elif str(_result_context.get("flight_profile", "")) == "orbit":
+		# Round 5 outcome card names both vehicles: state + platform/cause.
+		var b_state := str(_result_context.get("booster_state", ""))
+		var s_state := str(_result_context.get("ship_state", ""))
+		var booster_stat := "SAFE_TOUCHDOWN on Platform A" if b_success else ("RECOVERY FAILED (%s)" % b_state if b_state != "" else "RECOVERY FAILED")
+		var ship_stat := ""
+		if s_success and (s_state == "STABLE_ORBIT" or s_state == ""):
+			var oa := float(_result_context.get("orbit_apoapsis_km", -1.0))
+			var op := float(_result_context.get("orbit_periapsis_km", -1.0))
+			if oa >= 0.0 and op >= 0.0:
+				ship_stat = "STABLE ORBIT (Apo %.1f km, Peri %.1f km)" % [oa, op]
+			else:
+				ship_stat = "STABLE ORBIT"
+		elif s_success:
+			ship_stat = "SAFE_TOUCHDOWN on Platform B"
+		else:
+			ship_stat = "FAILED (%s)" % (s_state if s_state != "" else "ORBIT_FAILED")
+		var hold_s := float(_result_context.get("hold_time_s", 0.0))
+		text = "Mission Duration: %.1f seconds  ·  Outcome hold %.1f s\n\nBooster -> %s\nRemaining Propellant: %.0f kg\n\nStarship -> %s\nRemaining Propellant: %.0f kg" % [
+			elapsed, hold_s, booster_stat, booster_fuel, ship_stat, ship_fuel
+		]
 	else:
 		var booster_stat: String = "RECOVERED ON PLATFORM A" if b_success else "RECOVERY FAILED"
 		var ship_stat: String = "RECOVERED ON PLATFORM B" if s_success else "RECOVERY FAILED"
@@ -570,7 +591,7 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 	if is_instance_valid(game_manager):
 		bodies = [game_manager.current_booster, game_manager.current_ship]
 	for body in bodies:
-		if is_instance_valid(body):
+		if is_instance_valid(body) and str(body.recovery_result) != "":
 			var details: Dictionary = body.recovery_details
 			text += "\n%s: %s | error %.2f m | Vv %.2f m/s | Vh %.2f m/s" % [body.vehicle_name, body.recovery_result, details.get("dist_from_center", 0.0), details.get("vert_speed", 0.0), details.get("horiz_speed", 0.0)]
 	if _b(record.get("completed", false)):
@@ -593,6 +614,15 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 	_refresh_result_primary_styles()
 
 func _result_cause_line(full_success: bool, elapsed: float, b_success: bool, s_success: bool) -> String:
+	if str(_result_context.get("flight_profile", "")) == "orbit":
+		if full_success:
+			if str(_result_context.get("ship_state", "STABLE_ORBIT")) == "STABLE_ORBIT":
+				return "Booster SAFE_TOUCHDOWN on Platform A; Starship in a stable 100 km orbit."
+			return "Booster SAFE_TOUCHDOWN on Platform A; Starship SAFE_TOUCHDOWN on Platform B."
+		var o_reason := str(_result_context.get("failure_reason", "")).strip_edges()
+		if o_reason != "":
+			return "What happened: %s." % o_reason.trim_suffix(".")
+		return "Orbital mission failed. See the vehicle states above."
 	var b_err := _result_number("booster_error", "dist_from_center", 0, -1.0)
 	var s_err := _result_number("ship_error", "dist_from_center", 1, -1.0)
 	var b_vv := _result_number("booster_vert_speed", "vert_speed", 0, 0.0)

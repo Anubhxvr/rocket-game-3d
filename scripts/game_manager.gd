@@ -18,6 +18,14 @@ const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
 const PlanetThemeScript = preload("res://scripts/planet_theme.gd")
+const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
+const OrbitMathScript = preload("res://scripts/orbit_math.gd")
+const TimeWarpScript = preload("res://scripts/time_warp.gd")
+## Synthetic Jolt handoff point for a deorbit return: the ship enters the 3D
+## world 10 km uprange of Platform B at 30 km altitude, belly-flop attitude,
+## with the entry speed from the orbital drag model.
+const ORBIT_ENTRY_UPRANGE := 10000.0
+const ORBIT_ENTRY_HANDOFF_ALT := 30000.0
 
 signal mission_changed(mission_id: String)
 signal rocket_changed(design)
@@ -64,6 +72,9 @@ var _stats_timer: float = 0.0
 var _warp_index: int = 0
 var _lights_enabled: bool = true
 const TIME_WARP_MULTIPLIERS := [1.0, 2.0, 4.0]
+var _orbit_deorbit_auto: bool = false
+var _orbit_stable_voice_done: bool = false
+var orbit_entry_active: bool = false
 
 func _ready() -> void:
 	# Jolt clamps body speeds to 500 m/s by default; orbital-class ascents need more.
@@ -379,6 +390,8 @@ func _connect_platform_signals() -> void:
 		staging_manager.staging_occurred.connect(_on_staging_occurred)
 		staging_manager.mission_concluded.connect(_on_mission_concluded)
 		staging_manager.stage_notification.connect(_on_stage_notification)
+		if staging_manager.has_signal("orbit_entry_handoff"):
+			staging_manager.orbit_entry_handoff.connect(_on_orbit_entry_handoff)
 
 func _setup_initial_game() -> void:
 	if not stack_scene and ResourceLoader.exists("res://scenes/rocket_stack.tscn"):
@@ -408,6 +421,10 @@ func _spawn_initial_stack() -> void:
 	current_stack = null
 	current_booster = null
 	current_ship = null
+	_set_world_visible(true)
+	orbit_entry_active = false
+	_orbit_deorbit_auto = false
+	_orbit_stable_voice_done = false
 
 	var mission := _current_mission()
 	var design := _current_design()
@@ -448,6 +465,10 @@ func _spawn_initial_stack() -> void:
 		hud_controller.ship_vehicle = null
 		hud_controller.guidance_booster = null
 		hud_controller.guidance_ship = null
+		if hud_controller.has_method("set_orbit_session"):
+			hud_controller.set_orbit_session(null)
+		if hud_controller.has_method("close_orbit_map"):
+			hud_controller.close_orbit_map()
 		hud_controller.mission_elapsed = 0.0
 		hud_controller.banner_timer = 0.0
 		hud_controller.platform_a_pos = platform_a.get_deck_target_position() if platform_a else mission.platform_a
@@ -562,6 +583,9 @@ func _input(event: InputEvent) -> void:
 	if _text_input_focused():
 		return
 	if event.is_action_pressed("pause_game"):
+		if hud_controller and hud_controller.has_method("is_orbit_map_open") and hud_controller.is_orbit_map_open():
+			get_viewport().set_input_as_handled()
+			return
 		if menu_controller and is_instance_valid(menu_controller) and menu_controller.has_method("handle_escape"):
 			if menu_controller.handle_escape():
 				get_viewport().set_input_as_handled()
@@ -590,6 +614,21 @@ func _input(event: InputEvent) -> void:
 
 	if is_paused:
 		return
+
+	# Orbital map overlay: flight shortcuts are inactive while the map is open.
+	if hud_controller and hud_controller.has_method("is_orbit_map_open") and hud_controller.is_orbit_map_open():
+		return
+
+	# Manual input drops orbital time warp to 1x immediately.
+	var orbit_session_now = get_orbit_session()
+	if orbit_session_now != null and float(orbit_session_now.warp_multiplier) > 1.0:
+		for action in ["throttle_up", "throttle_down", "toggle_engine", "cut_engine", "pitch_up", "pitch_down", "yaw_left", "yaw_right", "roll_left", "roll_right", "toggle_attitude_assist"]:
+			if InputMap.has_action(action) and event.is_action_pressed(action):
+				orbit_session_now.on_manual_input()
+				_warp_index = 0
+				if hud_controller:
+					hud_controller.show_notification("Manual input: time warp 1×", 1.6)
+				break
 
 	# Camera cycle
 	if event.is_action_pressed("cycle_camera"):
@@ -651,12 +690,29 @@ func _physics_process(delta: float) -> void:
 		_process_manual_flight_inputs(delta)
 
 	# Update HUD timers
+	# Orbital mission hooks: stable-orbit callout and automatic warp to entry.
+	var orbit_session_now = get_orbit_session()
+	if orbit_session_now != null and staging_manager != null:
+		if not _orbit_stable_voice_done and str(orbit_session_now.phase) == "STABLE_ORBIT":
+			_orbit_stable_voice_done = true
+			notify_orbit_reached()
+		if _orbit_deorbit_auto and str(orbit_session_now.phase) == "ENTRY_COAST" and float(orbit_session_now.warp_multiplier) <= 1.0 and not staging_manager.orbit_entry_jolt:
+			_orbit_deorbit_auto = false
+			orbit_session_now.set_warp(100000.0)
+
+	# Update HUD timers
 	if hud_controller and staging_manager:
 		hud_controller.mission_elapsed = staging_manager.mission_elapsed_time
 		var phase: String = staging_manager.MissionState.keys()[staging_manager.current_state]
 		if selected_vehicle == current_booster and is_instance_valid(staging_manager.guidance_booster): phase = staging_manager.guidance_booster.get_phase_name()
 		if selected_vehicle == current_ship and is_instance_valid(staging_manager.guidance_ship): phase = staging_manager.guidance_ship.get_phase_name()
+		if orbit_session_now != null and not staging_manager.orbit_entry_jolt:
+			phase = str(orbit_session_now.phase)
+		elif orbit_entry_active and is_instance_valid(staging_manager.guidance_ship):
+			phase = staging_manager.guidance_ship.get_phase_name()
 		hud_controller.lbl_flight_phase.text = phase.replace("_", " ")
+		if hud_controller.has_method("set_orbit_session"):
+			hud_controller.set_orbit_session(orbit_session_now)
 
 func _update_environment_atmosphere() -> void:
 	if not environment_world or not environment_world.environment:
@@ -711,6 +767,24 @@ func _toggle_viewed_vehicle() -> void:
 			# Same rig; the engine layer crossfades to the newly viewed vehicle in 100 ms.
 			AudioManagerScript.instance.update_engine(selected_vehicle, is_game_active, is_paused)
 
+## Touch More > MAP / map toggle: orbital missions open the 2D orbital map.
+## The opaque 2D map covers the view; hide the 3D World node while it is open so
+## the 3D view is not drawn, and restore it on close/results/spawn.
+func _set_world_visible(vis: bool) -> void:
+	var w = world_node if world_node else get_node_or_null("../World")
+	if w != null and is_instance_valid(w):
+		w.visible = vis
+
+func toggle_orbit_map() -> bool:
+	if hud_controller and hud_controller.has_method("toggle_orbit_map"):
+		var shown: bool = bool(hud_controller.toggle_orbit_map())
+		if hud_controller.has_method("is_orbit_map_open") and bool(hud_controller.is_orbit_map_open()):
+			_set_world_visible(false)
+		else:
+			_set_world_visible(true)
+		return shown
+	return false
+
 ## Round 5 hooks: orbit missions call these; "orbit reached" replaces "ship landed".
 func notify_orbit_reached() -> bool:
 	if AudioManagerScript.instance == null:
@@ -758,6 +832,64 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 		hud_controller.ship_vehicle = current_ship
 		hud_controller.guidance_booster = staging_manager.guidance_booster
 		hud_controller.guidance_ship = staging_manager.guidance_ship
+
+## Orbit return: the orbital session's drag model reached the 30 km entry
+## handoff. Re-activate the Jolt ship body above the map, uprange of Platform B,
+## in belly-flop attitude with the entry speed, and let recovery guidance fly the
+## belly-flop, flip, landing burn and touchdown.
+func _on_orbit_entry_handoff(handoff: Dictionary) -> void:
+	var ship = current_ship
+	if not is_instance_valid(ship):
+		return
+	var sm = staging_manager
+	var session = get_orbit_session()
+	var pb: Vector3 = platform_b.get_deck_target_position() if platform_b else (sm.platform_b_pos if sm != null else Vector3(45000.0, 2.0, -60.0))
+	var vx_local := 535.0
+	var vy_local := -285.0
+	if handoff.has("state"):
+		var st: Dictionary = handoff.state
+		var x := float(st.get("x", 0.0)); var y := float(st.get("y", 0.0))
+		var vx := float(st.get("vx", 0.0)); var vy := float(st.get("vy", 0.0))
+		var r := sqrt(x * x + y * y)
+		if r > 1.0:
+			var vt := absf((x * vy - y * vx) / r)
+			var vr := (x * vx + y * vy) / r
+			vx_local = clampf(vt, 120.0, 900.0)
+			vy_local = clampf(vr, -600.0, -80.0)
+	# Real propellant left after the deorbit burn stays with the ship.
+	if session != null:
+		ship.propellant_mass = clampf(float(session.ship_prop), 0.0, ship.max_propellant)
+	var old_gs = ship.get_node_or_null("GuidanceShip")
+	if old_gs != null:
+		ship.remove_child(old_gs)
+		old_gs.queue_free()
+	ship.recovery_result = ""
+	ship.is_touchdown = false
+	ship.set_engine(false)
+	ship.freeze = false
+	ship.collision_layer = 1
+	ship.collision_mask = 1
+	ship.global_position = Vector3(pb.x - ORBIT_ENTRY_UPRANGE, ORBIT_ENTRY_HANDOFF_ALT + pb.y, pb.z)
+	ship.global_transform.basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+	ship.linear_velocity = Vector3(vx_local, vy_local, 0.0)
+	ship.angular_velocity = Vector3.ZERO
+	var gs = GuidanceShipScript.new()
+	gs.name = "GuidanceShip"
+	ship.add_child(gs)
+	gs.setup(ship, pb)
+	gs.apply_mission_params(sm.mission_params)
+	gs.change_phase(gs.Phase.BELLY_FLOP_ENTRY)
+	sm.guidance_ship = gs
+	sm.ship_vehicle = ship
+	orbit_entry_active = true
+	_orbit_deorbit_auto = false
+	if selected_vehicle == ship and camera_controller:
+		camera_controller.set_target_vehicle(ship, "Ship")
+	if hud_controller:
+		hud_controller.active_vehicle = ship
+		hud_controller.ship_vehicle = ship
+		hud_controller.guidance_ship = gs
+		hud_controller.show_notification("Entry interface at 30 km: belly-flop, flip and landing burn", 4.0)
 
 func _on_platform_touchdown(v_name: String, result: String, details: Dictionary) -> void:
 	var msg := "%s TOUCHDOWN: %s (Vv: %+.1f m/s, Dist: %.1f m)" % [v_name, result, details.get("vert_speed", 0.0), details.get("dist_from_center", 0.0)]
@@ -808,11 +940,52 @@ func request_stage() -> bool:
 		return true
 	return false
 
-## Touch More drawer: cycle simulation speed 1x -> 2x -> 4x -> 1x.
+func is_orbit_profile() -> bool:
+	if staging_manager != null and staging_manager.orbit_enabled:
+		return true
+	return MissionCatalogScript.is_orbit_mission(_current_mission())
+
+func get_orbit_session():
+	if staging_manager != null and staging_manager.orbit_session != null:
+		return staging_manager.orbit_session
+	return null
+
+func _orbit_analytic_warp_active() -> bool:
+	if not is_orbit_profile():
+		return false
+	if staging_manager == null or staging_manager.orbit_session == null:
+		return false
+	return not staging_manager.orbit_entry_jolt
+
+## Touch More drawer: cycle warp. Landing missions cycle 1x/2x/4x physics via
+## Engine.time_scale; orbital missions cycle the seven analytic steps once the
+## ship session is active (1x..1,000,000x, >4x only while coasting in vacuum).
 func cycle_time_warp() -> int:
+	if _orbit_analytic_warp_active():
+		return set_time_warp_index((_warp_index + 1) % TimeWarpScript.ANALYTIC_STEPS.size())
 	return set_time_warp_index((_warp_index + 1) % TIME_WARP_MULTIPLIERS.size())
 
 func set_time_warp_index(index: int) -> int:
+	if _orbit_analytic_warp_active():
+		var steps: Array = TimeWarpScript.ANALYTIC_STEPS
+		_warp_index = clampi(index, 0, steps.size() - 1)
+		var want := float(steps[_warp_index])
+		var session = get_orbit_session()
+		Engine.time_scale = 1.0
+		var got := want
+		if session != null:
+			got = float(session.set_warp(want))
+		if got != want:
+			var best := 0
+			for i in steps.size():
+				if is_equal_approx(float(steps[i]), got):
+					best = i
+			_warp_index = best
+			if hud_controller:
+				hud_controller.show_notification("Warp %.0fx not available while thrusting or in atmosphere (staying at %.0fx)" % [want, got], 2.4)
+		elif hud_controller:
+			hud_controller.show_notification("Time warp: %.0fx" % got, 1.6)
+		return _warp_index
 	_warp_index = clampi(index, 0, TIME_WARP_MULTIPLIERS.size() - 1)
 	var mult: float = float(TIME_WARP_MULTIPLIERS[_warp_index])
 	Engine.time_scale = mult if is_game_active and not is_paused else 1.0
@@ -821,7 +994,113 @@ func set_time_warp_index(index: int) -> int:
 	return _warp_index
 
 func get_time_warp_multiplier() -> float:
+	if _orbit_analytic_warp_active():
+		var session = get_orbit_session()
+		return float(session.warp_multiplier) if session != null else 1.0
 	return float(TIME_WARP_MULTIPLIERS[_warp_index])
+
+## Orbit map / node panel: one-tap deorbit from a stable orbit (retrograde node at
+## the next apoapsis to a 25 km periapsis), then automatic warp to entry.
+func request_deorbit() -> bool:
+	var session = get_orbit_session()
+	if session == null or not is_game_active or is_paused or results_active:
+		return false
+	if str(session.phase) != "STABLE_ORBIT":
+		if hud_controller:
+			hud_controller.show_notification("Deorbit needs a stable orbit", 2.0)
+		return false
+	if staging_manager != null:
+		staging_manager.reset_conclusion_hold()
+	if not bool(session.deorbit(25000.0)):
+		return false
+	_orbit_deorbit_auto = true
+	_warp_index = 0
+	session.set_warp(100000.0)
+	notify_deorbit_burn()
+	if hud_controller:
+		hud_controller.show_notification("Deorbit burn: retrograde %.1f m/s to 25 km periapsis" % float(session.node.get("dv_total", 0.0)), 3.0)
+	return true
+
+## Orbit map: one-tap Circularize. Plans the node at the next apoapsis (or
+## arrival periapsis for a hyperbolic/capture orbit) and executes it.
+func request_circularize() -> bool:
+	var session = get_orbit_session()
+	if session == null or not is_game_active or is_paused or results_active:
+		return false
+	if str(session.phase) != "STABLE_ORBIT" and not session._coasting():
+		return false
+	var target_alt := -1.0
+	var capture := false
+	if str(session.frame) == "moon":
+		target_alt = 100000.0
+		capture = true
+	var tr: Dictionary = session.transfer
+	if bool(tr.get("active", false)) and str(tr.get("target_type", "")) == "altitude":
+		target_alt = float(tr.get("r2", 0.0)) - float(session.body_radius())
+		capture = false
+	var n: Dictionary = session.plan_circularize_node(target_alt, capture)
+	if not bool(n.get("active", false)):
+		if hud_controller:
+			hud_controller.show_notification("Circularize needs a valid orbit", 2.0)
+		return false
+	if staging_manager != null:
+		staging_manager.reset_conclusion_hold()
+	session.execute_node()
+	var steps: Array = TimeWarpScript.ANALYTIC_STEPS
+	_warp_index = steps.size() - 1
+	session.set_warp(float(steps[_warp_index]))
+	if hud_controller:
+		hud_controller.show_notification("Circularize node: %.1f m/s at next apsis" % float(n.get("dv_total", 0.0)), 2.6)
+	return true
+
+## Orbit map: plan a transfer. Target cycles child body (Moon) and circular
+## altitudes (200 km, 500 km, 1000 km); creates the departure node at the next
+## matching window and the patched-conic path. No capture node is created here.
+var orbit_transfer_choice: int = 0
+func cycle_transfer_target() -> String:
+	orbit_transfer_choice = (orbit_transfer_choice + 1) % 4
+	match orbit_transfer_choice:
+		1: return "Target: 200 km orbit (Earth)"
+		2: return "Target: 500 km orbit (Earth)"
+		3: return "Target: 1000 km orbit (Earth)"
+	return "Target: Moon"
+
+func transfer_target_label() -> String:
+	match orbit_transfer_choice:
+		1: return "200 km orbit"
+		2: return "500 km orbit"
+		3: return "1000 km orbit"
+	return "Moon"
+
+func request_plan_transfer() -> bool:
+	var session = get_orbit_session()
+	if session == null or not is_game_active or is_paused or results_active:
+		return false
+	if str(session.phase) != "STABLE_ORBIT":
+		if hud_controller:
+			hud_controller.show_notification("Plan a transfer from a stable orbit", 2.0)
+		return false
+	if str(session.frame) == "moon":
+		if hud_controller:
+			hud_controller.show_notification("Already in the Moon frame", 2.0)
+		return false
+	if orbit_transfer_choice == 0:
+		session.plan_transfer_to_moon(100000.0)
+	else:
+		var alt := 0.0
+		match orbit_transfer_choice:
+			1: alt = 200000.0
+			2: alt = 500000.0
+			_: alt = 1000000.0
+		session.plan_transfer_to_altitude(alt)
+	var pl: Dictionary = session.plan_transfer()
+	if not bool(session.node.get("active", false)):
+		if hud_controller:
+			hud_controller.show_notification("No transfer window found", 2.0)
+		return false
+	if hud_controller:
+		hud_controller.show_notification("Transfer to %s planned: %.1f m/s, next window in %.0f min" % [transfer_target_label(), float(pl.get("dv1", 0.0)), maxf(0.0, float(pl.get("wait_time", 0.0))) / 60.0], 3.2)
+	return true
 
 ## Touch More drawer: toggle every scene light except the sun. Engine lights are
 ## owned by FlightController and follow the shared lights_enabled flag.
@@ -851,6 +1130,10 @@ func apply_lights_state() -> void:
 func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 	_warp_index = 0
 	Engine.time_scale = 1.0
+	_orbit_deorbit_auto = false
+	if hud_controller and hud_controller.has_method("close_orbit_map"):
+		hud_controller.close_orbit_map()
+	_set_world_visible(true)
 	# Freeze the mission as soon as results appear: release held input and steering,
 	# hide the HUD/touch layer and pause the simulation tree. MenuController is
 	# PROCESS_MODE_ALWAYS so the results buttons still work.
@@ -891,6 +1174,7 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 	var failure_fuel := float(results.get("fuel", 0.0))
 	var stack_failure := _b(results.get("stack_failure", false))
 	var elapsed_result := float(results.get("elapsed_time", 0.0))
+	var is_orbit_result := str(results.get("flight_profile", "")) == "orbit" or MissionCatalogScript.is_orbit_mission(mission)
 	var failure_reason := ""
 	if not full_success:
 		var parts: Array[String] = []
@@ -898,6 +1182,13 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 			var st := failure_stage if failure_stage != "" else "Stack"
 			var cause := failure_cause if failure_cause != "" else "LAUNCH_FAILED"
 			parts.append("%s %s after %.1f s (fuel %.0f kg remaining)" % [st, cause, elapsed_result, failure_fuel])
+		elif is_orbit_result:
+			var bc_o := str(results.get("booster_cause", ""))
+			var sc_o := str(results.get("ship_cause", ""))
+			if not b_ok:
+				parts.append("Booster %s after %.1f s (fuel %.0f kg remaining)" % [bc_o if bc_o != "" else "RECOVERY_FAILED", elapsed_result, float(results.get("booster_fuel", 0.0))])
+			if not s_ok:
+				parts.append("Starship %s after %.1f s (fuel %.0f kg remaining)" % [sc_o if sc_o != "" else "ORBIT_FAILED", elapsed_result, float(results.get("ship_fuel", 0.0))])
 		else:
 			for body in [current_booster, current_ship]:
 				if is_instance_valid(body):
@@ -946,6 +1237,13 @@ func _on_mission_concluded(full_success: bool, results: Dictionary) -> void:
 		"ship_error": float(sb.get("dist_from_center", -1.0)),
 		"booster_vert_speed": float(bb.get("vert_speed", 0.0)),
 		"ship_vert_speed": float(sb.get("vert_speed", 0.0)),
+		"flight_profile": "orbit" if is_orbit_result else "twin_landing",
+		"booster_state": str(results.get("booster_state", results.get("booster_cause", ""))),
+		"ship_state": str(results.get("ship_state", results.get("ship_cause", ""))),
+		"hold_time_s": float(results.get("hold_time_s", 0.0)),
+		"orbit_apoapsis_km": float(results.get("orbit_apoapsis_km", -1.0)),
+		"orbit_periapsis_km": float(results.get("orbit_periapsis_km", -1.0)),
+		"orbit_body": str(results.get("orbit_body", "earth")),
 	}
 	if menu_controller and menu_controller.has_method("set_result_context"):
 		menu_controller.set_result_context(context)
@@ -967,7 +1265,7 @@ func toggle_pause() -> void:
 	get_tree().paused = is_paused
 	if staging_manager != null:
 		pass
-	Engine.time_scale = 1.0 if is_paused else float(TIME_WARP_MULTIPLIERS[_warp_index])
+	Engine.time_scale = 1.0 if (is_paused or _orbit_analytic_warp_active()) else float(TIME_WARP_MULTIPLIERS[_warp_index])
 	if AudioManagerScript.instance:
 		AudioManagerScript.instance.set_pause_active(is_paused)
 	if menu_controller and menu_controller.has_method("show_pause"):

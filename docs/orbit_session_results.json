@@ -1,0 +1,86 @@
+{
+	"failures": [],
+	"passed": 74,
+	"report": {
+		"deorbit": {
+			"burn_dv": 22.8912999930608,
+			"entry_interface_time_s": 4159.20295576758,
+			"handoff": {
+				"altitude_m": 29997.1536199339,
+				"downrange_m": 693787.758279248,
+				"speed_mps": 2917.23089390688,
+				"time_s": 4279.78628909916
+			},
+			"periapsis_km": 24.9963703267248
+		},
+		"moon": {
+			"capture_dv": 644.616362311799,
+			"moon_apo_km": 99.5847790412093,
+			"moon_peri_km": 98.2980166697803,
+			"patched_events": 3,
+			"patched_soi_entry_time": 354294.359353921,
+			"plan_dv1": 3156.48077420335,
+			"plan_transfer_time_s": 430216.549519905,
+			"target_peri_km": 99.579038749096,
+			"wait_time_s": 3545.22560715971
+		},
+		"node": {
+			"achieved_dv": 30.0108251713951,
+			"achieved_time": 30.9071053699983,
+			"departure_dv": 30.0108254761481,
+			"expected_prop": 12874.9512072347,
+			"fuel_used": 12874.9512072322,
+			"hohmann_actual_apo_km": 200.00599207243,
+			"hohmann_actual_peri_km": 200.003940664469,
+			"hohmann_err_km": 0.00415351434611466,
+			"hohmann_pred_apo_km": 200.005171840187
+		},
+		"orbit": {
+			"apoapsis_km": 100.159541639196,
+			"e": 0.00000899170832773049,
+			"fuel_left_kg": 162871.122710477,
+			"ok": true,
+			"periapsis_km": 100.043169127302,
+			"time_s": 481.606383665862
+		},
+		"refs": {
+			"deorbit_100_25": 22.8912999930608,
+			"earth_mu": 398048400000000.0,
+			"earth_radius_m": 6371000.0,
+			"escape100": 11091.6776429281,
+			"hohmann_100_200": {
+				"approximate": false,
+				"direction": "prograde",
+				"dv1": 30.0108254761481,
+				"dv2": 29.8959881150886,
+				"dv_total": 59.9068135912366,
+				"e": 0.00766753565404079,
+				"phase_angle_deg": 2.05056860681755,
+				"phase_angle_rad": 0.0357891737269993,
+				"r1": 6471000.0,
+				"r2": 6571000.0,
+				"transfer_time": 2622.12403706067
+			},
+			"moon_soi_m": 0.0,
+			"p100": 5184.04815184171,
+			"p200": 5304.67923359718,
+			"v100": 7843.00047604969,
+			"v200": 7783.09278193243
+		},
+		"stage": {
+			"booster_dv": 5899.82791776367,
+			"rocket": "Orbital Clipper",
+			"ship_dv": 9650.83540829169,
+			"stack_dv": 6726.73204920328,
+			"twr_earth": 2.93359094642672,
+			"wet_mass_kg": 4171200.0
+		},
+		"warp": {
+			"burn_4x_apo_rel": 0.0000142130951912362,
+			"burn_4x_peri_rel": 0.00000432622788870446,
+			"ten_orbit_da": 0.00000000000000014392025769164,
+			"ten_orbit_de": 0.000000000000000444829516645963,
+			"ten_orbit_di": 0.0
+		}
+	}
+}

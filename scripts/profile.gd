@@ -12,7 +12,7 @@ const SAVE_PATH := "user://pilot_profile.cfg"
 const TMP_PATH := "user://pilot_profile.cfg.tmp"
 const PROFILE_SECTION := "profile"
 const VERSION := 1
-const DEFAULT_MISSION_ID := "earth_coastal_01"
+const DEFAULT_MISSION_ID := "earth_orbit_01"
 const DEFAULT_ROCKET_NAME := "Coastal Standard"
 
 const RANK_THRESHOLDS := [

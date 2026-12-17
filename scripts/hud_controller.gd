@@ -12,6 +12,8 @@ const FlightControllerScript = preload("res://scripts/flight_controller.gd")
 const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
+const OrbitMapScript = preload("res://scripts/orbit_map.gd")
+const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 
 const AMBER := Color(1.0, 0.72, 0.2)
 const RED := Color(1.0, 0.35, 0.3)
@@ -146,11 +148,15 @@ var _beat_drawing: bool = false
 var _map_user_visible: bool = true
 var _controls_bar: HBoxContainer = null
 var _btn_telemetry_toggle: Button = null
+var orbit_map: Control = null
+var orbit_session = null
+var _orbit_map_open: bool = false
 
 func _ready() -> void:
 	game_manager = get_node_or_null("../../GameManager")
 	_add_controls()
 	_add_touch_controls()
+	_add_orbit_map()
 	_add_caption_panel()
 	_build_pro_grid()
 	_style_panels()
@@ -208,7 +214,53 @@ func _fit_pro_panel() -> void:
 	pro_panel.size = Vector2(w, h)
 
 ## Results screen: hide the HUD and release any touch state.
+func _add_orbit_map() -> void:
+	orbit_map = OrbitMapScript.new()
+	orbit_map.name = "OrbitMap"
+	add_child(orbit_map)
+	orbit_map.setup(game_manager, self)
+	orbit_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	orbit_map.visible = false
+	orbit_map.z_index = 60
+
+func set_orbit_session(sess) -> void:
+	orbit_session = sess
+	if orbit_map != null:
+		orbit_map.session = sess
+	if sess == null:
+		close_orbit_map()
+
+func is_orbit_map_open() -> bool:
+	return _orbit_map_open
+
+## Touch More > MAP: orbital missions open the 2D orbital map; landing missions
+## keep the legacy radar map.
+func toggle_orbit_map() -> bool:
+	if orbit_session == null:
+		return toggle_map()
+	if _orbit_map_open:
+		close_orbit_map()
+		return false
+	_orbit_map_open = true
+	_map_user_visible = false
+	if map_container != null:
+		map_container.visible = false
+	if touch_controls != null and is_instance_valid(touch_controls):
+		if touch_controls.has_method("close_drawer"):
+			touch_controls.close_drawer()
+		touch_controls.visible = false
+	if orbit_map != null:
+		orbit_map.size = size
+		orbit_map.open_map()
+	return true
+
+func close_orbit_map() -> void:
+	_orbit_map_open = false
+	if orbit_map != null:
+		orbit_map.visible = false
+
 func hide_for_results() -> void:
+	close_orbit_map()
 	if touch_controls != null and is_instance_valid(touch_controls):
 		if touch_controls.has_method("close_drawer"):
 			touch_controls.close_drawer()
@@ -627,6 +679,8 @@ func _update_header() -> void:
 	var mins := int(mission_elapsed / 60.0)
 	var secs := int(mission_elapsed) % 60
 	var time_txt := "T+%02d:%02d" % [mins, secs]
+	if mission_elapsed >= 3600.0:
+		time_txt = "T+%02d:%02d:%02d" % [int(mission_elapsed / 3600.0), int(fmod(mission_elapsed, 3600.0) / 60.0), secs]
 	_set_text(lbl_mission_time, time_txt)
 	_set_text(lbl_camera_mode, "CAM: %s" % camera_mode_text)
 	if active_vehicle and is_instance_valid(active_vehicle):
@@ -640,6 +694,11 @@ func _update_header() -> void:
 	_set_text(pro_time, time_txt)
 
 func _update_telemetry() -> void:
+	# Orbital mission telemetry (session state in double precision) until the entry
+	# handoff returns the ship to the Jolt landing controller.
+	if orbit_session != null and is_instance_valid(game_manager) and not bool(game_manager.get("orbit_entry_active")):
+		_update_orbit_telemetry(orbit_session)
+		return
 	if not active_vehicle or not is_instance_valid(active_vehicle):
 		return
 	var alt := float(active_vehicle.altitude_asl)
@@ -755,7 +814,38 @@ func _update_recovery_status() -> void:
 	_update_objective()
 	_update_orbit_info()
 
+func _update_orbit_telemetry(sess) -> void:
+	var alt := float(sess.altitude())
+	var alt_txt := "%.2f km" % (alt / 1000.0) if alt > 1000.0 else "%.0f m" % alt
+	var total := float(OrbitMathScript.speed(sess.state))
+	var fuel := float(sess.ship_prop)
+	var fuel_max := maxf(1.0, float(sess.ship_prop_max))
+	var fuel_pct := clampf(fuel / fuel_max, 0.0, 1.0) * 100.0
+	_set_text(lbl_alt, "ALT: %s" % alt_txt)
+	_set_text(lbl_alt_big, alt_txt)
+	_set_text(lbl_total_speed, "SPEED: %.1f m/s" % total)
+	_set_text(lbl_speed_big, "%.0f m/s" % total if total >= 100.0 else "%.1f m/s" % total)
+	_set_bar(bar_fuel, fuel_pct, "")
+	_set_text(lbl_fuel, "FUEL: %.0f kg (%.1f%%)" % [fuel, fuel_pct])
+	_set_text(pro_alt, "ALT %s" % alt_txt)
+	_set_text(pro_vs, "AP %s" % _orbit_km_txt(float(sess.apoapsis_alt())))
+	_set_text(pro_hs, "PE %s" % _orbit_km_txt(float(sess.periapsis_alt())))
+	_set_text(pro_speed, "SPEED %.0f m/s" % total)
+	_set_text(pro_fuel, "FUEL %.0f kg" % fuel)
+	_set_text(pro_phase, "%s" % str(sess.phase).replace("_", " "))
+	_set_text(pro_orbit, "AP %s · PE %s" % [_orbit_km_txt(float(sess.apoapsis_alt())), _orbit_km_txt(float(sess.periapsis_alt()))])
+	_set_text(pro_q, "WARP %.0fx" % float(sess.warp_multiplier))
+	_set_text(pro_clear, "FRAME %s" % str(sess.frame).to_upper())
+
+func _orbit_km_txt(m: float) -> String:
+	if not is_finite(m):
+		return "∞"
+	return "%.1f km" % (m / 1000.0)
+
 func _update_objective() -> void:
+	if orbit_session != null:
+		_set_text(lbl_objective, "%s" % str(orbit_session.phase).replace("_", " "))
+		return
 	var b_ok: bool = is_instance_valid(guidance_booster) and str(guidance_booster.landing_result_text) == "LANDED_SUCCESS"
 	var s_ok: bool = is_instance_valid(guidance_ship) and str(guidance_ship.landing_result_text) == "LANDED_SUCCESS"
 	if b_ok and s_ok:

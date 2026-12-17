@@ -261,6 +261,19 @@ static func presets() -> Array:
 	titan.livery_id = "gilded"
 	result.append(titan)
 
+	# Round 5 orbital-class preset: built from the new orbital parts. It carries
+	# enough delta-v for launch losses, 100 km orbit insertion, deorbit and landing.
+	var orbital := RocketDesign.new()
+	orbital.design_name = "Orbital Clipper"
+	orbital.booster_engine_id = "raptor_orbital_heavy"
+	orbital.booster_tank_id = "orbital_1800"
+	orbital.ship_engine_id = "vacuum_orbital"
+	orbital.ship_tank_id = "orbital_1500"
+	orbital.nose_id = "needle_nose"
+	orbital.fins_id = "stub_fins"
+	orbital.livery_id = "arctic_white"
+	result.append(orbital)
+
 	return result
 
 

@@ -81,12 +81,12 @@ func run() -> void:
 	check(title_lbl != null and title_lbl.text == "AETHER SPACE PROGRAM", "Title header must be AETHER SPACE PROGRAM")
 	var lbl_active_mission := menu.get_node_or_null("TitleScreen/Panel/VBox/LblActiveMission") as Label
 	var lbl_active_planet := menu.get_node_or_null("TitleScreen/Panel/VBox/LblActivePlanet") as Label
-	check(lbl_active_mission != null and lbl_active_mission.text.contains("COASTAL FLIGHT"), "Title active mission not clear: " + (lbl_active_mission.text if lbl_active_mission != null else "null"))
+	check(lbl_active_mission != null and lbl_active_mission.text.contains("EARTH ORBIT"), "Title active mission not clear: " + (lbl_active_mission.text if lbl_active_mission != null else "null"))
 	check(lbl_active_planet != null and lbl_active_planet.text == "EARTH", "Title active planet not clear: " + (lbl_active_planet.text if lbl_active_planet != null else "null"))
 	var lbl_mission: Label = menu.get_node("TitleScreen/Panel/VBox/LblMissionInfo")
 	var lbl_rocket: Label = menu.get_node("TitleScreen/Panel/VBox/LblRocketInfo")
 	var lbl_progress: Label = menu.get_node("TitleScreen/Panel/VBox/LblProgress")
-	check(lbl_mission.text.contains("Coastal Flight / 01") and lbl_mission.text.contains("Earth"), "Title mission summary wrong: " + lbl_mission.text)
+	check(lbl_mission.text.contains("Earth Orbit / 01") and lbl_mission.text.contains("Earth"), "Title mission summary wrong: " + lbl_mission.text)
 	check(lbl_rocket.text.contains("Coastal Standard"), "Title rocket summary wrong: " + lbl_rocket.text)
 	check(lbl_progress.text.contains("XP") and lbl_progress.text.contains("Cadet") and lbl_progress.text.contains("0/"), "Title progress line wrong: " + lbl_progress.text)
 	var btn_launch_title := _find_button(menu, "BtnLaunch")
@@ -263,10 +263,10 @@ func run() -> void:
 
 	# Active planet + active mission are unmistakable.
 	var lbl_active_summary := _find_label(mc, "LblActiveSummary")
-	check(lbl_active_summary != null and lbl_active_summary.text.contains("ACTIVE:") and lbl_active_summary.text.contains("Coastal Flight / 01") and lbl_active_summary.text.contains("Earth"), "Mission Control active summary missing: " + (lbl_active_summary.text if lbl_active_summary != null else "null"))
+	check(lbl_active_summary != null and lbl_active_summary.text.contains("ACTIVE:") and lbl_active_summary.text.contains("Earth Orbit / 01") and lbl_active_summary.text.contains("Earth"), "Mission Control active summary missing: " + (lbl_active_summary.text if lbl_active_summary != null else "null"))
 	var earth_btn := _find_button(mc, "PlanetButton_earth")
 	check(earth_btn != null and _b(earth_btn.get_meta("active", false)) and earth_btn.text.contains("ACTIVE") and earth_btn.text.begins_with("●"), "Active planet button not unmistakable: " + (earth_btn.text if earth_btn != null else "null"))
-	var coastal_btn := _find_button(mc, "MissionButton_earth_coastal_01")
+	var coastal_btn := _find_button(mc, "MissionButton_earth_orbit_01")
 	check(coastal_btn != null and _b(coastal_btn.get_meta("active", false)) and coastal_btn.text.contains("ACTIVE") and coastal_btn.text.begins_with("●"), "Active mission card not unmistakable: " + (coastal_btn.text if coastal_btn != null else "null"))
 
 	# One short planet line always visible; facts collapsed behind toggle.
@@ -317,7 +317,7 @@ func run() -> void:
 		check(lbl_planet_facts != null and lbl_planet_facts.text.contains("•"), "Planet facts content missing for " + pid_s)
 		check(lbl_planet_facts != null and not lbl_planet_facts.is_visible_in_tree(), "Planet facts should stay collapsed while browsing: " + pid_s)
 		lbl_active_summary = _find_label(mc, "LblActiveSummary")
-		check(lbl_active_summary != null and lbl_active_summary.text.contains("ACTIVE:") and lbl_active_summary.text.contains("Coastal Flight / 01") and lbl_active_summary.text.contains("Earth"), "Active mission summary should stay fixed while browsing planets: " + pid_s + " -> " + (lbl_active_summary.text if lbl_active_summary != null else "null"))
+		check(lbl_active_summary != null and lbl_active_summary.text.contains("ACTIVE:") and lbl_active_summary.text.contains("Earth Orbit / 01") and lbl_active_summary.text.contains("Earth"), "Active mission summary should stay fixed while browsing planets: " + pid_s + " -> " + (lbl_active_summary.text if lbl_active_summary != null else "null"))
 		var missions: Array = MissionCatalogScript.get_missions_for_planet(pid_s)
 		check(missions.size() >= 1, "No missions listed for planet " + pid_s)
 		for mission in missions:

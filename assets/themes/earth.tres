@@ -6,6 +6,10 @@
 script = ExtResource("1_5vtys")
 radius_m = 6371000.0
 surface_gravity = 9.80665
+mu = 3.980484e+14
+parent_id = ""
+orbit_radius_m = 0.0
+orbit_period_s = 0.0
 surface_density = 1.225
 surface_pressure = 101325.0
 has_ocean = true

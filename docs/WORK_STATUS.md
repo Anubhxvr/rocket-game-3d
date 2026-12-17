@@ -1,4 +1,20 @@
-# Working checkpoint — 16 December 2026 (round 4b: QA bug-fix round)
+# Working checkpoint — 16 December 2026 (round 5: orbital flight, map, warp, nodes, transfers)
+
+## Round 5 — current state (on top of round 4b `30467b1`)
+
+- **Default mission** is now `earth_orbit_01` (Earth–Moon orbital mode, 100 km circular orbit). The 12 existing landing missions stay `twin_landing` and keep their old values.
+- **Model:** `scripts/orbit_math.gd` (separate float64 state, elliptic/hyperbolic Kepler, SOI radius, patched-conic trace with max 3 SOI patches then `prediction_stops`, predicted atmosphere/impact/SOI events); `scripts/time_warp.gd` (seven analytic warp steps up to 1,000,000×, physics 1×/2×/4× substeps, stops at event−10 s or node burn start, >4× rejected under thrust/atmosphere, entry 1×); `scripts/orbital_session.gd` (orbital ascent, nodes, circularize, deorbit, finite burns, transfer/capture, deorbit→30 km entry handoff).
+- **Bodies:** Earth and Moon fields live in the PlanetTheme table only (Earth R 6,371,000 m, μ 3.980484e14, atmosphere 50 km / 7,500 m scale height; Moon R 1,737,400 m, μ 4.890065e12, airless, parent Earth, orbit 384,400,000 m, matching period). No atmosphere entry or drag on the Moon.
+- **Flight:** `StagingManager` orbit path with orbital pitch schedule, automatic boosting reserve staging, OrbitalSession attach, frozen ship until handoff, both-final check + 2.5 s hold + outcome fields; `GameManager` orbit warp/deorbit/circularize/transfer/plan, entry handoff to the Jolt ship at 30 km and orbit results freeze.
+- **2D map:** `scripts/orbit_map.gd` Control canvas (not a 3D viewport) with primary, Moon + SOI circle/radius, live orbit, Apo/Peri, predicted events, node + dashed predicted conic, transfer path/SOI markers; Simple/Pro tiers; 22 buttons ≥88×88 at 844×390 and 1280×720; pan/zoom/+/−/Centre/Back; measured CPU cost 0.43 ms/frame (844×390) and 0.63 ms/frame (1280×720).
+- **Outcome card/menu:** orbit results name both vehicles (Booster SAFE_TOUCHDOWN Platform A / Starship STABLE ORBIT Apo/Peri or SAFE_TOUCHDOWN Platform B, or failure cause), 2.5 s hold, results freeze; HUD orbit telemetry + HH:MM:SS timer; touch More > MAP opens the orbital map.
+- **Preset:** Orbital Clipper from new parts: stack wet 4,171.2 t, TWR 2.93, stack Δv 6,726.7 m/s (booster 5,899.8 + ship 9,650.8); 3 fresh real ascents reached STABLE_ORBIT at Apo 100.56 km / Peri 99.92 km with 80,095 kg left; full return flew deorbit → entry → belly-flop → flip → landing burn → SAFE_TOUCHDOWN Platform B (0.91 m) with booster SAFE_TOUCHDOWN Platform A (0.95 m).
+- **Verification:** `orbit_math_checks` PASS 68/68, `orbit_session_checks` PASS 74/74, `orbit_checks` PASS 98/98 (3 fresh runs), `orbit_return_checks` PASS 41/41; all R1–4b tests pass (planet missions 12/12 twin-landing; regression 3 trials; qa_round4b 14/14 sections; audio fast PASS). Numbers in `docs/orbit_results.json`; state in `docs/ROUND_STATE.md`.
+- **Not verified:** device FPS per tier/device, browser/iPhone/Mac rendered look and touch feel, rendered screenshots for this round. No preview/production deploy. Round 5b not started.
+
+---
+
+# Round 4b checkpoint — 16 December 2026 (QA bug-fix round)
 
 ## Verified state (Linux headless VM, Godot 4.7.2)
 
@@ -29,7 +45,7 @@
 - No iPhone 17 or Intel Mac hardware: real-device audio, FPS, touch feel and persistence not run.
 - Preview deploy not attempted this round; live preview still round 3. Production not deployed.
 - Real-speaker mix balance and synthesized asset taste not judged by ear.
-- Round 5 (orbit ascent, deorbit, reentry, map, warp) not started.
+- Round 5 shipped after this round; see the Round 5 section at the top of this file.
 
 ---
 

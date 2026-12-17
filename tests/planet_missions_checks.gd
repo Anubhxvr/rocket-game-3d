@@ -68,7 +68,15 @@ func _selected_ids() -> Array:
 	var all_ids: Array = MissionCatalogScript.get_ids()
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
-		return all_ids
+		# Round 5: earth_orbit_01 is the default orbital mission (covered by
+		# tests/orbit_checks.gd and tests/orbit_return_checks.gd); this suite is
+		# the 12 twin-landing missions.
+		var landing_ids: Array = []
+		for id in all_ids:
+			var m: Dictionary = MissionCatalogScript.get_mission(str(id))
+			if MissionCatalogScript.is_landing_mission(m):
+				landing_ids.append(id)
+		return landing_ids
 	var chosen: Array = []
 	for arg in args:
 		var id := str(arg)

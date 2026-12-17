@@ -16,6 +16,11 @@ extends Resource
 @export var scale_height: float = 7500.0
 @export var surface_pressure: float = 0.0
 @export var atmosphere_top: float = 50000.0
+# Round 5: orbital parameters (stable body IDs; μ doubles).
+@export var mu: float = 0.0
+@export var parent_id: String = ""
+@export var orbit_radius_m: float = 0.0
+@export var orbit_period_s: float = 0.0
 
 # --- Theme rules ---
 @export var airless: bool = false
