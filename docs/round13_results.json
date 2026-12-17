@@ -1,0 +1,478 @@
+{
+	"base_commit": "9755c040e678cfea144ad8f1ba93cfc45eb50303",
+	"branch": "freebuff/292a44c884ae062cf4669d8b",
+	"checks_run": 941,
+	"draw_proxy": {
+		"balanced": {
+			"campaign": {
+				"backdrop_draw_calls": 7,
+				"draw_calls": 20,
+				"kit_nodes": 12,
+				"rects": 1,
+				"verts": 784
+			},
+			"mission_control": {
+				"backdrop_draw_calls": 7,
+				"draw_calls": 24,
+				"kit_nodes": 16,
+				"rects": 1,
+				"verts": 1696
+			},
+			"results": {
+				"backdrop_draw_calls": 7,
+				"draw_calls": 16,
+				"kit_nodes": 8,
+				"rects": 1,
+				"verts": 1456
+			},
+			"title": {
+				"backdrop_draw_calls": 7,
+				"draw_calls": 9,
+				"kit_nodes": 2,
+				"rects": 0,
+				"verts": 1024
+			}
+		},
+		"high": {
+			"campaign": {
+				"backdrop_draw_calls": 8,
+				"draw_calls": 21,
+				"kit_nodes": 12,
+				"rects": 1,
+				"verts": 848
+			},
+			"mission_control": {
+				"backdrop_draw_calls": 8,
+				"draw_calls": 30,
+				"kit_nodes": 21,
+				"rects": 1,
+				"verts": 1832
+			},
+			"results": {
+				"backdrop_draw_calls": 8,
+				"draw_calls": 18,
+				"kit_nodes": 9,
+				"rects": 1,
+				"verts": 1640
+			},
+			"title": {
+				"backdrop_draw_calls": 8,
+				"draw_calls": 19,
+				"kit_nodes": 11,
+				"rects": 0,
+				"verts": 1088
+			}
+		},
+		"low": {
+			"campaign": {
+				"backdrop_draw_calls": 5,
+				"draw_calls": 18,
+				"kit_nodes": 12,
+				"rects": 1,
+				"verts": 656
+			},
+			"mission_control": {
+				"backdrop_draw_calls": 5,
+				"draw_calls": 22,
+				"kit_nodes": 16,
+				"rects": 1,
+				"verts": 1544
+			},
+			"results": {
+				"backdrop_draw_calls": 5,
+				"draw_calls": 13,
+				"kit_nodes": 7,
+				"rects": 1,
+				"verts": 1256
+			},
+			"title": {
+				"backdrop_draw_calls": 5,
+				"draw_calls": 7,
+				"kit_nodes": 2,
+				"rects": 0,
+				"verts": 896
+			}
+		}
+	},
+	"draw_proxy_note": "Proxy counts visible ColorRect/TextureRect nodes, kit elements that expose estimated_draw_calls(), and UIBackdrop.estimated_draw_calls(); custom-drawn art Controls (icons, card art, sparkline-free vectors) are not split into individual canvas primitives. Budgets: High backdrop <=12 dc / 1.5 ms, UI <=70 dc <=9000 verts; Balanced <=8 / 1.0, <=55, <=6000; Low <=5 / 0.6, <=40, <=3500.",
+	"existing_behaviour_notes": [
+		"Legacy node paths, ids, callbacks and .text values stay intact for tests (e.g. BtnLaunch.text==\"CONTINUE\", LblResultTitle.text==\"MISSION SUCCESS\"/\"MISSION FAILED\", CampaignStep_N.text, CampaignWorldGroup_N headings including \"Earth \u00b7 steps 1-2\").",
+		"New kit visuals are additive overlays/labels; legacy duplicate title/result labels are hidden visually but keep their text populated.",
+		"Campaign cards keep legacy button texts but draw the kit content in an overlay with transparent font.",
+		"LblCampaignHint is hidden and cleared (instructional copy outside Help); no instructional paragraphs were added.",
+		"Results: legacy button texts (\"Retry from landing\", \"Retry from launch\", \"Next: step 2 \u2014 Earth Orbit\", \"Back to Campaign\", \"NEXT MISSION\", \"FLY AGAIN\") kept to avoid churn; new BRIEF button and disabled SHARE \u00b7 soon added.",
+		"No existing test file was modified."
+	],
+	"files_changed": [
+		"scripts/ui_tokens.gd",
+		"scripts/round13_ui.gd",
+		"scripts/ui_kit/kit_icon.gd",
+		"scripts/ui_kit/kit_telemetry_strip.gd",
+		"scripts/ui_kit/kit_ring_gauge.gd",
+		"scripts/ui_kit/kit_bar_gauge.gd",
+		"scripts/ui_kit/kit_sparkline.gd",
+		"scripts/ui_kit/kit_planet_badge.gd",
+		"scripts/ui_kit/kit_orbit_diagram.gd",
+		"scripts/ui_kit/kit_section_header.gd",
+		"scripts/ui_kit/kit_state_chip.gd",
+		"scripts/ui_kit/kit_value_roll.gd",
+		"scripts/ui_kit/kit_hover_rim.gd",
+		"scripts/ui_kit/kit_panel_v2.gd",
+		"scripts/ui_kit/kit_divider_diamond.gd",
+		"scripts/ui_kit/kit_stage_puck.gd",
+		"assets/ui/planets.png",
+		"tools/gen_planet_atlas.gd",
+		"tools/capture_round13_screenshots.gd",
+		"tests/round13_ui_kit_checks.gd",
+		"docs/round13_results.json",
+		"docs/screenshots/round13/manifest.json",
+		"docs/FINAL_VERIFICATION.md",
+		"docs/ROUND_STATE.md",
+		"docs/WORK_STATUS.md",
+		"docs/AGENT_BOARD.md",
+		"README.md",
+		"scripts/menu_controller.gd",
+		"docs/screenshots/round13/title_844x390.png",
+		"docs/screenshots/round13/mission_control_844x390.png",
+		"docs/screenshots/round13/campaign_844x390.png",
+		"docs/screenshots/round13/results_844x390.png",
+		"docs/screenshots/round13/title_1280x720.png",
+		"docs/screenshots/round13/mission_control_1280x720.png",
+		"docs/screenshots/round13/campaign_1280x720.png",
+		"docs/screenshots/round13/results_1280x720.png",
+		"docs/screenshots/round13/title_1565x720.png",
+		"docs/screenshots/round13/mission_control_1565x720.png",
+		"docs/screenshots/round13/campaign_1565x720.png",
+		"docs/screenshots/round13/results_1565x720.png"
+	],
+	"kit": {
+		"elements": 14,
+		"glyphs": 34,
+		"sizes": [
+			"844x390",
+			"1280x720",
+			"1565x720"
+		]
+	},
+	"new_test": {
+		"checks_run": 941,
+		"failure_list": [],
+		"failures": 0,
+		"file": "tests/round13_ui_kit_checks.gd"
+	},
+	"out_of_scope": [
+		"other 8 screens",
+		"clouds",
+		"contact feedback",
+		"engine heat",
+		"3D editor",
+		"new parts",
+		"Space Agency building"
+	],
+	"pass": true,
+	"reduced_motion": {
+		"checked": true,
+		"movement_tokens": "motion_ms() returns 0",
+		"next_card_sweep": "suppressed",
+		"ring_gauge": "snaps, no tween",
+		"value_roll": "95 ms crossfade (roll_ms), no roll tween",
+		"verdict_banner_sweep": "suppressed"
+	},
+	"round": 13,
+	"screens": {
+		"1280x720": {
+			"campaign_cards": 15,
+			"compact": false,
+			"title_buttons": 9
+		},
+		"1565x720": {
+			"campaign_cards": 15,
+			"compact": false,
+			"title_buttons": 9
+		},
+		"844x390": {
+			"campaign_cards": 15,
+			"compact": true,
+			"title_buttons": 9
+		}
+	},
+	"screenshots": {
+		"attempted": 12,
+		"blank_or_flat": 12,
+		"dir": "docs/screenshots/round13/",
+		"manifest": "docs/screenshots/round13/manifest.json",
+		"note": "All 12 PNGs are flat blank placeholders (single dark fill) written because the headless dummy renderer exposes no viewport texture. They contain no UI pixels and do not represent the on-device look. Real GPU/Metal screenshots stay unverified; run tools/capture_round13_screenshots.gd on a machine with a display/GPU to capture real frames.",
+		"placeholders": 12,
+		"pngs_written": 12,
+		"real_captures": 0
+	},
+	"suite": {
+		"existing_runs": 38,
+		"new_run": "round13_ui_kit_checks",
+		"passed": 39,
+		"results": [
+			{
+				"exit": 0,
+				"name": "audio",
+				"summary": "AUDIO_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "builder_checks",
+				"summary": "BUILDER_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "camera_checks",
+				"summary": "CAMERA_CHECKS PASS"
+			},
+			{
+				"exit": 0,
+				"name": "contracts",
+				"summary": "CONTRACTS PASS[]"
+			},
+			{
+				"exit": 0,
+				"name": "edge_contracts",
+				"summary": "EDGE_CONTRACTS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "flight_numbers_checks",
+				"summary": "FLIGHT_NUMBERS_CHECKS PASS checks=208 failures=[] build_ms=64.924 load_ms=0.952 maxpay=39645.7421875 maxdv0=12853.0942382812"
+			},
+			{
+				"exit": 0,
+				"name": "hud_checks",
+				"summary": "HUD_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "menu_checks",
+				"summary": "MENU_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "orbit_checks",
+				"summary": "ORBIT_CHECKS PASS passed=98 failures=0 runs=3"
+			},
+			{
+				"exit": 0,
+				"name": "orbit_math_checks",
+				"summary": "ORBIT_MATH_CHECKS PASS passed=68 failures=0 []"
+			},
+			{
+				"exit": 0,
+				"name": "orbit_return_checks",
+				"summary": "ORBIT_RETURN_CHECKS PASS passed=41 failures=0"
+			},
+			{
+				"exit": 0,
+				"name": "orbit_session_checks",
+				"summary": "ORBIT_SESSION_CHECKS PASS passed=74 failures=0 []"
+			},
+			{
+				"exit": 0,
+				"name": "perf_checks",
+				"summary": "PERF_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "planet_missions_checks",
+				"summary": "PLANET_MISSIONS PASS passed=12/12 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "planet_theme_checks",
+				"summary": "PLANET_THEME_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "profile_checks",
+				"summary": "PROFILE_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "qa_round4b_checks",
+				"summary": "QA_ROUND4B_CHECKS PASS failures=0 sections=14 failed_sections=[]"
+			},
+			{
+				"exit": 0,
+				"name": "regression",
+				"summary": "REGRESSION PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "rocket_design_checks",
+				"summary": "ROCKET_DESIGN_CHECKS PASS checks=654 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "rocket_spec_checks",
+				"summary": "ROCKET_SPEC_CHECKS PASS checks=374 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round10_interplanetary_checks",
+				"summary": "ROUND10_INTERPLANETARY_CHECKS PASS sections=8/8 checks=2133 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round11_ui_feel_checks",
+				"summary": "ROUND11_UI_FEEL_CHECKS PASS sections=15/15 checks=918 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round11b_content_checks",
+				"summary": "ROUND11B_CONTENT_CHECKS PASS checks=1477 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round12_flight_safety_checks",
+				"summary": "ROUND12_FLIGHT_SAFETY_CHECKS PASS checks=1187 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round13_ui_kit_checks",
+				"summary": "ROUND13_UI_KIT_CHECKS PASS checks=941 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round2_checks",
+				"summary": "ROUND2_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round3_checks",
+				"summary": "ROUND3_CHECKS PASS failures=[] (rerun after rebuilding gitignored build/macos/AetherSpaceProgram.zip, 65,409,898 bytes)"
+			},
+			{
+				"exit": 0,
+				"name": "round6_visuals_checks",
+				"summary": "ROUND6_VISUALS_CHECKS PASS checks=841 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round7_ui_checks",
+				"summary": "ROUND7_UI_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "round8_checks",
+				"summary": "ROUND8_CHECKS PASS checks=970 failures=[] matrix=13"
+			},
+			{
+				"exit": 0,
+				"name": "round9_builder_checks",
+				"summary": "ROUND9_BUILDER_CHECKS PASS sections=9/9 checks=3299 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "scenario_sweep",
+				"summary": "SCENARIO_SWEEP PASS failures=[] scenarios=21 wall_ms=24468"
+			},
+			{
+				"exit": 0,
+				"name": "settings_checks",
+				"summary": "SETTINGS_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "staging_checks",
+				"summary": "STAGING_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "test_mission_simulation",
+				"summary": "REGRESSION PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "touch_checks",
+				"summary": "TOUCH_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "visual_checks",
+				"summary": "VISUAL_CHECKS PASS failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "world_checks",
+				"summary": "WORLD_CHECKS PASS checks=84 failures=[]"
+			},
+			{
+				"exit": 0,
+				"name": "worlds_checks",
+				"summary": "WORLDS_CHECKS PASS checks=1078 failures=[]"
+			}
+		],
+		"runs": 39
+	},
+	"tier_sets": {
+		"balanced": {
+			"backdrop_satellites": 4,
+			"cloud_band": false,
+			"diagram_anim": true,
+			"emblem_shadow": true,
+			"grain": false,
+			"hover_rim": false,
+			"sparkline": true,
+			"speed_sparkline": false,
+			"sweep": false,
+			"value_roll": true
+		},
+		"high": {
+			"backdrop_satellites": 4,
+			"cloud_band": true,
+			"diagram_anim": true,
+			"emblem_shadow": true,
+			"grain": true,
+			"hover_rim": true,
+			"sparkline": true,
+			"speed_sparkline": true,
+			"sweep": true,
+			"value_roll": true
+		},
+		"low": {
+			"backdrop_satellites": 2,
+			"cloud_band": false,
+			"diagram_anim": false,
+			"emblem_shadow": false,
+			"flat_panels": true,
+			"grain": false,
+			"hover_rim": false,
+			"pips_static": true,
+			"sparkline": false,
+			"speed_sparkline": false,
+			"sweep": false,
+			"value_roll": false
+		}
+	},
+	"title": "First Light \u2014 Instrument Grade (UI foundation: tokens, shared kit, Title / Mission Control / Campaign / Results)",
+	"tokens": {
+		"colours": 13,
+		"motion_tokens": 11,
+		"type_roles": 7
+	},
+	"untouched": [
+		"flight physics",
+		"RocketMath",
+		"ComboTable values",
+		"30 part stats",
+		"mission defs",
+		"XP tables",
+		"audio",
+		"R6 3D visuals",
+		"save schema",
+		"trial cut"
+	],
+	"unverified": [
+		"Real macOS Metal window look and font metrics",
+		"Real iPhone 17 look, 11 px legibility and touch feel",
+		"Frame time on real GPU",
+		"Haptics",
+		"Real screenshots (headless dummy renderer produced only flat blank placeholders)",
+		"StoreKit entitlements / TestFlight"
+	]
+}

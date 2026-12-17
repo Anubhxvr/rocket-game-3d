@@ -31,6 +31,7 @@ const XpRulesScript = preload("res://scripts/xp_rules.gd")
 const TechTreeUIScript = preload("res://scripts/tech_tree_ui.gd")
 const SaveStoreScript = preload("res://scripts/save_store.gd")
 const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
+const Round13UIScript = preload("res://scripts/round13_ui.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -184,6 +185,7 @@ var render_stats_updates: int = 0
 
 var _backdrop = null
 var _help_screen = null
+var _r13 = null
 
 func _ready() -> void:
 	SettingsStore.load_settings()
@@ -195,6 +197,7 @@ func _ready() -> void:
 	_connect_signals()
 	_build_mission_control()
 	_ensure_round12_ui()
+	_ensure_round13_ui()
 	_ensure_builder()
 	_connect_game_signals()
 	_sync_from_game_manager()
@@ -224,6 +227,8 @@ func _apply_startup_settings() -> void:
 	var hud := _hud_node()
 	if hud != null and hud.has_method("set_hud_mode"):
 		hud.set_hud_mode(SettingsStore.hud_mode())
+	if _r13 != null:
+		_r13.apply_tier(int(QualityTier.current_tier))
 
 func _apply_backdrop_quality() -> void:
 	if _backdrop != null and is_instance_valid(_backdrop):
@@ -728,6 +733,9 @@ func handle_escape() -> bool:
 		else:
 			_interplanetary_ui.visible = false
 		return true
+	if _r13 != null and _campaign_open and _r13.step_index_open:
+		_r13.toggle_step_index()
+		return true
 	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible:
 		show_controls(false)
 		return true
@@ -905,6 +913,8 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 			lbl_stat_best.text = "BEST --"
 	_refresh_result_primary_styles()
 	_layout_responsive()
+	if _r13 != null:
+		_r13.refresh_results(full_success, elapsed, booster_fuel, ship_fuel, b_success, s_success)
 	_start_results_sequence()
 
 func _result_cause_line(full_success: bool, elapsed: float, b_success: bool, s_success: bool) -> String:
@@ -1295,6 +1305,17 @@ func _on_results_title_pressed() -> void:
 		show_title(true)
 	_refresh_resume_cards()
 
+func _ensure_round13_ui() -> void:
+	if _r13 == null:
+		_r13 = Round13UIScript.new(self)
+	_r13.build_title()
+	if _mission_control != null:
+		_r13.build_mission_control(_mission_control)
+	if _campaign_view != null:
+		_r13.build_campaign(_campaign_view)
+	_r13.build_results()
+	_r13.apply_tier(int(QualityTier.current_tier))
+
 func _ensure_round12_ui() -> void:
 	var title_box := get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
 	if title_box != null and _resume_btn_title == null:
@@ -1419,6 +1440,8 @@ func _refresh_resume_cards() -> void:
 			rb.set_meta("resume_text", txt)
 			rb.set_meta("slot_present", has_slot)
 	_layout_responsive()
+	if _r13 != null:
+		_r13.title_resume_became_visible()
 
 func _apply_debrief_ui(full_success: bool) -> void:
 	var debrief: Dictionary = _result_context.get("failure_debrief", {}) if _result_context.get("failure_debrief", {}) is Dictionary else {}
@@ -2027,7 +2050,7 @@ func _build_campaign_view(mc: Control) -> void:
 	btn_back.pressed.connect(_close_campaign_view)
 	header.add_child(btn_back)
 
-	var hint := _make_label("Finish a step once to earn XP. Completed steps can be replayed.", 11, InterfaceStyle.MUTED)
+	var hint := _make_label("", 11, InterfaceStyle.MUTED)
 	hint.name = "LblCampaignHint"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2129,6 +2152,8 @@ func _refresh_campaign_view() -> void:
 			_campaign_cards[str(view.get("mission_id", ""))] = btn
 	if _lbl_campaign_summary != null:
 		_lbl_campaign_summary.text = _lbl_campaign_summary.text
+	if _r13 != null:
+		_r13.post_build_campaign()
 
 
 func _build_campaign_card(view: Dictionary, compact: bool, wrap_cols: int) -> Button:
@@ -2227,6 +2252,10 @@ func _open_campaign(focus_mission_id: String = "") -> void:
 		_tech_tree_ui.visible = false
 	_campaign_open = true
 	_campaign_view.visible = true
+	if _r13 != null:
+		_r13._next_sweep_played = false
+		if _r13.step_index_open:
+			_r13.toggle_step_index()
 	_campaign_focus_mission_id = str(focus_mission_id).strip_edges()
 	if _campaign_focus_mission_id == "":
 		var summary := ProgressionScript.campaign_summary()
@@ -2240,6 +2269,8 @@ func _open_campaign(focus_mission_id: String = "") -> void:
 
 func _close_campaign_view() -> void:
 	_play_ui("ui.back")
+	if _r13 != null and _r13.step_index_open:
+		_r13.toggle_step_index()
 	_campaign_open = false
 	if _campaign_view != null:
 		_campaign_view.visible = false
@@ -2365,6 +2396,8 @@ func _refresh_title() -> void:
 		btn_launch.text = "CONTINUE"
 		_refresh_launch_button_visual()
 	_refresh_title_cards()
+	if _r13 != null:
+		_r13.refresh_title()
 
 func _mission_target_text(mission: Dictionary) -> String:
 	if MissionCatalogScript.is_orbit_mission(mission):
@@ -2520,6 +2553,8 @@ func _refresh_mission_control() -> void:
 	_update_planet_detail(_mc_planet_id)
 	_update_rocket_compat(_mc_planet_id)
 	_refresh_launch_button_visual()
+	if _r13 != null:
+		_r13.refresh_mission_control()
 
 func _update_planet_buttons() -> void:
 	for planet_id in PlanetCatalogScript.get_ids():
@@ -3070,6 +3105,8 @@ func _update_results_sequence(delta: float) -> void:
 		_results_sequence_active = false
 
 func _apply_results_sequence_alpha(progress: float) -> void:
+	if _r13 != null:
+		_r13.apply_results_sequence(progress)
 	var items: Array = [
 		[outcome_card, 0.0],
 		[$ResultsScreen/Panel/VBox/LblResultTitle, 0.06],
@@ -3237,6 +3274,8 @@ func _layout_responsive() -> void:
 			_tech_tree_ui.apply_layout(vp)
 	if _campaign_view != null:
 		_layout_campaign_view(vp, compact)
+	if _r13 != null:
+		_r13.apply_layout(vp, compact)
 
 func _set_quality(index: int) -> void:
 	_set_tier(QualityTier.tier_for_option(index))
@@ -3254,3 +3293,5 @@ func _set_tier(tier: int) -> void:
 	_last_render_stats = ""
 	_refresh_quality_ui()
 	_update_render_stats()
+	if _r13 != null:
+		_r13.apply_tier(tier)

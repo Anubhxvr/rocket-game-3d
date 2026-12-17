@@ -1,3 +1,19 @@
+# Round 13 work status — 17 December 2026
+
+Round 13 builds the "First Light — Instrument Grade" UI foundation on accepted round 12 (`9755c04`): one token file, 14 shared-kit elements, and Title / Mission Control / Campaign / Results rebuilt on them. 0 kr, no paid services/network/deploy. No changes to flight physics, RocketMath/ComboTable values, 30 part stats, mission defs, XP tables, audio, R6 visuals, save schema or trial cut. Other 8 screens, clouds, contact feedback, engine heat, 3D editor, new parts and Space Agency building stay out of scope.
+
+New files: `scripts/ui_tokens.gd`, `scripts/ui_kit/` (14 kit scripts), `scripts/round13_ui.gd`, `assets/ui/planets.png`, `tools/gen_planet_atlas.gd`, `tools/capture_round13_screenshots.gd`, `tests/round13_ui_kit_checks.gd`, `docs/round13_results.json`, `docs/screenshots/round13/` (12 PNG + manifest). Edited: `scripts/menu_controller.gd` (Round 13 hooks, cleared/hidden campaign hint, hidden legacy duplicate labels), docs + README. No existing test file changed.
+
+Tests: `ROUND13_UI_KIT_CHECKS PASS checks=941 failures=[]`; full suite 39 runs (38 existing + round13) ALL PASS (`tests/_logs/suite/final_summary.txt`); round3_checks needed the gitignored macOS export rebuilt headlessly (65,409,898 B) and reran PASS. Key existing runs unchanged: round7 PASS, round8 970, round10 2133, round11_ui_feel 918, round11b 1477, round12 1187, menu_checks PASS.
+
+Screenshots: 12 captures attempted at 844×390, 1280×720, 1565×720 for Title, Mission Control, Campaign and Results. Headless dummy renderer exposes no viewport texture → 0 real captures; 12 flat blank single-colour placeholders written and labelled in `docs/screenshots/round13/manifest.json`. Do not claim a look for them.
+
+Draw proxy (visible rects + kit nodes + backdrop): High Title 19 / MC 30 / Campaign 21 / Results 18 (UI budget 70); Balanced 9/24/20/16 (budget 55); Low 7/22/18/13 (budget 40); backdrop 8/7/5 within 12/8/5. Details and tier sets in `docs/round13_results.json`.
+
+Open / unverified: real Mac Metal look, font metrics/11 px legibility, real iPhone look/touch feel, real GPU frame time, haptics, real screenshots, StoreKit/TestFlight. Round 14 can extend the kit to the other 8 screens.
+
+---
+
 # Round 12 work status — 17 December 2026
 
 Round 12 makes flight survive failure and interruption on top of accepted round 11B (`07b1631`). No changes to flight physics, RocketMath/ComboTable values, 30 part stats, audio, R6 visuals, trial cut or XP table/node placement; 0 kr, no paid services/network/deploy.
