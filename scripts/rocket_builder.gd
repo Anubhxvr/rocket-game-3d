@@ -144,6 +144,7 @@ var _ghost_state: Dictionary = {}
 var _part_card_stat_count: int = 0
 var _line_name: LineEdit = null
 var _lbl_title: Label = null
+var _lbl_name_header: Label = null
 var _lbl_planet: Label = null
 var _lbl_wet: Label = null
 var _lbl_dry: Label = null
@@ -182,6 +183,11 @@ var _palette_collapsed: Button = null
 var _stack_panel: PanelContainer = null
 var _stack_scroll: ScrollContainer = null
 var _stats_panel: PanelContainer = null
+var _stats_vbox: VBoxContainer = null
+var _stats_order_default: Array = []
+var _preview_orig_parent: Node = null
+var _preview_orig_index: int = -1
+var _preview_orig_min: Vector2 = Vector2(180.0, 220.0)
 var _header: HBoxContainer = null
 var _main_vbox: VBoxContainer = null
 var _desktop_body: HBoxContainer = null
@@ -446,14 +452,26 @@ func apply_round14_tier(p_tier: int) -> void:
 	if r14_preflight != null and r14_preflight.has_method("apply_tier"):
 		r14_preflight.apply_tier(_r14_tier)
 
+func _set_legacy_ui_visible(show_state: bool) -> void:
+	for c in [_header, _palette_panel, _stats_panel, _stack_panel, _lbl_preview_info, _lbl_stack_hint, _stack_diagram]:
+		if c != null and is_instance_valid(c):
+			(c as Control).visible = show_state
+	if not show_state and _part_info_card != null and is_instance_valid(_part_info_card):
+		_part_info_card.visible = false
+
 func open_preflight() -> void:
 	_ensure_round14()
 	if r14_preflight != null:
+		if not _hangar_mode:
+			_set_legacy_ui_visible(false)
 		r14_preflight.open()
 
 func close_preflight() -> void:
 	if r14_preflight != null:
 		r14_preflight.close()
+	if not _hangar_mode:
+		_set_legacy_ui_visible(true)
+		_apply_layout()
 
 func is_preflight_open() -> bool:
 	return r14_preflight != null and is_instance_valid(r14_preflight) and r14_preflight.visible
@@ -479,21 +497,23 @@ func open_hangar() -> void:
 	if _hangar_mode:
 		return
 	_hangar_mode = true
-	for c in [_header, _palette_panel, _stats_panel, _lbl_preview_info, _lbl_stack_hint, _stack_diagram]:
-		if c != null and is_instance_valid(c):
-			(c as Control).visible = false
-	if _preview != null and is_instance_valid(_preview):
-		_preview.custom_minimum_size = Vector2(180.0, 160.0)
-	_apply_layout()
-	for c in [_header, _palette_panel, _stats_panel, _lbl_preview_info, _lbl_stack_hint, _stack_diagram]:
-		if c != null and is_instance_valid(c):
-			(c as Control).visible = false
-	_preview.visible = true
+	_set_legacy_ui_visible(false)
+	if _preview != null and is_instance_valid(_preview) and r14_hangar != null and is_instance_valid(r14_hangar):
+		if _preview.get_parent() != r14_hangar:
+			_preview_orig_parent = _preview.get_parent()
+			_preview_orig_index = _preview.get_index() if _preview.get_parent() != null else -1
+			_preview_orig_min = _preview.custom_minimum_size
+			if _preview.get_parent() != null:
+				_preview.get_parent().remove_child(_preview)
+			r14_hangar.add_child(_preview)
+		_preview.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_preview.visible = true
 	if r14_hangar != null and is_instance_valid(r14_hangar):
 		r14_hangar.visible = true
 		r14_hangar.layout_done = false
+		r14_hangar._laid_size = Vector2.ZERO
 		r14_hangar.schedule_stats()
-		r14_hangar.call_deferred("layout_now")
+		r14_hangar.layout_now()
 
 func close_hangar() -> void:
 	if not _hangar_mode:
@@ -501,11 +521,19 @@ func close_hangar() -> void:
 	_hangar_mode = false
 	if r14_hangar != null and is_instance_valid(r14_hangar):
 		r14_hangar.visible = false
-	for c in [_header, _palette_panel, _stats_panel, _lbl_preview_info, _lbl_stack_hint, _stack_diagram]:
-		if c != null and is_instance_valid(c):
-			(c as Control).visible = true
 	if _preview != null and is_instance_valid(_preview):
+		if _preview.get_parent() == r14_hangar and _preview_orig_parent != null and is_instance_valid(_preview_orig_parent):
+			_preview.get_parent().remove_child(_preview)
+			_preview_orig_parent.add_child(_preview)
+			var idx := clampi(_preview_orig_index, 0, maxi(0, _preview_orig_parent.get_child_count() - 1))
+			_preview_orig_parent.move_child(_preview, idx)
+		_preview.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_preview.custom_minimum_size = _preview_orig_min
 		_preview.visible = true
+	if not is_preflight_open():
+		_set_legacy_ui_visible(true)
 	_apply_layout()
 	refresh_stats()
 
@@ -1507,6 +1535,7 @@ func _build_header() -> HBoxContainer:
 
 	var name_lbl := _make_label("NAME", 11, ACCENT_CYAN)
 	name_lbl.name = "LblNameHeader"
+	_lbl_name_header = name_lbl
 	header.add_child(name_lbl)
 
 	_line_name = LineEdit.new()
@@ -1767,6 +1796,9 @@ func _build_stack_panel() -> PanelContainer:
 	_preview.custom_minimum_size = Vector2(180.0, 220.0)
 	_preview.clip_contents = true
 	stack_vbox.add_child(_preview)
+	# Round 14b: preview sits right under the preview info so it is visible
+	# at the top of the compact stack scroll.
+	stack_vbox.move_child(_preview, 1)
 	_ghost = GhostServiceScript.GhostOverlay.new()
 	_ghost.name = "Ghost"
 	_preview.add_child(_ghost)
@@ -1812,6 +1844,7 @@ func _build_stats_panel() -> PanelContainer:
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats.add_theme_constant_override("separation", 4)
 	_stats_scroll.add_child(stats)
+	_stats_vbox = stats
 
 	_lbl_wet = _make_stat_label("LblWetMass", 12)
 	stats.add_child(_lbl_wet)
@@ -1956,6 +1989,7 @@ func _build_stats_panel() -> PanelContainer:
 	_preset_list.add_theme_constant_override("separation", 4)
 	stats.add_child(_preset_list)
 
+	_stats_order_default = stats.get_children().duplicate()
 	_actions = HBoxContainer.new()
 	_actions.name = "Actions"
 	_actions.custom_minimum_size = Vector2(0.0, TARGET_PX)
@@ -1997,6 +2031,37 @@ func _is_compact_size() -> bool:
 
 func is_compact_layout() -> bool:
 	return _compact
+
+func _apply_stats_order(compact: bool) -> void:
+	if _stats_vbox == null or not is_instance_valid(_stats_vbox):
+		return
+	if compact:
+		var primary := [_lbl_wet, _lbl_twr, _lbl_total_dv, _lbl_propellant, _lbl_thrust, _lbl_dry, _lbl_height, _lbl_stage1, _lbl_stage2, _lbl_delta_v, _lbl_to_orbit, _payload_btn]
+		for i in primary.size():
+			var n = primary[i]
+			if n != null and is_instance_valid(n) and (n as Node).get_parent() == _stats_vbox:
+				_stats_vbox.move_child(n as Node, i)
+		var small_sizes := {
+			"LblWetMass": 11, "LblTWR": 12, "LblTotalDV": 10, "LblPropellant": 10,
+			"LblThrust": 10, "LblDryMass": 10, "LblHeight": 10, "LblStage1": 10,
+			"LblStage2": 10, "LblDeltaV": 10, "LblToOrbit": 11,
+		}
+		for n2 in primary:
+			if n2 != null and is_instance_valid(n2) and n2 is Label and small_sizes.has(str((n2 as Node).name)):
+				(n2 as Label).add_theme_font_size_override("font_size", int(small_sizes[str((n2 as Node).name)]))
+	else:
+		for i in _stats_order_default.size():
+			var n3 = _stats_order_default[i]
+			if n3 != null and is_instance_valid(n3) and (n3 as Node).get_parent() == _stats_vbox:
+				_stats_vbox.move_child(n3 as Node, i)
+		var normal_sizes := {
+			"LblWetMass": 12, "LblTWR": 14, "LblTotalDV": 11, "LblPropellant": 11,
+			"LblThrust": 11, "LblDryMass": 11, "LblHeight": 11, "LblStage1": 11,
+			"LblStage2": 11, "LblDeltaV": 10, "LblToOrbit": 12,
+		}
+		for n4 in _stats_order_default:
+			if n4 != null and is_instance_valid(n4) and n4 is Label and normal_sizes.has(str((n4 as Node).name)):
+				(n4 as Label).add_theme_font_size_override("font_size", int(normal_sizes[str((n4 as Node).name)]))
 
 func _apply_layout() -> void:
 	if not _layout_ready and _main_vbox == null:
@@ -2047,8 +2112,14 @@ func _apply_layout() -> void:
 		_lbl_planet.max_lines_visible = 1
 		_palette_scroll.custom_minimum_size = Vector2(0.0, 92.0)
 		_stack_diagram.custom_minimum_size = Vector2(150.0, 130.0)
-		_preview.custom_minimum_size = Vector2(150.0, 140.0)
+		_preview.custom_minimum_size = Vector2(150.0, 90.0)
 		_lbl_title.add_theme_font_size_override("font_size", 18)
+		if _lbl_name_header != null:
+			_lbl_name_header.visible = false
+		if _lbl_palette_header != null:
+			_lbl_palette_header.visible = false
+		if _lbl_stack_hint != null:
+			_lbl_stack_hint.visible = false
 	else:
 		_palette_panel.size_flags_horizontal = Control.SIZE_FILL
 		_palette_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2072,10 +2143,23 @@ func _apply_layout() -> void:
 		_stack_diagram.custom_minimum_size = Vector2(180.0, 190.0)
 		_preview.custom_minimum_size = Vector2(180.0, 220.0)
 		_lbl_title.add_theme_font_size_override("font_size", 22)
+		if _lbl_name_header != null:
+			_lbl_name_header.visible = true
+		if _lbl_palette_header != null:
+			_lbl_palette_header.visible = true
+		if _lbl_stack_hint != null:
+			_lbl_stack_hint.visible = true
+	_apply_stats_order(compact)
 	_sync_palette_visibility()
 	_layout_part_info_card()
 	call_deferred("_layout_part_info_card")
 	_applying_layout = false
+	# Round 14b: overlays follow builder size changes.
+	if r14_hangar != null and is_instance_valid(r14_hangar) and r14_hangar.visible:
+		r14_hangar._laid_size = Vector2.ZERO
+		r14_hangar.layout_now()
+	if r14_preflight != null and is_instance_valid(r14_preflight) and r14_preflight.visible:
+		r14_preflight.reflow()
 
 func _move_panel(panel: Control, target: Control) -> void:
 	if panel.get_parent() != target:

@@ -1071,11 +1071,17 @@ func _on_more_pressed() -> void:
 	_layout()
 
 func _on_map_pressed() -> void:
+	var hud = game_manager.get("hud_controller") if is_instance_valid(game_manager) else null
+	# Before staging an orbit mission has no real OrbitalSession yet; keep the
+	# legacy minimap toggle there (round 14b preview session is HUD-only).
+	if hud != null and is_instance_valid(hud) and hud.get("orbit_session") == null and hud.has_method("toggle_map"):
+		var shown_legacy = hud.toggle_map()
+		_notify("Map shown" if shown_legacy else "Map hidden")
+		return
 	if is_instance_valid(game_manager) and game_manager.has_method("toggle_orbit_map"):
 		var shown_orbit = game_manager.toggle_orbit_map()
 		_notify("Map shown" if shown_orbit else "Map hidden")
 		return
-	var hud = game_manager.get("hud_controller") if is_instance_valid(game_manager) else null
 	if hud != null and is_instance_valid(hud) and hud.has_method("toggle_map"):
 		var shown = hud.toggle_map()
 		_notify("Map shown" if shown else "Map hidden")

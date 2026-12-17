@@ -1,3 +1,17 @@
+# Round 14b work status — 17 December 2026
+
+Round 14b repairs all 12 Round 13/14 UI screens (Title, Mission Control, Campaign, Results, Tech Tree, Builder, Preflight, Hangar, Flight HUD, Map, Pause, Help) at 844x390 and 1280x720 on base `f51d5d7`. Scope stayed repair-only: 0 kr, High look full, no deploy, no loading screen (next round), no changes to flight/orbital physics, save, missions, clouds, `RocketMath`/`ComboTable`, part stats, XP/ladder or audio.
+
+Root causes fixed: legacy screens/controls showed through the new R13/R14 layers; mixed anchor/offset layouts and stray overlapping controls; Help reader width fed back from its own scroll size (1600000 px wide layout); compact panels exceeded 844x390; R14 HUD/Map did not render in a real mission; Map opened before staging fell back to the legacy minimap; Results medals stayed visible on desktop; MC planet-facts button was 44 px; Tech Tree header/detail controls collided. Sky seam cause: **not Round 15** — Round 14 `UIBackdrop` drew its additive `CloudBand` rotated -9 degrees over the opaque Earth plate and stayed visible in flight; it is now hidden whenever flight is active.
+
+Files edited: `scripts/round13_ui.gd`, `scripts/round14_ui.gd`, `scripts/round14_flight_ui.gd`, `scripts/menu_controller.gd`, `scripts/rocket_builder.gd`, `scripts/help_screen.gd`, `scripts/hud_controller.gd`, `scripts/orbit_map.gd`, `scripts/touch_controls.gd`, `tools/capture_ui_screenshots.gd`, docs + README. New: `tests/round14b_ui_layout_checks.gd`, `docs/round14b_results.json`. No existing test file was edited; touch drawer map keeps the legacy minimap before staging (HUD toggle opens the orbit map with a display-only preview session; real session takes over at staging).
+
+Tests: new `tests/round14b_ui_layout_checks.gd` fails on the old code (`ROUND14B_LAYOUT checks=2066 failures=202`, exit 1) and passes on the new code (`checks=1990 failures=0`). Full suite: **42/42 PASS** (41 existing + round 14b, 1645 s total, 0 failures, 0 script errors; per-run logs `/tmp/r14b_suite/`). No existing assertion was weakened or deleted; no legacy expectation needed updating.
+
+Screenshots: **not captured** — headless has no renderer and 0 PNGs were written; all 36 entries in `docs/screenshots/round14/manifest.json` stay `"not captured: headless has no renderer"`. `tools/capture_ui_screenshots.gd` starts an earth_orbit_01 mission with Orbit Runner for `flight_hud`/`pause`, opens Map through `hud.toggle_orbit_map()` for `map`, and keeps the 12 screens x 3 sizes flow for a non-headless Mac run. Unverified: real Mac captures/look/font metrics, real GPU cost, device touch/haptics, real post-staging map session, web runtime.
+
+---
+
 # Round 15 work status — 17 December 2026
 
 Round 15 adds the cloud core on accepted round 14 (`bc2e427`): 9-world cloud data, Layer 1 orbital shells, Layer 0 sky cirrus, Layer 3 ground shadow, and the title Earth shell. 0 kr, offline textures only, High look full, no deploy. No changes to flight/orbital physics, `RocketMath`, `ComboTable`, parts/presets, missions, ladder, XP table, save format, audio, or UI. Layer 2 billboard decks, whiteout, fly-through, puff atlas and round 16b planet spheres/rings are out of scope.

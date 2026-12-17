@@ -849,7 +849,16 @@ func build_campaign(cv: Control) -> void:
 	var summary_lbl := cv.find_child("LblCampaignSummary", true, false) as Control
 	if summary_lbl != null:
 		summary_lbl.visible = false
+	var title_lbl_c := cv.find_child("LblCampaignTitle", true, false) as Control
+	if title_lbl_c != null:
+		title_lbl_c.visible = false
 	if header != null:
+		if header.get_node_or_null("CampaignHeaderSpacer") == null:
+			var spacer := Control.new()
+			spacer.name = "CampaignHeaderSpacer"
+			spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			header.add_child(spacer)
+			header.move_child(spacer, 0)
 		for bname in ["BtnCampaignHelp", "BtnCampaignBack"]:
 			var b := header.find_child(bname, true, false) as Button
 			if b != null:
@@ -1493,11 +1502,20 @@ func apply_layout(vp: Vector2, compact: bool) -> void:
 		var lockup = title.get("lockup")
 		if lockup != null and is_instance_valid(lockup):
 			lockup.compact = compact
-			lockup.custom_minimum_size = Vector2(0, 64 if compact else 112)
+			lockup.custom_minimum_size = Vector2(0, 44 if compact else 112)
 			lockup.queue_redraw()
 		if menu.btn_launch != null:
 			menu.btn_launch.custom_minimum_size = Vector2(0, 88.0 if compact else 104.0)
 			menu.btn_launch.visible = not (menu._resume_btn_title != null and menu._resume_btn_title.visible)
+			if compact:
+				for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+					menu.btn_launch.add_theme_color_override(col_key, Color(0, 0, 0, 0))
+		var status_node = title.get("status")
+		if status_node != null and is_instance_valid(status_node):
+			status_node.custom_minimum_size = Vector2(0, 14 if compact else 20)
+		var tbox := menu.get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
+		if tbox != null:
+			tbox.add_theme_constant_override("separation", 2 if compact else 6)
 		var strip = title.get("strip")
 		if strip != null and is_instance_valid(strip):
 			strip.set_phone(compact)
@@ -1518,24 +1536,29 @@ func apply_layout(vp: Vector2, compact: bool) -> void:
 	if not res.is_empty():
 		var banner = res.get("banner")
 		if banner != null and is_instance_valid(banner):
-			banner.custom_minimum_size = Vector2(0, 60 if compact else 64)
+			banner.custom_minimum_size = Vector2(0, 36 if compact else 64)
 			banner.layout_now()
 		var head = res.get("headline")
 		if head != null and is_instance_valid(head):
-			head.custom_minimum_size = Vector2(0, 38 if compact else 44)
+			head.custom_minimum_size = Vector2(0, 30 if compact else 44)
 		var tele = res.get("telemetry")
 		if tele != null and is_instance_valid(tele):
 			tele.set_phone(compact)
-			tele.custom_minimum_size = Vector2(0, 60 if compact else 78)
+			tele.custom_minimum_size = Vector2(0, 62 if compact else 78)
 			tele.layout_now()
+		var spark_row := res.get("spark_row") as Control
+		if spark_row != null and is_instance_valid(spark_row):
+			spark_row.custom_minimum_size = Vector2(0, 24)
+			spark_row.visible = true
 		var xp_row = res.get("xp_row")
 		if xp_row != null and is_instance_valid(xp_row):
 			xp_row.compact = compact
-			xp_row.custom_minimum_size = Vector2(0, 30 if compact else 34)
+			xp_row.custom_minimum_size = Vector2(0, 22 if compact else 34)
 			xp_row.layout_now()
 		var medals = res.get("medals")
 		if medals != null and is_instance_valid(medals):
-			medals.custom_minimum_size = Vector2(0, 16 if compact else 18)
+			medals.custom_minimum_size = Vector2(0, 16)
+			medals.visible = false
 		var details := menu.get_node_or_null("ResultsScreen/Panel/VBox/LblResultDetails") as Control
 		if details != null:
 			details.visible = false
@@ -1544,8 +1567,11 @@ func apply_layout(vp: Vector2, compact: bool) -> void:
 		if menu.btn_restart_results != null:
 			menu.btn_restart_results.custom_minimum_size = Vector2(maxf(104.0, menu.btn_restart_results.custom_minimum_size.x), UITokens.TOUCH_MIN)
 		if menu.outcome_card != null:
-			menu.outcome_card.visible = true
+			menu.outcome_card.visible = not compact
 			menu.outcome_card.custom_minimum_size = Vector2(0, 22)
+		var res_next := menu.get_node_or_null("ResultsScreen/Panel/VBox/LblResultNext") as Control
+		if res_next != null:
+			res_next.visible = not compact
 		for p in ["LblResultTitle", "LblResultMission", "LblResultXP", "LblResultCause", "LblResultDetails"]:
 			var n2 := menu.get_node_or_null("ResultsScreen/Panel/VBox/" + p) as Control
 			if n2 != null:
@@ -1554,15 +1580,92 @@ func apply_layout(vp: Vector2, compact: bool) -> void:
 			menu.stats_row.visible = false
 	# Mission Control.
 	if not mc.is_empty():
+		var mc_node = mc["node"] as Control
 		var hub_grid = mc.get("hub_grid")
 		if hub_grid != null and is_instance_valid(hub_grid):
 			hub_grid.columns = 2 if compact else 4
 		var ring = mc.get("ring")
 		if ring != null and is_instance_valid(ring):
 			ring.custom_minimum_size = Vector2(72.0, 88.0)
-		var hero_mid = mc["node"].find_child("R13HeroMid", true, false) as HBoxContainer
-		if hero_mid != null:
-			pass
+		var hero = mc_node.find_child("ActiveMissionCard", true, false) as PanelContainer
+		var active_vbox := mc_node.find_child("ActiveVBox", true, false) as VBoxContainer
+		var left := mc_node.find_child("LeftColumn", true, false) as VBoxContainer
+		var right := mc_node.find_child("RightColumn", true, false) as VBoxContainer
+		var actions := mc_node.find_child("Actions", true, false) as HBoxContainer
+		var map_panel := mc_node.find_child("MapPanel", true, false) as Control
+		var detail_panel := mc_node.find_child("PlanetDetailPanel", true, false) as Control
+		var summary_lbl := mc_node.find_child("LblActiveSummary", true, false) as Control
+		var missions_panel := mc_node.find_child("MissionsPanel", true, false) as Control
+		var section := mc_node.find_child("R13MCSection", true, false) as Control
+		var pips := mc_node.find_child("R13MCPips", true, false) as Control
+		var hero_learn := mc_node.find_child("LblR13HeroLearn", true, false) as Control
+		var hero_mid := mc_node.find_child("R13HeroMid", true, false) as Control
+		if summary_lbl != null:
+			summary_lbl.visible = false
+		if missions_panel != null:
+			missions_panel.visible = false
+		if hero != null:
+			hero.add_theme_stylebox_override("panel", UITokens.box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), int(UITokens.RADIUS_CARD), 0, 8.0))
+		if compact:
+			if detail_panel != null:
+				detail_panel.visible = false
+			if section != null:
+				section.visible = false
+			if pips != null:
+				pips.visible = false
+			if hero_learn != null:
+				hero_learn.visible = false
+			if hero_mid != null:
+				hero_mid.visible = false
+			if hero != null:
+				hero.custom_minimum_size = Vector2(0, 72)
+			if left != null:
+				left.custom_minimum_size = Vector2(280, 0)
+				left.add_theme_constant_override("separation", 4)
+			if right != null:
+				right.add_theme_constant_override("separation", 4)
+			if map_panel != null:
+				map_panel.size_flags_vertical = Control.SIZE_FILL
+			if actions != null and left != null:
+				if actions.get_parent() != left:
+					if actions.get_parent() != null:
+						actions.get_parent().remove_child(actions)
+					left.add_child(actions)
+				left.move_child(actions, 1)
+				actions.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+				actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				actions.custom_minimum_size = Vector2(0, 88)
+		else:
+			if detail_panel != null:
+				detail_panel.visible = true
+			if section != null:
+				section.visible = true
+			if pips != null:
+				pips.visible = true
+			if hero_learn != null:
+				hero_learn.visible = true
+			if hero_mid != null:
+				hero_mid.visible = true
+			if hero != null:
+				hero.custom_minimum_size = Vector2(0, 0)
+			if left != null:
+				left.custom_minimum_size = Vector2(430, 0)
+				left.add_theme_constant_override("separation", 8)
+			if right != null:
+				right.add_theme_constant_override("separation", 8)
+			if map_panel != null:
+				map_panel.size_flags_vertical = Control.SIZE_FILL
+			if actions != null and active_vbox != null:
+				if actions.get_parent() != active_vbox:
+					if actions.get_parent() != null:
+						actions.get_parent().remove_child(actions)
+					active_vbox.add_child(actions)
+				actions.size_flags_vertical = Control.SIZE_FILL
+				actions.size_flags_horizontal = Control.SIZE_FILL
+				actions.custom_minimum_size = Vector2(0, 88)
+			var facts_btn := mc_node.find_child("BtnPlanetFacts", true, false) as Button
+			if facts_btn != null:
+				facts_btn.custom_minimum_size = Vector2(maxf(88.0, facts_btn.custom_minimum_size.x), 88.0)
 		for pid in menu._planet_buttons.keys():
 			var pb: Button = menu._planet_buttons[pid]
 			if pb != null:
@@ -1634,9 +1737,9 @@ class TitleLockup extends Control:
 	func _draw() -> void:
 		draw_count += 1
 		var flags := UITokens.tier_flags()
-		var emb := 36.0 if compact else 64.0
+		var emb := 30.0 if compact else 64.0
 		var ex := 4.0
-		var ey := (size.y - emb) * 0.5 - (4.0 if not compact else 0.0)
+		var ey := (size.y - emb) * 0.5
 		var c := Vector2(ex + emb * 0.5, ey + emb * 0.5)
 		if bool(flags.get("emblem_shadow", false)):
 			draw_circle(c + Vector2(0, 3.0), emb * 0.5, Color(0, 0, 0, UITokens.SHADOW_REST_ALPHA))
@@ -1657,9 +1760,9 @@ class TitleLockup extends Control:
 		# Wordmark + subtitle.
 		var tx := ex + emb + 14.0
 		if compact:
-			UITokens.draw_text(self, Vector2(tx, 30.0), "AETHER", "h1", UITokens.IVORY)
-			UITokens.draw_text(self, Vector2(tx, 46.0), "AETHER SPACE PROGRAM", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_SUBTITLE)
-			draw_line(Vector2(tx, 54.0), Vector2(minf(size.x - 4.0, tx + 150.0), 54.0), UITokens.SOLAR, 1.0, true)
+			UITokens.draw_text(self, Vector2(tx, 20.0), "AETHER", "body", UITokens.IVORY)
+			UITokens.draw_text(self, Vector2(tx, 35.0), "AETHER SPACE PROGRAM", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_SUBTITLE)
+			draw_line(Vector2(tx, 41.0), Vector2(minf(size.x - 4.0, tx + 150.0), 41.0), UITokens.SOLAR, 1.0, true)
 		else:
 			UITokens.draw_text(self, Vector2(tx, 30.0), "AETHER", "h1", UITokens.IVORY)
 			UITokens.draw_text(self, Vector2(tx, 50.0), "AETHER SPACE PROGRAM", "label", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_SUBTITLE)
@@ -2068,16 +2171,17 @@ class ResultVerdictBanner extends Control:
 			queue_redraw(), 0.0, 1.0, float(UITokens.T_SWEEP) / 1000.0)
 	func layout_now() -> void:
 		if pv2 != null:
-			pv2.position = Vector2.ZERO
-			pv2.size = size
+			pv2.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	func _draw() -> void:
 		draw_count += 1
 		var h := size.y
+		var small := h < 52.0
 		var accent := UITokens.PHOSPHOR if success else UITokens.ALERT
-		KitPlanetBadge.draw_badge(self, planet_id, Rect2(18.0, (h - 48.0) * 0.5, 48.0, 48.0))
-		var tx := 18.0 + 48.0 + 14.0
-		UITokens.draw_text(self, Vector2(tx, h * 0.5 - 4.0), verdict, "h1", accent)
-		UITokens.draw_text(self, Vector2(tx, h * 0.5 + 16.0), "%s · %s" % [mission_name, planet_name], "label", UITokens.SAND)
+		var bs := 28.0 if small else 48.0
+		KitPlanetBadge.draw_badge(self, planet_id, Rect2(18.0 if not small else 10.0, (h - bs) * 0.5, bs, bs))
+		var tx := (18.0 if not small else 10.0) + bs + (14.0 if not small else 8.0)
+		UITokens.draw_text(self, Vector2(tx, h * 0.5 - (4.0 if not small else 0.0)), verdict, "h1" if not small else "h2", accent)
+		UITokens.draw_text(self, Vector2(tx, h * 0.5 + (16.0 if not small else 12.0)), "%s · %s" % [mission_name, planet_name], "label" if not small else "micro", UITokens.SAND)
 		if cause != "" and size.x > tx + 240.0:
 			UITokens.draw_text(self, Vector2(size.x - 18.0, h * 0.5 + 5.0), cause.substr(0, 54), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_RIGHT)
 		# One T_SWEEP light band on entry (High only).
@@ -2105,9 +2209,11 @@ class ResultHeadline extends Control:
 	func _draw() -> void:
 		draw_count += 1
 		var value_col := UITokens.IVORY if success else UITokens.SAND
-		var base_y := size.y - 8.0
-		var vw := UITokens.text_width(value_text, "display")
-		UITokens.draw_text(self, Vector2(0.0, base_y), value_text, "display", value_col)
+		var small := size.y < 40.0
+		var base_y := size.y - (4.0 if small else 8.0)
+		var role := "h1" if small else "display"
+		var vw := UITokens.text_width(value_text, role)
+		UITokens.draw_text(self, Vector2(0.0, base_y), value_text, role, value_col)
 		if unit_text != "":
 			UITokens.draw_text(self, Vector2(vw + 6.0, base_y), unit_text, "h2", UITokens.MUTED)
 		var cap_x := vw + (UITokens.text_width(unit_text, "h2") + 14.0 if unit_text != "" else 12.0)

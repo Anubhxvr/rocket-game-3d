@@ -76,6 +76,7 @@ func setup(gm, hud_ref) -> void:
 	if r14_map == null or not is_instance_valid(r14_map):
 		r14_map = Round14FlightUIScript.create_map_overlay(self)
 		add_child(r14_map)
+		r14_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		r14_map.apply_layout(size if size.x > 100.0 else Vector2(1280, 720), map_rect(), size.x <= 900.0)
 	set_process(true)
 
@@ -209,6 +210,8 @@ func _refresh_view() -> void:
 		session = hud.get("orbit_session")
 	if session == null and game_manager != null and is_instance_valid(game_manager):
 		session = game_manager.get_orbit_session()
+	if session == null and hud != null and is_instance_valid(hud) and hud.has_method("get_map_session"):
+		session = hud.get_map_session()
 
 func _process(delta: float) -> void:
 	if not visible:

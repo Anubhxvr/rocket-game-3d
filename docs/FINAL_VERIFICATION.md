@@ -1,3 +1,37 @@
+# Round 14b verification — 17 December 2026 (base f51d5d7)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, no deploy, no loading screen (next round). No changes to flight/orbital physics, save, missions, clouds, RocketMath/ComboTable, part stats, XP/ladder or audio. Logs: `/tmp/r14b_suite/` (not committed).
+
+| Check | Latest result |
+|---|---|
+| `tests/round14b_ui_layout_checks.gd` (new, new code) | `ROUND14B_LAYOUT PASS checks=1990 failures=0` |
+| Same new test on old code (source edits stashed at `f51d5d7`) | `ROUND14B_LAYOUT checks=2066 failures=202`, exit 1 (`/tmp/round14b_old_fail.txt`) |
+| `tests/round13_ui_kit_checks.gd` | `ROUND13_UI_KIT_CHECKS PASS checks=941 failures=[]` |
+| `tests/round14_ui_screens_checks.gd` | `ROUND14_UI_SCREENS_CHECKS PASS checks=421 failures=[]` |
+| `tests/round12_flight_safety_checks.gd` | `ROUND12_FLIGHT_SAFETY_CHECKS PASS checks=1187 failures=[]` |
+| `tests/round11b_content_checks.gd` | `ROUND11B_CONTENT_CHECKS PASS checks=1156 failures=[]` |
+| `tests/round11_ui_feel_checks.gd` | `ROUND11_UI_FEEL_CHECKS PASS sections=15/15 checks=918 failures=[]` |
+| `tests/round9_builder_checks.gd` | `ROUND9_BUILDER_CHECKS PASS sections=9/9 checks=3311 failures=[]` |
+| `tests/round10_interplanetary_checks.gd` | `ROUND10_INTERPLANETARY_CHECKS PASS sections=8/8 checks=2133 failures=[]` |
+| `tests/round8_checks.gd` / `round7_ui_checks.gd` / `menu_checks.gd` / `hud_checks.gd` / `touch_checks.gd` | PASS |
+| `tests/round2_checks.gd` / `perf_checks.gd` / `qa_round4b_checks.gd` / `round15_cloud_core_checks.gd` | PASS |
+| `tests/planet_missions_checks.gd` | `PLANET_MISSIONS PASS passed=12/12 failures=[]` (584 s) |
+| Full R1–15 + 14b suite (42 runs) | **42/42 PASS** (41 existing + round 14b, 1645 s total, 0 failures, 0 script errors; per-run logs `/tmp/r14b_suite/`) |
+
+## Round 14b deliverables
+
+- **All 12 screens** repaired at 844x390 and 1280x720 with one layout method and no opposite-anchor warnings; legacy screens/controls hidden or reparented under the new art layers. Per-screen fixes are listed in `docs/round14b_results.json` under `screens`.
+- **Sky seam**: Round 14 `UIBackdrop` additive `CloudBand` rotated -9 degrees over the opaque Earth plate stayed visible over flight; hidden in flight now. Not Round 15.
+- **Flight/Map**: `tools/capture_ui_screenshots.gd` starts `earth_orbit_01` with Orbit Runner where HUD is visible; Map opens via `hud.toggle_orbit_map()`, hides the R14 HUD layer and closes back to HUD. Before staging, orbit-profile missions use a display-only preview session in HUD; physics/save/missions unchanged. Touch drawer map keeps the legacy minimap before staging (round 3 touch test unchanged).
+- **New test**: `tests/round14b_ui_layout_checks.gd` (1990 checks on new, 202 failures on old). No existing test file was edited; no assertion weakened or deleted; no legacy expectation updated.
+- **Screenshots — NOT captured**: headless dummy renderer, 0 PNGs written; 36 manifest entries remain `"not captured: headless has no renderer"`. Tool keeps 12 screens x 3 sizes for a non-headless Mac.
+
+## Unverified / needs Mac
+
+- Real Mac non-headless captures (12 screens x 3 sizes incl. 1565x720), Metal look, font metrics and 11 px legibility; real GPU frame time; touch feel/haptics; post-staging real-session map visual; web runtime; StoreKit/TestFlight. Loading screen is next round.
+
+---
+
 # Round 15 verification — 17 December 2026 (base bc2e427)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no browser, no iOS toolchain, no macOS runtime, no Metal. 0 kr, offline generated textures only, no paid assets/accounts/network, no preview/production/release deploy. No changes to flight physics, orbital physics, RocketMath/ComboTable values, parts/presets, missions, campaign ladder, XP table, save format, audio, or UI. Layer 2 billboard decks, whiteout, fly-through, puff atlas and round 16b planet spheres/rings were not built.

@@ -43,6 +43,8 @@ var _lbl_categories: Label = null
 var _lbl_search_status: Label = null
 var _article_scroll: ScrollContainer = null
 var _article_list: VBoxContainer = null
+var _reader_scroll: ScrollContainer = null
+var _reader: VBoxContainer = null
 var _reader_title: Label = null
 var _reader_category: Label = null
 var _diagram: HelpDiagram = null
@@ -157,8 +159,12 @@ func _ensure_built() -> void:
 	_search_edit.add_theme_font_size_override("font_size", 14)
 	_search_edit.add_theme_color_override("font_color", InterfaceStyle.IVORY)
 	_search_edit.add_theme_color_override("font_placeholder_color", InterfaceStyle.MUTED)
-	_search_edit.add_theme_stylebox_override("normal", InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 10, 10.0, 1))
-	_search_edit.add_theme_stylebox_override("focus", InterfaceStyle.panel_box(Color(0.08, 0.075, 0.07, 0.98), InterfaceStyle.SOLAR, 10, 10.0, 2))
+	var search_normal := InterfaceStyle.panel_box(InterfaceStyle.PANEL, InterfaceStyle.HAIRLINE, 10, 10.0, 1)
+	search_normal.content_margin_left = 32.0
+	var search_focus := InterfaceStyle.panel_box(Color(0.08, 0.075, 0.07, 0.98), InterfaceStyle.SOLAR, 10, 10.0, 2)
+	search_focus.content_margin_left = 32.0
+	_search_edit.add_theme_stylebox_override("normal", search_normal)
+	_search_edit.add_theme_stylebox_override("focus", search_focus)
 	_search_edit.text_changed.connect(_on_search_changed)
 	_root.add_child(_search_edit)
 
@@ -268,17 +274,22 @@ func _ensure_built() -> void:
 	_article_list.add_theme_constant_override("separation", 4)
 	_article_scroll.add_child(_article_list)
 
-	var reader_scroll := ScrollContainer.new()
-	reader_scroll.name = "HelpReaderScroll"
-	reader_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reader_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	reader_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body_row.add_child(reader_scroll)
-	var reader := VBoxContainer.new()
-	reader.name = "HelpReader"
-	reader.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reader.add_theme_constant_override("separation", 4)
-	reader_scroll.add_child(reader)
+	_reader_scroll = ScrollContainer.new()
+	_reader_scroll.name = "HelpReaderScroll"
+	_reader_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reader_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_reader_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body_row.add_child(_reader_scroll)
+	if not _reader_scroll.resized.is_connected(_apply_reader_width):
+		_reader_scroll.resized.connect(_apply_reader_width)
+	if _article_scroll != null and not _article_scroll.resized.is_connected(_apply_reader_width):
+		_article_scroll.resized.connect(_apply_reader_width)
+	_reader = VBoxContainer.new()
+	_reader.name = "HelpReader"
+	_reader.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reader.add_theme_constant_override("separation", 4)
+	_reader_scroll.add_child(_reader)
+	var reader := _reader
 
 	_reader_category = Label.new()
 	_reader_category.name = "HelpReaderCategory"
@@ -319,11 +330,18 @@ func _make_category_button(cat: String, compact_bar: bool) -> Button:
 	b.add_theme_font_size_override("font_size", 12)
 	b.clip_text = true
 	InterfaceStyle.apply_secondary(b, cat == current_category)
+	_hide_button_text(b)
 	b.pressed.connect(_on_category_pressed.bind(cat))
 	MotionScript.attach_button(b)
 	if compact_bar:
 		_category_bar_buttons[cat] = b
 	return b
+
+func _hide_button_text(b: Button) -> void:
+	if b == null:
+		return
+	for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		b.add_theme_color_override(col_key, Color(0, 0, 0, 0))
 
 func _slug(value: String) -> String:
 	var out := ""
@@ -351,10 +369,12 @@ func _refresh_category_styles() -> void:
 		var b: Button = _category_buttons[cat]
 		if b != null:
 			InterfaceStyle.apply_secondary(b, str(cat) == current_category)
+			_hide_button_text(b)
 	for cat in _category_bar_buttons.keys():
 		var bb: Button = _category_bar_buttons[cat]
 		if bb != null:
 			InterfaceStyle.apply_secondary(bb, str(cat) == current_category)
+			_hide_button_text(bb)
 	if _tab_pill != null:
 		_slide_tab_pill(false)
 		if is_inside_tree():
@@ -514,6 +534,7 @@ func _render_reader(art: Dictionary, animate: bool) -> void:
 	_reader_title.text = str(art.get("title", ""))
 	_diagram.set_diagram(_diagram_kind)
 	_diagram.custom_minimum_size = Vector2(180, 56 if _compact else 96)
+	_diagram.visible = not _compact
 	for c in _reader_steps.get_children():
 		_reader_steps.remove_child(c)
 		c.queue_free()
@@ -565,7 +586,7 @@ func _render_reader(art: Dictionary, animate: bool) -> void:
 			num.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 			num.add_theme_font_override("font", InterfaceStyle.mono_font(600))
 			num.add_theme_font_size_override("font_size", 12)
-			num.add_theme_color_override("font_color", InterfaceStyle.SOLAR)
+			num.add_theme_color_override("font_color", Color(0, 0, 0, 0))
 			row2.add_child(num)
 			var lbl2 := Label.new()
 			lbl2.name = "LblStep"
@@ -591,6 +612,19 @@ func _enter_step_card_id(instance_id: int, index: int) -> void:
 	var m := MotionScript.ensure(card)
 	m.enter(MotionScript.CARD_ENTRY_RISE_PX, MotionScript.stagger_delay(index), MotionScript.CARD_ENTRY_MS)
 
+func _apply_reader_width() -> void:
+	if _reader_scroll == null or _reader == null:
+		return
+	# Derive from the HelpScreen width, never from the scroll rect (feedback loop).
+	var aw := 128.0 if _compact else 150.0
+	var total_w := size.x if size.x > 1.0 else 700.0
+	# Leave room for the 8 px column gap and the two 8 px scrollbar reserves.
+	var rw := maxf(120.0, total_w - aw - 24.0)
+	if absf(_reader.custom_minimum_size.x - rw) > 0.5:
+		_reader.custom_minimum_size.x = rw
+	if _article_list != null and absf(_article_list.custom_minimum_size.x - aw) > 0.5:
+		_article_list.custom_minimum_size.x = aw
+
 func _layout_help() -> void:
 	if not _built:
 		return
@@ -600,17 +634,21 @@ func _layout_help() -> void:
 		w = 700.0
 		h = 540.0
 	_compact = w < 640.0 or h < 400.0
+	if _root != null:
+		_root.add_theme_constant_override("separation", 4 if _compact else 6)
 	if _category_column != null:
 		_category_column.visible = not _compact
 	if _category_wrap != null:
 		_category_wrap.visible = _compact
 	if _article_scroll != null:
-		_article_scroll.custom_minimum_size = Vector2(136, 0) if _compact else Vector2(150, 0)
+		_article_scroll.custom_minimum_size = Vector2(128, 0) if _compact else Vector2(150, 0)
 	if _diagram != null:
 		_diagram.custom_minimum_size = Vector2(180, 56 if _compact else 96)
+		_diagram.visible = not _compact
 	if _article_scroll != null:
 		_article_scroll.visible = not (search_query != "" and _visible_ids.is_empty())
 	_slide_tab_pill(false)
+	call_deferred("_apply_reader_width")
 	if r14_art != null:
 		r14_art.apply_tier(int(QualityTier.current_tier))
 		r14_art.queue_redraw()

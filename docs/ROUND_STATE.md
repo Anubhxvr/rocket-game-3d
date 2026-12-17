@@ -1,3 +1,27 @@
+# Round 14b state — 17 December 2026 (UI layout repair on all 12 screens)
+
+Base: `f51d5d70fd0f1a26fa123b279becec91e6bbd7dd` (round 15 accepted on `main`). Branch: `freebuff/ff5199ba859f4248fd2c992d` -> push to `main` (Anubhxvr/rocket-game-3d).
+
+## Shipped in round 14b
+
+- **Double layer killed**: Title/MC/Results/Campaign (R13) and Tech Tree/Builder/Preflight/Hangar/Pause/Help (R14) hide or reparent legacy controls under the new art layers; old node names and buttons remain for existing flows/tests.
+- **Layout**: one method per overlay (full-rect preset then explicit pos/size), resize reflow, compact layouts fit 844x390, desktop fit 1280x720; Help reader width derived from HelpScreen width (no size feedback loop); no opposite-anchor warnings.
+- **Sky seam**: Round 14 `UIBackdrop` additive `CloudBand` rotated -9 degrees over the opaque Earth plate; hidden in flight now. Not Round 15.
+- **Flight/Map**: R14 HUD visible on real `earth_orbit_01` + Orbit Runner mission; `hud.toggle_orbit_map()` opens orbit map with a display-only preview session before staging (real OrbitalSession takes over at staging), hides R14 HUD while open and restores on close. Touch drawer map keeps legacy minimap pre-staging. Capture tool starts the mission, opens Map through HUD, keeps 12 screens x 3 sizes for non-headless Mac.
+- **Not touched**: physics, save, missions, clouds, RocketMath/ComboTable, parts, XP/ladder, audio; no loading screen (next round); 0 kr, no deploy.
+
+## Verification
+
+- New `tests/round14b_ui_layout_checks.gd`: old code `checks=2066 failures=202` exit 1; new code `PASS checks=1990 failures=0`. No existing test file changed.
+- Full suite: **42/42 PASS** (41 existing + round 14b, 1645 s total, 0 failures, 0 script errors; per-run logs `/tmp/r14b_suite/`).
+- Screenshots: **not captured** (headless dummy renderer, 0 PNGs; 36 manifest entries say not captured).
+
+## Unverified / needs Mac
+
+- Real Mac non-headless look/font metrics/captures (12 screens x 3 sizes), real GPU cost, touch/haptics, post-staging map visual, web runtime, StoreKit/TestFlight. Loading screen not built yet.
+
+---
+
 # Round 15 state — 17 December 2026 (cloud core: orbital shells, sky cirrus, ground shadow)
 
 Base: `bc2e4276528fbb93abfeae3ddc05ceff12da2484` (round 14 accepted on `main`). Branch: `freebuff/3766bc8f6d56524319adfbae` → push to `main` (Anubhxvr/rocket-game-3d).

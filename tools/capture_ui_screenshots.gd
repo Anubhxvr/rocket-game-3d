@@ -12,6 +12,7 @@ const SettingsStoreScript = preload("res://scripts/settings_store.gd")
 const MotionScript = preload("res://scripts/motion.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
+const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 
 const SIZES := [Vector2(844, 390), Vector2(1280, 720), Vector2(1565, 720)]
 const OUT_DIR := "res://docs/screenshots/round14"
@@ -48,6 +49,32 @@ func _reset() -> void:
 		ProgressionScript.complete_ladder_step(mid, {"elapsed": 100.0, "best_result": "Best: 1.00 m"})
 
 
+func _start_orbit_mission() -> void:
+	if _gm == null:
+		return
+	if _gm.is_game_active:
+		return
+	var design = null
+	for preset in RocketDesignScript.presets():
+		if str(preset.design_name) == "Orbit Runner":
+			design = RocketDesignScript.from_dict(preset.to_dict())
+			break
+	if design == null:
+		for preset in RocketDesignScript.presets():
+			if preset.is_complete():
+				design = RocketDesignScript.from_dict(preset.to_dict())
+				break
+	if design == null:
+		design = RocketDesignScript.default_design()
+	_gm.select_mission("earth_orbit_01")
+	_gm.set_rocket_design(design)
+	_gm.start_mission()
+	await _frames(8)
+	if _menu != null:
+		_menu._hide_overlays_for_flight()
+	if _gm.hud_controller != null:
+		_gm.hud_controller.visible = true
+
 func _setup_screen(which: String, key: String) -> void:
 	var parts := key.split("x")
 	var sz := Vector2(float(parts[0]), float(parts[1]))
@@ -56,6 +83,9 @@ func _setup_screen(which: String, key: String) -> void:
 	get_root().size = Vector2i(int(sz.x), int(sz.y))
 	await _frames(4)
 	_menu._set_tier(QualityTier.Tier.HIGH)
+	if which != "flight_hud" and which != "map" and which != "pause" and _gm != null and _gm.is_game_active:
+		_gm.return_to_menu()
+		await _frames(6)
 	match which:
 		"title":
 			_menu.show_title(true)
@@ -94,24 +124,21 @@ func _setup_screen(which: String, key: String) -> void:
 			_menu._builder.open_hangar()
 			await _frames(10)
 		"flight_hud":
-			_menu._hide_overlays_for_flight()
-			if _gm != null and not _gm.is_game_active:
-				_gm.start_mission()
+			await _start_orbit_mission()
 			await _frames(20)
 		"map":
-			if _gm != null and not _gm.is_game_active:
-				_gm.start_mission()
+			await _start_orbit_mission()
 			await _frames(12)
 			if _gm != null and _gm.hud_controller != null:
 				var hud = _gm.hud_controller
-				if hud.orbit_map != null:
-					hud.orbit_map.visible = true
-					if hud.orbit_map.has_method("open_map"):
-						hud.orbit_map.open_map()
+				if hud.is_orbit_map_open():
+					hud.toggle_orbit_map()
+					await _frames(3)
+				# Open Map through the HUD toggle (hides the R14 HUD layer).
+				hud.toggle_orbit_map()
 			await _frames(10)
 		"pause":
-			if _gm != null and not _gm.is_game_active:
-				_gm.start_mission()
+			await _start_orbit_mission()
 			await _frames(10)
 			_menu.show_pause(true)
 			await _frames(8)
@@ -137,12 +164,21 @@ func _teardown_screen(which: String) -> void:
 			if _menu._builder != null and _menu._builder.visible:
 				_menu._builder.close_builder()
 		"map":
-			if _gm != null and _gm.hud_controller != null and _gm.hud_controller.orbit_map != null:
-				_gm.hud_controller.orbit_map.visible = false
+			if _gm != null and _gm.hud_controller != null:
+				if _gm.hud_controller.is_orbit_map_open():
+					_gm.hud_controller.toggle_orbit_map()
+				elif _gm.hud_controller.orbit_map != null:
+					_gm.hud_controller.orbit_map.visible = false
 		"pause":
 			_menu.show_pause(false)
 		"help":
 			_menu.show_controls(false)
+	if _gm != null and _gm.is_game_active:
+		_gm.return_to_menu()
+		await _frames(6)
+	if _menu != null:
+		_menu.show_title(true)
+		_menu._layout_responsive()
 	await _frames(2)
 
 
@@ -173,11 +209,16 @@ func run() -> void:
 				await _frames(2)
 				var img: Image = get_root().get_texture().get_image()
 				var fname := "%s_%s.png" % [str(which), key]
+				var shot_note := ""
+				if str(which) == "flight_hud":
+					shot_note = "mission earth_orbit_01 with Orbit Runner; HUD visible"
+				elif str(which) == "map":
+					shot_note = "map opened through HUD toggle_orbit_map; R14 HUD hidden"
 				if img != null and not img.is_empty():
 					img.save_png("res://docs/screenshots/round14/" + fname)
-					manifest["shots"].append({"file": fname, "screen": str(which), "size": key, "status": "captured"})
+					manifest["shots"].append({"file": fname, "screen": str(which), "size": key, "status": "captured", "note": shot_note})
 				else:
-					manifest["shots"].append({"file": fname, "screen": str(which), "size": key, "status": "not captured: frame read failed"})
+					manifest["shots"].append({"file": fname, "screen": str(which), "size": key, "status": "not captured: frame read failed", "note": shot_note})
 				await _teardown_screen(str(which))
 		if _main != null:
 			_main.queue_free()

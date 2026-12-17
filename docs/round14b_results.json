@@ -1,0 +1,145 @@
+{
+	"round": "14b",
+	"base_commit": "f51d5d70fd0f1a26fa123b279becec91e6bbd7dd",
+	"branch": "freebuff/ff5199ba859f4248fd2c992d",
+	"goal": "Repair the 12 Round 13/14 UI screens against the real Mac screenshots at 844x390 and 1280x720 without changing gameplay systems; no loading screen (next round).",
+	"constraints": {
+		"cost_kr": 0,
+		"look": "High full",
+		"deploy": false,
+		"protected_systems_unchanged": [
+			"flight physics",
+			"orbital physics",
+			"save",
+			"missions",
+			"clouds",
+			"RocketMath/ComboTable",
+			"part stats",
+			"XP/ladder",
+			"audio"
+		],
+		"loading_screen_added": false
+	},
+	"sky_seam_cause": "Not Round 15. Round 14's UIBackdrop (menu plate) draws an additive CloudBand rotated -9 degrees over the opaque Earth plate; it stayed visible on top of the 3D flight view. Round 14b hides UIBackdrop whenever flight is active and only shows it for menu screens.",
+	"root_fixes": [
+		"Killed the double layer: legacy Title/MC/Results/Campaign/Tech Tree/Builder/Preflight/Hangar/Pause controls and panels are hidden or reparented under the new R13/R14 art layers while keeping existing node names and buttons.",
+		"All new art layers use one layout method (full-rect preset then explicit position/size; no non-equal opposite anchors) and reflow on resize; no anchor warnings in the new test run.",
+		"Removed text overflow: compact readers, rows, stats and buttons are sized to their parent, legacy duplicate labels are transparent where new art draws the label, and single-line labels fit their rects.",
+		"Flight HUD renders on a real earth_orbit_01 mission with Orbit Runner; Map opens through HUD.toggle_orbit_map() and hides the R14 HUD layer while open.",
+		"Orbit-profiled missions get a display-only OrbitalSession preview in HUD before staging so the map can open pre-staging; real session still takes over at staging; physics, save and mission state untouched."
+	],
+	"screens": {
+		"title": [
+			"Compact TitleLockup emblem 44/30 px; launch button text transparent (R13 art draws the label); status 14 px; VBox separation 2; panel margins 2.",
+			"Legacy title controls stay hidden under R13 art; key buttons stay >=88 px and inside the viewport at 844x390 and 1280x720."
+		],
+		"mission_control": [
+			"Compact: hide detail panel, tier section, progress pips and hero learn/mid rows; hero transparent with 8 px margins and 72 px min height; action row reparented into LeftColumn; margins 4/2, panel pad 4, root separation 4, header/body separation 6, left column 280.",
+			"Desktop: restore detail/section/pips/hero rows; BtnPlanetFacts forced to 88 px height; planet badges 88x88; no sibling overlap."
+		],
+		"campaign": [
+			"Compact hides LblCampaignTitle and adds CampaignHeaderSpacer so header controls fit; margins 8/4, panel pad 8, root separation 4.",
+			"Campaign cards/buttons fit the viewport with no legacy layer showing through."
+		],
+		"results": [
+			"Compact sizes/fonts (debrief 11 px, panel margins 2, VBox separation 0); hide outcome_card and LblResultNext on compact; R13Medals hidden at both sizes; ResultVerdictBanner and ResultHeadline reflow without forcing a size.",
+			"Desktop keeps outcome_card visible; verdict banner, stats and buttons stay in bounds."
+		],
+		"tech_tree": [
+			"Header row becomes a 84 px compact / 88 px desktop spacer; BtnTechHelp and BtnTechBack reparented into TechTreeArt top-right; status/tier sublabels hidden.",
+			"Rim uses PRESET_TOP_LEFT before position/size; tier_section at (220,30); XP text at x92; compact detail sheet 160 px with 88x88 unlock/help docked at end.y-98; desktop detail 280 px wide.",
+			"Node cards show name/icon/cost and detail panel shows the selected node; TapAction unlock/help controls work with the test helper."
+		],
+		"builder": [
+			"Preview moved to StackVBox index 1 so it stays visible; compact preview min 150x90; compact stats reordered primary-first with 10/11 px fonts; compact hides LblNameHeader, LblPaletteHeader and LblStackHint.",
+			"Legacy builder controls hidden while R14/R13 layers are active; stack, stats and palette remain readable and in bounds."
+		],
+		"preflight": [
+			"Hide legacy builder panels; PreflightArt z_index 3 with opaque sheet; exact reflow both sizes with compact/desktop content coordinates and resize reflow in _process.",
+			"Flight-check rows, FIX/EDIT/LAUNCH buttons and mission/rocket cards no longer overlap or spill outside 844x390 or 1280x720."
+		],
+		"hangar": [
+			"Hide legacy builder UI including StackPanel; reparent the 3D Preview under HangarArt and restore original parent/index/min on close; HangarArt z_index 2, mouse_filter STOP, opaque sheet.",
+			"Preview stays visible; icon layer child draws glyphs; BACK/MISSION/ENTER EDITOR and telemetry strip sit in bounds; no overlap with preview or each other."
+		],
+		"flight_hud": [
+			"UIBackdrop is hidden in flight (sky-seam fix); R14HudOverlay stays visible during a real earth_orbit_01 mission with Orbit Runner.",
+			"R14ThrottleRing, R14AltTape, R14DeltaVBar and R14StageActive are in viewport, non-overlapping and label-fit at both sizes; HUD stays hidden while Map is open."
+		],
+		"map": [
+			"OrbitMap.setup adds R14MapOverlay then full-rect preset; MapRound14.apply_layout uses one layout method with compact band_y = mr.end.y-94, top diagram 55% width, data card min 240, pills (mr.x+6, band_y, 440, 88), legend (mr.end.x-156, band_y, 150, 54), scale (mr.end.x-150, band_y+60, 142, 22); desktop diagram 56% width, h = min(mr.h*0.72, mr.h-100), data card h = mr.h-106, pills centered at band_y = mr.end.y-94, legend/scale in bottom corners.",
+			"Data cells 4 when card height < 120 else 6 with dynamic cell height; all 5 warp pills >=88 px and in bounds; diagram, data card, warp pills, legend, scale and MapBtnBack/Centre/ZoomIn/ZoomOut are in viewport with no overlap; close restores the R14 HUD."
+		],
+		"pause": [
+			"PauseArt now attaches under PauseMenu; same 2x2 layout both sizes: sheet_w = min(360, w-24), compact sh = min(382, h-8), desktop sh = min(h-24, 420), header 68 compact / 84 desktop, full-width row0 88 px, rows 1-4 2x2 gap 6, chips at bottom end-30.",
+			"Legacy 5 pause buttons reparented into PauseArt as transparent 88 px hit targets; legacy PauseMenu/Panel hidden; compact panel/margins trimmed; rows and chips no longer overlap or leave the viewport."
+		],
+		"help": [
+			"Compact hides the diagram (keeps get_diagram_kind); reader width derived from HelpScreen width (no size feedback loop) with 24 px scrollbar/column reserve; article min 128 compact / 150 desktop; search text left margin 32.",
+			"Category button text alpha 0 because HelpArt draws the icon+label; step Num alpha 0 and STEP chip removed; numbered dots only for prose cards that have Num; all 5 category tabs and search fit inside 844x390 and 1280x720."
+		]
+	},
+	"new_test": {
+		"script": "tests/round14b_ui_layout_checks.gd",
+		"description": "Instantiates the 12 screens at 844x390 and 1280x720, settles layout, asserts key controls in the viewport with >=88 px targets, no visible sibling control/text overlap (small tolerance list), no legacy control visible under a new screen, single-line label text width <= rect, and flight HUD/Map in a real mission.",
+		"old_code_proof": {
+			"base": "f51d5d70fd0f1a26fa123b279becec91e6bbd7dd with Round 14b source edits stashed",
+			"command": "Godot --headless --path . --fixed-fps 60 --script tests/round14b_ui_layout_checks.gd",
+			"exit_code": 1,
+			"checks_run": 2066,
+			"failures": 202,
+			"summary_line": "ROUND14B_LAYOUT checks=2066 failures=202",
+			"log": "/tmp/round14b_old_fail.txt"
+		},
+		"new_code": {
+			"command": "Godot --headless --path . --fixed-fps 60 --script tests/round14b_ui_layout_checks.gd",
+			"exit_code": 0,
+			"checks_run": 1990,
+			"failures": 0,
+			"summary_line": "ROUND14B_LAYOUT checks=1990 failures=0"
+		},
+		"new_test_tolerances_note": "The new test's own tolerance list: scroll-clipped labels are skipped in the text-overlap pass; Mission Control R13MCSection/R13MCPips may be hidden on compact; Preflight FIX is checked only when visible; Pause hit targets are checked in the legacy button order; R13Medals is required hidden at both sizes; Tech Tree detail actions are Controls (TapAction), not Buttons.",
+		"existing_test_changes": "None. No existing test file was edited, weakened or deleted; all 41 existing runs pass unchanged. No legacy expectation was relaxed for this round."
+	},
+	"screenshots": "not captured: headless has no renderer (0 PNG files written)",
+	"screenshots_note": "All 36 entries in docs/screenshots/round14/manifest.json remain 'not captured: headless has no renderer'. tools/capture_ui_screenshots.gd now starts a real earth_orbit_01 mission with Orbit Runner for flight_hud and pause, opens Map through hud.toggle_orbit_map() for map, and keeps the 12 screens x 3 sizes (844x390, 1280x720, 1565x720) flow for a non-headless Mac run. Headless run: ROUND14_CAPTURE not captured: headless has no renderer shots=36.",
+	"unverified": [
+		"Real Mac non-headless captures of the 12 screens x 3 sizes (including 1565x720); no PNG was produced in the cloud.",
+		"Real Metal rendering, font metrics and 11 px legibility on a Mac display; visual look and pixel-level alignment of all 12 screens.",
+		"Real-device overlap/clipping feel, hover/press/haptic feel, iPhone 17 look and performance.",
+		"Real GPU frame time/draw cost for the reflowed screens.",
+		"Map opened before staging uses a display-only preview session; the post-staging orbital map with the real session was not captured or visually checked on a device.",
+		"Web runtime check of the new layout; StoreKit/TestFlight unchanged.",
+		"Loading screen is intentionally not built (next round)."
+	],
+	"test_counts": {
+		"existing_unique_runs": 41,
+		"new_runs": 1,
+		"total_after_round": 42,
+		"new_test_checks": 1990,
+		"suite_passed": "42/42 PASS (41 existing + round14b)",
+		"suite_elapsed_s": 1645,
+		"suite_failures": 0,
+		"suite_script_errors": 0,
+		"planet_missions": "PLANET_MISSIONS PASS passed=12/12 failures=[] (584 s)"
+	},
+	"files_changed": [
+		"scripts/round13_ui.gd",
+		"scripts/round14_ui.gd",
+		"scripts/round14_flight_ui.gd",
+		"scripts/menu_controller.gd",
+		"scripts/rocket_builder.gd",
+		"scripts/help_screen.gd",
+		"scripts/hud_controller.gd",
+		"scripts/orbit_map.gd",
+		"scripts/touch_controls.gd",
+		"tools/capture_ui_screenshots.gd",
+		"tests/round14b_ui_layout_checks.gd",
+		"docs/round14b_results.json",
+		"docs/FINAL_VERIFICATION.md",
+		"docs/ROUND_STATE.md",
+		"docs/WORK_STATUS.md",
+		"docs/AGENT_BOARD.md",
+		"README.md"
+	]
+}

@@ -24,8 +24,8 @@ static func attach_tech_tree(tree):
 	o.tree = tree
 	o.name = "R14TechTreeArt"
 	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tree.add_child(o)
+	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return o
 
 static func attach_help(help):
@@ -33,8 +33,8 @@ static func attach_help(help):
 	o.help = help
 	o.name = "R14HelpArt"
 	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	help.add_child(o)
+	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return o
 
 static func attach_pause(menu):
@@ -42,8 +42,12 @@ static func attach_pause(menu):
 	o.menu = menu
 	o.name = "R14PauseArt"
 	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var host = menu.get_node_or_null("PauseMenu")
+	if host == null:
+		host = menu
+	menu.set_meta("r14_pause_host", host)
+	host.add_child(o)
 	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu.add_child(o)
 	o.visible = false
 	return o
 
@@ -51,11 +55,11 @@ static func attach_hangar(builder):
 	var o = HangarArt.new()
 	o.builder = builder
 	o.name = "R14HangarArt"
-	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	o.mouse_filter = Control.MOUSE_FILTER_STOP
 	o.visible = false
 	o.z_index = 2
 	builder.add_child(o)
+	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return o
 
 static func attach_preflight(builder):
@@ -63,9 +67,10 @@ static func attach_preflight(builder):
 	o.builder = builder
 	o.name = "R14Preflight"
 	o.mouse_filter = Control.MOUSE_FILTER_STOP
-	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	o.visible = false
+	o.z_index = 3
 	builder.add_child(o)
+	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return o
 
 static func _rel_rect(overlay: Control, c: Control) -> Rect2:
@@ -242,6 +247,28 @@ class TechTreeArt extends Control:
 		var title_lbl := tree.find_child("LblTitle", true, false) as Control
 		if title_lbl != null:
 			title_lbl.visible = false
+		var status_lbl := tree.find_child("LblTechStatus", true, false) as Control
+		if status_lbl != null:
+			status_lbl.visible = false
+		for i in ProgressionScript.tree_tiers().size():
+			var sub_lbl := tree.find_child("LblTechTierSub_%d" % (i + 1), true, false) as Control
+			if sub_lbl != null:
+				sub_lbl.visible = false
+		# Keep the legacy header row as a fixed 88 px spacer for the R14 header,
+		# and move the two header buttons into the R14 art layer.
+		var hdr := tree.find_child("Header", true, false) as Control
+		if hdr != null:
+			hdr.custom_minimum_size = Vector2(0.0, 84.0 if bool(tree._compact) else 88.0)
+		for bname in ["BtnTechHelp", "BtnTechBack"]:
+			var hb := tree.find_child(bname, true, false) as Button
+			if hb != null and hb.get_parent() != self:
+				if hb.get_parent() != null:
+					hb.get_parent().remove_child(hb)
+				add_child(hb)
+				hb.set_anchors_preset(Control.PRESET_TOP_LEFT)
+				hb.focus_mode = Control.FOCUS_NONE
+				hb.custom_minimum_size = Vector2(88.0, 88.0)
+				hb.add_theme_font_size_override("font_size", 13)
 		# Tier headers + bars (kit BarGauge per tier).
 		tier_headers = ProgressionScript.tree_tiers()
 		while tier_bars.size() < tier_headers.size():
@@ -304,7 +331,12 @@ class TechTreeArt extends Control:
 				selected_node_id = str(tree._node_buttons.keys()[0])
 		layout_now()
 		_synced = true
+		call_deferred("_relayout_after_frame")
 		queue_redraw()
+
+	func _relayout_after_frame() -> void:
+		if _synced and is_visible_in_tree():
+			layout_now()
 
 	func layout_now() -> void:
 		if not _synced or tree == null:
@@ -319,8 +351,25 @@ class TechTreeArt extends Control:
 		xp_ring.custom_minimum_size = Vector2(72.0, 88.0)
 		xp_ring.size = Vector2(72.0, 88.0)
 		xp_ring.setup(float(avail), max_ring, "XP", "", UITokens.VIOLET, true)
-		tier_section.position = Vector2(92.0, 30.0)
-		tier_section.size = Vector2(minf(240.0, maxf(90.0, vp.x - 360.0)), 24.0)
+		tier_section.position = Vector2(220.0, 30.0)
+		tier_section.size = Vector2(minf(240.0, maxf(90.0, vp.x - 480.0)), 24.0)
+		# Header buttons docked top-right in the R14 art layer.
+		var help_btn := find_child("BtnTechHelp", true, false) as Button
+		var back_btn := find_child("BtnTechBack", true, false) as Button
+		if compact:
+			if help_btn != null:
+				help_btn.position = Vector2(vp.x - 208.0, 8.0)
+				help_btn.size = Vector2(88.0, 88.0)
+			if back_btn != null:
+				back_btn.position = Vector2(vp.x - 112.0, 8.0)
+				back_btn.size = Vector2(100.0, 88.0)
+		else:
+			if help_btn != null:
+				help_btn.position = Vector2(vp.x - 212.0, 4.0)
+				help_btn.size = Vector2(88.0, 88.0)
+			if back_btn != null:
+				back_btn.position = Vector2(vp.x - 116.0, 4.0)
+				back_btn.size = Vector2(100.0, 88.0)
 		# Node rects + rims.
 		for raw in tree._node_buttons.keys():
 			var nid := str(raw)
@@ -332,6 +381,7 @@ class TechTreeArt extends Control:
 			if btn.has_meta("r14_rim"):
 				var rim: KitHoverRim = btn.get_meta("r14_rim") as KitHoverRim
 				if rim != null and is_instance_valid(rim):
+					rim.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 					rim.position = r.position
 					rim.size = r.size
 		# Tier panels + bars.
@@ -363,11 +413,11 @@ class TechTreeArt extends Control:
 		detail_panel.size = detail_rect.size
 		detail_art.position = detail_rect.position
 		detail_art.size = detail_rect.size
-		var btn_h := 44.0 if compact else 88.0
-		var btn_w := 168.0 if compact else minf(176.0, detail_rect.size.x - 104.0)
+		var btn_h := 88.0
+		var btn_w := 88.0 if compact else minf(164.0, detail_rect.size.x - 116.0)
 		unlock_button.position = Vector2(detail_rect.position.x + 12.0, detail_rect.end.y - btn_h - 10.0)
-		unlock_button.size = Vector2(maxf(88.0, minf(btn_w, detail_rect.size.x - 116.0)), btn_h)
-		detail_help_button.position = Vector2(detail_rect.end.x - 96.0, detail_rect.end.y - 88.0 - 6.0)
+		unlock_button.size = Vector2(maxf(88.0, btn_w), btn_h)
+		detail_help_button.position = Vector2(detail_rect.end.x - 96.0, detail_rect.end.y - 88.0 - 10.0)
 		detail_help_button.size = Vector2(88.0, 88.0)
 		refresh_detail()
 
@@ -438,6 +488,10 @@ class TechTreeArt extends Control:
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
+		if _synced and tree != null and is_instance_valid(tree):
+			var want_compact := size.x <= 900.0 or size.y <= 480.0
+			if want_compact != compact:
+				layout_now()
 		var dirty := false
 		if celebration_active:
 			celebration_t = minf(1.0, celebration_t + delta / 0.28)
@@ -591,17 +645,16 @@ class TechTreeArt extends Control:
 		var st: Dictionary = ProgressionScript.node_status(selected_node_id)
 		if st.is_empty():
 			return
-		var r := detail_rect
+		# DetailCanvas is positioned at detail_rect.position, so draw in local coords.
+		var r := Rect2(Vector2.ZERO, detail_rect.size)
 		var pad := 12.0
-		var thumb_size := 96.0 if not compact else 64.0
-		var inset := Rect2(r.position.x + pad, r.position.y + pad, thumb_size, thumb_size)
-		canvas.draw_style_box(UITokens.box(UITokens.PANEL_INSET, UITokens.HAIRLINE, 10, 1), inset)
+		var thumb_size := 96.0 if not compact else 36.0
+		var inset := Rect2(pad if not compact else 8.0, pad if not compact else 6.0, thumb_size, thumb_size)
+		canvas.draw_style_box(UITokens.box(UITokens.PANEL_INSET, UITokens.HAIRLINE, 10 if not compact else 7, 1), inset)
 		var tex: Texture2D = tree._thumb(selected_node_id) if tree != null and tree.has_method("_thumb") else null
 		if tex != null:
-			canvas.draw_texture_rect(tex, inset.grow(-4.0), false)
-		var tx := inset.end.x + 10.0
-		UITokens.draw_text(canvas, Vector2(tx, r.position.y + 26.0), str(st.get("name", "")), "h2" if not compact else "label", UITokens.IVORY)
-		UITokens.draw_text(canvas, Vector2(tx, r.position.y + 44.0), str(st.get("role", "")), "micro", UITokens.SAND)
+			canvas.draw_texture_rect(tex, inset.grow(-4.0 if not compact else -3.0), false)
+		var tx := inset.end.x + (10.0 if not compact else 8.0)
 		var cost := int(st.get("cost", 0))
 		var state := str(st.get("state", ""))
 		var chip_state := "done"
@@ -614,11 +667,18 @@ class TechTreeArt extends Control:
 		else:
 			chip_state = "warning"
 		var chip_txt := "START" if cost <= 0 else ("%d XP" % cost)
-		KitStateChip.draw_chip(canvas, Rect2(tx, r.position.y + 52.0, 96.0, 24.0), chip_state, chip_txt, false, "delta_v")
+		if compact:
+			UITokens.draw_text(canvas, Vector2(tx, 20.0), str(st.get("name", "")), "label", UITokens.IVORY)
+			UITokens.draw_text(canvas, Vector2(tx, 34.0), str(st.get("role", "")), "micro", UITokens.SAND)
+			KitStateChip.draw_chip(canvas, Rect2(tx, 38.0, 96.0, 22.0), chip_state, chip_txt, false, "delta_v")
+			return
+		UITokens.draw_text(canvas, Vector2(tx, 26.0), str(st.get("name", "")), "h2", UITokens.IVORY)
+		UITokens.draw_text(canvas, Vector2(tx, 44.0), str(st.get("role", "")), "micro", UITokens.SAND)
+		KitStateChip.draw_chip(canvas, Rect2(tx, 52.0, 96.0, 24.0), chip_state, chip_txt, false, "delta_v")
 		# 3 stat deltas vs nearest base part.
 		var deltas := get_detail_deltas()
-		var dy := r.position.y + thumb_size + pad + 18.0
-		var dx := r.position.x + pad
+		var dy := thumb_size + pad + 18.0
+		var dx := pad
 		for d in deltas:
 			var dd: Dictionary = d
 			var val := float(dd.get("delta", 0.0))
@@ -626,17 +686,15 @@ class TechTreeArt extends Control:
 			var txt := "%s %s%.2f" % [str(dd.get("label", "")).to_upper(), sign_txt, val]
 			UITokens.draw_text(canvas, Vector2(dx, dy), txt, "micro", UITokens.PHOSPHOR if val > 0.0 else (UITokens.CAUTION if val < 0.0 else UITokens.SAND))
 			dy += 18.0
-		if compact:
-			return
-		# Disabled reason under the primary button.
+		# Disabled reason above the docked buttons.
 		var reason := ""
 		if state == ProgressionScript.STATE_NOT_ENOUGH_XP:
 			reason = "Need %d more XP" % maxi(0, cost - ProgressionScript.available_xp())
 		elif state == ProgressionScript.STATE_FULL_GAME_LOCKED:
 			reason = "Full game only"
 		if reason != "":
-			UITokens.draw_text(canvas, Vector2(r.position.x + pad, r.end.y - 108.0), reason, "micro", UITokens.CAUTION)
-		UITokens.draw_text(canvas, Vector2(r.position.x + pad, r.end.y - 96.0), str(st.get("tier_name", "")).to_upper(), "micro", UITokens.MUTED)
+			UITokens.draw_text(canvas, Vector2(pad, r.end.y - 124.0), reason, "micro", UITokens.CAUTION)
+		UITokens.draw_text(canvas, Vector2(pad, r.end.y - 108.0), str(st.get("tier_name", "")).to_upper(), "micro", UITokens.MUTED)
 
 class DetailCanvas extends Control:
 	var art = null
@@ -721,6 +779,8 @@ class PauseArt extends Control:
 		if menu != null and is_instance_valid(menu):
 			if menu.btn_resume != null and str(menu.btn_resume.text) != "":
 				row_labels[0] = str(menu.btn_resume.text)
+			if menu.btn_pause_to_title != null and str(menu.btn_pause_to_title.text) != "":
+				row_labels[1] = str(menu.btn_pause_to_title.text)
 			if menu.btn_restart_pause != null and str(menu.btn_restart_pause.text) != "":
 				row_labels[2] = str(menu.btn_restart_pause.text)
 			if menu.btn_controls_pause != null and str(menu.btn_controls_pause.text) != "":
@@ -765,32 +825,36 @@ class PauseArt extends Control:
 	func apply_layout(vp: Vector2) -> void:
 		var w := maxf(320.0, vp.x)
 		var h := maxf(200.0, vp.y)
-		var compact := vp.x <= 900.0
+		var compact := vp.x <= 900.0 or vp.y <= 480.0
 		sheet_w = minf(360.0, w - 24.0)
-		var sh := minf(300.0, h - 16.0) if compact else minf(h - 24.0, 560.0)
+		var sh := minf(382.0, h - 8.0) if compact else minf(h - 24.0, 420.0)
 		sheet_rect = Rect2((w - sheet_w) * 0.5, (h - sh) * 0.5, sheet_w, sh)
 		row_rects.clear()
 		var row_h := 88.0
-		var gap := 4.0
-		var max_rows_h := sheet_rect.position.y + 96.0
-		# Align rows to legacy buttons when possible (keeps hit targets), capped to sheet width.
-		var legacy := []
+		var gap := 6.0
+		var header_h := 68.0 if compact else 84.0
+		var x0 := sheet_rect.position.x + 12.0
+		var inner_w := sheet_w - 24.0
+		var y0 := sheet_rect.position.y + header_h
+		# Row 0 full width; rows 1-4 in a 2x2 grid.
+		row_rects.append(Rect2(x0, y0, inner_w, row_h))
+		var cell_w := (inner_w - gap) * 0.5
+		for k in 4:
+			var col := k % 2
+			var row := k / 2
+			row_rects.append(Rect2(x0 + col * (cell_w + gap), y0 + row_h + gap + row * (row_h + gap), cell_w, row_h))
+		# Keep the five legacy buttons as transparent 88 px hit targets on the rows.
 		if menu != null and is_instance_valid(menu):
-			legacy = [menu.btn_resume, menu.btn_restart_pause, menu.btn_pause_to_title, menu.btn_controls_pause, menu.btn_settings]
-		for i in 5:
-			var r := Rect2(sheet_rect.position.x + 12.0, 0.0, sheet_w - 24.0, row_h)
-			if compact:
-				# Phone: five 56 px tall rows inside the 300 px sheet.
-				var rh := minf(52.0, maxf(44.0, (sh - 104.0) / 5.0))
-				r = Rect2(sheet_rect.position.x + 12.0, sheet_rect.position.y + 76.0 + i * (rh + 4.0), sheet_w - 24.0, rh)
-			else:
-				var cell_w := (sheet_w - 28.0) / 2.0
-				if i == 0:
-					r = Rect2(sheet_rect.position.x + 12.0, sheet_rect.position.y + 84.0, sheet_w - 24.0, row_h)
-				else:
-					var k := i - 1
-					r = Rect2(sheet_rect.position.x + 12.0 + (k % 2) * (cell_w + 4.0), sheet_rect.position.y + 84.0 + row_h + 8.0 + (k / 2) * (row_h + 6.0), cell_w, row_h)
-			row_rects.append(r)
+			var legacy := [menu.btn_resume, menu.btn_pause_to_title, menu.btn_restart_pause, menu.btn_controls_pause, menu.btn_settings]
+			for i in legacy.size():
+				var b: Button = legacy[i]
+				if b == null or not is_instance_valid(b):
+					continue
+				if b.get_parent() != self:
+					continue
+				b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+				b.position = (row_rects[i] as Rect2).position
+				b.size = (row_rects[i] as Rect2).size
 
 	func _process(delta: float) -> void:
 		if size != _laid_size and size.x > 10.0:
@@ -828,16 +892,19 @@ class PauseArt extends Control:
 		shadow.shadow_offset = UITokens.SHADOW_SHEET_OFFSET
 		draw_style_box(shadow, rect)
 		# Header: TYPE_H2 PAUSED + mission strip (badge + phase + T+).
-		UITokens.draw_text(self, Vector2(rect.position.x + 16.0, rect.position.y + 32.0), "PAUSED", "h2", Color(UITokens.IVORY.r, UITokens.IVORY.g, UITokens.IVORY.b, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_LABEL)
-		var strip_y := rect.position.y + 42.0
-		KitPlanetBadge.draw_badge(self, mission_planet, Rect2(rect.position.x + 16.0, strip_y, 28.0, 28.0))
+		var compact := size.x <= 900.0 or size.y <= 480.0
+		UITokens.draw_text(self, Vector2(rect.position.x + 16.0, rect.position.y + (26.0 if compact else 32.0)), "PAUSED", "h2", Color(UITokens.IVORY.r, UITokens.IVORY.g, UITokens.IVORY.b, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_LABEL)
+		var strip_y := rect.position.y + (32.0 if compact else 42.0)
+		var badge_s := 24.0 if compact else 28.0
+		KitPlanetBadge.draw_badge(self, mission_planet, Rect2(rect.position.x + 16.0, strip_y, badge_s, badge_s))
 		var mname := ""
 		if menu != null and is_instance_valid(menu) and "game_manager" in menu and menu.game_manager != null and is_instance_valid(menu.game_manager) and menu.game_manager.has_method("get_selected_mission"):
 			mname = str((menu.game_manager.get_selected_mission() as Dictionary).get("name", ""))
 		if mname == "":
 			mname = "MISSION"
-		UITokens.draw_text(self, Vector2(rect.position.x + 52.0, strip_y + 12.0), mname.to_upper(), "label", UITokens.IVORY)
-		UITokens.draw_text(self, Vector2(rect.position.x + 52.0, strip_y + 26.0), "%s · %s" % [mission_phase, mission_time], "micro", UITokens.SAND)
+		var tx := rect.position.x + (48.0 if compact else 52.0)
+		UITokens.draw_text(self, Vector2(tx, strip_y + (11.0 if compact else 12.0)), mname.to_upper(), "label", UITokens.IVORY)
+		UITokens.draw_text(self, Vector2(tx, strip_y + (24.0 if compact else 26.0)), "%s · %s" % [mission_phase, mission_time], "micro", UITokens.SAND)
 		# 5 icon rows.
 		for i in row_rects.size():
 			var r: Rect2 = row_rects[i]
@@ -938,7 +1005,9 @@ class HelpArt extends Control:
 				draw_rect(Rect2(r.position.x, r.position.y, 2.0, r.size.y), UITokens.SOLAR, true)
 				draw_rect(r, UITokens.SOLAR_TINT, true)
 			var glyph := str(cat_icons.get(cat, "info"))
-			KitIcon.draw_glyph(self, glyph, Rect2(r.position.x + 6.0, r.position.y + (r.size.y - 16.0) * 0.5, 16.0, 16.0), UITokens.SOLAR if active else UITokens.SAND, 1.6)
+			var cat_col := UITokens.SOLAR if active else UITokens.SAND
+			KitIcon.draw_glyph(self, glyph, Rect2(r.position.x + 6.0, r.position.y + (r.size.y - 16.0) * 0.5, 16.0, 16.0), cat_col, 1.6)
+			UITokens.draw_text(self, Vector2(r.position.x + 28.0, r.position.y + r.size.y * 0.5 + 4.0), str(cat), "micro", cat_col, HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, r.size.x - 32.0))
 		# Diagram 96 px inset frame.
 		var diag: Control = help.get("_diagram")
 		if diag != null and is_instance_valid(diag) and diag.is_visible_in_tree():
@@ -954,13 +1023,14 @@ class HelpArt extends Control:
 				if card == null or not is_instance_valid(card) or not card.is_visible_in_tree():
 					continue
 				var cr := Rect2(card.get_global_rect().position - o, card.get_global_rect().size)
+				# Only prose step cards have a Num label; table rows keep their cells.
+				if card.find_child("Num", true, false) == null:
+					continue
 				var c := Vector2(cr.position.x + 14.0, cr.position.y + 14.0)
 				draw_circle(c, 9.0, UITokens.PANEL_INSET)
 				draw_arc(c, 9.0, 0.0, TAU, 18, UITokens.SOLAR, 1.2, true)
 				UITokens.draw_text(self, Vector2(c.x - 9.0, c.y + 4.0), str(i + 1), "micro", UITokens.SOLAR, HORIZONTAL_ALIGNMENT_CENTER, 18.0)
 				numbered_dots += 1
-				if cr.size.x > 180.0:
-					KitStateChip.draw_chip(self, Rect2(cr.end.x - 70.0, cr.position.y + 5.0, 64.0, 20.0), "open", "STEP %02d" % (i + 1), false, "info")
 		# Deep-link pulse: solar outline around the target reader title/card.
 		if pulse_active:
 			var target: Control = help.get("_reader_title")
@@ -988,6 +1058,12 @@ class HelpArt extends Control:
 				KitStateChip.draw_chip(self, Rect2(cx, cy, cw, 22.0), "open", str(cat), false, "info")
 				cx += cw + 4.0
 
+class HangarIconLayer extends Control:
+	var art = null
+	func _draw() -> void:
+		if art != null and is_instance_valid(art):
+			art.draw_icons(self)
+
 class HangarArt extends Control:
 	func _r14_rect(c: Control) -> Rect2:
 		if c == null or not is_instance_valid(c):
@@ -1011,6 +1087,8 @@ class HangarArt extends Control:
 	var room_lights: int = 2
 	var preflight = null
 	var _stats_key: String = ""
+	var _laid_size: Vector2 = Vector2.ZERO
+	var icon_layer: Control = null
 
 	func _init() -> void:
 		tier = int(QualityTier.current_tier)
@@ -1047,6 +1125,12 @@ class HangarArt extends Control:
 			btn_back.custom_minimum_size = Vector2(88.0, 88.0)
 			add_child(btn_back)
 			btn_back.pressed.connect(_on_back)
+			icon_layer = HangarIconLayer.new()
+			icon_layer.name = "R14HangarIcons"
+			icon_layer.art = self
+			icon_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(icon_layer)
+			icon_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	func _make_ghost_button(node_name: String, label: String) -> Button:
 		var b := Button.new()
@@ -1148,41 +1232,56 @@ class HangarArt extends Control:
 		var vp := size
 		if vp.x < 10.0 or vp.y < 10.0:
 			vp = Vector2(1280, 720)
-		var prev = builder.get("_preview")
-		if prev != null and is_instance_valid(prev):
-			preview_rect = _r14_rect(prev)
-		if preview_rect.size.x < 80.0 or preview_rect.size.y < 60.0 or preview_rect.position.y < 0.0 or preview_rect.end.x > vp.x + 1.0 or preview_rect.end.y > vp.y + 1.0:
-			preview_rect = Rect2(vp.x * 0.26, vp.y * 0.12, maxf(120.0, vp.x * 0.48), maxf(100.0, vp.y * 0.76))
-		telemetry.set_phone(vp.x <= 900.0)
-		var strip_w := minf(320.0, maxf(200.0, preview_rect.size.x - 16.0))
-		telemetry.position = Vector2(preview_rect.position.x + 8.0, preview_rect.end.y - telemetry.strip_height() - 8.0)
-		telemetry.size = Vector2(strip_w, telemetry.strip_height())
-		btn_enter_editor.position = Vector2(preview_rect.end.x - 136.0, preview_rect.end.y - 96.0)
-		btn_enter_editor.size = Vector2(128.0, 88.0)
+		var compact := vp.x <= 900.0 or vp.y <= 480.0
+		if compact:
+			preview_rect = Rect2(24.0, 96.0, vp.x - 48.0, vp.y - 196.0)
+		else:
+			preview_rect = Rect2(120.0, 100.0, vp.x - 240.0, vp.y - 216.0)
+		telemetry.set_phone(compact)
+		if compact:
+			telemetry.position = Vector2(24.0, vp.y - 56.0)
+			telemetry.size = Vector2(320.0, 48.0)
+		else:
+			telemetry.position = Vector2(120.0, vp.y - 100.0)
+			telemetry.size = Vector2(320.0, 64.0)
 		if btn_back != null:
-			btn_back.position = Vector2(4.0, 4.0)
+			btn_back.position = Vector2(8.0, 8.0) if compact else Vector2(12.0, 12.0)
 			btn_back.size = Vector2(88.0, 88.0)
 		if btn_mission_board != null:
-			btn_mission_board.position = Vector2(preview_rect.position.x + (preview_rect.size.x - 128.0) * 0.5, preview_rect.position.y + 4.0)
+			btn_mission_board.position = Vector2(108.0, 8.0) if compact else Vector2(112.0, 12.0)
 			btn_mission_board.size = Vector2(128.0, 88.0)
+		if btn_enter_editor != null:
+			btn_enter_editor.position = Vector2(vp.x - 152.0, vp.y - 96.0) if compact else Vector2(vp.x - 168.0, vp.y - 114.0)
+			btn_enter_editor.size = Vector2(128.0, 88.0)
+		var prev = builder.get("_preview")
+		if prev != null and is_instance_valid(prev) and prev.get_parent() == self:
+			prev.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			prev.position = preview_rect.position
+			prev.size = preview_rect.size
+			prev.visible = true
+		if icon_layer != null and is_instance_valid(icon_layer):
+			icon_layer.queue_redraw()
 		layout_done = true
 		queue_redraw()
 
 	func _process(_delta: float) -> void:
-		if visible and not layout_done:
+		if visible and (not layout_done or size != _laid_size):
+			_laid_size = size
 			layout_now()
 
 	func _draw() -> void:
 		draw_count += 1
 		if preview_rect.size.x < 40.0:
 			return
+		# Opaque hangar sheet: hides the legacy builder panels underneath.
+		draw_rect(Rect2(Vector2.ZERO, size), UITokens.PANEL_BASE, true)
 		var r := preview_rect
+		draw_style_box(UITokens.box(Color(0, 0, 0, 0), UITokens.HAIRLINE, int(UITokens.RADIUS_CARD), 1), r.grow(4.0))
 		if bool(flags.get("flat_panels", false)):
 			# Low: baked interior plate instead of a full room, one light.
 			draw_rect(r, UITokens.PANEL_INSET, true)
 		else:
 			# Framed stand: floor ring + gantry around the 3D preview.
-			draw_style_box(UITokens.box(Color(0, 0, 0, 0), UITokens.HAIRLINE, int(UITokens.RADIUS_CARD), 1), r)
 			var c := Vector2(r.position.x + r.size.x * 0.5, r.end.y - 22.0)
 			var rx := minf(r.size.x * 0.34, 120.0)
 			var ry := minf(16.0, r.size.y * 0.08)
@@ -1201,16 +1300,15 @@ class HangarArt extends Control:
 			draw_line(Vector2(gx0, gy0), Vector2(gx1, gy0), UITokens.HAIRLINE, 1.0, true)
 			draw_line(Vector2(gx0, gy0 + 18.0), Vector2(gx0 + 22.0, gy0), UITokens.HAIRLINE, 1.0, true)
 			draw_line(Vector2(gx1, gy0 + 18.0), Vector2(gx1 - 22.0, gy0), UITokens.HAIRLINE, 1.0, true)
-		# StateChip row for the Flight check (Ready / n warnings / Blocked).
-		KitStateChip.draw_chip(self, Rect2(r.end.x - 156.0, r.position.y + 12.0, 144.0, 24.0), flight_state, "Flight: " + flight_check_text, false)
-		# Top-centre MissionBoard chip visual behind the real button.
+		# Flight check chip top-right (clear of Back / Mission / Enter Editor).
+		KitStateChip.draw_chip(self, Rect2(size.x - 180.0, 12.0, 160.0, 24.0), flight_state, "Flight: " + flight_check_text, false)
+
+	func draw_icons(canvas: CanvasItem) -> void:
 		if btn_mission_board != null:
 			var mb := Rect2(btn_mission_board.position, btn_mission_board.size)
-			KitIcon.draw_glyph(self, "planet", Rect2(mb.position.x + 10.0, mb.position.y + 34.0, 18.0, 18.0), UITokens.SOLAR, 1.6)
+			KitIcon.draw_glyph(canvas, "planet", Rect2(mb.position.x + 10.0, mb.position.y + 35.0, 18.0, 18.0), UITokens.SOLAR, 1.6)
 		if btn_back != null:
-			KitIcon.draw_glyph(self, "undo", Rect2(btn_back.position.x + 10.0, btn_back.position.y + 34.0, 18.0, 18.0), UITokens.SOLAR, 1.6)
-		if btn_enter_editor != null:
-			KitIcon.draw_glyph(self, "rocket", Rect2(btn_enter_editor.position.x + 8.0, btn_enter_editor.position.y + 34.0, 18.0, 18.0), UITokens.SOLAR, 1.6)
+			KitIcon.draw_glyph(canvas, "undo", Rect2(btn_back.position.x + 10.0, btn_back.position.y + 35.0, 18.0, 18.0), UITokens.SOLAR, 1.6)
 
 	func estimated_draw_calls() -> int:
 		var n := 1
@@ -1261,6 +1359,7 @@ class PreflightArt extends Control:
 	var draw_count: int = 0
 	var state_chip: KitStateChip = null
 	var _built: bool = false
+	var _laid_size: Vector2 = Vector2.ZERO
 
 	func _init() -> void:
 		tier = int(QualityTier.current_tier)
@@ -1520,60 +1619,77 @@ class PreflightArt extends Control:
 		if vp.x < 10.0 or vp.y < 10.0:
 			vp = Vector2(1280, 720)
 		compact = vp.x <= 900.0 or vp.y <= 480.0
-		var pad := 12.0
-		var content_r := Rect2(pad, pad, vp.x - pad * 2.0, vp.y - pad * 2.0)
 		if compact:
-			# Phone: stacked columns (scroll handled by stacking inside the panel).
-			mission_rect = Rect2(content_r.position.x, content_r.position.y, content_r.size.x, minf(150.0, content_r.size.y * 0.42))
-			rocket_rect = Rect2(content_r.position.x, mission_rect.end.y + 8.0, content_r.size.x, maxf(120.0, content_r.size.y - mission_rect.size.y - 8.0))
+			mission_rect = Rect2(8.0, 8.0, vp.x - 16.0, 100.0)
+			rocket_rect = Rect2(8.0, 116.0, vp.x - 16.0, vp.y - 124.0)
 		else:
-			var col_w := (content_r.size.x - 12.0) * 0.5
-			mission_rect = Rect2(content_r.position.x, content_r.position.y, col_w, content_r.size.y)
-			rocket_rect = Rect2(content_r.position.x + col_w + 12.0, content_r.position.y, col_w, content_r.size.y)
+			mission_rect = Rect2(12.0, 12.0, 623.0, vp.y - 24.0)
+			rocket_rect = Rect2(645.0, 12.0, 623.0, vp.y - 24.0)
 		# Mission column children.
-		planet_badge.position = mission_rect.position + Vector2(12.0, 12.0)
-		planet_badge.set_badge_size(40.0 if not compact else 28.0)
-		orbit_diagram.position = Vector2(mission_rect.position.x + 12.0, mission_rect.position.y + (56.0 if not compact else 46.0))
-		orbit_diagram.size = Vector2(minf(200.0, mission_rect.size.x - 24.0), minf(100.0 if not compact else 56.0, mission_rect.size.y * 0.4))
+		if compact:
+			planet_badge.position = Vector2(mission_rect.position.x + 12.0, mission_rect.position.y + 10.0)
+			planet_badge.set_badge_size(28.0)
+			orbit_diagram.position = Vector2(mission_rect.end.x - 192.0, mission_rect.position.y + 8.0)
+			orbit_diagram.size = Vector2(180.0, 56.0)
+		else:
+			planet_badge.position = Vector2(mission_rect.position.x + 12.0, mission_rect.position.y + 14.0)
+			planet_badge.set_badge_size(40.0)
+			orbit_diagram.position = Vector2(mission_rect.position.x + 12.0, mission_rect.position.y + 98.0)
+			orbit_diagram.size = Vector2(280.0, 160.0)
 		orbit_diagram.custom_minimum_size = orbit_diagram.size
 		# Rocket column children.
 		telemetry.set_phone(compact)
-		var te_w := rocket_rect.size.x - 24.0
-		var te_x := rocket_rect.position.x + 12.0
-		var te_y := rocket_rect.position.y + (56.0 if not compact else 50.0)
-		telemetry.position = Vector2(te_x, te_y)
-		telemetry.size = Vector2(te_w, telemetry.strip_height())
-		dv_bar.position = Vector2(te_x, te_y + telemetry.strip_height() + 6.0)
-		dv_bar.size = Vector2(te_w, 10.0)
-		twr_bar.position = Vector2(te_x, te_y + telemetry.strip_height() + 24.0)
-		twr_bar.size = Vector2(te_w, 10.0)
-		var rows_y := te_y + telemetry.strip_height() + 44.0
-		var row_h := 34.0 if not compact else 28.0
-		var row_gap := 4.0
 		if compact:
-			row_h = 26.0
-			row_gap = 2.0
-			rows_y = te_y + telemetry.strip_height() + 40.0
-		for i in check_panels.size():
-			var p: KitPanelV2 = check_panels[i]
-			p.position = Vector2(te_x, rows_y + i * (row_h + row_gap))
-			p.size = Vector2(te_w, row_h)
-		# Bottom action row inside rocket column bottom.
-		var by := rocket_rect.end.y - 96.0
-		if compact:
-			by = rocket_rect.end.y - 92.0
-		close_btn.position = Vector2(rocket_rect.end.x - 100.0, rocket_rect.position.y - 4.0)
-		close_btn.size = Vector2(88.0, 88.0)
-		edit_btn.position = Vector2(rocket_rect.position.x + 12.0, by)
-		edit_btn.size = Vector2(104.0, 88.0)
-		fix_btn.position = Vector2(edit_btn.position.x + 112.0, by)
-		fix_btn.size = Vector2(96.0, 88.0)
-		launch_btn.position = Vector2(rocket_rect.end.x - 140.0, by)
-		launch_btn.size = Vector2(128.0, 88.0)
+			telemetry.position = Vector2(128.0, 126.0)
+			telemetry.size = Vector2(592.0, 48.0)
+			dv_bar.position = Vector2(128.0, 178.0)
+			dv_bar.size = Vector2(544.0, 10.0)
+			twr_bar.position = Vector2(128.0, 193.0)
+			twr_bar.size = Vector2(544.0, 10.0)
+			for i in check_panels.size():
+				var p: KitPanelV2 = check_panels[i]
+				p.custom_minimum_size = Vector2(80.0, 14.0)
+				p.radius = 4.0
+				p.position = Vector2(128.0, 208.0 + i * 15.0)
+				p.size = Vector2(592.0, 14.0)
+			close_btn.position = Vector2(rocket_rect.end.x - 108.0, rocket_rect.position.y + 4.0)
+			close_btn.size = Vector2(88.0, 88.0)
+			edit_btn.position = Vector2(rocket_rect.position.x + 12.0, rocket_rect.position.y + 170.0)
+			edit_btn.size = Vector2(104.0, 88.0)
+			fix_btn.position = Vector2(edit_btn.position.x + 112.0, edit_btn.position.y)
+			fix_btn.size = Vector2(96.0, 88.0)
+			launch_btn.position = Vector2(rocket_rect.end.x - 144.0, edit_btn.position.y)
+			launch_btn.size = Vector2(128.0, 88.0)
+		else:
+			telemetry.position = Vector2(855.0, 116.0)
+			telemetry.size = Vector2(397.0, 64.0)
+			dv_bar.position = Vector2(855.0, 188.0)
+			dv_bar.size = Vector2(360.0, 10.0)
+			twr_bar.position = Vector2(855.0, 203.0)
+			twr_bar.size = Vector2(360.0, 10.0)
+			for i in check_panels.size():
+				var p2: KitPanelV2 = check_panels[i]
+				p2.custom_minimum_size = Vector2(80.0, 32.0)
+				p2.radius = 10.0
+				p2.position = Vector2(855.0, 224.0 + i * 36.0)
+				p2.size = Vector2(397.0, 32.0)
+			close_btn.position = Vector2(rocket_rect.end.x - 104.0, rocket_rect.position.y + 8.0)
+			close_btn.size = Vector2(88.0, 88.0)
+			edit_btn.position = Vector2(rocket_rect.position.x + 16.0, rocket_rect.position.y + 592.0)
+			edit_btn.size = Vector2(120.0, 88.0)
+			fix_btn.position = Vector2(edit_btn.position.x + 130.0, edit_btn.position.y)
+			fix_btn.size = Vector2(112.0, 88.0)
+			launch_btn.position = Vector2(rocket_rect.end.x - 156.0, edit_btn.position.y)
+			launch_btn.size = Vector2(128.0, 88.0)
 		if content != null:
 			content.position = Vector2.ZERO
 			content.size = size
 		queue_redraw()
+
+	func _process(_delta: float) -> void:
+		if visible and size != _laid_size and size.x > 10.0:
+			_laid_size = size
+			reflow()
 
 	func _on_fix() -> void:
 		if builder == null or not is_instance_valid(builder):
@@ -1592,8 +1708,8 @@ class PreflightArt extends Control:
 
 	func _draw() -> void:
 		draw_count += 1
-		# Dark sheet behind the two columns.
-		draw_rect(Rect2(Vector2.ZERO, size), Color(UITokens.BG_DEEP.r, UITokens.BG_DEEP.g, UITokens.BG_DEEP.b, 0.94), true)
+		# Opaque sheet behind the two columns (hides the legacy builder).
+		draw_rect(Rect2(Vector2.ZERO, size), UITokens.BG_DEEP, true)
 		draw_style_box(UITokens.box(UITokens.PANEL_BASE, UITokens.HAIRLINE, int(UITokens.RADIUS_CARD), 1), mission_rect)
 		draw_style_box(UITokens.box(UITokens.PANEL_BASE, UITokens.HAIRLINE, int(UITokens.RADIUS_CARD), 1), rocket_rect)
 
@@ -1604,9 +1720,10 @@ class PreflightArt extends Control:
 		var ev: Dictionary = builder.get("_last_eval") if builder.get("_last_eval") != null else {}
 		# ---------------- Mission card
 		var mx := mission_rect.position.x + 12.0
-		var my := mission_rect.position.y + 12.0
-		var badge_s := 40.0 if not compact else 28.0
-		UITokens.draw_text(canvas, Vector2(mx + badge_s + 10.0, my + 16.0), "MISSION", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+		var badge_s := 28.0 if compact else 40.0
+		var tx := mission_rect.position.x + (50.0 if compact else 64.0)
+		var badge_y := mission_rect.position.y + (10.0 if compact else 14.0)
+		UITokens.draw_text(canvas, Vector2(tx, mission_rect.position.y + (18.0 if compact else 30.0)), "MISSION", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
 		var mission: Dictionary = {}
 		var gm = builder.get("game_manager")
 		if gm != null and is_instance_valid(gm) and gm.has_method("get_selected_mission_id"):
@@ -1614,12 +1731,11 @@ class PreflightArt extends Control:
 		if mission.is_empty():
 			mission = MissionCatalogScript.get_mission(MissionCatalogScript.get_default_id())
 		var mtitle := str(mission.get("name", "Coastal Flight / 01"))
-		UITokens.draw_text(canvas, Vector2(mx + badge_s + 10.0, my + 36.0), mtitle, "h2" if not compact else "label", UITokens.IVORY)
+		UITokens.draw_text(canvas, Vector2(tx, mission_rect.position.y + (36.0 if compact else 54.0)), mtitle, "label" if compact else "h2", UITokens.IVORY)
 		var mid := str(mission.get("id", ""))
 		var step_num := CampaignLadderScript.step_number_for_mission(mid)
 		var step_txt := ("STEP %d" % step_num) if step_num > 0 else "FREE FLIGHT"
-		var step_chip_x := mx + badge_s + 12.0
-		KitStateChip.draw_chip(canvas, Rect2(step_chip_x, my + (42.0 if not compact else 40.0), 92.0, 22.0), "open", step_txt, false, "orbit")
+		KitStateChip.draw_chip(canvas, Rect2(tx, mission_rect.position.y + (40.0 if compact else 62.0), 92.0, 22.0), "open", step_txt, false, "orbit")
 		# World conditions strip: gravity, atmosphere, landing limit with icons.
 		var planet_id := str(mission.get("planet_id", builder.get("_selected_world_id") if str(builder.get("_selected_world_id")) != "" else "earth"))
 		var planet: Dictionary = PlanetCatalogScript.get_planet(planet_id)
@@ -1630,22 +1746,22 @@ class PreflightArt extends Control:
 		var limit_ms := float(mdef.get("landing_limit_mps", mdef.get("max_landing_speed", 0.0)))
 		if limit_ms <= 0.0:
 			limit_ms = 2.0
-		var strip_y := orbit_diagram.position.y + orbit_diagram.size.y + 10.0
+		var strip_y := mission_rect.position.y + (70.0 if compact else 276.0)
 		var items := [["thrust", "%.2f m/s²" % grav], ["sun", atmo_txt], ["leg", "%.1f m/s" % limit_ms]]
-		var sx := mx
+		var sx := mission_rect.position.x + 12.0
 		for item in items:
-			if strip_y + 24.0 > mission_rect.end.y - 4.0:
-				break
 			KitIcon.draw_glyph(canvas, str(item[0]), Rect2(sx, strip_y, 16.0, 16.0), UITokens.SAND, 1.6)
 			UITokens.draw_text(canvas, Vector2(sx + 20.0, strip_y + 12.0), str(item[1]), "micro", UITokens.IVORY)
 			sx += 96.0
-		# ---------------- Rocket card: side profile from PartDef dimensions (96 px wide, stage colour bands, stage numbers, name, mass).
+		# ---------------- Rocket card: side profile from PartDef dimensions.
 		var rx := rocket_rect.position.x + 12.0
-		var ry := rocket_rect.position.y + 12.0
-		UITokens.draw_text(canvas, Vector2(rx, ry + 16.0), "ROCKET", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+		if compact:
+			UITokens.draw_text(canvas, Vector2(rx, rocket_rect.position.y + 16.0), "ROCKET", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+		else:
+			UITokens.draw_text(canvas, Vector2(rx, rocket_rect.position.y + 28.0), "ROCKET", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
 		if design != null:
 			var dname := str(design.design_name) if design.design_name != "" else "Custom Rocket"
-			UITokens.draw_text(canvas, Vector2(rx + 48.0, ry + 16.0), dname, "label", UITokens.IVORY)
+			UITokens.draw_text(canvas, Vector2(rx + 48.0, rocket_rect.position.y + (16.0 if compact else 28.0)), dname, "label", UITokens.IVORY)
 			var parts: Array = []
 			for cat in ["booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins"]:
 				var pid := str(design.get_slot_id(cat))
@@ -1663,14 +1779,13 @@ class PreflightArt extends Control:
 				total_h += float(p["h"])
 				max_r = maxf(max_r, float(p["r"]))
 			var draw_w := 96.0
-			var draw_h := minf(maxf(60.0, rocket_rect.size.y - 120.0), maxf(64.0, rocket_rect.size.x * 0.22))
-			if compact:
-				draw_h = minf(draw_h, 70.0)
+			var draw_h := 108.0 if compact else 174.0
+			var profile_cx := rocket_rect.position.x + (56.0 if compact else 80.0)
+			var profile_top := rocket_rect.position.y + (30.0 if compact else 80.0)
 			rocket_profile_stage_bands = 0
 			if total_h > 0.0:
 				var scale := minf(draw_w / (2.0 * max_r), draw_h / total_h)
-				var y_cur := rocket_rect.position.y + 28.0 + draw_h
-				var cx := rx + 44.0
+				var y_cur := profile_top + draw_h
 				var band_cols := {
 					"booster_engine": UITokens.SAND, "booster_tank": UITokens.ICE, "ship_engine": UITokens.SAND,
 					"ship_tank": UITokens.SOLAR, "nose": UITokens.IVORY, "fins": UITokens.MUTED,
@@ -1681,11 +1796,10 @@ class PreflightArt extends Control:
 					var w_px := maxf(8.0, 2.0 * float(p["r"]) * scale)
 					var h_px := maxf(2.0, float(p["h"]) * scale)
 					var col: Color = band_cols.get(cat, UITokens.SAND)
-					var rect := Rect2(cx - w_px * 0.5, y_cur - h_px, w_px, h_px)
+					var rect := Rect2(profile_cx - w_px * 0.5, y_cur - h_px, w_px, h_px)
 					canvas.draw_rect(rect, Color(col.r, col.g, col.b, 0.45), true)
 					canvas.draw_rect(rect, col, false, 1.0)
 					rocket_profile_stage_bands += 1
-					var stage_key := "1" if cat.begins_with("booster") else "2"
 					if cat in ["booster_tank", "booster_engine"] and not bool(stage_seen["1"]):
 						stage_seen["1"] = true
 						UITokens.draw_text(canvas, Vector2(rect.end.x + 4.0, rect.position.y + 12.0), "1", "label", UITokens.ICE)
@@ -1694,7 +1808,7 @@ class PreflightArt extends Control:
 						UITokens.draw_text(canvas, Vector2(rect.end.x + 4.0, rect.position.y + 12.0), "2", "label", UITokens.SOLAR)
 					y_cur -= h_px
 			var mass_t: float = float(ev.get("wet_mass_kg", 0.0)) / 1000.0 if not ev.is_empty() else design.stack_wet_mass_kg() / 1000.0
-			UITokens.draw_text(canvas, Vector2(rx, rocket_rect.position.y + 36.0 + draw_h), "%.0f m · %.0f t" % [design.stack_height_m(), mass_t], "micro", UITokens.SAND)
+			UITokens.draw_text(canvas, Vector2(rx, rocket_rect.position.y + (154.0 if compact else 276.0)), "%.0f m · %.0f t" % [design.stack_height_m(), mass_t], "micro", UITokens.SAND)
 		# Bar labels (requirement tick + 5 % reserve tick).
 		UITokens.draw_text(canvas, Vector2(dv_bar.position.x + dv_bar.size.x + 4.0, dv_bar.position.y + 8.0), "Δv", "micro", UITokens.SAND)
 		UITokens.draw_text(canvas, Vector2(twr_bar.position.x + twr_bar.size.x + 4.0, twr_bar.position.y + 8.0), "TWR", "micro", UITokens.SAND)
@@ -1708,19 +1822,25 @@ class PreflightArt extends Control:
 			var st := str(row.get("state", "pass"))
 			var glyph := "check" if st == "pass" else ("warn" if st == "warn" else "cross")
 			var col := UITokens.PHOSPHOR if st == "pass" else (UITokens.CAUTION if st == "warn" else UITokens.ALERT)
-			KitIcon.draw_glyph(canvas, glyph, Rect2(pr.position.x + 10.0, pr.position.y + (pr.size.y - 16.0) * 0.5, 16.0, 16.0), col, 1.7)
-			UITokens.draw_text(canvas, Vector2(pr.position.x + 34.0, pr.position.y + pr.size.y * 0.5 + 4.0), str(row.get("label", "")), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
-			var text_w := maxf(20.0, pr.size.x - 190.0)
-			UITokens.draw_text(canvas, Vector2(pr.position.x + 120.0, pr.position.y + pr.size.y * 0.5 + 4.0), str(row.get("text", "")), "micro", col if st != "pass" else UITokens.IVORY, HORIZONTAL_ALIGNMENT_LEFT, text_w)
+			var icon_s := 12.0 if compact else 16.0
+			var icon_x := pr.position.x + (8.0 if compact else 10.0)
+			var lab_x := pr.position.x + (28.0 if compact else 34.0)
+			var val_x := pr.position.x + (100.0 if compact else 120.0)
+			KitIcon.draw_glyph(canvas, glyph, Rect2(icon_x, pr.position.y + (pr.size.y - icon_s) * 0.5, icon_s, icon_s), col, 1.7)
+			UITokens.draw_text(canvas, Vector2(lab_x, pr.position.y + pr.size.y * 0.5 + 4.0), str(row.get("label", "")), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+			var text_w := maxf(20.0, pr.size.x - (110.0 if compact else 130.0))
+			UITokens.draw_text(canvas, Vector2(val_x, pr.position.y + pr.size.y * 0.5 + 4.0), str(row.get("text", "")), "micro", col if st != "pass" else UITokens.IVORY, HORIZONTAL_ALIGNMENT_LEFT, text_w)
 		# Reason chip when blocked.
 		if launch_disabled and reason_chip != "":
-			var chip_r := Rect2(launch_btn.position.x - 208.0, launch_btn.position.y + 26.0, 200.0, 36.0)
+			var chip_r := Rect2(launch_btn.position.x - (208.0 if compact else 204.0), launch_btn.position.y + (26.0 if compact else 18.0), 200.0, 36.0)
 			if chip_r.position.x < rocket_rect.position.x + 8.0:
 				chip_r.position.x = rocket_rect.position.x + 8.0
 				chip_r.size.x = minf(200.0, launch_btn.position.x - chip_r.position.x - 4.0)
 			KitStateChip.draw_chip(canvas, chip_r, "fail", "Launch blocked", false)
 			UITokens.draw_text(canvas, Vector2(chip_r.position.x, chip_r.end.y + 12.0), reason_chip.substr(0, 46), "micro", UITokens.ALERT, HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, chip_r.size.x))
 		# Row panel count / state exposure.
+		if planet_badge != null:
+			planet_badge.position = Vector2(mx, badge_y)
 		state_chip = null
 
 	func estimated_draw_calls() -> int:

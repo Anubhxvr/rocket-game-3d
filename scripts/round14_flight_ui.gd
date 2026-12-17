@@ -41,7 +41,6 @@ static func create_map_overlay(map_ref) -> Control:
 	o.map = map_ref
 	o.name = "R14MapOverlay"
 	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return o
 
 static func heat_state_word(k: float, explicit_state: String = "") -> String:
@@ -649,33 +648,35 @@ class MapRound14 extends Control:
 	func apply_layout(vp: Vector2, map_rect: Rect2, is_phone: bool) -> void:
 		phone = is_phone
 		compact = vp.x <= 900.0 or vp.y <= 480.0
-		position = Vector2.ZERO
-		size = vp
 		var mr := map_rect
 		if mr.size.x < 40.0 or mr.size.y < 40.0:
 			mr = Rect2(108.0, 12.0, maxf(120.0, vp.x - 224.0), maxf(80.0, vp.y - 220.0))
 		if compact:
-			var diag_w2 := mr.size.x * 0.55
-			var diag_h2 := mr.size.y * 0.55
-			diagram_rect = Rect2(mr.position.x + 6.0, mr.position.y + 6.0, maxf(80.0, diag_w2 - 8.0), maxf(60.0, diag_h2))
-			data_card_rect = Rect2(diagram_rect.end.x + 6.0, mr.position.y + 6.0, minf(240.0, maxf(80.0, mr.end.x - diagram_rect.end.x - 12.0)), maxf(60.0, diag_h2))
-			var band_y := mr.position.y + mr.size.y - 96.0
+			# Top row: diagram + data card. Bottom band: warp pills, legend, scale.
+			var band_y := mr.end.y - 94.0
+			var top_y := mr.position.y + 6.0
+			var top_h := maxf(60.0, band_y - 6.0 - top_y)
+			var diag_w := maxf(80.0, (mr.size.x - 12.0) * 0.55 - 6.0)
+			diagram_rect = Rect2(mr.position.x + 6.0, top_y, diag_w, top_h)
+			var card_w := minf(240.0, maxf(80.0, mr.end.x - diagram_rect.end.x - 12.0))
+			data_card_rect = Rect2(diagram_rect.end.x + 6.0, top_y, card_w, top_h)
 			if pill_row != null:
 				pill_row.position = Vector2(mr.position.x + 6.0, band_y)
 				pill_row.size = Vector2(440.0, 88.0)
 			legend_rect = Rect2(mr.end.x - 156.0, band_y, 150.0, 54.0)
 			scale_rect = Rect2(mr.end.x - 150.0, band_y + 60.0, 142.0, 22.0)
 		else:
-			var diag_w := mr.size.x * 0.56
-			var diag_h := mr.size.y * 0.72
-			diagram_rect = Rect2(mr.position.x + 6.0, mr.position.y + 6.0, maxf(80.0, diag_w - 8.0), maxf(60.0, diag_h))
-			var card_w := 280.0
-			data_card_rect = Rect2(diagram_rect.end.x + 6.0, mr.position.y + 6.0, minf(card_w, maxf(80.0, mr.end.x - diagram_rect.end.x - 12.0)), maxf(60.0, mr.size.y - 92.0))
+			var diag_w2 := maxf(80.0, mr.size.x * 0.56 - 8.0)
+			var diag_h2 := maxf(60.0, minf(mr.size.y * 0.72, mr.size.y - 100.0))
+			diagram_rect = Rect2(mr.position.x + 6.0, mr.position.y + 6.0, diag_w2, diag_h2)
+			var card_w2 := minf(280.0, maxf(80.0, mr.end.x - diagram_rect.end.x - 12.0))
+			data_card_rect = Rect2(diagram_rect.end.x + 6.0, mr.position.y + 6.0, card_w2, maxf(60.0, mr.size.y - 106.0))
+			var band_y2 := mr.end.y - 94.0
+			if pill_row != null:
+				pill_row.position = Vector2(mr.position.x + mr.size.x * 0.5 - 220.0, band_y2)
+				pill_row.size = Vector2(440.0, 88.0)
 			legend_rect = Rect2(mr.position.x + 8.0, mr.end.y - 62.0, 150.0, 54.0)
 			scale_rect = Rect2(mr.end.x - 150.0, mr.end.y - 28.0, 142.0, 22.0)
-			if pill_row != null:
-				pill_row.position = Vector2(mr.position.x + mr.size.x * 0.5 - 176.0, mr.end.y - 66.0)
-				pill_row.size = Vector2(440.0, 88.0)
 		refresh_pills()
 		queue_redraw()
 
@@ -797,11 +798,15 @@ class MapRound14 extends Control:
 		if data_card_rect.size.x > 60.0:
 			draw_style_box(UITokens.box(UITokens.PANEL_BASE, UITokens.HAIRLINE, int(UITokens.RADIUS_CARD), 1), data_card_rect)
 			UITokens.draw_text(self, Vector2(data_card_rect.position.x + 10.0, data_card_rect.position.y + 18.0), "ORBIT DATA", "label", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_LABEL)
-			var cells := data_cells.slice(0, mini(6, data_cells.size()))
+			var short_card := data_card_rect.size.y < 120.0
+			var show_n := 4 if short_card else 6
+			var cells := data_cells.slice(0, mini(show_n, data_cells.size()))
 			var cols := 2 if data_card_rect.size.x >= 220.0 else 1
 			var cw := (data_card_rect.size.x - 16.0) / float(cols)
-			var ch := 40.0
-			var y0 := data_card_rect.position.y + 28.0
+			var rows_n := int(ceil(float(cells.size()) / float(cols)))
+			var y0 := data_card_rect.position.y + (20.0 if short_card else 28.0)
+			var ch := clampf((data_card_rect.end.y - 14.0 - y0 - float(maxi(0, rows_n - 1)) * 4.0) / float(maxi(1, rows_n)), 18.0, 40.0)
+			var val_role := "label" if ch < 30.0 else "value"
 			for i in cells.size():
 				var cell: Dictionary = cells[i]
 				var cxi := i % cols
@@ -810,13 +815,14 @@ class MapRound14 extends Control:
 				if cr.end.y > data_card_rect.end.y - 4.0:
 					break
 				draw_style_box(UITokens.box(UITokens.PANEL_INSET, UITokens.HAIRLINE, 6, 1), cr)
-				UITokens.draw_text(self, Vector2(cr.position.x + 6.0, cr.position.y + 13.0), str(cell.get("label", "")), "micro", UITokens.SAND)
+				UITokens.draw_text(self, Vector2(cr.position.x + 6.0, cr.position.y + (9.0 if short_card else 13.0)), str(cell.get("label", "")), "micro", UITokens.SAND)
 				var vt := str(cell.get("value", "--"))
-				UITokens.draw_text(self, Vector2(cr.position.x + 6.0, cr.position.y + 30.0), vt, "value", UITokens.IVORY)
+				var vy := cr.position.y + cr.size.y - 4.0
+				UITokens.draw_text(self, Vector2(cr.position.x + 6.0, vy), vt, val_role, UITokens.IVORY)
 				var unit := str(cell.get("unit", ""))
 				if unit != "":
-					var vw := UITokens.text_width(vt, "value")
-					UITokens.draw_text(self, Vector2(cr.position.x + 10.0 + vw, cr.position.y + 30.0), unit, "unit", UITokens.MUTED)
+					var vw := UITokens.text_width(vt, val_role)
+					UITokens.draw_text(self, Vector2(cr.position.x + 10.0 + vw, vy), unit, "unit", UITokens.MUTED)
 			UITokens.draw_text(self, Vector2(data_card_rect.position.x + 10.0, data_card_rect.end.y - 8.0), "NEXT EVENT  " + next_event_text, "micro", UITokens.SOLAR)
 		# Legend: 3 rows, 16 px glyphs.
 		if legend_rect.size.x > 20.0:

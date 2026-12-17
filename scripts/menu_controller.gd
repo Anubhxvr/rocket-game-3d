@@ -474,6 +474,20 @@ func _update_backdrop_state() -> void:
 		sheet_open = true
 	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible:
 		sheet_open = true
+	# Round 14b: the 2D UI backdrop plate is only for menu screens. In flight
+	# (and Pause/Help over flight) it must not cover the 3D scene or HUD.
+	var show_backdrop: bool = false
+	if $TitleScreen.visible or $ResultsScreen.visible or $MissionControl.visible:
+		show_backdrop = true
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui) and _tech_tree_ui.visible:
+		show_backdrop = true
+	if _builder != null and is_instance_valid(_builder) and _builder.visible:
+		show_backdrop = true
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible:
+		show_backdrop = true
+	if has_node("ControlsPanel") and ($ControlsPanel as Control).visible and not $PauseMenu.visible and not _b(game_manager.get("is_game_active")):
+		show_backdrop = true
+	_backdrop.visible = show_backdrop
 	if title_scene != null and title_scene.has_method("set_active_backdrop_paused"):
 		title_scene.set_active_backdrop_paused(sheet_open)
 	_backdrop.set_ui_paused(sheet_open)
@@ -793,8 +807,25 @@ func is_modal_overlay_open() -> bool:
 func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_fuel: float, b_success: bool, s_success: bool) -> void:
 	$ResultsScreen.visible = true
 	$PauseMenu.visible = false
+	$TitleScreen.visible = false
 	if has_node("ControlsPanel"):
 		($ControlsPanel as Control).visible = false
+	if settings_panel != null:
+		settings_panel.visible = false
+	_mc_open = false
+	_campaign_open = false
+	if _campaign_view != null:
+		_campaign_view.visible = false
+	if _mission_control != null:
+		_mission_control.visible = false
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		_tech_tree_ui.visible = false
+	if _builder != null and is_instance_valid(_builder):
+		_builder.visible = false
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
+		_interplanetary_ui.visible = false
+	if title_scene != null and title_scene.has_method("set_active"):
+		title_scene.set_active(false)
 	var title_lbl: Label = $ResultsScreen/Panel/VBox/LblResultTitle
 	var mission_lbl: Label = $ResultsScreen/Panel/VBox/LblResultMission
 	var xp_lbl: Label = $ResultsScreen/Panel/VBox/LblResultXP
@@ -1317,8 +1348,45 @@ func _ensure_round14_pause() -> void:
 		var sp := get_node_or_null("PauseMenu/SettingsPanel") as Control
 		if sp != null:
 			sp.z_index = 50
+	_setup_round14_pause_legacy()
 	_r14_pause.apply_tier(int(QualityTier.current_tier))
 	_r14_pause.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720))
+
+## Round 14b: hide the legacy PauseMenu panel and keep its five buttons as
+## transparent 88 px hit targets inside the R14 PauseArt sheet.
+func _setup_round14_pause_legacy() -> void:
+	if _r14_pause == null or not is_instance_valid(_r14_pause):
+		return
+	var legacy_panel := get_node_or_null("PauseMenu/Panel") as Control
+	if legacy_panel != null:
+		legacy_panel.visible = false
+	var pairs := [
+		[btn_resume, true],
+		[btn_pause_to_title, false],
+		[btn_restart_pause, false],
+		[btn_controls_pause, false],
+		[btn_settings, false],
+	]
+	for item in pairs:
+		var b: Button = item[0]
+		if b == null or not is_instance_valid(b):
+			continue
+		if b.get_parent() != _r14_pause:
+			if b.get_parent() != null:
+				b.get_parent().remove_child(b)
+			_r14_pause.add_child(b)
+		b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		b.focus_mode = Control.FOCUS_NONE
+		b.clip_text = true
+		b.custom_minimum_size = Vector2(88.0, 88.0)
+		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+		for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+			b.add_theme_color_override(col_key, Color(0, 0, 0, 0))
+		b.set_meta("primary", bool(item[1]))
 
 func _ensure_round13_ui() -> void:
 	if _r13 == null:
@@ -2090,19 +2158,22 @@ func _layout_campaign_view(_vp: Vector2, compact: bool) -> void:
 		return
 	var margin := _campaign_view.get_node_or_null("CampaignMargin") as MarginContainer
 	if margin != null:
-		margin.add_theme_constant_override("margin_left", 12 if compact else 16)
-		margin.add_theme_constant_override("margin_right", 12 if compact else 16)
-		margin.add_theme_constant_override("margin_top", 8 if compact else 12)
-		margin.add_theme_constant_override("margin_bottom", 12 if compact else 12)
+		margin.add_theme_constant_override("margin_left", 8 if compact else 16)
+		margin.add_theme_constant_override("margin_right", 8 if compact else 16)
+		margin.add_theme_constant_override("margin_top", 4 if compact else 12)
+		margin.add_theme_constant_override("margin_bottom", 4 if compact else 12)
 	var panel := _campaign_view.get_node_or_null("CampaignPanel") as PanelContainer
 	if panel != null:
 		var sb := panel.get_theme_stylebox("panel")
 		if sb is StyleBoxFlat:
-			var pad := 10.0 if compact else 16.0
+			var pad := 8.0 if compact else 16.0
 			(sb as StyleBoxFlat).content_margin_left = pad
 			(sb as StyleBoxFlat).content_margin_right = pad
-			(sb as StyleBoxFlat).content_margin_top = 8.0 if compact else 12.0
-			(sb as StyleBoxFlat).content_margin_bottom = 8.0 if compact else 12.0
+			(sb as StyleBoxFlat).content_margin_top = pad
+			(sb as StyleBoxFlat).content_margin_bottom = pad
+	var croot := _campaign_view.get_node_or_null("CampaignRoot") as VBoxContainer
+	if croot != null:
+		croot.add_theme_constant_override("separation", 4 if compact else 6)
 	if _lbl_campaign_summary != null:
 		_lbl_campaign_summary.add_theme_font_size_override("font_size", 11 if compact else 12)
 	if _campaign_open and _campaign_view.visible:
@@ -2950,6 +3021,9 @@ func _refresh_launch_button_visual() -> void:
 			_apply_primary_button(btn_launch, Color(0.55, 0.52, 0.48))
 		else:
 			_apply_primary_button(btn_launch)
+		if _r13 != null:
+			for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				btn_launch.add_theme_color_override(col_key, Color(0, 0, 0, 0))
 	var mc_launch := _mc_launch_button()
 	if mc_launch != null:
 		_apply_primary_button(mc_launch)
@@ -3169,10 +3243,20 @@ func _layout_responsive() -> void:
 	var title_panel := get_node_or_null("TitleScreen/Panel") as Control
 	if title_panel != null:
 		if compact:
-			_set_ctrl_rect(title_panel, Rect2(16, 8, vp.x - 32, vp.y - 29))
+			_set_ctrl_rect(title_panel, Rect2(4, 2, vp.x - 8, vp.y - 4))
 		else:
 			var w := minf(720.0, vp.x * 0.52)
 			_set_ctrl_rect(title_panel, Rect2(48, 44, w, vp.y - 88))
+		var tsb := title_panel.get_theme_stylebox("panel")
+		if tsb is StyleBoxFlat:
+			var tm := 2.0 if compact else 16.0
+			(tsb as StyleBoxFlat).content_margin_left = tm
+			(tsb as StyleBoxFlat).content_margin_right = tm
+			(tsb as StyleBoxFlat).content_margin_top = tm
+			(tsb as StyleBoxFlat).content_margin_bottom = tm
+	var title_vbox := get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
+	if title_vbox != null:
+		title_vbox.add_theme_constant_override("separation", 2 if compact else 6)
 	# Title typography and redundant legacy lines on compact.
 	var title_lbl := get_node_or_null("TitleScreen/Panel/VBox/Title") as Label
 	if title_lbl != null:
@@ -3195,9 +3279,10 @@ func _layout_responsive() -> void:
 		var plbl := get_node_or_null("PauseMenu/Panel/VBox/" + pname) as Control
 		if plbl != null:
 			plbl.visible = not compact
-	# Pause panel.
+	# Pause panel (legacy panel stays hidden under the Round 14 PauseArt sheet).
 	var pause_panel := get_node_or_null("PauseMenu/Panel") as Control
 	if pause_panel != null:
+		pause_panel.visible = false
 		if compact:
 			_set_ctrl_rect(pause_panel, Rect2(12, 8, vp.x - 24, vp.y - 29))
 		else:
@@ -3215,24 +3300,49 @@ func _layout_responsive() -> void:
 	var controls_p := get_node_or_null("ControlsPanel/Panel") as Control
 	if controls_p != null:
 		if compact:
-			_set_ctrl_rect(controls_p, Rect2(12, 8, vp.x - 24, vp.y - 29))
+			_set_ctrl_rect(controls_p, Rect2(8, 4, vp.x - 16, vp.y - 8))
 		else:
 			var cw := minf(700.0, vp.x - 48.0)
 			var ch := minf(600.0, vp.y - 40.0)
 			_set_ctrl_rect(controls_p, Rect2((vp.x - cw) * 0.5, (vp.y - ch) * 0.5, cw, ch))
+		var csb := controls_p.get_theme_stylebox("panel")
+		if csb is StyleBoxFlat:
+			var cm := 8.0 if compact else 16.0
+			(csb as StyleBoxFlat).content_margin_left = cm
+			(csb as StyleBoxFlat).content_margin_right = cm
+			(csb as StyleBoxFlat).content_margin_top = cm
+			(csb as StyleBoxFlat).content_margin_bottom = cm
+	var help_vbox := get_node_or_null("ControlsPanel/Panel/VBox") as VBoxContainer
+	if help_vbox != null:
+		help_vbox.add_theme_constant_override("separation", 4 if compact else 6)
+	var help_title := get_node_or_null("ControlsPanel/Panel/VBox/Title") as Label
+	if help_title != null:
+		help_title.add_theme_font_size_override("font_size", 24 if compact else 28)
+	if btn_close_controls != null:
+		btn_close_controls.custom_minimum_size = Vector2(maxf(88.0, btn_close_controls.custom_minimum_size.x), 88.0)
 	# Results panel.
 	var results_p := get_node_or_null("ResultsScreen/Panel") as Control
 	if results_p != null:
 		if compact:
-			_set_ctrl_rect(results_p, Rect2(12, 8, vp.x - 24, vp.y - 29))
+			_set_ctrl_rect(results_p, Rect2(4, 2, vp.x - 8, vp.y - 4))
 		else:
 			var rw := minf(800.0, vp.x - 48.0)
 			var rh := minf(660.0, vp.y - 40.0)
 			_set_ctrl_rect(results_p, Rect2((vp.x - rw) * 0.5, (vp.y - rh) * 0.5, rw, rh))
+		var rsb := results_p.get_theme_stylebox("panel")
+		if rsb is StyleBoxFlat:
+			var rm := 2.0 if compact else 16.0
+			(rsb as StyleBoxFlat).content_margin_left = rm
+			(rsb as StyleBoxFlat).content_margin_right = rm
+			(rsb as StyleBoxFlat).content_margin_top = rm
+			(rsb as StyleBoxFlat).content_margin_bottom = rm
+	var res_vbox := get_node_or_null("ResultsScreen/Panel/VBox") as VBoxContainer
+	if res_vbox != null:
+		res_vbox.add_theme_constant_override("separation", 0 if compact else 4)
 	if stats_row != null:
 		stats_row.visible = not compact
 	if outcome_card != null:
-		outcome_card.visible = true
+		outcome_card.visible = not compact
 	var res_title := get_node_or_null("ResultsScreen/Panel/VBox/LblResultTitle") as Label
 	if res_title != null:
 		res_title.add_theme_font_size_override("font_size", 28 if compact else 32)
@@ -3248,17 +3358,41 @@ func _layout_responsive() -> void:
 	if res_next != null:
 		res_next.add_theme_font_size_override("font_size", 13 if compact else 15)
 		res_next.custom_minimum_size = Vector2(0 if compact else 680, 0)
+		res_next.visible = not compact
+	for dbg_name in ["LblDebriefNumbers", "LblDebriefHint"]:
+		var dbg := get_node_or_null("ResultsScreen/Panel/VBox/" + dbg_name) as Label
+		if dbg != null:
+			dbg.add_theme_font_size_override("font_size", 11 if compact else (17 if dbg_name == "LblDebriefNumbers" else 12))
+			dbg.autowrap_mode = TextServer.AUTOWRAP_OFF if compact else TextServer.AUTOWRAP_WORD_SMART
 	# Mission Control responsive tweaks.
 	if _mission_control != null:
 		var margin := _mission_control.get_node_or_null("Margin") as MarginContainer
 		if margin != null:
-			margin.add_theme_constant_override("margin_left", 12 if compact else 20)
-			margin.add_theme_constant_override("margin_right", 12 if compact else 20)
-			margin.add_theme_constant_override("margin_top", 8 if compact else 16)
-			margin.add_theme_constant_override("margin_bottom", 21 if compact else 16)
+			margin.add_theme_constant_override("margin_left", 4 if compact else 20)
+			margin.add_theme_constant_override("margin_right", 4 if compact else 20)
+			margin.add_theme_constant_override("margin_top", 2 if compact else 16)
+			margin.add_theme_constant_override("margin_bottom", 2 if compact else 16)
+		var mc_panel := _mission_control.find_child("MainPanel", true, false) as PanelContainer
+		if mc_panel != null:
+			var msb := mc_panel.get_theme_stylebox("panel")
+			if msb is StyleBoxFlat:
+				var mm := 4.0 if compact else 16.0
+				(msb as StyleBoxFlat).content_margin_left = mm
+				(msb as StyleBoxFlat).content_margin_right = mm
+				(msb as StyleBoxFlat).content_margin_top = mm
+				(msb as StyleBoxFlat).content_margin_bottom = mm
+		var mc_root := _mission_control.find_child("Root", true, false) as VBoxContainer
+		if mc_root != null:
+			mc_root.add_theme_constant_override("separation", 4 if compact else 8)
+		var mc_header := _mission_control.find_child("Header", true, false) as HBoxContainer
+		if mc_header != null:
+			mc_header.add_theme_constant_override("separation", 6 if compact else 10)
+		var mc_body := _mission_control.find_child("Body", true, false) as HBoxContainer
+		if mc_body != null:
+			mc_body.add_theme_constant_override("separation", 6 if compact else 10)
 		var left := _mission_control.find_child("LeftColumn", true, false) as Control
 		if left != null:
-			left.custom_minimum_size = Vector2(300 if compact else 430, 0)
+			left.custom_minimum_size = Vector2(280 if compact else 430, 0)
 		var map_hint := _mission_control.find_child("LblMapHint", true, false) as Control
 		if map_hint != null:
 			map_hint.visible = not compact

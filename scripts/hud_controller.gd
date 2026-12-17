@@ -13,6 +13,7 @@ const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 const GuidanceShipScript = preload("res://scripts/guidance_ship.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 const OrbitMapScript = preload("res://scripts/orbit_map.gd")
+const OrbitalSessionScript = preload("res://scripts/orbital_session.gd")
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const HapticsScript = preload("res://scripts/haptics.gd")
@@ -229,6 +230,7 @@ var _controls_bar: HBoxContainer = null
 var _btn_telemetry_toggle: Button = null
 var orbit_map: Control = null
 var orbit_session = null
+var _map_preview_session = null
 var _orbit_map_open: bool = false
 var show_hints_in_pro: bool = false
 var _phone_layout: bool = false
@@ -675,17 +677,45 @@ func _add_orbit_map() -> void:
 func set_orbit_session(sess) -> void:
 	orbit_session = sess
 	if orbit_map != null:
-		orbit_map.session = sess
-	if sess == null:
+		if sess != null:
+			orbit_map.session = sess
+		elif get_map_session() == null:
+			orbit_map.session = null
+	# Pre-staging orbit missions hold a display-only preview session, so a null
+	# real session must not close the map that was opened through the HUD.
+	if sess == null and get_map_session() == null:
 		close_orbit_map()
 
 func is_orbit_map_open() -> bool:
 	return _orbit_map_open
 
+## Round 14b: orbit-profiled missions can open the orbital map before staging.
+## A display-only session supplies the map/HUD overlay data until the real
+## OrbitalSession hands off at staging; physics and game state are untouched.
+func get_map_session():
+	if orbit_session != null:
+		return orbit_session
+	if game_manager != null and is_instance_valid(game_manager):
+		var orbit_profile := false
+		if game_manager.has_method("is_orbit_profile"):
+			orbit_profile = bool(game_manager.is_orbit_profile())
+		if orbit_profile:
+			if _map_preview_session == null:
+				var s = OrbitalSessionScript.new("earth", "moon")
+				s.configure_ship(120000.0, 900000.0, 900000.0, 1500000.0, 370.0, 50.0)
+				s.target_altitude = 100000.0
+				s.target_body_altitude = 100000.0
+				var r := 6371000.0 + 100000.0
+				var mu := 3.980484e14
+				s.begin_after_staging(Vector3(r, 0.0, 0.0), Vector3(0.0, sqrt(mu / r), 0.0))
+				_map_preview_session = s
+			return _map_preview_session
+	return null
+
 ## Touch More > MAP: orbital missions open the 2D orbital map; landing missions
 ## keep the legacy radar map.
 func toggle_orbit_map() -> bool:
-	if orbit_session == null:
+	if get_map_session() == null:
 		return toggle_map()
 	if _orbit_map_open:
 		close_orbit_map()
@@ -698,7 +728,10 @@ func toggle_orbit_map() -> bool:
 		if touch_controls.has_method("close_drawer"):
 			touch_controls.close_drawer()
 		touch_controls.visible = false
+	if r14_hud != null and is_instance_valid(r14_hud):
+		r14_hud.visible = false
 	if orbit_map != null:
+		orbit_map.session = get_map_session()
 		orbit_map.size = size
 		orbit_map.open_map()
 	_update_phone_chips()
@@ -708,6 +741,8 @@ func close_orbit_map() -> void:
 	_orbit_map_open = false
 	if orbit_map != null:
 		orbit_map.visible = false
+	if r14_hud != null and is_instance_valid(r14_hud):
+		r14_hud.visible = visible
 	_update_phone_chips()
 
 func hide_for_results() -> void:
@@ -1242,6 +1277,12 @@ func _process(delta: float) -> void:
 func _update_round14_hud(delta: float) -> void:
 	if r14_hud == null or not is_instance_valid(r14_hud) or not visible:
 		return
+	if _orbit_map_open:
+		if r14_hud.visible:
+			r14_hud.visible = false
+		return
+	if not r14_hud.visible:
+		r14_hud.visible = true
 	if int(QualityTier.current_tier) != int(r14_hud.tier):
 		r14_hud.apply_tier(int(QualityTier.current_tier))
 	var sample: Dictionary = {"throttle": 0.0, "alt_m": 0.0, "vs_mps": 0.0, "dv_mps": 0.0, "fuel_ratio": 1.0, "planet_id": "earth", "stage": 1, "stage_total": 2, "phase": "PRE-LAUNCH", "time_s": mission_elapsed}
