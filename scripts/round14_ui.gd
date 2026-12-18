@@ -52,10 +52,8 @@ static func attach_pause(menu):
 	return o
 
 static func attach_hangar(builder):
-	var o = HangarArt.new()
-	o.builder = builder
+	var o = preload("res://scripts/ui_kit/aether_hangar.gd").new(builder)
 	o.name = "R14HangarArt"
-	o.mouse_filter = Control.MOUSE_FILTER_STOP
 	o.visible = false
 	o.z_index = 2
 	builder.add_child(o)

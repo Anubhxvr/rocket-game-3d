@@ -278,19 +278,16 @@ func run() -> void:
 	var lbl_planet_facts := _find_label(mc, "LblPlanetFacts")
 	var lbl_planet_stats := _find_label(mc, "LblPlanetStats")
 	var btn_facts := _find_button(mc, "BtnPlanetFacts")
-	check(lbl_planet_line != null and lbl_planet_line.is_visible_in_tree() and lbl_planet_line.text.contains("Earth") and lbl_planet_line.text.contains("gravity") and lbl_planet_line.text.contains("Air"), "Planet short line missing: " + (lbl_planet_line.text if lbl_planet_line != null else "null"))
-	check(btn_facts != null, "Planet facts toggle button missing")
+	# R21 hub: legacy planet detail lives hidden/inert while the 4 world tiles drive selection.
+	check(lbl_planet_line != null and not lbl_planet_line.is_visible_in_tree() and lbl_planet_line.text.contains("Earth") and lbl_planet_line.text.contains("gravity") and lbl_planet_line.text.contains("Air"), "Legacy planet short line must stay populated and hidden: " + (lbl_planet_line.text if lbl_planet_line != null else "null"))
+	check(btn_facts != null and not btn_facts.is_visible_in_tree(), "Legacy planet facts toggle must stay hidden under R21 hub")
 	check(lbl_planet_facts != null and not lbl_planet_facts.is_visible_in_tree(), "Planet facts should be collapsed by default")
-	if btn_facts != null:
-		btn_facts.pressed.emit()
-		await process_frame
-		check(lbl_planet_facts != null and lbl_planet_facts.is_visible_in_tree(), "Planet facts did not open from toggle")
-		if lbl_planet_facts != null:
-			check(lbl_planet_facts.text.contains("•"), "Planet facts missing bullets: " + lbl_planet_facts.text)
-		check(lbl_planet_stats != null and lbl_planet_stats.is_visible_in_tree() and lbl_planet_stats.text.contains("Surface gravity"), "Planet stats missing after opening facts")
-		btn_facts.pressed.emit()
-		await process_frame
-		check(lbl_planet_facts != null and not lbl_planet_facts.is_visible_in_tree(), "Planet facts did not collapse again")
+	var r21_mc = menu._r21_mc
+	check(r21_mc != null and r21_mc.visible and r21_mc.world_buttons.size() == 4, "R21 hub must show 4 world tiles")
+	if r21_mc != null:
+		for wid in ["earth", "moon", "mars", "jupiter"]:
+			var we: Dictionary = r21_mc.world_buttons.get(wid, {})
+			check(not we.is_empty() and (we["button"] as Button).is_visible_in_tree() and str((we["button"] as Button).name) == "R21WorldButton_" + str(wid), "R21 world tile missing: " + str(wid))
 
 	# Only the launch button is bright in Mission Control.
 	var launch_btn := _find_button(mc, "BtnLaunchSelected")

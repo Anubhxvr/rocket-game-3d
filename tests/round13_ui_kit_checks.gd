@@ -409,50 +409,36 @@ func _section_screens() -> void:
 		await _frames(3)
 		var mc_node: Control = menu._mission_control
 		check(mc_node.visible, "Mission Control did not open at " + key)
-		var mc_ring = mc_node.find_child("R13MCXPRing", true, false)
-		check(mc_ring != null and mc_ring.visible and mc_ring.gauge_size == 72.0 and int(mc_ring.redraw_count) >= 1, "MC XP RingGauge missing at " + key)
-		check(mc_node.find_child("R13MCVersion", true, false) != null, "MC version chip missing")
-		check(mc_node.find_child("LblR13HeroStep", true, false) != null and mc_node.find_child("LblR13HeroLearn", true, false) != null, "MC hero kit labels missing")
-		check(mc_node.find_child("R13HeroBadge", true, false) != null and (mc_node.find_child("R13HeroBadge", true, false) as Control).visible, "MC hero PlanetBadge missing")
-		var hero_strip = mc_node.find_child("R13HeroStrip", true, false)
-		check(hero_strip != null and hero_strip.cells.size() == 3, "MC hero telemetry strip must have 3 cells")
-		check(mc_node.find_child("R13HeroDiagram", true, false) != null, "MC hero OrbitDiagram missing")
-		check(mc_node.find_child("R13HeroPanelV2", true, false) != null, "MC hero PanelV2 missing")
-		check(mc_node.find_child("R13MCSection", true, false) != null and mc_node.find_child("R13MCPips", true, false) != null, "MC Campaign progress header/pips missing")
-		var pips = mc_node.find_child("R13MCPips", true, false)
-		check(pips != null and pips.states.size() == 15, "MC progress pips must contain 15 steps")
-		var hub_names := ["BtnCampaignMC", "BtnTechTreeMC", "BtnInterplanetary", "BtnFreeFlightMC"]
-		for hn in hub_names:
-			var hb := mc_node.find_child(str(hn), true, false) as Button
-			check(hb != null and hb.is_visible_in_tree() and hb.custom_minimum_size.y >= 87.5, "MC hub card %s missing/small at %s" % [str(hn), key])
-			check(hb != null and hb.find_child("R13HubArt", true, false) != null, "MC hub card art missing: " + str(hn))
-		var hub_grid := mc_node.find_child("R13HubGrid", true, false) as GridContainer
-		check(hub_grid != null and hub_grid.columns == (2 if compact_now else 4), "MC hub grid columns wrong at " + key)
-		var badges_ok := 0
-		for pid in menu._planet_buttons.keys():
-			var pbtn: Button = menu._planet_buttons[pid]
-			if pbtn != null and pbtn.is_visible_in_tree():
-				check(pbtn.custom_minimum_size.x >= 87.5 and pbtn.custom_minimum_size.y >= 87.5, "World strip button %s below 88 at %s: %s" % [str(pid), key, str(pbtn.custom_minimum_size)])
-				if pbtn.find_child("R13WorldBadge", true, false) != null:
-					badges_ok += 1
-		check(badges_ok == 9, "World strip must show 9 PlanetBadges at %s (got %d)" % [key, badges_ok])
-		var world_scroll := mc_node.find_child("WorldStripScroll", true, false)
-		check(world_scroll != null, "World strip scroll container missing")
-		for act_nm in ["BtnBuildRocket", "BtnLaunchSelected", "BtnBriefMC"]:
-			var ab := mc_node.find_child(str(act_nm), true, false) as Button
-			check(ab != null and ab.is_visible_in_tree() and ab.custom_minimum_size.y >= 87.5, "MC action %s missing/small at %s" % [str(act_nm), key])
-			check(ab != null and str(ab.text) != "", "MC action %s lost its label" % str(act_nm))
-		check(not (mc_node.find_child("RocketPanel", true, false) as Control).visible, "Legacy RocketPanel must be hidden visually")
+		var r21 = menu._r21_mc
+		check(r21 != null and r21.visible, "R21 Mission Control hub missing at " + key)
+		check(mc_node.find_child("R21ActiveCard", true, false) != null and absf(r21.active_card.size.x - (310.0 if compact_now else 430.0)) <= 1.5, "R21 active card width wrong at " + key)
+		check(r21.lbl_mission_title.get_theme_font_size("font_size") == (26 if compact_now else 34), "R21 MC title size wrong at " + key)
+		check(r21.earth_disc != null and r21.earth_disc.visible and absf(r21.earth_disc.size.x - (64.0 if compact_now else 96.0)) <= 0.5, "R21 MC Earth disc size wrong at " + key)
+		check(r21.lbl_step != null and r21.lbl_step.visible and r21.lbl_step.text != "", "R21 MC step line missing at " + key)
+		check(r21.bar_bg != null and r21.bar_fill != null and r21.bar_bg.size.y == 4.0, "R21 MC progress bar missing at " + key)
+		check(r21.lbl_campaign_count != null and str(r21.lbl_campaign_count.text).contains("/"), "R21 Campaign row count missing at " + key)
+		check(r21.world_buttons.size() == 4, "R21 MC must show 4 world tiles at " + key)
+		for pid in ["earth", "moon", "mars", "jupiter"]:
+			var entry: Dictionary = r21.world_buttons.get(pid, {})
+			check(not entry.is_empty() and (entry["button"] as Button).visible, "R21 world tile missing: %s at %s" % [pid, key])
+			check(not entry.is_empty() and (entry["badge"] as Control).size.x == (64.0 if compact_now else 80.0), "R21 world disc size wrong: %s at %s" % [pid, key])
+		check(r21.btn_fly != null and r21.btn_fly.visible and r21.btn_fly.text != "", "R21 Fly primary missing at " + key)
+		check(r21.btn_brief != null and r21.btn_brief.visible, "R21 Brief button missing at " + key)
+		check(r21.btn_campaign != null and r21.btn_campaign.visible, "R21 Campaign row action missing at " + key)
+		for old_nm in ["R13MCXPRing", "R13HubGrid", "BtnBuildRocket", "BtnTechTreeMC", "BtnInterplanetary", "BtnFreeFlightMC", "WorldStripScroll", "RocketPanel", "MainPanel"]:
+			var old_c := mc_node.find_child(old_nm, true, false) as Control
+			check(old_c != null and not old_c.is_visible_in_tree(), "Legacy MC %s must stay hidden at %s" % [old_nm, key])
 		check(str((mc_node.find_child("LblActiveTarget", true, false) as Label).text) != "", "Legacy LblActiveTarget text must stay populated")
-		var mc_rects: Array = _visible_controls(mc_node, ["BtnCampaignMC", "BtnTechTreeMC", "BtnInterplanetary", "BtnFreeFlightMC", "BtnLaunchSelected", "BtnBuildRocket", "BtnBriefMC", "BtnMissionControlBack", "BtnMissionControlHelp"])
+		var mc_rects: Array = _visible_controls(r21, ["BtnLaunchSelected", "BtnBriefMC", "BtnCampaignMC", "TopBarBack", "TopBarHelp", "R21WorldButton_earth", "R21WorldButton_moon", "R21WorldButton_mars", "R21WorldButton_jupiter"])
+		for tr in mc_rects:
+			check(float(tr[1].size.y) >= 43.5 and float(tr[1].size.x) >= 43.5, "R21 MC control %s below 44 at %s: %s" % [str(tr[0]), key, str(tr[1])])
 		_no_pairwise_overlap(mc_rects, "Mission Control %s" % key)
-		# Resume card in MC.
+		# Resume card: Flight is the single hub primary; legacy R13 resume stays hidden.
 		check(SaveStoreScript.save_flight_slot({"header": FlightSnapshotScript.header(snap), "snapshot": snap, "checkpoints": {}}), "Could not re-save synthetic slot")
 		menu._refresh_resume_cards()
 		menu._layout_responsive()
 		await _frames(2)
-		var mcr: Rect2 = menu._resume_btn_mc.get_global_rect()
-		check(menu._resume_btn_mc.visible and mcr.size.y >= 87.5 and mcr.position.x >= -1.0 and mcr.position.y >= -1.0, "MC resume card wrong at %s: %s" % [key, str(mcr)])
+		check(menu._resume_btn_mc != null and not menu._resume_btn_mc.is_visible_in_tree(), "Legacy MC resume card must stay hidden under R21 hub at " + key)
 		# ---------------- CAMPAIGN
 		menu._open_campaign()
 		await _frames(3)

@@ -83,6 +83,29 @@ func _check_buttons(root: Node, names: Array, vp: Vector2, label: String) -> voi
 			check(not _overlap(rects[i][1], rects[j][1]), "%s: %s overlaps %s" % [label, str(rects[i][0]), str(rects[j][0])])
 
 
+func _check_r21_buttons(root: Control, vp: Vector2, label: String, min_px: float = 44.0) -> void:
+	var rects: Array = []
+	for raw in root.find_children("*", "Button", true, false):
+		var b := raw as Button
+		if b == null or not b.is_visible_in_tree():
+			continue
+		var r := b.get_global_rect()
+		if r.size.x < 1.0 or r.size.y < 1.0 or not _rect_in_view(r, vp, 2.0):
+			continue
+		check(r.size.x >= min_px - 0.5 and r.size.y >= min_px - 0.5, "%s: R21 %s below %d px: %s" % [label, str(b.name), int(min_px), str(r)])
+		check(_rect_in_view(r, vp), "%s: R21 %s outside viewport: %s" % [label, str(b.name), str(r)])
+		rects.append([str(b.name), r])
+	for raw in root.find_children("*", "LineEdit", true, false):
+		var le := raw as LineEdit
+		if le != null and le.is_visible_in_tree() and _rect_in_view(le.get_global_rect(), vp, 2.0):
+			var lr := le.get_global_rect()
+			check(lr.size.x >= min_px - 0.5 and lr.size.y >= min_px - 0.5, "%s: R21 %s below %d px: %s" % [label, str(le.name), int(min_px), str(lr)])
+			rects.append([str(le.name), lr])
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			check(not _overlap(rects[i][1], rects[j][1]), "%s: R21 %s overlaps %s" % [label, str(rects[i][0]), str(rects[j][0])])
+
+
 func _check_labels(root: Node, vp: Vector2, label: String) -> void:
 	var rects: Array = []
 	for raw in root.find_children("*", "Label", true, false):
@@ -200,56 +223,34 @@ func _section_mc(vp: Vector2, label: String, compact: bool) -> void:
 	await _frames(6)
 	var mc := _menu.get_node("MissionControl") as Control
 	check(mc.is_visible_in_tree(), label + "/mc: not visible")
-	_check_buttons(mc, ["BtnMissionControlHelp", "BtnMissionControlBack", "BtnBuildRocket", "BtnLaunchSelected", "BtnBriefMC", "BtnCampaignMC", "BtnTechTreeMC", "BtnInterplanetary", "BtnFreeFlightMC"], vp, label + "/mc")
-	var title_lbl := mc.find_child("LblTitle", true, false) as Label
-	var help_btn := mc.find_child("BtnMissionControlHelp", true, false) as Control
-	if title_lbl != null and help_btn != null:
-		check(not _overlap(title_lbl.get_global_rect(), help_btn.get_global_rect()), "%s/mc: rank title overlaps help button (%s vs %s)" % [label, str(title_lbl.get_global_rect()), str(help_btn.get_global_rect())])
-	var ring := mc.find_child("R13MCXPRing", true, false) as Control
-	check(ring != null and _in_view(ring, vp), label + "/mc: XP ring outside viewport")
-	if ring != null:
-		var unit_txt := str(ring.get("unit"))
-		var val_txt := str(int(round(float(ring.get("value")))))
-		var vf: Font = UITokensScript.mono_font(UITokensScript.WEIGHT_SEMIBOLD)
-		var vw: float = vf.get_string_size(val_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		var uw: float = 0.0
-		if unit_txt != "":
-			uw = UITokensScript.body_font(UITokensScript.WEIGHT_MEDIUM).get_string_size(unit_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 3.0
-		check(vw + uw <= 50.0, "%s/mc: XP ring value+unit %.1f spills out of the ring (unit='%s')" % [label, vw + uw, unit_txt])
-	var tag := mc.find_child("LblActiveTag", true, false) as Control
-	check(tag != null and not tag.is_visible_in_tree(), label + "/mc: legacy ACTIVE MISSION tag still visible")
-	var hero := mc.find_child("ActiveMissionCard", true, false) as PanelContainer
-	if hero != null:
-		var hsb := hero.get_theme_stylebox("panel")
-		if hsb is StyleBoxFlat:
-			check((hsb as StyleBoxFlat).content_margin_left >= 12.0, "%s/mc: hero content margin %.1f < 12" % [label, (hsb as StyleBoxFlat).content_margin_left])
-	var world_scroll := mc.find_child("WorldStripScroll", true, false) as ScrollContainer
-	var world_grid := mc.find_child("PlanetGrid", true, false) as GridContainer
-	check(world_scroll != null and _in_view(world_scroll, vp), label + "/mc: world strip outside viewport")
-	if world_scroll != null and world_grid != null:
-		if compact:
-			check(world_grid.columns == 9 and world_scroll.size.y <= 104.0, "%s/mc: compact world strip should be 9 cols <=104 high, got %d cols %.1f" % [label, world_grid.columns, world_scroll.size.y])
-		else:
-			check(world_grid.columns == 4 and world_scroll.size.y >= 268.0, "%s/mc: desktop world strip should be 4 cols >=268 high, got %d cols %.1f" % [label, world_grid.columns, world_scroll.size.y])
-			var sr := world_scroll.get_global_rect()
-			for raw in mc.find_children("PlanetButton_*", "Button", true, false):
-				var pb := raw as Button
-				if pb != null and pb.is_visible_in_tree():
-					check(_inside(pb.get_global_rect(), sr, 2.0), "%s/mc: planet %s outside desktop world strip %s" % [label, str(pb.name), str(pb.get_global_rect())])
-	var actions := mc.find_child("Actions", true, false) as HBoxContainer
-	if actions != null:
-		check(actions.get_theme_constant("separation") >= 6, "%s/mc: actions separation < 6" % label)
-		for raw in actions.get_children():
-			var ab := raw as Button
-			if ab != null and ab.is_visible_in_tree():
-				check(ab.custom_minimum_size.x >= 108.0, "%s/mc: action %s min width %.1f < 108" % [label, str(ab.name), ab.custom_minimum_size.x])
-	var hub := mc.find_child("R13HubGrid", true, false) as GridContainer
-	if hub != null:
-		check(hub.columns == (2 if compact else 4), "%s/mc: hub columns %d wrong" % [label, hub.columns])
-	var diag = mc.find_child("R13HeroDiagram", true, false)
-	if diag != null and diag.is_visible_in_tree():
-		_orbit_inside(diag, label + "/mc")
-	_check_labels(mc, vp, label + "/mc")
+	var r21 = _menu._r21_mc
+	check(r21 != null and r21.is_visible_in_tree(), label + "/mc: R21 hub missing")
+	if r21 == null:
+		return
+	var card: Control = r21.active_card as Control
+	var worlds: Control = r21.worlds_panel as Control
+	check(card != null and _in_view(card, vp), label + "/mc: active card outside viewport")
+	check(worlds != null and _in_view(worlds, vp), label + "/mc: worlds panel outside viewport")
+	check(absf(card.get_global_rect().size.x - (310.0 if compact else 430.0)) <= 1.5, label + "/mc: active card width wrong")
+	check(r21.lbl_mission_title.get_theme_font_size("font_size") == (26 if compact else 34), label + "/mc: title font wrong")
+	check(r21.earth_disc.get_global_rect().size.x == (64.0 if compact else 96.0), label + "/mc: Earth disc size wrong")
+	for pid in ["earth", "moon", "mars", "jupiter"]:
+		var entry: Dictionary = r21.world_buttons.get(pid, {})
+		check(not entry.is_empty() and _in_view(entry["button"], vp), label + "/mc: world tile missing/outside: " + pid)
+		for raw in mc.find_children("ScrollContainer", "", true, false):
+			pass
+	var vis_scrollers := 0
+	for raw in worlds.find_children("*", "ScrollContainer", true, false):
+		if (raw as Control).is_visible_in_tree():
+			vis_scrollers += 1
+	check(vis_scrollers == 0, label + "/mc: worlds panel must not scroll")
+	_check_r21_buttons(r21, vp, label + "/mc", 44.0)
+	_check_labels(r21, vp, label + "/mc")
+	# Legacy widgets remain hidden and inert.
+	for nm in ["MainPanel", "R13MCXPRing", "R13HubGrid", "BtnMissionControlBack", "BtnMissionControlHelp", "BtnBuildRocket"]:
+		var old := mc.find_child(nm, true, false) as Control
+		if old != null:
+			check(not old.is_visible_in_tree(), "%s/mc: legacy %s still visible" % [label, nm])
 	_menu._close_mission_control_to_title()
 	await _frames(2)
 
@@ -286,7 +287,7 @@ func _section_campaign(vp: Vector2, label: String) -> void:
 	_check_labels(cv, vp, label + "/campaign")
 	_menu._close_campaign_view()
 	await _frames(3)
-	check(mc_margin != null and mc_margin.visible, label + "/campaign: MissionControl body not restored after close")
+	check(_menu._r21_mc != null and _menu._r21_mc.visible and not mc_margin.visible, label + "/campaign: R21 Mission Control hub not restored after close")
 	_menu._close_mission_control_to_title()
 	await _frames(2)
 
@@ -371,33 +372,22 @@ func _section_builder(vp: Vector2, label: String, compact: bool) -> void:
 	await _frames(10)
 	var b = _menu._builder
 	check(b != null and b.is_visible_in_tree(), label + "/builder: not visible")
-	_check_buttons(b, ["BtnHangar", "BtnPreflight", "BtnBuilderHelp", "BtnCloseTop"], vp, label + "/builder")
-	var wscroll := b.find_child("WorldChipsScroll", true, false) as ScrollContainer
-	check(wscroll != null and (compact or _in_view(wscroll, vp)), label + "/builder: WorldChipsScroll missing/outside viewport")
-	if wscroll != null:
-		check(wscroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED, label + "/builder: world chips row does not scroll horizontally")
-		var sr := wscroll.get_global_rect()
-		var first_y := -9999.0
-		var chips: Array = []
-		for raw in b.find_children("WorldChip_*", "Button", true, false):
-			var chip := raw as Button
-			if chip == null or not chip.is_visible_in_tree():
-				continue
-			var cr := chip.get_global_rect()
-			chips.append(chip)
-			if first_y < -9000.0:
-				first_y = cr.position.y
-			check(absf(cr.position.y - first_y) <= 1.0, "%s/builder: world chip %s not on one row (y=%.1f vs %.1f)" % [label, str(chip.name), cr.position.y, first_y])
-			check(cr.position.y >= sr.position.y - 1.0 and cr.end.y <= sr.end.y + 1.0, "%s/builder: world chip %s outside row rect %s" % [label, str(chip.name), str(cr)])
-			check(chip.custom_minimum_size.x >= 87.5 and chip.custom_minimum_size.y >= 87.5, "%s/builder: world chip %s below 88" % [label, str(chip.name)])
-		check(chips.size() == 9, "%s/builder: expected 9 world chips, got %d" % [label, chips.size()])
-	if compact:
-		var lm := b.get_node_or_null("Layout") as MarginContainer
-		check(lm != null and lm.get_theme_constant("margin_left") == 10 and lm.get_theme_constant("margin_right") == 6 and lm.get_theme_constant("margin_top") == 6 and lm.get_theme_constant("margin_bottom") == 6, label + "/builder: compact margins wrong")
+	var r21 = b.r21_builder
+	check(r21 != null and r21.is_visible_in_tree(), label + "/builder: R21 chrome missing")
+	if r21 == null:
+		return
+	var rail: Control = r21.rail as Control
+	var tele: Control = r21.telemetry_panel as Control
+	check(rail != null and _in_view(rail, vp) and absf(rail.get_global_rect().size.x - (156.0 if compact else 220.0)) <= 1.5, label + "/builder: rail wrong")
+	check(tele != null and _in_view(tele, vp) and absf(tele.get_global_rect().size.x - (238.0 if compact else 320.0)) <= 1.5, label + "/builder: telemetry wrong")
+	for nm in ["Layout", "Header", "PalettePanel", "StatsPanel", "StackPanel", "PartInfoCard"]:
+		var old := b.find_child(nm, true, false) as Control
+		check(old != null and not old.is_visible_in_tree(), "%s/builder: legacy %s visible" % [label, nm])
+	_check_r21_buttons(r21, vp, label + "/builder", 44.0)
 	var env := b.find_child("HangarEnvironment", true, false) as WorldEnvironment
 	check(env != null and env.environment != null and env.environment.ambient_light_energy >= 0.5, label + "/builder: hangar ambient too dark")
 	check(b.find_child("HangarFill", true, false) != null, label + "/builder: hangar fill light missing")
-	_check_labels(b, vp, label + "/builder")
+	_check_labels(r21, vp, label + "/builder")
 	b.close_builder()
 	await _frames(3)
 
@@ -447,17 +437,16 @@ func _section_hangar(vp: Vector2, label: String) -> void:
 	await _frames(10)
 	var hangar = _menu._builder.r14_hangar
 	check(hangar != null and hangar.is_visible_in_tree(), label + "/hangar: not visible")
-	_check_buttons(hangar, ["R14HangarBack", "R14EnterEditor", "R14MissionBoard"], vp, label + "/hangar")
+	check(_menu._builder.r21_builder != null and not _menu._builder.r21_builder.visible, label + "/hangar: Builder chrome visible")
+	_check_r21_buttons(hangar, vp, label + "/hangar", 44.0)
 	var back := hangar.find_child("R14HangarBack", true, false) as Button
-	if back != null:
-		check(back.alignment == HORIZONTAL_ALIGNMENT_RIGHT, label + "/hangar: BACK label is not right-aligned")
-		var sb := back.get_theme_stylebox("normal")
-		if sb is StyleBoxFlat:
-			check((sb as StyleBoxFlat).content_margin_left >= 32.0 and (sb as StyleBoxFlat).content_margin_right >= 8.0, label + "/hangar: BACK content margins wrong")
+	check(back != null and back.text == "Back", label + "/hangar: Back missing")
+	check(hangar.find_child("R14MissionBoard", true, false) == null or not (hangar.find_child("R14MissionBoard", true, false) as Control).is_visible_in_tree(), label + "/hangar: separate MISSION button still visible")
 	var env := _menu._builder.find_child("HangarEnvironment", true, false) as WorldEnvironment
 	check(env != null and env.environment != null and env.environment.ambient_light_energy >= 0.5, label + "/hangar: preview ambient too dark")
 	check(_menu._builder.find_child("HangarFill", true, false) != null, label + "/hangar: preview fill light missing")
 	check(_rect_in_view(hangar.preview_rect, vp), label + "/hangar: preview rect outside viewport")
+	check(absf(hangar.preview_rect.position.x - vp.x * 0.4) <= 1.5, label + "/hangar: preview not right 60%%")
 	_check_labels(hangar, vp, label + "/hangar")
 	_menu._builder.close_hangar()
 	_menu._builder.close_builder()

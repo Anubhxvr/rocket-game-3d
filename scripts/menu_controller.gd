@@ -34,6 +34,7 @@ const SaveStoreScript = preload("res://scripts/save_store.gd")
 const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 const Round13UIScript = preload("res://scripts/round13_ui.gd")
 const Round18TitleScript = preload("res://scripts/round18_title.gd")
+const Round21MCScript = preload("res://scripts/ui_kit/aether_mission_control.gd")
 const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
 const LoadingRunnerScript = preload("res://scripts/loading_runner.gd")
 
@@ -192,6 +193,7 @@ var _backdrop = null
 var _help_screen = null
 var _r13 = null
 var _r18_title = null
+var _r21_mc = null
 var _r14_pause = null
 var _r20_results: Control = null
 var _launch_screen: LoadingScreen = null
@@ -1504,6 +1506,7 @@ func _ensure_round13_ui() -> void:
 		_r13.build_campaign(_campaign_view)
 	_r13.build_results()
 	_ensure_round18_title()
+	_ensure_round21_mc()
 	_r13.apply_tier(int(QualityTier.current_tier))
 	_ensure_round14_pause()
 
@@ -1514,6 +1517,12 @@ func _ensure_round18_title() -> void:
 		_r18_title = Round18TitleScript.new(self)
 	if _r18_title.root == null:
 		_r18_title.build()
+
+func _ensure_round21_mc() -> void:
+	if _r21_mc == null:
+		_r21_mc = Round21MCScript.new(self)
+	if _r21_mc.get_parent() == null:
+		_r21_mc.build()
 
 func _ensure_round12_ui() -> void:
 	var title_box := get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
@@ -2124,6 +2133,8 @@ func _open_mission_control() -> void:
 	_sync_from_game_manager()
 	_mc_open = true
 	_mission_control.visible = true
+	if _r21_mc != null and _r21_mc.is_inside_tree():
+		_r21_mc.visible = true
 	if title_scene != null and title_scene.has_method("set_active"):
 		title_scene.set_active(true)
 	_refresh_all()
@@ -2298,7 +2309,9 @@ func _layout_campaign_view(_vp: Vector2, compact: bool) -> void:
 	if _mission_control != null:
 		var mc_margin := _mission_control.get_node_or_null("Margin") as Control
 		if mc_margin != null:
-			mc_margin.visible = not (_campaign_open and _campaign_view.visible)
+			mc_margin.visible = false
+	if _r21_mc != null and _r21_mc.is_inside_tree():
+		_r21_mc.visible = not (_campaign_open and _campaign_view.visible)
 	var cdim := _campaign_view.get_node_or_null("CampaignDim") as ColorRect
 	if cdim != null:
 		cdim.color = Color(0.035, 0.031, 0.028, 0.97)
@@ -2787,6 +2800,8 @@ func _refresh_mission_control() -> void:
 	_refresh_launch_button_visual()
 	if _r13 != null:
 		_r13.refresh_mission_control()
+	if _r21_mc != null and _r21_mc.is_inside_tree():
+		_r21_mc.refresh()
 
 func _update_planet_buttons() -> void:
 	for planet_id in PlanetCatalogScript.get_ids():
@@ -3174,7 +3189,10 @@ func _refresh_launch_button_visual() -> void:
 				btn_launch.add_theme_color_override(col_key, Color(0, 0, 0, 0))
 	var mc_launch := _mc_launch_button()
 	if mc_launch != null:
-		_apply_primary_button(mc_launch)
+		if _r21_mc != null and _r21_mc.is_inside_tree():
+			_r21_mc.style_primary(mc_launch)
+		else:
+			_apply_primary_button(mc_launch)
 
 func _refresh_result_primary_styles() -> void:
 	if is_node_ready():
@@ -3609,6 +3627,8 @@ func _layout_responsive() -> void:
 		_r13.apply_layout(vp, compact)
 	if _r18_title != null:
 		_r18_title.apply_layout(vp)
+	if _r21_mc != null and _r21_mc.is_inside_tree():
+		_r21_mc.apply_layout(vp)
 	if _r14_pause != null and is_instance_valid(_r14_pause):
 		_r14_pause.apply_layout(vp)
 

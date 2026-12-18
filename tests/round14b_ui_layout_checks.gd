@@ -259,6 +259,31 @@ func _section_title(vp: Vector2, label: String) -> void:
 	_check_text_overlap(title, vp, label + "/title")
 
 
+func _check_r21_controls(root: Control, vp: Vector2, label: String, min_px: float = 44.0) -> void:
+	var rects: Array = []
+	for raw in root.find_children("*", "Button", true, false):
+		var b := raw as Button
+		if b == null or not b.is_visible_in_tree():
+			continue
+		var r := b.get_global_rect()
+		if r.size.x < 1.0 or r.size.y < 1.0 or not _rect_in_view(r, vp, 2.0):
+			continue
+		check(r.size.x >= min_px - 0.5 and r.size.y >= min_px - 0.5, "%s: R21 button %s below %d px: %s" % [label, str(b.name), int(min_px), str(r)])
+		check(_rect_in_view(r, vp), "%s: R21 button %s outside viewport: %s" % [label, str(b.name), str(r)])
+		rects.append([str(b.name), r])
+	for raw in root.find_children("*", "LineEdit", true, false):
+		var le := raw as LineEdit
+		if le == null or not le.is_visible_in_tree():
+			continue
+		var lr := le.get_global_rect()
+		if _rect_in_view(lr, vp, 2.0):
+			check(lr.size.x >= min_px - 0.5 and lr.size.y >= min_px - 0.5, "%s: R21 LineEdit %s below %d px: %s" % [label, str(le.name), int(min_px), str(lr)])
+			rects.append([str(le.name), lr])
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			check(not _overlap(rects[i][1], rects[j][1]), "%s: R21 %s overlaps %s (%s vs %s)" % [label, str(rects[i][0]), str(rects[j][0]), str(rects[i][1]), str(rects[j][1])])
+
+
 func _section_mission_control(vp: Vector2, label: String, compact: bool) -> void:
 	_menu.show_title(true)
 	await _frames(2)
@@ -266,38 +291,23 @@ func _section_mission_control(vp: Vector2, label: String, compact: bool) -> void
 	await _frames(6)
 	var mc := _menu.get_node("MissionControl") as Control
 	check(mc.is_visible_in_tree(), label + "/mc: MissionControl not visible")
-	var margin := mc.get_node_or_null("Margin") as Control
-	var main_panel := mc.find_child("MainPanel", true, false) as Control
-	check(main_panel != null and _in_viewport(main_panel, vp), label + "/mc: main panel outside viewport")
-	var keys := ["BtnMissionControlHelp", "BtnMissionControlBack", "BtnBuildRocket", "BtnLaunchSelected", "BtnBriefMC", "BtnCampaignMC", "BtnTechTreeMC", "BtnInterplanetary", "BtnFreeFlightMC"]
-	_check_controls(mc, keys, vp, label + "/mc")
-	_check_hidden_names(mc, ["LblActiveSummary", "LblActiveTarget", "LblActiveVehicle", "LblActiveBest", "LblActiveLocked", "LblProgress", "RocketPanel", "MissionsPanel"], label + "/mc")
-	if compact:
-		check(_is_hidden(mc, "PlanetDetailPanel"), label + "/mc: PlanetDetailPanel should be hidden compact")
-		check(_is_hidden(mc, "R13MCSection"), label + "/mc: R13MCSection should be hidden compact")
-		check(_is_hidden(mc, "R13MCPips"), label + "/mc: R13MCPips should be hidden compact")
-	for nm in ["R13HeroPanelV2", "R13HubGrid", "MapPanel"]:
-		var c := mc.find_child(nm, true, false) as Control
-		check(c != null and c.is_visible_in_tree(), "%s/mc: %s missing or hidden" % [label, nm])
-	if not compact:
-		var pips_c := mc.find_child("R13MCPips", true, false) as Control
-		check(pips_c != null and pips_c.is_visible_in_tree(), label + "/mc: R13MCPips missing or hidden on desktop")
-	var world_scroll := mc.find_child("WorldStripScroll", true, false) as Control
-	check(world_scroll != null and _in_viewport(world_scroll, vp), label + "/mc: world strip outside viewport")
-	for raw in mc.find_children("PlanetButton_*", "Button", true, false):
-		var pb := raw as Button
-		check(pb.custom_minimum_size.x >= 87.5 and pb.custom_minimum_size.y >= 87.5, label + "/mc: planet button below 88: " + str(pb.name))
-	# All visible buttons must be either inside the horizontal world strip scroll or in viewport.
-	for raw in mc.find_children("*", "Button", true, false):
-		var b := raw as Button
-		if b == null or not b.is_visible_in_tree():
-			continue
-		var r := b.get_global_rect()
-		check(r.size.x >= 87.5 and r.size.y >= 87.5, "%s/mc: button %s below 88 px: %s" % [label, str(b.name), str(r)])
-		if not _has_parent_named(b, "WorldStripScroll"):
-			check(_rect_in_view(r, vp), "%s/mc: button %s outside viewport %s: %s" % [label, str(b.name), str(vp), str(r)])
-	_check_label_fit(mc, vp, label + "/mc")
-	_check_text_overlap(mc, vp, label + "/mc")
+	var r21 = _menu._r21_mc
+	check(r21 != null and r21.is_visible_in_tree(), label + "/mc: R21 hub missing")
+	if r21 == null:
+		return
+	_check_hidden_names(mc, ["LblActiveSummary", "LblActiveTarget", "LblActiveVehicle", "LblActiveBest", "LblActiveLocked", "LblProgress", "RocketPanel", "MissionsPanel", "MainPanel", "MapPanel", "ActiveMissionCard", "R13HubGrid", "R13MCXPRing"], label + "/mc")
+	var card: Control = r21.active_card as Control
+	check(card != null and _in_viewport(card, vp), label + "/mc: active mission card outside viewport")
+	check(absf(card.get_global_rect().size.x - (310.0 if compact else 430.0)) <= 1.5, label + "/mc: active card width wrong")
+	var worlds: Control = r21.worlds_panel as Control
+	check(worlds != null and _in_viewport(worlds, vp), label + "/mc: worlds panel outside viewport")
+	check(r21.world_buttons.size() == 4, label + "/mc: expected 4 world tiles, got %d" % r21.world_buttons.size())
+	check(r21.btn_fly != null and r21.btn_fly.is_visible_in_tree(), label + "/mc: Fly missing")
+	check(r21.btn_brief != null and r21.btn_brief.is_visible_in_tree(), label + "/mc: Brief missing")
+	check(r21.btn_campaign != null and r21.btn_campaign.is_visible_in_tree(), label + "/mc: Campaign row action missing")
+	_check_r21_controls(r21, vp, label + "/mc", 44.0)
+	_check_label_fit(r21, vp, label + "/mc")
+	_check_text_overlap(r21, vp, label + "/mc")
 	_menu._close_mission_control_to_title()
 	await _frames(2)
 
@@ -425,55 +435,43 @@ func _section_builder(vp: Vector2, label: String, compact: bool) -> void:
 	await _frames(10)
 	var b = _menu._builder
 	check(b != null and b.visible, label + "/builder: builder not visible")
-	_check_controls(b, ["BtnHangar", "BtnPreflight", "BtnBuilderHelp", "BtnCloseTop", "BtnSave", "BtnUse", "BtnBuilderTechTree", "BtnClose"], vp, label + "/builder")
-	var header := b.find_child("Header", true, false) as Control
-	check(header != null and _in_viewport(header, vp), label + "/builder: header outside viewport")
-	for nm in ["PalettePanel", "StatsPanel", "StackPanel", "Preview"]:
-		var c := b.find_child(nm, true, false) as Control
-		check(c != null and _in_viewport(c, vp), "%s/builder: %s outside viewport or missing" % [label, nm])
-	var stats_scroll := b.find_child("StatsScroll", true, false) as Control
-	var stats_panel := b.find_child("StatsPanel", true, false) as Control
-	check(stats_scroll != null and stats_panel != null, label + "/builder: stats missing")
-	if stats_scroll != null and stats_panel != null:
-		check(stats_scroll.get_global_rect().size.y >= 40.0, label + "/builder: StatsScroll collapsed too small")
-	for nm in ["BtnSave", "BtnUse", "BtnBuilderTechTree", "BtnClose"]:
-		var btn := b.find_child(nm, true, false) as Button
-		if btn != null and stats_scroll != null:
-			check(not _overlap(btn.get_global_rect(), stats_scroll.get_global_rect()), "%s/builder: %s overlaps StatsScroll" % [label, nm])
-	var line_edit := b.find_child("LineEditDesignName", true, false) as Control
-	var title_lbl := b.find_child("LblTitle", true, false) as Control
-	if line_edit != null and title_lbl != null:
-		check(not _overlap(line_edit.get_global_rect(), title_lbl.get_global_rect()), label + "/builder: title overlaps design name field")
-		check(_rect_in_view(line_edit.get_global_rect(), vp), label + "/builder: name field outside viewport")
-	_check_label_fit(b, vp, label + "/builder")
-	_check_text_overlap(b, vp, label + "/builder")
+	var r21 = b.r21_builder
+	check(r21 != null and r21.is_visible_in_tree(), label + "/builder: R21 chrome missing")
+	if r21 == null:
+		return
+	for nm in ["Header", "PalettePanel", "StatsPanel", "StackPanel", "PartInfoCard"]:
+		var lc := b.find_child(nm, true, false) as Control
+		check(lc != null and not lc.is_visible_in_tree(), "%s/builder: legacy %s still visible" % [label, nm])
+	var rail: Control = r21.rail as Control
+	var tele: Control = r21.telemetry_panel as Control
+	check(rail != null and _in_viewport(rail, vp) and absf(rail.get_global_rect().size.x - (156.0 if compact else 220.0)) <= 1.5, label + "/builder: rail width/position wrong")
+	check(tele != null and _in_viewport(tele, vp) and absf(tele.get_global_rect().size.x - (238.0 if compact else 320.0)) <= 1.5, label + "/builder: telemetry width/position wrong")
+	check(r21.category_buttons.size() == 7, label + "/builder: expected 7 category rows")
+	check(r21.line_name != null and _in_viewport(r21.line_name, vp), label + "/builder: name field outside viewport")
+	_check_r21_controls(r21, vp, label + "/builder", 44.0)
+	_check_label_fit(r21, vp, label + "/builder")
+	_check_text_overlap(r21, vp, label + "/builder")
 	# Hangar overlay.
 	b.open_hangar()
 	await _frames(8)
 	var hangar = b.r14_hangar
 	check(hangar != null and hangar.is_visible_in_tree(), label + "/hangar: hangar overlay not visible")
-	_check_controls(hangar, ["R14HangarBack", "R14EnterEditor", "R14MissionBoard"], vp, label + "/hangar")
-	var tele := hangar.find_child("R14HangarTelemetry", true, false) as Control
-	check(tele != null and _in_viewport(tele, vp), label + "/hangar: telemetry outside viewport")
-	for nm in ["R14HangarBack", "R14EnterEditor", "R14MissionBoard"]:
-		var hb := hangar.find_child(nm, true, false) as Control
-		if hb != null and tele != null:
-			check(not _overlap(hb.get_global_rect(), tele.get_global_rect()), "%s/hangar: %s overlaps telemetry" % [label, nm])
+	check(not r21.is_visible_in_tree(), label + "/hangar: Builder chrome visible under Hangar")
+	_check_r21_controls(hangar, vp, label + "/hangar", 44.0)
 	check(_rect_in_view(hangar.preview_rect, vp), "%s/hangar: preview_rect outside viewport: %s" % [label, str(hangar.preview_rect)])
+	check(absf(hangar.preview_rect.position.x - vp.x * 0.4) <= 1.5 and absf(hangar.preview_rect.size.x - vp.x * 0.6) <= 1.5, label + "/hangar: preview must be right 60%")
 	var prev := b.find_child("Preview", true, false) as Control
 	check(prev != null and _in_viewport(prev, vp), label + "/hangar: rocket preview is not in viewport")
 	check(prev != null and prev.get_parent() == hangar, label + "/hangar: preview not reparented into overlay (legacy stack still shows)")
 	for nm in ["Header", "PalettePanel", "StatsPanel", "StackPanel"]:
-		var lc := b.find_child(nm, true, false) as Control
-		check(lc != null and not lc.is_visible_in_tree(), "%s/hangar: legacy %s visible under hangar" % [label, nm])
+		var lc2 := b.find_child(nm, true, false) as Control
+		check(lc2 != null and not lc2.is_visible_in_tree(), "%s/hangar: legacy %s visible under hangar" % [label, nm])
 	_check_label_fit(hangar, vp, label + "/hangar")
 	_check_text_overlap(hangar, vp, label + "/hangar")
 	b.close_hangar()
 	await _frames(4)
-	check(b.get("_header") != null and (b.get("_header") as Control).is_visible_in_tree(), label + "/hangar: header not restored after close")
-	check(b.get("_palette_panel") != null and (b.get("_palette_panel") as Control).is_visible_in_tree(), label + "/hangar: palette not restored after close")
-	check(b.get("_stack_panel") != null and (b.get("_stack_panel") as Control).is_visible_in_tree(), label + "/hangar: stack panel not restored after close")
-	check(prev != null and prev.get_parent() != hangar, label + "/hangar: preview not returned to builder")
+	check(r21.is_visible_in_tree(), label + "/hangar: R21 Builder chrome not restored after close")
+	check(prev != null and prev.get_parent() != hangar and prev.get_parent() == r21.preview_host, label + "/hangar: preview not returned to builder")
 	# Preflight overlay.
 	b.open_preflight()
 	await _frames(8)

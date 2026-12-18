@@ -1245,62 +1245,59 @@ func _section_layout() -> void:
 		b._apply_layout()
 		await _tick(2)
 		var view := Rect2(Vector2.ZERO, target)
-		var zones: Dictionary = b.get_zone_rects()
-		var palette: Rect2 = zones.get("palette", Rect2())
-		var stack: Rect2 = zones.get("stack", Rect2())
-		var stats: Rect2 = zones.get("stats", Rect2())
-		var palette_panel := b.find_child("PalettePanel", true, false) as Control
-		var stack_panel := b.find_child("StackPanel", true, false) as Control
-		var stats_panel := b.find_child("StatsPanel", true, false) as Control
-		check(palette_panel != null and palette_panel.is_visible_in_tree() and palette.size.x > 0.0 and palette.size.y > 0.0, "Palette zone invisible/empty at %s" % str(target))
-		check(stack_panel != null and stack_panel.is_visible_in_tree() and stack.size.x > 0.0 and stack.size.y > 0.0, "Stack zone invisible/empty at %s" % str(target))
-		check(stats_panel != null and stats_panel.is_visible_in_tree() and stats.size.x > 0.0 and stats.size.y > 0.0, "Stats zone invisible/empty at %s" % str(target))
-		for pair in [["palette", palette], ["stack", stack], ["stats", stats]]:
+		var r21 = b.r21_builder
+		check(r21 != null and r21.is_visible_in_tree(), "R21 Builder chrome missing at %s" % str(target))
+		if r21 == null:
+			continue
+		var rail_panel := r21.rail as Control
+		var sheet_panel := r21.sheet as Control
+		var telemetry_panel := r21.telemetry_panel as Control
+		var palette: Rect2 = sheet_panel.get_global_rect()
+		var stack: Rect2 = rail_panel.get_global_rect()
+		var stats: Rect2 = telemetry_panel.get_global_rect()
+		check(rail_panel.visible and rail_panel.size.x == (156.0 if compact_expected else 220.0) and rail_panel.size.y > 0.0, "Rail zone wrong at %s: %s" % [str(target), str(stack)])
+		check(sheet_panel.is_visible_in_tree() and sheet_panel.size.x == (224.0 if compact_expected else 288.0) and sheet_panel.size.y > 0.0, "Part sheet zone wrong at %s: %s" % [str(target), str(palette)])
+		check(telemetry_panel.visible and telemetry_panel.size.x == (238.0 if compact_expected else 320.0) and telemetry_panel.size.y > 0.0, "Telemetry zone wrong at %s: %s" % [str(target), str(stats)])
+		for pair in [["sheet", palette], ["rail", stack], ["telemetry", stats]]:
 			var r: Rect2 = pair[1]
 			check(view.grow(1.0).encloses(r), "%s zone outside %s: %s" % [str(pair[0]), str(target), str(r)])
-		check(not _overlap(palette, stack), "Palette overlaps stack at " + str(target))
-		check(not _overlap(palette, stats), "Palette overlaps stats at " + str(target))
-		check(not _overlap(stack, stats), "Stack overlaps stats at " + str(target))
-		if compact_expected:
-			check(palette.position.y >= stack.end.y - 1.0 and palette.position.y >= stats.end.y - 1.0, "Compact palette is not a bottom sheet at " + str(target))
-			check(stack.end.x <= stats.position.x + 1.0, "Compact top row stack/stats order wrong at " + str(target))
-		else:
-			check(palette.end.x <= stack.position.x + 1.0 and stack.end.x <= stats.position.x + 1.0, "Desktop zones not left/center/right at " + str(target))
-		var header := b.find_child("Header", true, false) as Control
-		check(header != null and header.get_global_rect().end.y <= minf(palette.position.y, stack.position.y) + 1.0, "Header overlaps zones at " + str(target))
-		# Touch targets: every visible button has >= 88 px minimum and actual size.
+		check(not _overlap(palette, stack), "Sheet overlaps rail at " + str(target))
+		check(not _overlap(palette, stats), "Sheet overlaps telemetry at " + str(target))
+		check(not _overlap(stack, stats), "Rail overlaps telemetry at " + str(target))
+		check(palette.position.x >= stack.end.x - 1.0 and palette.end.x <= stats.position.x + 1.0, "Sheet must sit between rail and telemetry at " + str(target))
+		check(r21.preview_host.get_global_rect().position.x >= stack.end.x - 1.0 and r21.preview_host.get_global_rect().end.x <= stats.position.x + 1.0, "Preview must sit between rail and telemetry at " + str(target))
+		# Touch targets: every visible R21 control has >= 44 px minimum and actual size.
 		var buttons_checked := 0
 		var min_target_seen := 999.0
-		for btn in b.find_children("*", "Button", true, false):
+		for btn in r21.find_children("*", "Button", true, false):
 			var c := btn as Button
 			if c == null or not c.is_visible_in_tree():
 				continue
 			buttons_checked += 1
 			min_target_seen = minf(min_target_seen, minf(c.custom_minimum_size.x, c.custom_minimum_size.y))
-			check(c.custom_minimum_size.x >= 88.0 - 0.01 and c.custom_minimum_size.y >= 88.0 - 0.01, "Button %s minimum under 88 px at %s: %s" % [str(c.name), str(target), str(c.custom_minimum_size)])
-			check(c.size.x >= 88.0 - 0.01 and c.size.y >= 88.0 - 0.01, "Button %s actual size under 88 px at %s: %s" % [str(c.name), str(target), str(c.size)])
-		check(buttons_checked > 30, "Too few visible buttons checked at %s: %d" % [str(target), buttons_checked])
-		# Stats text fits without horizontal clipping and labels stay inside the stats panel.
-		var stats_scroll := b.find_child("StatsScroll", true, false) as ScrollContainer
+			check(c.custom_minimum_size.x >= 44.0 - 0.01 and c.custom_minimum_size.y >= 44.0 - 0.01, "Button %s minimum under 44 px at %s: %s" % [str(c.name), str(target), str(c.custom_minimum_size)])
+			check(c.size.x >= 44.0 - 0.01 and c.size.y >= 44.0 - 0.01, "Button %s actual size under 44 px at %s: %s" % [str(c.name), str(target), str(c.size)])
+		check(buttons_checked >= 18, "Too few visible R21 buttons checked at %s: %d" % [str(target), buttons_checked])
+		# Telemetry text fits without horizontal clipping and labels stay inside the telemetry panel.
 		var max_overflow := 0.0
 		var labels_checked := 0
-		if stats_panel != null:
-			for lbl_node in stats_panel.find_children("*", "Label", true, false):
+		if telemetry_panel != null:
+			for lbl_node in telemetry_panel.find_children("*", "Label", true, false):
 				var lbl := lbl_node as Label
 				if lbl == null or not lbl.is_visible_in_tree():
 					continue
 				labels_checked += 1
 				var lr := lbl.get_global_rect()
-				check(lr.position.x >= stats.position.x - 1.0 and lr.end.x <= stats.end.x + 1.0, "Stats label %s outside panel horizontally at %s: %s vs %s" % [str(lbl.name), str(target), str(lr), str(stats)])
-				check(lbl.get_combined_minimum_size().x <= (stats.size.x - 8.0) + 1.0, "Stats label %s min width exceeds stats width at %s: %s vs %s" % [str(lbl.name), str(target), str(lbl.get_combined_minimum_size()), str(stats.size)])
+				check(lr.position.x >= stats.position.x - 1.0 and lr.end.x <= stats.end.x + 1.0, "Telemetry label %s outside panel horizontally at %s: %s vs %s" % [str(lbl.name), str(target), str(lr), str(stats)])
+				check(lbl.get_combined_minimum_size().x <= (stats.size.x - 8.0) + 1.0, "Telemetry label %s min width exceeds telemetry width at %s: %s vs %s" % [str(lbl.name), str(target), str(lbl.get_combined_minimum_size()), str(stats.size)])
 				if lbl.autowrap_mode == TextServer.AUTOWRAP_OFF:
 					var w := _font_width(lbl)
 					var over := w - lbl.size.x
 					max_overflow = maxf(max_overflow, over)
-					check(over <= 1.0, "Stats label %s text overflows at %s: text %.1f > width %.1f ('%s')" % [str(lbl.name), str(target), w, lbl.size.x, lbl.text])
+					check(over <= 1.0, "Telemetry label %s text overflows at %s: text %.1f > width %.1f ('%s')" % [str(lbl.name), str(target), w, lbl.size.x, lbl.text])
 				else:
-					check(lbl.get_combined_minimum_size().y <= lbl.size.y + 2.0, "Stats label %s height clips wrapped text at %s: min %s size %s" % [str(lbl.name), str(target), str(lbl.get_combined_minimum_size()), str(lbl.size)])
-			check(labels_checked >= 10, "Too few stats labels checked at %s: %d" % [str(target), labels_checked])
+					check(lbl.get_combined_minimum_size().y <= lbl.size.y + 2.0, "Telemetry label %s height clips wrapped text at %s: min %s size %s" % [str(lbl.name), str(target), str(lbl.get_combined_minimum_size()), str(lbl.size)])
+			check(labels_checked >= 9, "Too few telemetry labels checked at %s: %d" % [str(target), labels_checked])
 		layout_report.append({
 			"size": [int(target.x), int(target.y)],
 			"compact": b.is_compact_layout(),

@@ -18,6 +18,7 @@ const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const Round14UIScript = preload("res://scripts/round14_ui.gd")
+const AetherBuilderScript = preload("res://scripts/ui_kit/aether_builder.gd")
 const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const ContentDBScript = preload("res://scripts/content_db.gd")
@@ -114,6 +115,7 @@ var _world_chips: Dictionary = {}
 var _slot_buttons: Dictionary = {}
 
 var _preview = null
+var r21_builder = null
 var r14_hangar = null
 var r14_preflight = null
 var _r14_tier: int = -1
@@ -328,6 +330,53 @@ class HangarPreview extends Control:
 	var camera: Camera3D = null
 	var _built: bool = false
 	var _pending_rebuild: bool = false
+	var _covered: bool = false
+	var _turntable: bool = true
+	var _desired_height_px: float = 0.0
+	var _host_h: float = 342.0
+	var _last_fit_size: Vector2 = Vector2.ZERO
+
+	func set_covered(covered: bool) -> void:
+		if _covered == covered and viewport != null:
+			return
+		_covered = covered
+		if viewport != null:
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if covered else SubViewport.UPDATE_ALWAYS
+
+	func set_turntable_enabled(enabled: bool) -> void:
+		_turntable = enabled
+
+	func set_desired_height_px(px: float, host_h: float) -> void:
+		_desired_height_px = maxf(1.0, px)
+		_host_h = maxf(1.0, host_h)
+		if size.y > 1.0:
+			_apply_camera_framing()
+
+	func _process(delta: float) -> void:
+		if viewport == null:
+			return
+		if _covered or not is_visible_in_tree():
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			return
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		if _turntable and rocket != null and is_instance_valid(rocket):
+			rocket.rotate_y(delta * 0.32)
+		if size != _last_fit_size:
+			_last_fit_size = size
+			_apply_camera_framing()
+
+	func _apply_camera_framing() -> void:
+		if camera == null or design == null:
+			return
+		var h: float = maxf(1.0, design.stack_height_m())
+		var vh: float = maxf(40.0, size.y if size.y > 1.0 else _host_h)
+		var desired: float = _desired_height_px if _desired_height_px > 0.0 else vh * 0.72
+		var fov_rad: float = deg_to_rad(maxf(10.0, camera.fov))
+		var dist: float = h * vh / (2.0 * tan(fov_rad * 0.5) * maxf(20.0, desired))
+		dist = clampf(dist, h * 1.15, h * 8.0 + 100.0)
+		camera.position = Vector3(0.0, h * 0.52, dist)
+		camera.look_at(Vector3(0.0, h * 0.48, 0.0), Vector3.UP)
+
 
 	func _init() -> void:
 		set_meta("hangar_3d_preview", true)
@@ -357,10 +406,10 @@ class HangarPreview extends Control:
 		env.name = "HangarEnvironment"
 		var e := Environment.new()
 		e.background_mode = Environment.BG_COLOR
-		e.background_color = Color("14110F")
+		e.background_color = Color("070B12")
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_color = Color("C4B9A8")
-		e.ambient_light_energy = 0.55
+		e.ambient_light_color = Color("C4D2E4")
+		e.ambient_light_energy = 0.58
 		env.environment = e
 		viewport.add_child(env)
 		var key := DirectionalLight3D.new()
@@ -414,14 +463,12 @@ class HangarPreview extends Control:
 		rocket.set_process(false)
 		rocket.collision_layer = 0
 		rocket.collision_mask = 0
+		rocket.rotation_degrees = Vector3(0.0, 24.0, 0.0)
 		Visuals.apply_tier(rocket, Visuals.TIER_BALANCED)
 		var rim_l := viewport.get_node_or_null("HangarRim") as Node3D
 		if rim_l != null:
 			rim_l.visible = int(QualityTier.current_tier) != QualityTier.Tier.LOW
-		if camera != null:
-			var h: float = maxf(1.0, design.stack_height_m())
-			camera.position = Vector3(0.0, h * 0.52, h * 1.75 + 40.0)
-			camera.look_at(Vector3(0.0, h * 0.48, 0.0), Vector3.UP)
+		_apply_camera_framing()
 
 	func _apply_pending_design() -> void:
 		if not _pending_rebuild:
@@ -461,7 +508,44 @@ func apply_round14_tier(p_tier: int) -> void:
 	if r14_preflight != null and r14_preflight.has_method("apply_tier"):
 		r14_preflight.apply_tier(_r14_tier)
 
+func _ensure_r21_builder() -> void:
+	if r21_builder == null or not is_instance_valid(r21_builder):
+		r21_builder = AetherBuilderScript.new(self)
+		if not r21_builder.build():
+			r21_builder = null
+			return
+	_hide_legacy_for_r21()
+	if r21_builder != null and is_instance_valid(r21_builder):
+		r21_builder.visible = not _hangar_mode and not is_preflight_open()
+		r21_builder.sync_all()
+
+func _make_legacy_inert(c: Node) -> void:
+	if c is Control:
+		var ctl := c as Control
+		ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ctl.focus_mode = Control.FOCUS_NONE
+	for ch in c.get_children():
+		_make_legacy_inert(ch)
+
+func _hide_legacy_for_r21() -> void:
+	for nm in ["Backdrop", "Background", "Layout"]:
+		var c := get_node_or_null(nm) as Control
+		if c != null:
+			c.visible = false
+			_make_legacy_inert(c)
+	if _part_info_card != null and is_instance_valid(_part_info_card):
+		_part_info_card.visible = false
+		_make_legacy_inert(_part_info_card)
+
+func _part_card_visible_for_legacy() -> bool:
+	return false if r21_builder != null and is_instance_valid(r21_builder) else true
+
 func _set_legacy_ui_visible(show_state: bool) -> void:
+	if r21_builder != null and is_instance_valid(r21_builder):
+		r21_builder.visible = show_state
+		if not show_state and _part_info_card != null and is_instance_valid(_part_info_card):
+			_part_info_card.visible = false
+		return
 	for c in [_header, _palette_panel, _stats_panel, _stack_panel, _lbl_preview_info, _lbl_stack_hint, _stack_diagram]:
 		if c != null and is_instance_valid(c):
 			(c as Control).visible = show_state
@@ -473,12 +557,20 @@ func open_preflight() -> void:
 	if r14_preflight != null:
 		if not _hangar_mode:
 			_set_legacy_ui_visible(false)
+		if r14_hangar != null and is_instance_valid(r14_hangar):
+			r14_hangar.visible = false
 		r14_preflight.open()
 
 func close_preflight() -> void:
 	if r14_preflight != null:
 		r14_preflight.close()
-	if not _hangar_mode:
+	if _hangar_mode:
+		if r14_hangar != null and is_instance_valid(r14_hangar):
+			r14_hangar.visible = true
+			r14_hangar.layout_done = false
+			r14_hangar._laid_size = Vector2.ZERO
+			r14_hangar.layout_now()
+	else:
 		_set_legacy_ui_visible(true)
 		_apply_layout()
 
@@ -575,6 +667,7 @@ func _ready() -> void:
 	_ensure_round14()
 	if r14_hangar != null:
 		r14_hangar.schedule_stats()
+	_ensure_r21_builder()
 	MotionScript.attach_tree(self)
 
 func _process(_delta: float) -> void:
@@ -991,6 +1084,8 @@ func open_slot_palette(category: String) -> bool:
 	_sync_palette_buttons()
 	_scroll_palette_to_active()
 	_begin_preview_for_category(category)
+	if r21_builder != null and is_instance_valid(r21_builder):
+		r21_builder.sync_all()
 	call_deferred("_layout_part_info_card")
 	return true
 
@@ -999,6 +1094,8 @@ func close_palette() -> void:
 	_clear_part_preview()
 	_sync_palette_visibility()
 	_sync_palette_buttons()
+	if r21_builder != null and is_instance_valid(r21_builder):
+		r21_builder.sync_all()
 
 func is_palette_open() -> bool:
 	return _palette_open
@@ -1299,7 +1396,7 @@ func _begin_preview_for_category(category: String) -> void:
 		pid = _first_free_part(category)
 	if pid == "":
 		return
-	preview_part(category, pid, GhostServiceScript.slot_for_category(category), true)
+	preview_part(category, pid, GhostServiceScript.slot_for_category(category), _part_card_visible_for_legacy())
 
 func preview_part(category: String, part_id: String, preferred_slot: String = "", show_card: bool = true) -> bool:
 	if _design == null:
@@ -1363,13 +1460,13 @@ func _advance_ghost_after_place(placed_slot: String) -> void:
 	if next_slot == "":
 		next_slot = GhostServiceScript.next_slot_in_order(placed_slot)
 	if next_slot == "" or not PART_FIELD.has(next_slot):
-		preview_part(_preview_category, _preview_part_id, GhostServiceScript.slot_for_category(_preview_category), true)
+		preview_part(_preview_category, _preview_part_id, GhostServiceScript.slot_for_category(_preview_category), _part_card_visible_for_legacy())
 		return
 	var next_cat := next_slot
 	var next_part := _design.get_slot_id(next_cat)
 	if next_part == "":
 		next_part = _first_free_part(next_cat)
-	preview_part(next_cat, next_part, next_slot, true)
+	preview_part(next_cat, next_part, next_slot, _part_card_visible_for_legacy())
 
 func _play_part_pop() -> void:
 	# 180 ms selection pop (scale to 1.15 and settle, BACK/OUT).
@@ -2181,6 +2278,8 @@ func _apply_layout() -> void:
 		r14_hangar.layout_now()
 	if r14_preflight != null and is_instance_valid(r14_preflight) and r14_preflight.visible:
 		r14_preflight.reflow()
+	if r21_builder != null and is_instance_valid(r21_builder):
+		r21_builder.apply_layout(size if size.x > 10.0 else get_viewport_rect().size)
 
 func _move_panel(panel: Control, target: Control) -> void:
 	if panel.get_parent() != target:
@@ -2189,6 +2288,9 @@ func _move_panel(panel: Control, target: Control) -> void:
 		target.add_child(panel)
 
 func _sync_palette_visibility() -> void:
+	if r21_builder != null and is_instance_valid(r21_builder):
+		r21_builder.sync_palette()
+		return
 	if _palette_panel == null:
 		return
 	if _compact:
@@ -2771,9 +2873,12 @@ func refresh_stats() -> void:
 	_sync_palette_visibility()
 	_sync_part_buttons()
 	if _preview_part_id != "" and _preview_category != "":
-		preview_part(_preview_category, _preview_part_id, _ghost_slot, _part_info_card != null and _part_info_card.visible)
+		preview_part(_preview_category, _preview_part_id, _ghost_slot, _part_card_visible_for_legacy() and _part_info_card != null and _part_info_card.visible)
 	if r14_hangar != null and is_instance_valid(r14_hangar) and visible:
 		r14_hangar.schedule_stats()
+	if r21_builder != null and is_instance_valid(r21_builder):
+		r21_builder.sync_palette()
+		r21_builder.refresh_stats()
 
 func _on_world_chip_pressed(world_id: String) -> void:
 	select_world(world_id)

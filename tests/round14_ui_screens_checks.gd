@@ -117,15 +117,15 @@ func _no_pairwise_overlap(rects: Array, label: String) -> void:
 			check(not _overlap(a, b), "%s overlap: %s with %s" % [label, str(rects[i][0]), str(rects[j][0])])
 
 
-func _targets_in(root: Node, names: Array, vp: Vector2, label: String) -> Array:
+func _targets_in(root: Node, names: Array, vp: Vector2, label: String, min_px: float = 88.0) -> Array:
 	var out: Array = []
 	for nm in names:
 		var c := root.find_child(str(nm), true, false) as Control
 		if c == null or not c.is_visible_in_tree() or c.size.x < 1.0:
 			continue
 		var r := c.get_global_rect()
-		check(r.size.y >= 87.5, "%s target %s below 88 px: %s" % [label, str(nm), str(r)])
-		check(r.size.x >= 87.5, "%s target %s narrower than 88 px: %s" % [label, str(nm), str(r)])
+		check(r.size.y >= min_px - 0.5, "%s target %s below %d px: %s" % [label, str(nm), int(min_px), str(r)])
+		check(r.size.x >= min_px - 0.5, "%s target %s narrower than %d px: %s" % [label, str(nm), int(min_px), str(r)])
 		check(_rect_in_view(r, vp), "%s target %s outside viewport %s: %s" % [label, str(nm), str(vp), str(r)])
 		out.append([str(nm), r])
 	_no_pairwise_overlap(out, label)
@@ -321,15 +321,15 @@ func _section_screens() -> void:
 		await _frames(2)
 		check(b.is_hangar_open() and hangar.visible, "Hangar screen did not open at " + key)
 		check(hangar.preview_rect.size.x >= 80.0 and _rect_in_view(hangar.preview_rect, vp), "Hangar stand outside viewport at %s: %s" % [key, str(hangar.preview_rect)])
-		check(hangar.telemetry != null and hangar.telemetry.cells.size() == 3, "Hangar telemetry must have 3 cells at " + key)
-		check(hangar.btn_enter_editor != null and hangar.btn_mission_board != null and hangar.btn_back != null, "Hangar buttons missing at " + key)
+		check(hangar.lbl_dv != null and hangar.lbl_dv.text != "" and hangar.lbl_twr != null and hangar.lbl_twr.text != "" and hangar.lbl_mass != null and hangar.lbl_mass.text != "", "Hangar telemetry blocks missing at " + key)
+		check(hangar.btn_enter_editor != null and hangar.btn_preflight != null and hangar.btn_back != null, "Hangar buttons missing at " + key)
 		var hcheck: Dictionary = hangar.compute_flight_check()
 		check(hcheck.has("state") and hcheck.has("rows") and hcheck.has("blocked"), "Hangar flight check malformed at " + key)
-		_targets_in(hangar, ["R14EnterEditor", "R14MissionBoard", "R14HangarBack"], vp, "Hangar " + key)
+		_targets_in(hangar, ["R14EnterEditor", "R21HangarPreflight", "R14HangarBack"], vp, "Hangar " + key, 44.0)
 		b.close_hangar()
 		await _frames(3)
 		check(not hangar.visible and not b.is_hangar_open(), "Hangar screen did not close at " + key)
-		check(b._header.visible and b._palette_panel.visible, "Editor chrome not restored after Hangar at " + key)
+		check(b.r21_builder != null and b.r21_builder.visible and not b._header.is_visible_in_tree() and not b._palette_panel.is_visible_in_tree(), "R21 Editor chrome not restored after Hangar at " + key)
 		b.open_preflight()
 		await _frames(4)
 		var pre = b.get_round14_preflight()

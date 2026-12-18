@@ -13,6 +13,48 @@ const ICONS := [
 const ICON_SIZES := [24, 48, 72]
 const GRAIN_PATH := "res://assets/ui/aether_grain.png"
 static var _icon_cache: Dictionary = {}
+static var _asset_cache: Dictionary = {}
+
+static func asset_texture(path: String) -> Texture2D:
+	if _asset_cache.has(path):
+		return _asset_cache[path] as Texture2D
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	if tex == null:
+		var img := Image.new()
+		if img.load(ProjectSettings.globalize_path(path)) == OK:
+			tex = ImageTexture.create_from_image(img)
+	_asset_cache[path] = tex
+	return tex
+
+static func apply_secondary(btn: Button, radius: int = T.A_RADIUS_SHEET) -> void:
+	if btn == null:
+		return
+	var normal := flat_box(T.A_SLATE, radius, true, 14.0, 0.0)
+	var hover := flat_box(T.A_SLATE_PLUS, radius, true, 14.0, 0.0)
+	var pressed := flat_box(T.A_SLATE_PLUS.darkened(0.12), radius, true, 14.0, 0.0)
+	var disabled := flat_box(T.A_SLATE, radius, true, 14.0, 0.0)
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("disabled", disabled)
+	btn.add_theme_stylebox_override("focus", _focus_box(radius, 3.0))
+	btn.add_theme_font_override("font", T.a_body_font(true))
+	btn.add_theme_color_override("font_color", T.A_TEXT1)
+	btn.add_theme_color_override("font_hover_color", T.A_TEXT1)
+	btn.add_theme_color_override("font_pressed_color", T.A_TEXT1)
+	btn.add_theme_color_override("font_focus_color", T.A_TEXT1)
+	btn.add_theme_color_override("font_disabled_color", T.A_TEXT3)
+	btn.add_theme_constant_override("h_separation", 8)
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+	btn.clip_text = true
+	btn.set_meta("aether_style", "secondary")
 
 static func icon_texture(icon_name: String, png_px: int = 48) -> Texture2D:
 	var key := "%s:%d" % [icon_name, png_px]
