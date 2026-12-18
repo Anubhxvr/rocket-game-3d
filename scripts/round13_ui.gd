@@ -14,6 +14,7 @@ const SaveStoreScript = preload("res://scripts/save_store.gd")
 const XpRulesScript = preload("res://scripts/xp_rules.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
+const PlanetPortraitBadgeScript = preload("res://scripts/planet_portrait_badge.gd")
 
 const VERSION_LABEL := "v0.3.0"
 
@@ -456,7 +457,7 @@ func build_mission_control(mc_node: Control) -> void:
 			top.name = "R13HeroTop"
 			top.add_theme_constant_override("separation", 10)
 			active_vbox.add_child(top)
-			var badge := KitPlanetBadge.new("earth", 40.0, false)
+			var badge := PlanetPortraitBadgeScript.new("earth", 40.0, false)
 			badge.name = "R13HeroBadge"
 			top.add_child(badge)
 			var tv := VBoxContainer.new()
@@ -627,7 +628,7 @@ func build_mission_control(mc_node: Control) -> void:
 					continue
 				pb.custom_minimum_size = Vector2(88.0, 88.0)
 				pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-				var badge := KitPlanetBadge.new(str(pid), 32.0, false)
+				var badge := PlanetPortraitBadgeScript.new(str(pid), 32.0, false)
 				badge.name = "R13WorldBadge"
 				pb.add_child(badge)
 				badge.position = Vector2(28.0, 6.0)
@@ -922,7 +923,7 @@ func post_build_campaign() -> void:
 				group_planet = str(wl.get_meta("world", "Earth")).to_lower()
 				UITokens.style_label(wl, "label", UITokens.ICE, UITokens.TRACKING_LABEL)
 			if head.get_node_or_null("R13WorldBadge") == null:
-				var badge := KitPlanetBadge.new(group_planet, 24.0, false)
+				var badge := PlanetPortraitBadgeScript.new(group_planet, 24.0, false)
 				badge.name = "R13WorldBadge"
 				head.add_child(badge)
 				head.move_child(badge, 0)
@@ -1965,7 +1966,7 @@ class CampaignSpineCell extends Control:
 		var cx := size.x * 0.5
 		draw_line(Vector2(cx, 0.0), Vector2(cx, size.y), UITokens.HAIRLINE, 1.0, true)
 		if group_start:
-			KitPlanetBadge.draw_badge(self, planet_id, Rect2(cx - 6.0, 12.0, 12.0, 12.0))
+			PlanetPortraitBadgeScript.draw_portrait(self, planet_id, Rect2(cx - 6.0, 12.0, 12.0, 12.0))
 		var col := UITokens.state_accent(UITokens.step_state_to_accent(state))
 		draw_circle(Vector2(cx, size.y * 0.5), 3.0, col)
 
@@ -2178,7 +2179,7 @@ class ResultVerdictBanner extends Control:
 		var small := h < 52.0
 		var accent := UITokens.PHOSPHOR if success else UITokens.ALERT
 		var bs := 28.0 if small else 48.0
-		KitPlanetBadge.draw_badge(self, planet_id, Rect2(18.0 if not small else 10.0, (h - bs) * 0.5, bs, bs))
+		PlanetPortraitBadgeScript.draw_portrait(self, planet_id, Rect2(18.0 if not small else 10.0, (h - bs) * 0.5, bs, bs))
 		var tx := (18.0 if not small else 10.0) + bs + (14.0 if not small else 8.0)
 		UITokens.draw_text(self, Vector2(tx, h * 0.5 - (4.0 if not small else 0.0)), verdict, "h1" if not small else "h2", accent)
 		UITokens.draw_text(self, Vector2(tx, h * 0.5 + (16.0 if not small else 12.0)), "%s · %s" % [mission_name, planet_name], "label" if not small else "micro", UITokens.SAND)

@@ -1,3 +1,25 @@
+# Round 16b part 2 state — 18 December 2026 (planet visuals wired into the game)
+
+Base: `5e3cd2ef699ef0f35ed8dcb3101e00d218afdd93` (part 1, 47/47 green). 0 kr, offline, High look full. All six wiring items are built.
+
+## Shipped in round 16b part 2
+
+- **Title**: `TitleScene` builds `PlanetVisual` Earth on High/Balanced (scale `EARTH_RADIUS / radius_m`, title sun direction, tilt + spin). `EarthLimb` now uses `planet_surface.gdshader`. Atmosphere shell (`1.035 R`) and R15 cloud shell (`1.010 R`) stay at `EARTH_CENTER`; the cloud shell follows Earth tilt and spin. Low disables the title viewport, hides `TitleScene` and keeps the baked `UIBackdrop` plate. `set_active_backdrop_paused` and the loader hold are unchanged. Triangle count High about 14.5k (budget 25k).
+- **Flight**: `GameManager._sync_planet_visual()` adds `World/PlanetVisual` for all 9 worlds on High/Balanced, centred at `(0, -radius_m, 0)` with scale `0.99997` so it sits below local launch terrain. Sun direction comes from `DirectionalSun`; spin advances on the active mission clock; Saturn/Uranus rings are built by `PlanetVisual`. Low frees the node and never builds a globe. `QualityTier.apply()` forwards tier changes. No cloud file was edited; `CloudSystem.attach_planet` stays the only owner of cloud shells.
+- **Map**: new `scripts/planet_preview.gd` owns one shared lazy 256x256 `SubViewport`, reused for every world. Rate gate: 20 Hz High, 15 Hz Balanced, `UPDATE_ONCE`, disabled when hidden. Low creates zero SubViewports and draws the portrait atlas. Camera fit uses ring outer radius `x 1.06`; Saturn/Uranus ring fit is checked by test. Map preview rect stays inside the diagram at 844x390.
+- **Cards**: new `scripts/planet_portrait_badge.gd` uses `assets/ui/planet_portraits.webp` (4x3 x 192 px) on Mission Control hero + world strip, Campaign group header + spine, and the Results card. Node names `R13HeroBadge`/`R13WorldBadge` are kept. `KitPlanetBadge`, `assets/ui/planets.png` and `tools/gen_planet_atlas.gd` are unchanged; HUD phase badge, Pause header, Preflight and title Continue card keep the old atlas.
+- **Boot**: `BOOT_RESOURCES` (40 entries) adds `shaders/planet_surface.gdshader`, `shaders/planet_ring.gdshader`, Earth albedo/detail/night maps and the 27,578 B portrait atlas. Unused `assets/title_earth.gdshader` leaves the list (file kept). Other world maps stay lazy; first Earth map configure measured 0.33 ms headless, worst other world 7.5 ms.
+- **Tests**: new `tests/round16b_wiring_checks.gd` `PASS checks=220 failures=0`. `tests/round16b_planet_checks.gd` boundary updated to allow wiring: `PASS checks=901`. `tests/round14e_startup_checks.gd` updated for the planet surface shader and boot list: `PASS checks=80`.
+
+## Verification (round 16b part 2)
+
+- Full suite: **48/48 scripts PASS** (47 in the sequential run incl. `round16b_wiring_checks`, plus `test_mission_simulation.gd` alone PASS). Only first-pass failure: `round3_checks` missing gitignored macOS zip; rebuilt headlessly `build/macos/AetherSpaceProgram.zip` 70,407,026 B and reran PASS. No timing reruns needed.
+- Title visible time, headless Linux, one process per run: base `5e3cd2ef` 3582.1 / 3347.5 / 2970.4 ms (median 3347.5); wired 3187.8 / 3231.7 / 2934.4 / 3005.5 ms (median 3096.7). Not worse.
+- Protected hashes, cloud hashes, old atlas/generator hash asserted in the new test. No physics, mission, preset, ladder, save, settings, cloud or unrelated UI change.
+- Unverified/needs device: Metal compile of both planet shaders/title shells; real look of title Earth, flight globe and map preview at 844x390 on Mac/iPhone 17; High/Balanced/Low FPS and GPU cost; ring look and camera fit in flight on device; title/MC/map first-open visible hitch and launch time on device; Low baked backdrop/portrait on web/device. No screenshots (headless).
+
+---
+
 # Round 16b part 1 state — 18 December 2026 (planet visuals layer, standalone)
 
 Base: `ecd188be7ad7aae5c672182ef1b4317297d0679c` (round 14e, 46/46 green). Branch: `freebuff/f2f2ab627c8a5f7e286195b4` -> push to `main` (Anubhxvr/rocket-game-3d). 0 kr, offline generated assets, High look, no scene/UI wiring.

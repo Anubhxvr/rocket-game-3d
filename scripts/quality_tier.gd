@@ -316,6 +316,10 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 	if cloud_node != null and cloud_node.has_method("set_tier"):
 		cloud_node.set_tier(t)
 
+	# --- Round 16b flight globe: High/Balanced only; Low frees it ---
+	if gm != null and gm.has_method("apply_planet_visual_tier"):
+		gm.apply_planet_visual_tier(t)
+
 	# --- Vehicles: tier-specific plume detail, lights, particles and effects ---
 	for node in main_node.find_children("*", "RigidBody3D", true, false):
 		if "set_visual_tier" in node:

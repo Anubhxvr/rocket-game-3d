@@ -1,3 +1,11 @@
+# Round 16b part 2 work status — 18 December 2026 (planet visuals wired into the game)
+
+Round 16b part 2 wires all six items on base `5e3cd2e`: title Earth, flight globe, shared map preview, portrait badges, tier handling and boot preload. New files: `scripts/planet_preview.gd`, `scripts/planet_portrait_badge.gd`, `tests/round16b_wiring_checks.gd`, `docs/round16b_wiring_results.json`. Edited: `scripts/title_scene.gd`, `scripts/boot_controller.gd`, `scripts/game_manager.gd`, `scripts/quality_tier.gd`, `scripts/menu_controller.gd`, `scripts/round14_flight_ui.gd`, `scripts/round13_ui.gd`, `tests/round14e_startup_checks.gd`, `tests/round16b_planet_checks.gd`, docs + README. No cloud, physics, mission, preset, ladder, save, settings or old-atlas file change.
+
+Tests: `tests/round16b_wiring_checks.gd` **PASS checks=220 failures=0** (tier per screen, one shared SubViewport reused for 9 worlds, 20/15 Hz, rings, cloud hashes, portraits, Low baked paths, shader preload, old `planets.png` users, 844x390 fit). `round16b_planet_checks` PASS 901; `round14e_startup_checks` PASS 80. Full suite **48/48 PASS** (`round3_checks` rerun after headless macOS zip rebuild 70,407,026 B; `test_mission_simulation.gd` run alone). Title visible ms: base median 3347.5, wired median 3096.7. Unverified/needs device: Mac/iPhone 17 Metal compile, real look at 844x390, FPS, ring look/camera fit, title/MC/map first-open hitch and launch time, Low web/device.
+
+---
+
 # Round 16b part 1 work status — 18 December 2026 (planet visuals layer, standalone)
 
 Round 16b part 1 builds standalone planet visuals for all 9 worlds: offline data, assets, shaders, builder and tests. Base `ecd188b`; 0 kr, offline generated assets, High look, no scene/UI wiring, no `BOOT_RESOURCES` change.

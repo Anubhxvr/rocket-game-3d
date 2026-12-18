@@ -6,7 +6,9 @@ extends SubViewportContainer
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const CloudDBScript = preload("res://scripts/cloud_db.gd")
 const CloudSystemScript = preload("res://scripts/cloud_system.gd")
-const TitleEarthShader = preload("res://assets/title_earth.gdshader")
+const PlanetDBScript = preload("res://scripts/planet_db.gd")
+const PlanetVisualScript = preload("res://scripts/planet_visual.gd")
+const QualityTierScript = preload("res://scripts/quality_tier.gd")
 const TitleAtmosphereShader = preload("res://assets/title_atmosphere.gdshader")
 const TitleSunHaloShader = preload("res://assets/title_sun_halo.gdshader")
 
@@ -23,6 +25,7 @@ const TITLE_FADE_MS := 900
 const STAR_COUNT := 48
 const MOTE_COUNT := 8
 const PARTICLE_BUDGET := STAR_COUNT + MOTE_COUNT
+const TITLE_SUN_DIR := Vector3(0.62, 0.34, -0.70)
 
 var _viewport: SubViewport
 var _camera: Camera3D
@@ -30,6 +33,13 @@ var _sun_light: DirectionalLight3D
 var _flare: MeshInstance3D
 var _flare_mat: StandardMaterial3D
 var _cloud_shell_mat: ShaderMaterial = null
+var _cloud_shell: MeshInstance3D = null
+var _planet_visual = null
+var _tier: int = QualityTierScript.current_tier
+var _planet_tier: int = -1
+var _scene_built: bool = false
+var _earth_tilt_basis: Basis = Basis.IDENTITY
+var _earth_spin_rad_s: float = 0.0
 var _elapsed: float = 0.0
 var _active: bool = true
 var _backdrop_paused: bool = false
@@ -41,6 +51,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stretch = true
+	_tier = int(QualityTierScript.current_tier)
 	var n: Node = self
 	while n != null:
 		if n.has_meta("staged_boot"):
@@ -49,21 +60,51 @@ func _ready() -> void:
 	_build_scene()
 
 func boot_build() -> void:
-	if _viewport == null:
+	if _viewport == null or not _scene_built or _planet_tier != _tier:
 		_build_scene()
 
+## Round 16b: High/Balanced build the PlanetVisual Earth; Low keeps the baked
+## title backdrop and creates no 3D globe.
+func set_tier(p_tier: int) -> void:
+	var n_tier := clampi(int(p_tier), QualityTierScript.Tier.LOW, QualityTierScript.Tier.HIGH)
+	if n_tier == _tier and _scene_built:
+		return
+	_tier = n_tier
+	if _viewport != null and is_instance_valid(_viewport):
+		_build_scene()
+	else:
+		_apply_active_state()
+
 func _build_scene() -> void:
+	if _viewport != null and is_instance_valid(_viewport):
+		_viewport.free()
+	_viewport = null
+	_planet_visual = null
+	_cloud_shell = null
+	_cloud_shell_mat = null
+	_camera = null
+	_sun_light = null
+	_flare = null
+	_flare_mat = null
+	_triangles = 0
+	_shadowed_lights = 0
+	_ssao_enabled = false
+	_scene_built = true
+	_planet_tier = _tier
 	_viewport = SubViewport.new()
 	_viewport.name = "TitleViewport"
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
 	_viewport.handle_input_locally = false
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	_viewport.use_taa = false
 	_viewport.size = Vector2i(1280, 720)
 	add_child(_viewport)
+	if _tier == QualityTierScript.Tier.LOW:
+		_apply_active_state()
+		return
 
 	var env_node := WorldEnvironment.new()
 	env_node.name = "TitleEnvironment"
@@ -115,23 +156,27 @@ func _build_scene() -> void:
 	_build_stars()
 	_build_flare()
 	_update_scene(0.0)
+	_apply_active_state()
 
 func _build_earth() -> void:
-	var earth := MeshInstance3D.new()
-	earth.name = "EarthLimb"
-	var sphere := SphereMesh.new()
-	sphere.radius = EARTH_RADIUS
-	sphere.height = EARTH_RADIUS * 2.0
-	sphere.radial_segments = 48
-	sphere.rings = 24
-	earth.mesh = sphere
-	earth.position = EARTH_CENTER
-	earth.rotation_degrees = Vector3(0.0, 18.0, 14.0)
-	var mat := ShaderMaterial.new()
-	mat.shader = TitleEarthShader
-	earth.material_override = mat
-	_viewport.add_child(earth)
-	_triangles += sphere.radial_segments * sphere.rings * 2
+	# Round 16b: Earth uses the shared planet_visual layer (sunlit shading, rim,
+	# polar caps, night lights, tilt and spin). Scale real metres to title units.
+	var row: Dictionary = PlanetDBScript.get_row("earth")
+	var pv = PlanetVisualScript.new()
+	pv.name = "TitlePlanet"
+	_viewport.add_child(pv)
+	pv.build("earth", _tier)
+	pv.position = EARTH_CENTER
+	pv.scale = Vector3.ONE * (EARTH_RADIUS / maxf(float(row.get("radius_m", 6371000.0)), 1.0))
+	pv.set_sun_dir(TITLE_SUN_DIR)
+	pv.set_ring_shadow(false)
+	var limb := pv.get_sphere_node()
+	if limb != null:
+		limb.name = "EarthLimb"
+		_triangles += limb.mesh.radial_segments * limb.mesh.rings * 2
+	_planet_visual = pv
+	_earth_tilt_basis = Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(float(row.get("tilt_deg", 23.44))))
+	_earth_spin_rad_s = float(row.get("spin_rad_s", 0.0))
 
 	var atmo := MeshInstance3D.new()
 	atmo.name = "EarthAtmosphere"
@@ -149,7 +194,8 @@ func _build_earth() -> void:
 	_viewport.add_child(atmo)
 	_triangles += shell.radial_segments * shell.rings * 2
 
-	# Round 15: Earth's first orbital cloud shell on the title limb.
+	# Round 15: Earth's first orbital cloud shell on the title limb. It stays at
+	# the same centre and radius as the new globe and follows its tilt and spin.
 	var cmat := CloudSystemScript.make_shell_material("earth", 0)
 	if cmat != null:
 		var clouds := MeshInstance3D.new()
@@ -161,18 +207,19 @@ func _build_earth() -> void:
 		cloud_sphere.rings = 24
 		clouds.mesh = cloud_sphere
 		clouds.position = EARTH_CENTER
-		clouds.rotation_degrees = Vector3(0.0, 18.0, 14.0)
+		clouds.basis = _earth_tilt_basis
 		cmat.set_shader_parameter("altitude_fade", 1.0)
 		cmat.set_shader_parameter("use_detail", 0.0)
-		cmat.set_shader_parameter("sun_dir", Vector3(0.62, 0.34, -0.70).normalized())
+		cmat.set_shader_parameter("sun_dir", TITLE_SUN_DIR.normalized())
 		clouds.material_override = cmat
 		clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_viewport.add_child(clouds)
 		_cloud_shell_mat = cmat
+		_cloud_shell = clouds
 		_triangles += cloud_sphere.radial_segments * cloud_sphere.rings * 2
 
 func _build_sun() -> void:
-	var sun_dir := Vector3(0.62, 0.34, -0.70).normalized()
+	var sun_dir := TITLE_SUN_DIR.normalized()
 	var sun_pos := sun_dir * 180.0
 	var sun := MeshInstance3D.new()
 	sun.name = "SunDisc"
@@ -312,10 +359,14 @@ func _update_scene(t: float) -> void:
 		_flare.scale = Vector3.ONE * (0.6 + 1.4 * glow)
 	if _cloud_shell_mat != null:
 		_cloud_shell_mat.set_shader_parameter("time_sec", t)
+	if _planet_visual != null:
+		_planet_visual.set_time(t)
+	if _cloud_shell != null:
+		_cloud_shell.position = EARTH_CENTER
+		_cloud_shell.basis = Basis(Vector3.UP, t * _earth_spin_rad_s) * _earth_tilt_basis
 
 func set_active(active: bool) -> void:
 	_active = active
-	visible = active
 	_apply_active_state()
 
 ## Round 14e: pause rendering/updates while an opaque menu sheet covers the title.
@@ -327,9 +378,11 @@ func is_active_backdrop_paused() -> bool:
 	return _backdrop_paused
 
 func _apply_active_state() -> void:
-	var running: bool = _active and not _backdrop_paused
+	var low: bool = _tier == QualityTierScript.Tier.LOW
+	var running: bool = _active and not _backdrop_paused and not low
 	if _viewport != null:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if running else SubViewport.UPDATE_DISABLED
+	visible = _active and not low
 	set_process(running)
 
 func reset_time(t: float = 0.0) -> void:
@@ -352,8 +405,10 @@ func get_budget() -> Dictionary:
 		"ignite_push_ratio": IGNITE_PUSH_RATIO,
 		"ignite_push_duration_s": IGNITE_PUSH_DURATION,
 		"title_fade_ms": TITLE_FADE_MS,
-		"earth_limb": true,
+		"earth_limb": _planet_visual != null,
 		"earth_cloud_shell": _cloud_shell_mat != null,
+		"earth_source": "planet_visual" if _planet_visual != null else "baked_backdrop",
+		"planet_tier": QualityTierScript.tier_label(_tier),
 		"sun": true,
 		"stars": true,
 	}

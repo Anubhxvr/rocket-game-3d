@@ -32,6 +32,8 @@ const TimeWarpScript = preload("res://scripts/time_warp.gd")
 const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 const FailureCauseScript = preload("res://scripts/failure_cause.gd")
 const CloudOverlayScript = preload("res://scripts/cloud_overlay.gd")
+const PlanetVisualScript = preload("res://scripts/planet_visual.gd")
+const PlanetDBScript = preload("res://scripts/planet_db.gd")
 ## Synthetic Jolt handoff point for a deorbit return: the ship enters the 3D
 ## world 10 km uprange of Platform B at 30 km altitude, belly-flop attitude,
 ## with the entry speed from the orbital drag model.
@@ -69,6 +71,12 @@ var selected_vehicle: FlightControllerScript = null
 var is_paused: bool = false
 var is_game_active: bool = false
 var results_active: bool = false
+# Round 16b part 2: flight globe (High/Balanced only; Low has no 3D globe).
+var planet_visual = null
+var _planet_visual_world: String = ""
+var _planet_visual_radius: float = 0.0
+var _planet_visual_time: float = 0.0
+
 var manual_throttle_target: float = 0.0
 
 # Selected mission and rocket. Defaults are the Earth baseline; the menu calls
@@ -460,6 +468,9 @@ func _atmosphere_planet_setup(mission: Dictionary, planet: Dictionary) -> void:
 			cloud_system.update_sun(directional_sun.global_transform.basis.z.normalized(), directional_sun.light_color)
 		if cloud_system.has_method("update_altitude"):
 			cloud_system.update_altitude(0.0)
+	var globe_theme = PlanetThemeScript.get_theme(planet_id)
+	var globe_radius: float = globe_theme.radius_m if globe_theme != null else AtmosphereScript.EARTH_RADIUS
+	_sync_planet_visual(planet_id, globe_radius)
 	_set_sky_altitude_exact(0.0)
 	_update_camera_platform_views()
 	if hud_controller:
@@ -471,6 +482,78 @@ func _apply_preview_environment() -> void:
 	var mission := _current_mission()
 	var planet := PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
 	_atmosphere_planet_setup(mission, planet)
+
+## Round 16b: the world the craft orbits uses PlanetVisual (tilt, spin, sun
+## direction from DirectionalSun, rings for Saturn/Uranus). CloudSystem stays
+## the only owner of cloud shells. The globe sits 0.003% below the local
+## terrain radius so the launch-site ground never z-fights with it.
+const PLANET_GLOBE_SURFACE_SCALE := 0.99997
+
+func _scene_sun_dir() -> Vector3:
+	if directional_sun != null and is_instance_valid(directional_sun):
+		var d := directional_sun.global_transform.basis.z.normalized()
+		if d.length_squared() > 0.5:
+			return d
+	var theme = PlanetThemeScript.get_theme(_planet_visual_world if _planet_visual_world != "" else "earth")
+	if theme != null:
+		return PlanetThemeScript.sun_direction(theme)
+	return Vector3(0.0, 0.5, 0.8).normalized()
+
+func _sync_planet_visual(world_id: String, radius_m: float, p_tier: int = -1) -> void:
+	var wid := world_id if PlanetDBScript.has_world(world_id) else "earth"
+	var tier_now := int(QualityTier.current_tier) if p_tier < 0 else clampi(int(p_tier), QualityTier.Tier.LOW, QualityTier.Tier.HIGH)
+	_planet_visual_world = wid
+	_planet_visual_radius = maxf(radius_m, 1.0)
+	if tier_now == QualityTier.Tier.LOW:
+		_drop_planet_visual()
+		return
+	if world_node == null or not is_instance_valid(world_node):
+		return
+	if planet_visual == null or not is_instance_valid(planet_visual):
+		var existing := world_node.get_node_or_null("PlanetVisual")
+		if existing != null and existing.has_method("build"):
+			planet_visual = existing
+	if planet_visual == null:
+		planet_visual = PlanetVisualScript.new()
+		planet_visual.name = "PlanetVisual"
+		world_node.add_child(planet_visual)
+	if planet_visual.world_id != wid or int(planet_visual.tier) != tier_now or planet_visual.get_sphere_node() == null:
+		_planet_visual_time = 0.0
+		planet_visual.build(wid, tier_now)
+	planet_visual.position = Vector3(0.0, -_planet_visual_radius, 0.0)
+	planet_visual.scale = Vector3.ONE * PLANET_GLOBE_SURFACE_SCALE
+	planet_visual.set_ring_shadow(true)
+	planet_visual.set_sun_dir(_scene_sun_dir())
+	planet_visual.set_time(_planet_visual_time)
+	planet_visual.visible = true
+
+func _drop_planet_visual() -> void:
+	if planet_visual != null and is_instance_valid(planet_visual):
+		planet_visual.visible = false
+		if planet_visual.get_parent() != null:
+			planet_visual.get_parent().remove_child(planet_visual)
+		planet_visual.free()
+	planet_visual = null
+	var stale := world_node.get_node_or_null("PlanetVisual") if world_node != null and is_instance_valid(world_node) else null
+	if stale != null:
+		stale.visible = false
+		stale.get_parent().remove_child(stale)
+		stale.free()
+
+## Called by QualityTier.apply on every tier change. Low never keeps a globe.
+func apply_planet_visual_tier(p_tier: int) -> void:
+	if int(p_tier) == QualityTier.Tier.LOW:
+		_drop_planet_visual()
+		return
+	if _planet_visual_world != "" and _planet_visual_radius > 0.0:
+		_sync_planet_visual(_planet_visual_world, _planet_visual_radius, int(p_tier))
+
+func _update_planet_visual(delta: float) -> void:
+	if planet_visual == null or not is_instance_valid(planet_visual):
+		return
+	_planet_visual_time += delta
+	planet_visual.set_time(_planet_visual_time)
+	planet_visual.set_sun_dir(_scene_sun_dir())
 
 ## Apply the selected RocketDesign to a Stack FlightController.
 func _configure_stack_design(stack) -> void:
@@ -911,6 +994,7 @@ func _physics_process(delta: float) -> void:
 		if hud_controller.has_method("set_orbit_session"):
 			hud_controller.set_orbit_session(orbit_session_now)
 	_update_round6_visual_hooks(delta)
+	_update_planet_visual(delta)
 
 ## Round 6 visual-only hooks: Max-Q collar/shake/rumble, engine rumble,
 ## booster entry burn, plasma shake. These never change physics or guidance.

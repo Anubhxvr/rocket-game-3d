@@ -32,9 +32,14 @@ const REQUIRED_BOOT_RESOURCES := [
 	"res://assets/cloud_deck_low.gdshader",
 	"res://assets/clouds/puff_atlas.webp",
 	"res://assets/clouds/puff_atlas_half.webp",
-	"res://assets/title_earth.gdshader",
 	"res://assets/title_atmosphere.gdshader",
 	"res://assets/title_sun_halo.gdshader",
+	"res://shaders/planet_surface.gdshader",
+	"res://shaders/planet_ring.gdshader",
+	"res://assets/planets/earth_albedo.webp",
+	"res://assets/planets/earth_detail.webp",
+	"res://assets/planets/earth_night.webp",
+	"res://assets/ui/planet_portraits.webp",
 ]
 
 var failures: Array[String] = []
@@ -96,7 +101,8 @@ func _section_assets() -> void:
 		check(ResourceLoader.exists(str(p)), "Asset file missing: " + str(p))
 	var title_src := FileAccess.get_file_as_string("res://scripts/title_scene.gd")
 	check(not title_src.contains("Shader.new()"), "title_scene.gd still has inline Shader.new()")
-	check(title_src.contains("res://assets/title_earth.gdshader"), "title_scene.gd does not load title_earth.gdshader")
+	check(not title_src.contains("res://assets/title_earth.gdshader"), "title_scene.gd must use planet_visual, not title_earth.gdshader")
+	check(title_src.contains("res://scripts/planet_visual.gd"), "title_scene.gd does not use planet_visual.gd")
 	check(title_src.contains("res://assets/title_atmosphere.gdshader"), "title_scene.gd does not load title_atmosphere.gdshader")
 	check(title_src.contains("res://assets/title_sun_halo.gdshader"), "title_scene.gd does not load title_sun_halo.gdshader")
 
@@ -145,7 +151,7 @@ func _section_launch_and_title() -> void:
 	var earth := title.find_child("EarthLimb", true, false) as MeshInstance3D
 	var atmo := title.find_child("EarthAtmosphere", true, false) as MeshInstance3D
 	var halo := title.find_child("SunHalo", true, false) as MeshInstance3D
-	check(earth != null and (earth.material_override as ShaderMaterial).shader == load("res://assets/title_earth.gdshader"), "Title Earth must use title_earth.gdshader")
+	check(earth != null and (earth.material_override as ShaderMaterial).shader == load("res://shaders/planet_surface.gdshader"), "Title Earth must use planet_surface.gdshader via planet_visual")
 	check(atmo != null and (atmo.material_override as ShaderMaterial).shader == load("res://assets/title_atmosphere.gdshader"), "Title atmosphere must use title_atmosphere.gdshader")
 	check(halo != null and (halo.material_override as ShaderMaterial).shader == load("res://assets/title_sun_halo.gdshader"), "Title sun halo must use title_sun_halo.gdshader")
 	# Title visible trace must come after title_view completed.

@@ -1,0 +1,113 @@
+{
+	"boot_resources": 40,
+	"checks": 220,
+	"failures": [],
+	"flight": {
+		"low_3d": false,
+		"rings_saturn_uranus": true,
+		"sun_from_scene": true,
+		"worlds": 9
+	},
+	"map": {
+		"balanced_hz": 15,
+		"high_hz": 20,
+		"ring_saturn_fits": true,
+		"size": [
+			256,
+			256
+		],
+		"subviewports_high": 1,
+		"subviewports_worlds": 1,
+		"world_configure_ms": {
+			"earth": 0.354,
+			"jupiter": 4.49,
+			"mars": 7.65,
+			"mercury": 7.476,
+			"moon": 7.717,
+			"neptune": 2.643,
+			"saturn": 0.478,
+			"uranus": 2.355,
+			"venus": 6.648
+		}
+	},
+	"portraits": {
+		"atlas": "res://assets/ui/planet_portraits.webp",
+		"cell_px": 192,
+		"cells": 9,
+		"old_users": [
+			"title_continue",
+			"hud_phase",
+			"pause_header",
+			"preflight"
+		],
+		"scoped": [
+			"mission_control_hero",
+			"mission_control_world_strip",
+			"campaign_group_header",
+			"campaign_spine",
+			"results_card"
+		]
+	},
+	"title": {
+		"balanced_64x32": true,
+		"high_triangles": 14450,
+		"high_uses_planet_visual": true,
+		"low_baked": true,
+		"low_source": "baked_backdrop"
+	},
+	"title_time_ms": 2896.253,
+	"title_timing_ms": {
+		"base_5e3cd2ef": [
+			3582.103,
+			3347.512,
+			2970.378
+		],
+		"base_median": 3347.512,
+		"wired_runs": [
+			3187.812,
+			3231.652,
+			2934.433,
+			3005.523
+		],
+		"wired_median": 3096.6675,
+		"note": "Headless Linux, one run per test process after warm import; no device Metal measurement."
+	},
+	"boot_resources_change": {
+		"added": [
+			"shaders/planet_surface.gdshader",
+			"shaders/planet_ring.gdshader",
+			"assets/planets/earth_albedo.webp",
+			"assets/planets/earth_detail.webp",
+			"assets/planets/earth_night.webp",
+			"assets/ui/planet_portraits.webp"
+		],
+		"removed": [
+			"assets/title_earth.gdshader (file kept on disk)"
+		],
+		"count": 40,
+		"portrait_atlas_bytes": 27578
+	},
+	"first_map_open": {
+		"portrait_atlas_in_boot": true,
+		"other_world_maps_lazy": true,
+		"first_earth_configure_ms": 0.33,
+		"worst_world_configure_ms": 7.498,
+		"note": "Headless configure timing; other world maps stay lazy; no visible hitch measurable without a device."
+	},
+	"suite": {
+		"scripts_total": 48,
+		"passed": 48,
+		"failed": 0,
+		"round3_note": "rebuilt gitignored build/macos/AetherSpaceProgram.zip 70,407,026 B headlessly, rerun PASS",
+		"test_mission_simulation": "ran alone PASS"
+	},
+	"screenshots": "not captured (headless)",
+	"device_unverified": [
+		"Metal shader compile for planet_surface/planet_ring/title shells",
+		"real look of title Earth, flight globe and map preview at 844x390 on Mac/iPhone 17",
+		"FPS/GPU cost High/Balanced/Low",
+		"ring visual fit in flight camera and map preview on device",
+		"title/MC/map first-open visible hitch and launch time on device",
+		"Low baked title backdrop and Low map portrait on web/device"
+	]
+}

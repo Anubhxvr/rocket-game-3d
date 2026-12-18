@@ -8,6 +8,9 @@ const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const TimeWarpScript = preload("res://scripts/time_warp.gd")
 const UiDepthScript = preload("res://scripts/ui_depth.gd")
+const PlanetPreviewScript = preload("res://scripts/planet_preview.gd")
+const PlanetPortraitBadgeScript = preload("res://scripts/planet_portrait_badge.gd")
+const PlanetDBScript = preload("res://scripts/planet_db.gd")
 
 const HEAT_MAX_K := 1200.0
 const HEAT_HOT_K := 800.0
@@ -566,6 +569,11 @@ class MapRound14 extends Control:
 	var last_sample: Dictionary = {}
 	var uses_trail: bool = true
 	var transfer_animated: bool = true
+	# Round 16b: one shared 256x256 planet preview on High/Balanced; Low uses
+	# the portrait atlas and never creates a SubViewport.
+	var preview = null
+	var preview_ticks: int = 0
+	var last_preview_ms: float = 0.0
 
 	func _init() -> void:
 		_build_pills()
@@ -579,6 +587,7 @@ class MapRound14 extends Control:
 		max_trail = 12 if uses_trail else 0
 		if not uses_trail:
 			trail.clear()
+		_drop_preview()
 		queue_redraw()
 
 	func refresh_flags() -> void:
@@ -590,7 +599,60 @@ class MapRound14 extends Control:
 		max_trail = 12 if uses_trail else 0
 		if not uses_trail:
 			trail.clear()
+		_drop_preview()
 		queue_redraw()
+
+	func _preview_pid() -> String:
+		var pid := "earth"
+		if map != null and is_instance_valid(map) and map.session != null:
+			pid = str(map.session.primary_id)
+		return pid if PlanetDBScript.has_world(pid) else "earth"
+
+	func _ensure_preview():
+		if tier == QualityTier.Tier.LOW:
+			return null
+		if preview == null or not is_instance_valid(preview):
+			preview = PlanetPreviewScript.new()
+			preview.name = "PlanetPreview"
+			add_child(preview)
+		return preview
+
+	func _drop_preview() -> void:
+		if preview != null and is_instance_valid(preview):
+			preview.drop()
+			preview.queue_free()
+		preview = null
+
+	func _tick_preview(delta: float) -> void:
+		if tier == QualityTier.Tier.LOW or not visible or map == null or not is_instance_valid(map):
+			if preview != null and is_instance_valid(preview):
+				preview.tick(0.0, false)
+			return
+		var pv = _ensure_preview()
+		if pv == null:
+			return
+		var pid := _preview_pid()
+		if pv.get_planet_visual() == null or pv.world_id != pid or pv.tier != tier:
+			var t0 := Time.get_ticks_usec()
+			pv.configure(pid, tier)
+			last_preview_ms = float(Time.get_ticks_usec() - t0) / 1000.0
+		if pv.tick(delta, true):
+			preview_ticks += 1
+
+	func preview_rect() -> Rect2:
+		if diagram_rect.size.x <= 40.0 or diagram_rect.size.y <= 40.0:
+			return Rect2()
+		var c := diagram_rect.get_center()
+		var md := minf(diagram_rect.size.x, diagram_rect.size.y)
+		var pr := clampf(md * 0.24, 12.0, 60.0)
+		return Rect2(c.x - pr, c.y - pr, pr * 2.0, pr * 2.0)
+
+	func portrait_rect() -> Rect2:
+		if diagram_rect.size.x <= 40.0 or diagram_rect.size.y <= 40.0:
+			return Rect2()
+		var c := diagram_rect.get_center()
+		var br := minf(28.0, minf(diagram_rect.size.x, diagram_rect.size.y) * 0.20)
+		return Rect2(c.x - br, c.y - br, br * 2.0, br * 2.0)
 
 	func _build_pills() -> void:
 		if pills_built:
@@ -683,7 +745,10 @@ class MapRound14 extends Control:
 
 	func _process(delta: float) -> void:
 		if not visible or map == null or not is_instance_valid(map):
+			if preview != null and is_instance_valid(preview):
+				preview.tick(0.0, false)
 			return
+		_tick_preview(delta)
 		var sess = map.session
 		if sess == null:
 			return
@@ -757,12 +822,16 @@ class MapRound14 extends Control:
 			var c := diagram_rect.get_center()
 			var rx := diagram_rect.size.x * 0.42
 			var ry := diagram_rect.size.y * 0.36
-			# Body badge.
-			var pid := "earth"
-			if map != null and map.session != null:
-				pid = str(map.session.primary_id)
-			var br := minf(28.0, minf(diagram_rect.size.x, diagram_rect.size.y) * 0.18)
-			KitPlanetBadge.draw_badge(self, pid, Rect2(c.x - br, c.y - br, br * 2.0, br * 2.0))
+			# Body: shared 3D preview on High/Balanced, portrait atlas on Low.
+			var pid := _preview_pid()
+			var drew_preview := false
+			if tier != QualityTier.Tier.LOW and preview != null and is_instance_valid(preview):
+				var tex: Texture2D = preview.get_texture() if preview.has_3d() and preview.world_id == pid else null
+				if tex != null:
+					draw_texture_rect(tex, preview_rect(), false)
+					drew_preview = true
+			if not drew_preview:
+				PlanetPortraitBadgeScript.draw_portrait(self, pid, portrait_rect())
 			# Orbit arcs: current ice solid, target solar dashed, transfer violet.
 			var ice_pts := PackedVector2Array()
 			var tgt_pts := PackedVector2Array()

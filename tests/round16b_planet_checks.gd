@@ -676,30 +676,19 @@ func _section_offline_invariants() -> void:
 	check(CampaignLadderScript.STEPS.size() == 15, "Campaign ladder must stay 15")
 	check(SaveStoreScript.VERSION == 3, "SaveStore VERSION must stay 3")
 	check(SettingsStoreScript.VERSION == 1, "Settings version must stay 1")
-	# No BOOT_RESOURCES or scene/UI wiring.
-	var boot_src := FileAccess.get_file_as_string("res://scripts/boot_controller.gd")
-	for bad in ["planet_visual", "planet_db", "planet_portraits", "shaders/planet", "planet_surface", "planet_ring"]:
-		check(not boot_src.contains(bad), "boot_controller.gd must not reference " + bad)
-		check(not (BootScript.BOOT_RESOURCES as Array).has("res://assets/ui/planet_portraits.webp"), "BOOT_RESOURCES must not include planet_portraits")
-		check(not (BootScript.BOOT_RESOURCES as Array).has("res://shaders/planet_surface.gdshader"), "BOOT_RESOURCES must not include planet shaders")
-	check((BootScript.BOOT_RESOURCES as Array).has("res://assets/ui/planets.png"), "old planets.png must stay in BOOT_RESOURCES")
+	# Round 16b part 2: wiring is allowed. Boot loads only the title Earth maps,
+	# both planet shaders and the small portrait atlas; old users stay on planets.png.
+	var boot_list: Array = BootScript.BOOT_RESOURCES
+	for need in ["res://assets/ui/planets.png", "res://assets/ui/planet_portraits.webp", "res://shaders/planet_surface.gdshader", "res://shaders/planet_ring.gdshader", "res://assets/planets/earth_albedo.webp", "res://assets/planets/earth_detail.webp", "res://assets/planets/earth_night.webp"]:
+		check(boot_list.has(need), "BOOT_RESOURCES missing part 2 entry: " + need)
+	check(not boot_list.has("res://assets/title_earth.gdshader"), "unused title_earth.gdshader must leave BOOT_RESOURCES")
+	check(boot_list.has("res://assets/ui/planets.png"), "old planets.png must stay in BOOT_RESOURCES")
 	var wiring_hits: Array[String] = []
-	for dir_path in ["res://scenes", "res://scripts"]:
-		var dir := DirAccess.open(dir_path)
-		if dir == null:
-			continue
-		for fn in dir.get_files():
-			var name := str(fn)
-			if not (name.ends_with(".gd") or name.ends_with(".tscn")):
-				continue
-			if name == "planet_visual.gd" or name == "planet_db.gd":
-				continue
-			var txt := FileAccess.get_file_as_string(dir_path.path_join(name))
-			for needle in ["PlanetVisual", "PlanetDB", "planet_visual.gd", "planet_db.gd", "planet_portraits", "planet_surface.gdshader", "planet_ring.gdshader"]:
-				if txt.contains(needle):
-					wiring_hits.append("%s:%s" % [name, needle])
-					break
-	check(wiring_hits.is_empty(), "planet visuals must not be wired into scenes/UI/scripts: " + str(wiring_hits))
+	for spec in [["res://scripts/title_scene.gd", "PlanetVisual"], ["res://scripts/game_manager.gd", "PlanetVisual"], ["res://scripts/round14_flight_ui.gd", "PlanetPreview"]]:
+		var txt := FileAccess.get_file_as_string(str(spec[0]))
+		if txt.contains(str(spec[1])):
+			wiring_hits.append(str(spec[0]) + ":" + str(spec[1]))
+	check(wiring_hits.size() == 3, "planet visuals must be wired in title, flight and map: " + str(wiring_hits))
 	var kit_src := FileAccess.get_file_as_string("res://scripts/ui_kit/kit_planet_badge.gd")
 	check(kit_src.contains("assets/ui/planets.png"), "KitPlanetBadge must keep using old planets.png")
 	# New files exist.

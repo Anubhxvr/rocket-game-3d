@@ -9,6 +9,12 @@ Rules for helper agents (also in `AGENTS.md`):
 - When helpers run in parallel, the main agent is the only writer of this file. Each helper returns its entry in its report and the main agent adds it to the board, so two helpers never edit the board at the same time.
 - Keep entries short and dated.
 
+## Round 2026-12-18 — Round 16b part 2: planet visuals wired
+
+- MAIN [2026-12-18] Goals: wire title Earth, flight globe (9 worlds), shared 256 map preview (20/15 Hz), portrait atlas badges, tier handling and boot preload on base `5e3cd2e`; all six items, no cloud/physics/mission/save changes.
+- MAIN [2026-12-18] Files: new `scripts/planet_preview.gd`, `scripts/planet_portrait_badge.gd`, `tests/round16b_wiring_checks.gd`, `docs/round16b_wiring_results.json`; edited `scripts/title_scene.gd`, `scripts/boot_controller.gd`, `scripts/game_manager.gd`, `scripts/quality_tier.gd`, `scripts/menu_controller.gd`, `scripts/round14_flight_ui.gd`, `scripts/round13_ui.gd`, `tests/round14e_startup_checks.gd`, `tests/round16b_planet_checks.gd`, docs + README. Cloud files, `KitPlanetBadge`, `planets.png`, `gen_planet_atlas.gd` untouched.
+- MAIN [2026-12-18] Verification: `ROUND16B_WIRING_CHECKS PASS checks=220 failures=0`; `round16b_planet_checks` PASS 901; `round14e` PASS 80; full suite **48/48 PASS** (`round3_checks` rerun after headless zip rebuild 70,407,026 B; `test_mission_simulation.gd` alone). Title visible ms: base median 3347.5, wired median 3096.7. Unverified/needs device: no Mac/iPhone 17 Metal compile, no real look at 844x390, no FPS/GPU cost, no ring look in flight, no first-open visible hitch or launch time on device, no screenshots.
+
 ## Open requests
 
 - None. Round 11B disclosed blocker (not a request to a helper): steps 14–15 (`I11`, `I12`) have 0/6400 feasible combos under accepted mission numbers; needs an Anubhav decision in a later round if they must be flyable. See `docs/round11b_results.json` (`hard_requirement_satisfied: false`).

@@ -40,7 +40,7 @@
 		"high_total_bytes": 220330,
 		"low_bytes": 27578
 	},
-	"checks_run": 911,
+	"checks_run": 901,
 	"db": {
 		"dims": {
 			"earth_albedo": [
@@ -151,7 +151,11 @@
 		"protected_ok": true,
 		"save_version": 3,
 		"settings_version": 1,
-		"wiring_hits": []
+		"wiring_hits": [
+			"res://scripts/title_scene.gd:PlanetVisual",
+			"res://scripts/game_manager.gd:PlanetVisual",
+			"res://scripts/round14_flight_ui.gd:PlanetPreview"
+		]
 	},
 	"pass": true,
 	"reuse_earth": {

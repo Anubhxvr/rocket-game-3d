@@ -250,6 +250,8 @@ func _apply_startup_settings() -> void:
 		if main_node != null:
 			QualityTier.apply(SettingsStore.quality_tier(), main_node, self)
 	_apply_backdrop_quality()
+	if title_scene != null and title_scene.has_method("set_tier"):
+		title_scene.set_tier(int(QualityTier.current_tier))
 	var hud := _hud_node()
 	if hud != null and hud.has_method("set_hud_mode"):
 		hud.set_hud_mode(SettingsStore.hud_mode())
@@ -3570,6 +3572,8 @@ func _set_tier(tier: int) -> void:
 	var main_node := game_manager.get_parent()
 	QualityTier.apply(tier, main_node, self)
 	_apply_backdrop_quality()
+	if title_scene != null and title_scene.has_method("set_tier"):
+		title_scene.set_tier(int(QualityTier.current_tier))
 	var q := QualityTier.tier_label(int(QualityTier.current_tier)).to_lower()
 	if SettingsStore.QUALITY_VALUES.has(q):
 		SettingsStore.set_quality(q)

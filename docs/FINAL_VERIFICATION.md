@@ -1,3 +1,28 @@
+# Round 16b part 2 verification — 18 December 2026 (planet visuals wired into the game)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), numpy 2.5.5, Pillow 13.0.0, no GPU/display, no Metal, no Mac/iPhone. Base `5e3cd2ef699ef0f35ed8dcb3101e00d218afdd93`. 0 kr, offline, High look full. Logs: `/tmp/r16b_suite2/` (not committed).
+
+| Check | Result |
+|---|---|
+| `tests/round16b_wiring_checks.gd` | `ROUND16B_WIRING_CHECKS PASS checks=220 failures=0`, exit 0 (ran 4 times) |
+| `tests/round16b_planet_checks.gd` | `ROUND16B_PLANET_CHECKS PASS checks=901 failures=[]`, exit 0 (boundary updated for wiring) |
+| `tests/round14e_startup_checks.gd` | `ROUND14E_STARTUP_CHECKS PASS checks=80 failures=0`, exit 0 |
+| Full suite | **48/48 scripts PASS**: 47 in one sequential run + `test_mission_simulation.gd` alone; `round3_checks` first failed only on the missing gitignored macOS zip, rebuilt 70,407,026 B and rerun PASS |
+| Title visible time (ms) | Base 3582.1 / 3347.5 / 2970.4 (median 3347.5); wired 3187.8 / 3231.7 / 2934.4 / 3005.5 (median 3096.7) |
+| Map preview | One 256x256 SubViewport reused for all 9 worlds; 20 Hz High, 15 Hz Balanced, 0 SubViewports Low; Saturn/Uranus ring fits camera |
+| First map open | Portrait atlas in `BOOT_RESOURCES` (27,578 B); other-world maps stay lazy; Earth configure 0.33 ms, worst world 7.5 ms headless |
+| Protected | Protected and cloud SHA-256 hashes unchanged; old `planets.png`, `gen_planet_atlas.gd`, `KitPlanetBadge` unchanged; 37 missions, 9 presets, 15 ladder steps, save v3, settings v1 |
+| macOS export zip | `build/macos/AetherSpaceProgram.zip` 70,407,026 B (headless rebuild for `round3_checks`, gitignored/not committed) |
+
+## Round 16b part 2 notes
+
+- Title High/Balanced use `PlanetVisual` Earth; Low hides the 3D title and keeps the baked backdrop. Atmosphere and cloud shells share `EARTH_CENTER` with `1.035 R` and `1.010 R` radii.
+- Flight globe lives at `World/PlanetVisual`, not under `CloudSystem`; Low removes it. Map Low draws portraits and creates no 3D preview.
+- New portraits on Mission Control, Campaign and Results; HUD, Pause, Preflight and title Continue keep old `planets.png`.
+- Not verified on device: Metal shader compile, real look/title/MC/map first-open hitch and launch time, High/Balanced/Low FPS, ring look in flight, 844x390 look, Low web/device; no screenshots (headless).
+
+---
+
 # Round 16b part 1 verification — 18 December 2026 (planet visuals layer, standalone)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), numpy 2.5.5, Pillow 13.0.0, no GPU/display, no Metal, no Mac/iPhone. Base `ecd188be7ad7aae5c672182ef1b4317297d0679c`. 0 kr, offline, High look, no scene/UI wiring, no `BOOT_RESOURCES` change. Logs: `/tmp/r16b_suite/` and `/tmp/r16b_new.log` (not committed).
