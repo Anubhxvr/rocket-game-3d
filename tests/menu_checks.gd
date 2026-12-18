@@ -479,7 +479,11 @@ func run() -> void:
 	launch_btn = _find_button(mc, "BtnLaunchSelected")
 	if launch_btn != null:
 		launch_btn.pressed.emit()
-	await tick(3)
+	# Round 14e: the staged launch loader yields a painted frame per step.
+	var _launch_wait := 0
+	while not gm.is_game_active and _launch_wait < 300:
+		await process_frame
+		_launch_wait += 1
 	await process_frame
 	check(gm.is_game_active and not mc.visible, "Mission did not start from Mission Control launch")
 	gm.return_to_menu()

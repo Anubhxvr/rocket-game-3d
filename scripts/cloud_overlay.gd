@@ -28,23 +28,38 @@ func _ready() -> void:
 	set_process(true)
 
 func set_visual_state(p_whiteout: float, p_fog: float, p_wetness: float, p_frost: float, p_droplets: int, p_tier: int, p_in_cloud: bool, p_reentry_glow: float = 0.0) -> void:
-	whiteout = clampf(p_whiteout, 0.0, 1.0)
-	fog = clampf(p_fog, 0.0, 1.0)
-	wetness = clampf(p_wetness, 0.0, 1.0)
-	frost = clampf(p_frost, 0.0, 1.0)
-	droplets = clampi(p_droplets, 0, DROPLET_MAX)
-	tier = clampi(p_tier, QualityTier.Tier.LOW, QualityTier.Tier.HIGH)
-	in_cloud = p_in_cloud
-	reentry_glow = clampf(p_reentry_glow, 0.0, 1.0)
-	rush_streaks_active = in_cloud and tier == QualityTier.Tier.HIGH
-	queue_redraw()
+	var n_whiteout: float = clampf(p_whiteout, 0.0, 1.0)
+	var n_fog: float = clampf(p_fog, 0.0, 1.0)
+	var n_wetness: float = clampf(p_wetness, 0.0, 1.0)
+	var n_frost: float = clampf(p_frost, 0.0, 1.0)
+	var n_droplets: int = clampi(p_droplets, 0, DROPLET_MAX)
+	var n_tier: int = clampi(p_tier, QualityTier.Tier.LOW, QualityTier.Tier.HIGH)
+	var n_in_cloud: bool = p_in_cloud
+	var n_glow: float = clampf(p_reentry_glow, 0.0, 1.0)
+	var n_rush: bool = n_in_cloud and n_tier == QualityTier.Tier.HIGH
+	var changed: bool = not is_equal_approx(n_whiteout, whiteout) or not is_equal_approx(n_fog, fog) or not is_equal_approx(n_wetness, wetness) or not is_equal_approx(n_frost, frost) or n_droplets != droplets or n_tier != tier or n_in_cloud != in_cloud or not is_equal_approx(n_glow, reentry_glow) or n_rush != rush_streaks_active
+	whiteout = n_whiteout
+	fog = n_fog
+	wetness = n_wetness
+	frost = n_frost
+	droplets = n_droplets
+	tier = n_tier
+	in_cloud = n_in_cloud
+	reentry_glow = n_glow
+	rush_streaks_active = n_rush
+	# Round 14e: skip redraws when the dry state did not change.
+	if changed:
+		queue_redraw()
+
+func _has_live_visuals() -> bool:
+	return rush_streaks_active or whiteout > 0.001 or fog > 0.001 or (droplets > 0 and in_cloud) or reentry_glow > 0.001
 
 func _process(delta: float) -> void:
 	elapsed += delta
 	if rush_streaks_active:
 		_streak_phase = fposmod(_streak_phase + delta, RUSH_LIFETIME_S)
 		queue_redraw()
-	elif whiteout > 0.001 or fog > 0.001 or droplets > 0:
+	elif _has_live_visuals():
 		queue_redraw()
 
 func _hash(i: int, salt: int = 0) -> float:

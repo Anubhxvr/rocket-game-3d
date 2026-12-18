@@ -1,3 +1,26 @@
+# Round 14e verification — 17 December 2026 (startup and loading repair)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no Metal, no macOS runtime, no iPhone. 0 kr, offline, High look full, no deploy. Base `c5c7d20`.
+
+| Check | Result |
+|---|---|
+| `tests/round14e_startup_checks.gd` | `ROUND14E_STARTUP_CHECKS PASS checks=69 failures=0`, exit 0 |
+| `tests/round14c_loading_checks.gd` | `ROUND14C_LOADING checks=103 failures=0`, exit 0 |
+| `tests/menu_checks.gd` | `MENU_CHECKS PASS failures=[]`, exit 0 (launch wait updated for yielded loader frames) |
+| Protected invariants | 6 file SHA-256 hashes unchanged; 37 mission defs, 9 presets, 15 ladder steps, save `VERSION = 3`, settings version 1 |
+| BOOT_RESOURCES | cloud deck/low shaders, puff atlases and title shaders present and loaded |
+| Full suite | **all 46 scripts PASS** (45 existing + round 14e); first 2-worker pass had interference/timing failures in 7 scripts, all reran alone PASS after the `menu_checks` wait update |
+| macOS export zip | rebuilt headlessly for `round3_checks`: `build/macos/AetherSpaceProgram.zip` 68,372,157 B |
+
+## Round 14e notes
+
+- Seven fixes: Enter uses staged launch; launch loader has four real labels (`Preparing launch`, `Loading mission world`, `Assembling rocket`, `Starting countdown`) with yielding and a painted frame before each blocking step; null `main.tscn` returns `ok=false` with the real reason to the error screen; title inline shaders moved to `assets/title_*.gdshader` and loaded at boot with the loader held through the first title frames; cloud deck shaders, puff atlases and title shaders added to `BOOT_RESOURCES`; `TitleScene.set_active_backdrop_paused` toggles SubViewport updates; `CloudOverlay` skips dry redraws.
+- `tests/menu_checks.gd` changed only its Mission Control launch wait (from fixed `tick(3)` to waiting for `is_game_active`) because the staged loader now yields painted frames per step; no assertion was weakened.
+- No edits to physics, cloud drag k, missions, presets, ladder, save format, UI look/tokens, cloud visuals, Simple/Advanced copy/layout or legacy UI layers. Deferred: Intel 0.80 render-scale switch, satellite sprite change, 60 s boot timeout.
+- Unverified on real devices: Mac/iPhone Metal look for the external title shaders, real first-frame hold and loader paint timing, real frame cost, touch and audio; screenshots not captured headless.
+
+---
+
 # Round 14d verification — 17 December 2026 (UI detail: Simple / Advanced)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no Metal, no macOS runtime, no iPhone. 0 kr, offline, High look full, no deploy. Base commit `72f3e2a4dcaccade3d606100b21004310bbc0eba`.

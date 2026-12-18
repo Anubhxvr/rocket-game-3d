@@ -83,6 +83,15 @@ func _run() -> void:
 		if not start_cb.is_valid():
 			_fail(label, "No start action for step.")
 			return
+		if yield_between_jobs:
+			# Round 14e: paint the new step label before a blocking start callback.
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+			if DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				if not is_inside_tree():
+					return
 		start_cb.call()
 		var poll_cb: Callable = job.get("poll", Callable())
 		var done: bool = false

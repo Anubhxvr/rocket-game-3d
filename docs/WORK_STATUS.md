@@ -1,3 +1,13 @@
+# Round 14e work status — 17 December 2026 (startup and loading repair)
+
+Round 14e fixes seven startup/loading defects from a read-only code review. Base `c5c7d20`; 0 kr, offline, High look full, no deploy. No look, token, physics, cloud drag, mission, preset, ladder, save or settings changes.
+
+Changed: `scripts/boot_controller.gd` (launch-site failure poll + BOOT_RESOURCES cloud/title assets + hold loader until title frame), `scripts/loading_runner.gd` (paint frame before each blocking step), `scripts/menu_controller.gd` (four real launch step jobs, yield between jobs, state-driven poll), `scripts/game_manager.gd` (Enter delegates to `_on_launch_pressed()` on the title screen), `scripts/title_scene.gd` (external shaders + `set_active_backdrop_paused`), `scripts/cloud_overlay.gd` (no dry redraws), new `assets/title_earth.gdshader`, `assets/title_atmosphere.gdshader`, `assets/title_sun_halo.gdshader`, new `tests/round14e_startup_checks.gd`, `tests/menu_checks.gd` (wait for staged launch instead of fixed frames), docs + README.
+
+Tests: new `tests/round14e_startup_checks.gd` **PASS checks=69 failures=0** (exit 0). Existing `round14c_loading_checks.gd` PASS checks=103. Full suite **all 46 scripts PASS** (45 existing + new); first 2-worker pass had timing/save-interference failures in 7 scripts, all reran alone PASS after the `menu_checks` wait update. Mac export zip rebuilt headlessly for `round3_checks` (68,372,157 B). Screenshots: not captured (headless). Unverified/needs device: real Mac/iPhone Metal title look, shader compile, first-frame hold, loader paint timing, touch and audio.
+
+---
+
 # Round 14d work status — 17 December 2026 (UI detail: Simple / Advanced)
 
 Round 14d adds a saved UI detail setting (`Simple` default / `Advanced`) with one central helper, settings UI, label swaps and Advanced-only rows on flight HUD and orbit telemetry. Base `72f3e2a`; 0 kr, offline, High look full, no deploy. Physics, flight outcomes, missions and existing save data are identical in both modes.

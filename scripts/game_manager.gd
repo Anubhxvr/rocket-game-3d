@@ -795,7 +795,16 @@ func _input(event: InputEvent) -> void:
 
 	if not is_game_active:
 		if event.is_action_pressed("launch"):
-			start_mission()
+			# Round 14e: Enter on the title screen uses the same staged launch
+			# loader as the Launch button. start_mission() stays for direct callers.
+			var title_visible: bool = false
+			if menu_controller != null and is_instance_valid(menu_controller):
+				var ts_node := menu_controller.get_node_or_null("TitleScreen") as Control
+				title_visible = ts_node != null and ts_node.visible
+			if title_visible and menu_controller.has_method("_on_launch_pressed"):
+				menu_controller._on_launch_pressed()
+			else:
+				start_mission()
 			get_viewport().set_input_as_handled()
 		return
 

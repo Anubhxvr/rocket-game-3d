@@ -28,9 +28,16 @@ const BOOT_RESOURCES: Array[String] = [
 	"res://assets/clouds/uranus_clouds_a.webp",
 	"res://assets/clouds/neptune_clouds_a.webp",
 	"res://assets/clouds/sky_noise.webp",
+	"res://assets/clouds/puff_atlas.webp",
+	"res://assets/clouds/puff_atlas_half.webp",
 	"res://assets/atmosphere.gdshader",
 	"res://assets/ground.gdshader",
 	"res://assets/cloud_shell.gdshader",
+	"res://assets/cloud_deck.gdshader",
+	"res://assets/cloud_deck_low.gdshader",
+	"res://assets/title_earth.gdshader",
+	"res://assets/title_atmosphere.gdshader",
+	"res://assets/title_sun_halo.gdshader",
 	"res://assets/vehicle_surface.gdshader",
 	"res://assets/exhaust.gdshader",
 	"res://assets/plasma.gdshader",
@@ -67,6 +74,9 @@ var _res_list: Array[String] = []
 var _res_error: String = ""
 var _res_progress: Dictionary = {}
 var _booting: bool = false
+var main_scene_path: String = "res://scenes/main.tscn"
+var _launch_site_error: String = ""
+var _launch_site_ok: bool = false
 
 
 func _ready() -> void:
@@ -106,7 +116,7 @@ func _build_jobs() -> Array:
 		{"id": "flight_data", "label": "Preparing flight data", "weight": 24.0, "start": _start_combo, "poll": _poll_combo, "retryable": false},
 		{"id": "audio", "label": "Loading audio", "weight": 12.0, "start": _start_audio, "poll": _poll_audio, "retryable": true},
 		{"id": "assets", "label": "Loading models and textures", "weight": 28.0, "start": _start_assets, "poll": _poll_assets, "retryable": true},
-		{"id": "launch_site", "label": "Building launch site", "weight": 8.0, "start": _start_launch_site, "poll": _poll_done, "retryable": false},
+		{"id": "launch_site", "label": "Building launch site", "weight": 8.0, "start": _start_launch_site, "poll": _poll_launch_site, "retryable": false},
 		{"id": "launch_pad", "label": "Preparing launch pad", "weight": 8.0, "start": _start_launch_pad, "poll": _poll_done, "retryable": false},
 		{"id": "menus", "label": "Preparing menus", "weight": 11.0, "start": _start_menus, "poll": _poll_done, "retryable": false},
 		{"id": "title_view", "label": "Compiling title view", "weight": 6.0, "start": _start_title_view, "poll": _poll_done, "retryable": false},
@@ -231,18 +241,34 @@ func _poll_assets() -> Dictionary:
 
 # ---------------------------------------------------------------- main scene (staged)
 func _start_launch_site() -> void:
-	var packed = ResourceLoader.load("res://scenes/main.tscn")
+	_launch_site_ok = false
+	_launch_site_error = ""
+	var packed = ResourceLoader.load(main_scene_path)
 	if packed == null or not (packed is PackedScene):
-		_system_detail = "main.tscn did not load"
+		_launch_site_error = "main.tscn did not load: " + main_scene_path
+		_system_detail = _launch_site_error
 		return
 	main_node = (packed as PackedScene).instantiate()
+	if main_node == null:
+		_launch_site_error = "main.tscn did not instantiate: " + main_scene_path
+		_system_detail = _launch_site_error
+		return
 	main_node.name = "Main"
 	main_node.set_meta("staged_boot", true)
 	add_child(main_node)
 	_gm = main_node.get_node_or_null("GameManager")
 	_menu = main_node.get_node_or_null("UI/Menu")
 	_title = _menu.get_node_or_null("TitleScene") if _menu != null else null
+	if _gm == null:
+		_launch_site_error = "main.tscn is missing GameManager"
+		_system_detail = _launch_site_error
+		return
+	_launch_site_ok = true
 	_system_detail = "main scene instantiated"
+
+
+func _poll_launch_site() -> Dictionary:
+	return {"done": true, "fraction": 1.0 if _launch_site_ok else 0.0, "ok": _launch_site_ok, "detail": _launch_site_error}
 
 
 func _start_launch_pad() -> void:
@@ -270,7 +296,6 @@ func _start_title_view() -> void:
 
 # ---------------------------------------------------------------- finish / errors
 func _on_runner_finished(ok: bool) -> void:
-	boot_ok = ok
 	if _gm != null and is_instance_valid(_gm) and _gm.has_method("boot_finish"):
 		_gm.boot_finish()
 	LoadingTrace.meta["renderer"] = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "unknown"))
@@ -278,11 +303,19 @@ func _on_runner_finished(ok: bool) -> void:
 	LoadingTrace.meta["display"] = DisplayServer.get_name()
 	LoadingTrace.meta["headless"] = DisplayServer.get_name() == "headless"
 	if ok:
+		# Round 14e: keep the opaque loader up until the first title frame is drawn.
+		for i in 2:
+			if not is_inside_tree():
+				return
+			await get_tree().process_frame
+		if DisplayServer.get_name() != "headless" and is_inside_tree():
+			await RenderingServer.frame_post_draw
 		LoadingTrace.mark("title_visible")
 		if screen != null and is_instance_valid(screen):
 			screen.visible = false
 	else:
 		LoadingTrace.mark("boot_failed", {"step": runner.error_step if runner != null else "", "detail": runner.error_detail if runner != null else ""})
+	boot_ok = ok
 	var saved := LoadingTrace.save_trace(trace_path)
 	if saved != "":
 		LoadingTrace.meta["trace_path"] = saved

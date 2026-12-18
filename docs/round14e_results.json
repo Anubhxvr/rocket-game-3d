@@ -1,0 +1,91 @@
+{
+	"round": "14e",
+	"date": "2026-12-17",
+	"base": "c5c7d20bd2df08997bed08dee3b27958ebfe68a3",
+	"scope": "startup and loading repair (7 code-level defects)",
+	"suite": {
+		"scripts": 46,
+		"all_pass": true,
+		"note": "45 existing + round14e. First 2-worker pass had environment/timing/save-interference failures in menu_checks, orbit_checks, round9_builder_checks, round12_flight_safety_checks, round14b_ui_layout_checks, planet_missions_checks and test_mission_simulation; all reran alone PASS after the menu_checks launch wait update.",
+		"menu_checks_change": "Mission Control launch wait changed from fixed tick(3) to waiting for is_game_active; assertions unchanged.",
+		"macos_zip_bytes": 68372157
+	},
+	"checks": {
+		"round14e_startup_checks": {
+			"result": "ROUND14E_STARTUP_CHECKS PASS checks=69 failures=0",
+			"exit": 0
+		},
+		"round14c_loading_checks": {
+			"result": "ROUND14C_LOADING checks=103 failures=0",
+			"exit": 0
+		}
+	},
+	"items": {
+		"1_enter_uses_staged_launch": "GameManager._input routes the launch action on the visible title screen to MenuController._on_launch_pressed(); start_mission() stays synchronous for direct callers and tests.",
+		"2_launch_loader_progress": "Launch loader now uses 4 real jobs with labels Preparing launch, Loading mission world, Assembling rocket, Starting countdown; runner yields between jobs, paints a frame before each blocking start callback, and polls step completion state instead of a stub.",
+		"3_null_main_fails_visibly": "BootController._start_launch_site records _launch_site_error and _launch_site_ok; launch_site job polls _poll_launch_site and returns ok=false with the real reason so the existing error screen shows.",
+		"4_title_shaders_external": "Inline Shader.new() strings moved to assets/title_earth.gdshader, assets/title_atmosphere.gdshader and assets/title_sun_halo.gdshader; title_scene.gd preloads them; boot loads them in BOOT_RESOURCES; the loader stays visible through two process frames and RenderingServer.frame_post_draw before hiding.",
+		"5_boot_resources_cloud_assets": "BOOT_RESOURCES adds assets/cloud_deck.gdshader, assets/cloud_deck_low.gdshader, assets/clouds/puff_atlas.webp, assets/clouds/puff_atlas_half.webp and the three title shaders.",
+		"6_title_backdrop_pause": "TitleScene.set_active_backdrop_paused(paused) exists and toggles SubViewport render_target_update_mode and processing while keeping visible state unchanged; menu_controller already calls it.",
+		"7_cloud_overlay_dry_redraw": "CloudOverlay.set_visual_state only calls queue_redraw when state changed; _process skips redraws when whiteout, fog, droplets and reentry glow are all inactive (except rush streaks)."
+	},
+	"protected": {
+		"rocket_math_sha256": "0f90abb3da76ec2d15e8f6d16863e8e78054483d773bd6bdb5892e9171bbeddb",
+		"combo_table_sha256": "167c9d03f923d948d48d73225ab10ecb3ade949adc3c2a1e38148f7a15601b2c",
+		"rocket_design_sha256": "17b7723eaba3bf5f0d7b40c639bcbdd4f6da29ad52a3e5e43331ce8762871ca9",
+		"mission_defs_sha256": "7a6398a5b75ef663fb959a9446eb891e5dad3836bcbe47d5e1e16912c98654c9",
+		"campaign_ladder_sha256": "491323f38ffefbce02d071cfa2e510a64b6082c2dbfb34808d35ac4b07ad37e1",
+		"save_store_sha256": "baa8fcb86d25a62277708afc6ad89bf74230d0f28997a181852bcff4ed2796dc",
+		"mission_defs": 37,
+		"presets": 9,
+		"ladder": 15,
+		"save_version": 3,
+		"settings_version": 1
+	},
+	"files_changed": [
+		"scripts/boot_controller.gd",
+		"scripts/loading_runner.gd",
+		"scripts/menu_controller.gd",
+		"scripts/game_manager.gd",
+		"scripts/title_scene.gd",
+		"scripts/cloud_overlay.gd",
+		"assets/title_earth.gdshader",
+		"assets/title_atmosphere.gdshader",
+		"assets/title_sun_halo.gdshader",
+		"tests/round14e_startup_checks.gd",
+		"tests/menu_checks.gd",
+		"docs/round14e_results.json",
+		"docs/ROUND_STATE.md",
+		"docs/WORK_STATUS.md",
+		"docs/FINAL_VERIFICATION.md",
+		"docs/AGENT_BOARD.md",
+		"README.md"
+	],
+	"not_changed": [
+		"physics",
+		"cloud drag k",
+		"missions",
+		"presets",
+		"ladder",
+		"save format",
+		"UI look and tokens",
+		"cloud visuals",
+		"Simple/Advanced wording and layout",
+		"legacy UI layers",
+		"High look"
+	],
+	"deferred_until_mac_frames": [
+		"Intel 0.80 render-scale switch",
+		"satellite sprite change",
+		"60 s boot timeout change"
+	],
+	"mac_export_zip_bytes": 68372157,
+	"screenshots": "not captured (headless Linux, no GPU)",
+	"unverified": [
+		"No Mac or iPhone run; Metal shader compile and title first-frame visibility on a real GPU are unverified.",
+		"Real title look with the external shaders is unverified; headless only confirms the shader resources load and are assigned.",
+		"Real frame time and loader paint timing on a Mac are unverified.",
+		"No real touch or audio checks.",
+		"No preview or production deploy."
+	]
+}

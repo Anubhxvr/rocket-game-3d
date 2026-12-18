@@ -193,6 +193,7 @@ var _r13 = null
 var _r14_pause = null
 var _launch_screen: LoadingScreen = null
 var _launch_runner: LoadingRunner = null
+var _launch_job_done: bool = false
 
 func _ready() -> void:
 	var n: Node = self
@@ -1297,39 +1298,52 @@ func _start_launch_staged() -> void:
 	scr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scr.z_index = 1000
 	scr.present()
-	scr.set_loading("Preparing launch site", 0.0)
+	scr.set_loading("Preparing launch", 0.0)
 	_launch_screen = scr
+	_launch_job_done = false
 	var jobs: Array = [
-		{"id": "launch_prepare", "label": "Preparing launch site", "weight": 2.0, "start": Callable(self, "_launch_job_prepare"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
+		{"id": "launch_audio", "label": "Preparing launch", "weight": 1.0, "start": Callable(self, "_launch_job_prepare"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
+		{"id": "launch_world", "label": "Loading mission world", "weight": 2.0, "start": Callable(self, "_launch_job_world"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
 		{"id": "launch_stack", "label": "Assembling rocket", "weight": 2.0, "start": Callable(self, "_launch_job_spawn"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
-		{"id": "launch_activate", "label": "Starting countdown", "weight": 2.0, "start": Callable(self, "_launch_job_activate"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
+		{"id": "launch_activate", "label": "Starting countdown", "weight": 1.0, "start": Callable(self, "_launch_job_activate"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
 	]
 	var runner: LoadingRunner = LoadingRunnerScript.new()
 	add_child(runner)
 	_launch_runner = runner
 	runner.finished.connect(_on_launch_loading_finished.bind(scr, runner))
 	scr.retry_requested.connect(_on_launch_retry.bind(scr, runner))
-	runner.setup(scr, jobs, 30.0, false, true)
+	# Round 14e: yield between jobs and paint each step before blocking work.
+	runner.setup(scr, jobs, 30.0, true, true)
 	runner.start()
 
 func _launch_job_prepare() -> void:
+	_launch_job_done = false
 	if is_instance_valid(game_manager):
 		if game_manager.has_method("start_mission_pre_audio"):
 			game_manager.start_mission_pre_audio()
-		if game_manager.has_method("start_mission_prepare_world"):
-			game_manager.start_mission_prepare_world()
+	_launch_job_done = true
+
+func _launch_job_world() -> void:
+	_launch_job_done = false
+	if is_instance_valid(game_manager) and game_manager.has_method("start_mission_prepare_world"):
+		game_manager.start_mission_prepare_world()
+	_launch_job_done = true
 
 func _launch_job_spawn() -> void:
+	_launch_job_done = false
 	if is_instance_valid(game_manager) and game_manager.has_method("start_mission_spawn_stack"):
 		game_manager.start_mission_spawn_stack()
+	_launch_job_done = true
 
 func _launch_job_activate() -> void:
+	_launch_job_done = false
 	if is_instance_valid(game_manager) and game_manager.has_method("start_mission_activate"):
 		game_manager.start_mission_activate()
 	_hide_overlays_for_flight()
+	_launch_job_done = true
 
 func _launch_poll_done() -> Dictionary:
-	return {"done": true, "fraction": 1.0, "ok": true}
+	return {"done": _launch_job_done, "fraction": 1.0 if _launch_job_done else 0.0, "ok": true}
 
 func _on_launch_loading_finished(ok: bool, scr: LoadingScreen, runner: LoadingRunner) -> void:
 	if not is_instance_valid(scr):

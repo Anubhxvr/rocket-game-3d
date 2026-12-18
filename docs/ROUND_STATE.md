@@ -1,3 +1,28 @@
+# Round 14e state — 17 December 2026 (startup and loading repair)
+
+Base: `c5c7d20bd2df08997bed08dee3b27958ebfe68a3` (round 14d done, 45/45 green). Branch: `freebuff/ecee4f71938c36091ea22ab5` -> push to `main` (Anubhxvr/rocket-game-3d). 0 kr, offline, High look full, no deploy, no look/token changes.
+
+## Shipped in round 14e (7 code-level defects)
+
+- **Enter uses the staged loader**: `GameManager._input` sends the launch action on the visible title screen to `MenuController._on_launch_pressed()`, so Enter runs the same staged launch path as the Launch button. `start_mission()` stays synchronous and unchanged for direct callers and tests.
+- **Launch loader real progress**: `MenuController._start_launch_staged()` now has four real jobs with labels `Preparing launch`, `Loading mission world`, `Assembling rocket`, `Starting countdown`. Each job sets a completion flag polled by `_launch_poll_done()` instead of a stub. `LoadingRunner` is set with `yield_between_jobs = true`; it paints a frame before each blocking start callback (process frame, plus `RenderingServer.frame_post_draw` when not headless) and yields after each completed job.
+- **Visible failure when main.tscn fails**: `BootController._start_launch_site()` records `_launch_site_error`/`_launch_site_ok` (load failure, instantiate failure, missing GameManager). The `launch_site` job polls `_poll_launch_site()`, which returns `ok = false` with the real reason, so the existing error screen shows instead of a blank screen.
+- **Title shaders external**: three inline `Shader.new()` code strings in `scripts/title_scene.gd` moved to `assets/title_earth.gdshader`, `assets/title_atmosphere.gdshader`, `assets/title_sun_halo.gdshader` with identical shader code. `title_scene.gd` preloads them; boot loads them through `BOOT_RESOURCES`. `BootController._on_runner_finished` keeps the opaque loading screen visible through two process frames and `RenderingServer.frame_post_draw` (non-headless) before hiding it.
+- **Boot assets for first flight**: `BOOT_RESOURCES` adds `assets/cloud_deck.gdshader`, `assets/cloud_deck_low.gdshader`, `assets/clouds/puff_atlas.webp`, `assets/clouds/puff_atlas_half.webp` and the three title shaders.
+- **Title backdrop pause hook**: `TitleScene.set_active_backdrop_paused(paused)` added with `is_active_backdrop_paused()`. While paused it sets the SubViewport to `UPDATE_DISABLED` and stops processing; it resumes on close and keeps `visible` unchanged. `menu_controller.gd` already calls it.
+- **CloudOverlay dry redraw skip**: `set_visual_state()` calls `queue_redraw()` only when a value changed; `_process()` skips redraws when whiteout, fog, droplets (in cloud) and reentry glow are inactive and rush streaks are off.
+- **Untouched**: physics, cloud drag k, missions, presets, ladder, save format (`VERSION = 3`), settings version (1), UI look/tokens, cloud visuals, Simple/Advanced wording/layout, legacy UI layers, High look. Deferred: Intel 0.80 render-scale switch, satellite sprite change, 60 s boot timeout.
+
+## Verification (round 14e)
+
+- New `tests/round14e_startup_checks.gd`: `ROUND14E_STARTUP_CHECKS PASS checks=69 failures=0`, exit 0. Covers Enter taking the staged loader path, launch loader reporting at least two step labels and progress states, null-main returning `ok=false` and reaching the error screen, title pause hook toggling, title/cloud assets present in `BOOT_RESOURCES`, overlay dry redraw state, protected hashes/counts and settings/save versions. Details in `docs/round14e_results.json`.
+- Existing `tests/round14c_loading_checks.gd` rechecked: `checks=103 failures=0`, exit 0.
+- `tests/menu_checks.gd`: Mission Control launch wait changed from fixed `tick(3)` to waiting for `is_game_active` because the staged loader now yields painted frames per step; all assertions kept, reran PASS.
+- Full suite: **all 46 scripts PASS** (45 existing + round 14e). First 2-worker pass had environment/timing/save-interference failures in `menu_checks` (fixed-frame wait), `orbit_checks`, `round9_builder_checks`, `round12_flight_safety_checks`, `round14b_ui_layout_checks`, `planet_missions_checks` and `test_mission_simulation`; all reran alone PASS after the `menu_checks` wait update. macOS export zip rebuilt headlessly for `round3_checks`: `build/macos/AetherSpaceProgram.zip` 68,372,157 B.
+- Unverified/needs real device: no Mac/iPhone run; real Metal shader compile, actual first title frame, loader paint timing and frame cost, title look with external shaders, touch/audio, screenshots not captured (headless). No preview or production deploy.
+
+---
+
 # Round 14d state — 17 December 2026 (UI detail: Simple / Advanced)
 
 Base: `72f3e2a4dcaccade3d606100b21004310bbc0eba` (R16c done, 44/44 green). Branch: `freebuff/4bc5e648754f5874a264c96b` -> push to `main` (Anubhxvr/rocket-game-3d). 0 kr, offline, High look full, no deploy.
