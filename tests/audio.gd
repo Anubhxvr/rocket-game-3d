@@ -324,7 +324,7 @@ func _check_assets() -> void:
 			if f.ends_with(".wav") or f.ends_with(".ogg"):
 				names.append(f)
 	names.sort()
-	check(names.size() == 31, "Expected 31 audio files (3 loops + 2 music + 1 cloud rush + 13 one-shots + 12 voice), got %d" % names.size())
+	check(names.size() == 43, "Expected 43 audio files (3 loops + 2 music + 1 cloud rush + 13 one-shots + 12 contact + 12 voice), got %d" % names.size())
 	for fname in names:
 		var path := AUDIO_DIR + str(fname)
 		var size := FileAccess.get_file_as_bytes(path).size()

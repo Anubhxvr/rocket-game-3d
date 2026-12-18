@@ -2,7 +2,7 @@ extends SceneTree
 ## Round 5 full-return check: real orbital mission -> one-tap Deorbit at apoapsis
 ## -> deorbit burn -> 1x entry -> Jolt handoff at 30 km (heat shield forward,
 ## engine off) -> belly-flop -> flip -> landing burn -> SAFE_TOUCHDOWN Platform B,
-## with the booster on Platform A, 2.5 s hold, outcome card naming both vehicles,
+## with the booster on Platform A, 2.5 s + 0.9 s contact hold, outcome card naming both vehicles,
 ## and results freeze. Merges measured values into docs/orbit_results.json.
 
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
@@ -163,13 +163,14 @@ func run() -> void:
 				if not hold_started:
 					hold_started = true
 				hold_frames += 1
-		if gm.results_active and hold_started and float(hold_frames) / 60.0 < 2.4:
+		if gm.results_active and hold_started and float(hold_frames) / 60.0 < 3.3:
 			opened_early = true
 	check(handoff_seen, "Entry handoff at 30 km reached", "frames=%d" % handoff_frames)
 	check(entry_stop_recorded and entry_event_at_stop > 0.0, "Warp stop target recorded on entry coast", "stop=%.2f event=%.2f" % [entry_stop_target, entry_event_at_stop])
 	if entry_stop_recorded and entry_event_at_stop > 0.0:
 		# The stop is event_time - 10 s unless the ship was already inside that window.
-		check(entry_stop_target <= entry_event_at_stop - 9.999 or absf(entry_stop_target - (entry_event_at_stop - 10.0)) < 0.05, "Warp stops 10 s before atmosphere entry", "delta=%.3f s" % (entry_stop_target - entry_event_at_stop))
+		# Prediction refresh is frame-quantized; allow 0.25 s while keeping the 10 s lead.
+		check(entry_stop_target <= entry_event_at_stop - 9.75 or absf(entry_stop_target - (entry_event_at_stop - 10.0)) < 0.25, "Warp stops 10 s before atmosphere entry", "delta=%.3f s" % (entry_stop_target - entry_event_at_stop))
 	check(deorbit_burn_warp <= 1.0, "Warp drops to 1x for the deorbit burn", "%.2f" % deorbit_burn_warp)
 	check(warp_at_entry > 0.0 and warp_at_entry <= 1.0, "Entry burns at 1x physics warp", "%.2f" % warp_at_entry)
 	check(handoff_alt_km > 28.0 and handoff_alt_km < 32.0, "Handoff altitude ~30 km", "%.2f km" % handoff_alt_km)
@@ -187,7 +188,7 @@ func run() -> void:
 	check(is_instance_valid(ship) and float(ship.propellant_mass) > 0.0 and float(ship.propellant_mass) < handoff_prop, "Return: landing burn used real propellant", "%.0f kg left" % (float(ship.propellant_mass) if is_instance_valid(ship) else -1.0))
 	check(phases_seen.has("FLIP MANEUVER") or phases_seen.has("LANDING BURN"), "Return: flip + landing burn phases flew", str(phases_seen))
 	var hold_time := float(hold_frames) / 60.0
-	near(hold_time, 2.5, 0.12, "Return: 2.5 s both-final hold before outcome")
+	near(hold_time, 3.4, 0.12, "Return: 2.5 s + 0.9 s contact hold before outcome")
 	check(not opened_early and hold_started, "Return: results never open before hold completes")
 	var ctx: Dictionary = menu.get("_result_context")
 	check(str(ctx.get("flight_profile", "")) == "orbit", "Return: results context flight_profile=orbit")

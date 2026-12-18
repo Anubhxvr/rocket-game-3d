@@ -71,6 +71,12 @@ var selected_vehicle: FlightControllerScript = null
 var is_paused: bool = false
 var is_game_active: bool = false
 var results_active: bool = false
+# Round 17 contact feedback (read-only observer; never changes outcomes).
+var contact_fx = null
+var contact_flash = null
+var contact_event_log: Array = []
+var _contact_reported: Dictionary = {}
+var _contact_last_seen: Dictionary = {}
 # Round 16b part 2: flight globe (High/Balanced only; Low has no 3D globe).
 var planet_visual = null
 var _planet_visual_world: String = ""
@@ -137,6 +143,7 @@ func _ready() -> void:
 	_setup_default_inputs()
 	_connect_platform_signals()
 	_bind_cloud_system()
+	_bind_contact_fx()
 	_apply_preview_environment()
 	_setup_initial_game()
 	_connect_audio_captions()
@@ -162,6 +169,7 @@ func boot_prepare() -> void:
 	_setup_default_inputs()
 	_connect_platform_signals()
 	_bind_cloud_system()
+	_bind_contact_fx()
 	_apply_preview_environment()
 	_connect_audio_captions()
 
@@ -356,6 +364,9 @@ func return_to_menu() -> void:
 	is_game_active = false
 	results_active = false
 	_release_flight_inputs()
+	_reset_contact_feedback()
+	if staging_manager != null:
+		staging_manager.reset_conclusion_hold()
 	_warp_index = 0
 	Engine.time_scale = 1.0
 	if AudioManagerScript.instance:
@@ -451,6 +462,127 @@ func _bind_cloud_system() -> void:
 			ui.move_child(overlay, hud.get_index())
 		if cloud_system != null and cloud_system.has_method("set_overlay"):
 			cloud_system.set_overlay(overlay)
+
+## Round 17: create the fixed pools and under-HUD flash once, before flight.
+func _bind_contact_fx() -> void:
+	var ui := get_node_or_null("../UI")
+	var parent_world := world_node if world_node != null else get_node_or_null("../World")
+	if parent_world != null:
+		if contact_fx == null or not is_instance_valid(contact_fx):
+			var existing := parent_world.get_node_or_null("ContactFX")
+			contact_fx = existing if existing != null and existing.has_method("trigger") else ContactFX.new()
+			if contact_fx.get_parent() == null:
+				contact_fx.name = "ContactFX"
+				parent_world.add_child(contact_fx)
+		contact_fx.bind_camera(camera_controller)
+		contact_fx.apply_tier(QualityTier.current_tier)
+		var s := SettingsStore.load_settings()
+		contact_fx.set_motion_settings(bool(s.get("reduce_motion", false)), bool(s.get("camera_shake", true)))
+	if ui != null:
+		if contact_flash == null or not is_instance_valid(contact_flash):
+			contact_flash = ui.get_node_or_null("ContactFlash")
+			if contact_flash == null:
+				contact_flash = ContactFlash.new()
+				contact_flash.name = "ContactFlash"
+				ui.add_child(contact_flash)
+			var hud := ui.get_node_or_null("HUD")
+			if hud != null:
+				# Draw under every HUD instrument and keep clicks passing through.
+				ui.move_child(contact_flash, hud.get_index())
+
+func _reset_contact_feedback() -> void:
+	_contact_reported.clear()
+	_contact_last_seen.clear()
+	contact_event_log.clear()
+	if contact_fx != null and is_instance_valid(contact_fx) and contact_fx.has_method("reset"):
+		contact_fx.reset()
+	if contact_flash != null and is_instance_valid(contact_flash) and contact_flash.has_method("reset"):
+		contact_flash.reset()
+
+## Classify and present one contact. The resolver's flags never change outcomes.
+func _emit_contact(event: Dictionary) -> Dictionary:
+	_bind_contact_fx()
+	var contact: Dictionary = ContactResolver.classify(event)
+	if contact_fx == null or not is_instance_valid(contact_fx):
+		return {"contact": contact, "fx": {}}
+	var s := SettingsStore.load_settings()
+	var reduced := bool(s.get("reduce_motion", false))
+	var shake_on := bool(s.get("camera_shake", true))
+	if camera_controller != null and is_instance_valid(camera_controller):
+		camera_controller.shake_enabled = shake_on
+	contact_fx.bind_camera(camera_controller)
+	contact_fx.set_motion_settings(reduced, shake_on)
+	contact_fx.apply_tier(QualityTier.current_tier)
+	var fx: Dictionary = contact_fx.trigger(contact, true)
+	if contact_flash != null and is_instance_valid(contact_flash):
+		contact_flash.trigger(bool(contact.get("flags", {}).get("flash_amber", false)), QualityTier.current_tier, reduced, str(contact.get("type", "")))
+	var rec := {"event": event.duplicate(true), "contact": contact.duplicate(true), "fx": fx.duplicate(true)}
+	contact_event_log.append(rec)
+	if contact_event_log.size() > 64:
+		contact_event_log.pop_front()
+	return rec
+
+func _surface_for_body(body, result: String) -> String:
+	if result == "OCEAN_IMPACT":
+		return "water"
+	if result in ["SAFE_TOUCHDOWN", "HARD_LANDING", "WRONG_PLATFORM", "PLATFORM_MISS"]:
+		return "deck"
+	var cb = body.contact_body if body != null and is_instance_valid(body) else null
+	if cb != null and is_instance_valid(cb):
+		if cb.has_method("get_deck_target_position"):
+			return "deck"
+		if cb is FlightControllerScript:
+			return "part"
+		var nm := str(cb.name).to_lower()
+		if nm.contains("rocket") or nm.contains("booster") or nm.contains("ship"):
+			return "part"
+		if nm.contains("launchsite") or nm.contains("mount") or nm.contains("tower") or nm.contains("pad"):
+			return "tower"
+	return "terrain"
+
+func _contact_event_for_body(body, result: String, source: String = "auto") -> Dictionary:
+	var vspeed := 0.0
+	var hspeed := 0.0
+	var tilt := rad_to_deg(body.global_transform.basis.y.angle_to(Vector3.UP)) if body != null and is_instance_valid(body) else 0.0
+	var iv: Vector3 = body.impact_velocity if body != null and is_instance_valid(body) else Vector3.ZERO
+	if iv.length_squared() < 0.0001 and body != null and is_instance_valid(body):
+		iv = body.touchdown_velocity
+	if iv.length_squared() < 0.0001 and body != null and is_instance_valid(body):
+		iv = body.linear_velocity
+	vspeed = iv.y
+	hspeed = Vector2(iv.x, iv.z).length()
+	var pos: Vector3 = body.global_position if body != null and is_instance_valid(body) else Vector3.ZERO
+	var cb = body.contact_body if body != null and is_instance_valid(body) else null
+	if cb != null and is_instance_valid(cb) and cb.has_method("get_deck_target_position"):
+		pos = cb.get_deck_target_position()
+	return {
+		"source": source, "result": result, "vehicle": str(body.vehicle_name) if body != null and is_instance_valid(body) else "Vehicle",
+		"surface": _surface_for_body(body, result), "position": pos, "normal": Vector3.UP,
+		"impact_velocity": iv, "vert_speed": vspeed, "horiz_speed": hspeed, "tilt_deg": tilt,
+	}
+
+## Read-only observer of existing FlightController state. No physics writes.
+func _observe_contacts() -> void:
+	if not is_game_active or is_paused or results_active:
+		return
+	for body in [current_booster, current_ship]:
+		if not is_instance_valid(body) or body.vehicle_name == "Stack":
+			continue
+		var vid := str(body.vehicle_name)
+		var res := str(body.recovery_result)
+		if res in ContactResolver.FLIGHT_RESULTS:
+			var key := vid + ":result:" + res
+			if not _contact_reported.has(key):
+				_contact_reported[key] = true
+				if res == "SAFE_TOUCHDOWN" and _contact_reported.has(vid + ":first"):
+					continue
+				_emit_contact(_contact_event_for_body(body, res, "auto"))
+			continue
+		# First physical deck contact, before the 0.75 s safe settle.
+		if body.contact_time > 0.0 and is_instance_valid(body.contact_body) and not _contact_reported.has(vid + ":first"):
+			if body.contact_body.has_method("get_deck_target_position"):
+				_contact_reported[vid + ":first"] = true
+				_emit_contact(_contact_event_for_body(body, "", "touchdown_contact"))
 
 func _atmosphere_planet_setup(mission: Dictionary, planet: Dictionary) -> void:
 	var planet_id := str(planet.get("id", "earth"))
@@ -1122,6 +1254,10 @@ func _on_liftoff_occurred() -> void:
 		AudioManagerScript.instance.notify_voice("liftoff")
 	if camera_controller:
 		camera_controller.add_trauma(0.35)
+	var pad_pos := Vector3.ZERO
+	if is_instance_valid(current_stack):
+		pad_pos = current_stack.global_position
+	_emit_contact({"source": "pad", "vehicle": "Stack", "surface": "pad", "position": pad_pos, "impact_speed": 0.0})
 
 func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 	current_stack = null
@@ -1833,6 +1969,7 @@ func _maybe_start_photo_mode() -> void:
 	print("PHOTO_MODE alt=%.1f tier=%s renderer=%s" % [alt, QualityTier.tier_label(QualityTier.current_tier), QualityTier.renderer_label()])
 
 func _process(delta: float) -> void:
+	_observe_contacts()
 	if not _debug_stats:
 		return
 	_stats_timer += delta
@@ -1862,6 +1999,7 @@ func _notification(what: int) -> void:
 # ---------------------------------------------------------------- Round 12 flight safety
 
 func _reset_flight_tracking() -> void:
+	_reset_contact_feedback()
 	_phase_checkpoints = {}
 	_pending_result = {}
 	_flight_failure = {}

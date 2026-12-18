@@ -1,0 +1,103 @@
+{
+  "checks": 756,
+  "contact_types": [
+    "PAD_CONTACT",
+    "TOUCHDOWN_SOFT",
+    "TOUCHDOWN_HARD",
+    "DECK_CRASH",
+    "WRONG_PLATFORM_CONTACT",
+    "PLATFORM_EDGE_SCRAPE",
+    "WATER_SPLASH",
+    "TERRAIN_IMPACT",
+    "STRUCTURE_PART_IMPACT",
+    "HIGH_SPEED_IMPACT",
+    "DOCKING_SOFT",
+    "DOCKING_HARD"
+  ],
+  "device_unverified": [
+    "Mac/iPhone 17 Metal compile and look",
+    "web Compatibility smoke in a browser",
+    "real FPS/GPU cost of contact pools",
+    "flash readability at 844x390 on High/Balanced",
+    "camera shake feel and Low nudge",
+    "SFX loudness/mix and listening",
+    "real input during the 0.9 s hold on device"
+  ],
+  "failures": [],
+  "hold_s": 0.9,
+  "orbit_existing_hold_s": 2.5,
+  "round": 17,
+  "sections": {
+    "1_resolver_table": {
+      "checks": 94,
+      "failures": 0
+    },
+    "2_outcomes_unchanged": {
+      "checks": 361,
+      "failures": 0
+    },
+    "3_pools_bounded": {
+      "checks": 7,
+      "failures": 0
+    },
+    "4_tier_budgets": {
+      "checks": 20,
+      "failures": 0
+    },
+    "5_reduced_motion_flash": {
+      "checks": 23,
+      "failures": 0
+    },
+    "6_debrief_hold": {
+      "checks": 33,
+      "failures": 0
+    },
+    "7_decals": {
+      "checks": 16,
+      "failures": 0
+    },
+    "8_sfx_audio": {
+      "checks": 166,
+      "failures": 0
+    },
+    "9_offline_determinism": {
+      "checks": 36,
+      "failures": 0
+    }
+  },
+  "tier_budgets": {
+    "balanced": {
+      "debris": 8,
+      "decal_cap": 4,
+      "dust": 12,
+      "flash": 1,
+      "shake_scale": 0.75,
+      "slot_scale": 0.5,
+      "sparks": 12,
+      "splash": 12,
+      "steam": 8
+    },
+    "high": {
+      "debris": 16,
+      "decal_cap": 8,
+      "dust": 24,
+      "flash": 1,
+      "shake_scale": 1.0,
+      "slot_scale": 1.0,
+      "sparks": 24,
+      "splash": 24,
+      "steam": 16
+    },
+    "low": {
+      "debris": 4,
+      "decal_cap": 1,
+      "dust": 8,
+      "flash": 0,
+      "shake_scale": 0.0,
+      "slot_scale": 0.0,
+      "sparks": 6,
+      "splash": 8,
+      "steam": 6
+    }
+  }
+}

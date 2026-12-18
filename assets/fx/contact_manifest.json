@@ -1,0 +1,61 @@
+{
+  "atlas": {
+    "bytes": 25072,
+    "cell": 128,
+    "cells": {
+      "debris": [
+        3,
+        0
+      ],
+      "dust": [
+        0,
+        0
+      ],
+      "flash": [
+        1,
+        1
+      ],
+      "ring": [
+        3,
+        1
+      ],
+      "scorch": [
+        2,
+        1
+      ],
+      "spark": [
+        2,
+        0
+      ],
+      "splash": [
+        0,
+        1
+      ],
+      "steam": [
+        1,
+        0
+      ]
+    },
+    "cols": 4,
+    "file": "contact_atlas.webp",
+    "height": 256,
+    "rows": 2,
+    "sha256": "ef3b9c040b23ed67f7b1fc6837023f4d412ec65d4a441555a5b54e279017fcc7",
+    "width": 512
+  },
+  "generator": "tools/render_contact_fx.py",
+  "limits": {
+    "atlas_bytes": 122880
+  },
+  "round": 17,
+  "seeds": {
+    "debris": 1704,
+    "dust": 1701,
+    "flash": 1706,
+    "ring": 1708,
+    "scorch": 1707,
+    "spark": 1703,
+    "splash": 1705,
+    "steam": 1702
+  }
+}

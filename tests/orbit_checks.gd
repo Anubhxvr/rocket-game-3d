@@ -1,7 +1,7 @@
 extends SceneTree
 ## Round 5 integration checks: default mission, orbital ascent reach, 2D map
 ## Simple/Pro at 844x390 and 1280x720, map cost < 1 ms/frame, node/edit/cancel,
-## transfer plan + SOI marker, both-vehicle end with 2.5 s hold, outcome card,
+## transfer plan + SOI marker, both-vehicle end with 2.5 s + 0.9 s contact hold, outcome card,
 ## results freeze, restart clearing, and three fresh orbital runs.
 
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
@@ -372,7 +372,7 @@ func run() -> void:
 	await _test_map(s)
 	# Re-open briefly to test WASD/overlay input guard? Close is already verified.
 
-	# --- Wait for booster SAFE_TOUCHDOWN, 2.5 s hold, outcome card ---
+	# --- Wait for booster SAFE_TOUCHDOWN, 2.5 s + 0.9 s contact hold, outcome card ---
 	var frames_wait := 0
 	var hold_frames := 0
 	var hold_started := false
@@ -389,12 +389,12 @@ func run() -> void:
 			if not hold_started:
 				hold_started = true
 			hold_frames += 1
-		if gm.results_active and float(hold_frames) / 60.0 < 2.4:
+		if gm.results_active and float(hold_frames) / 60.0 < 3.3:
 			opened_early = true
 	check(gm.results_active, "End: outcome opens after booster lands (both final)", "waited %d frames" % frames_wait)
 	check(str(gm.current_booster.recovery_result) == "SAFE_TOUCHDOWN", "Booster landed SAFE_TOUCHDOWN", str(gm.current_booster.recovery_result))
 	var hold_time := float(hold_frames) / 60.0
-	near(hold_time, 2.5, 0.12, "End: 2.5 s hold before outcome card")
+	near(hold_time, 3.4, 0.12, "End: 2.5 s + 0.9 s contact hold before outcome card")
 	check(not opened_early and hold_started, "End: results never open before hold completes")
 	check(str(gm.menu_controller.get("_result_context").get("flight_profile", "")) == "orbit", "End: results context flight_profile=orbit")
 	var ctx: Dictionary = gm.menu_controller.get("_result_context")

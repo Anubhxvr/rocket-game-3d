@@ -56,6 +56,11 @@ var cloud_trauma_time: float = 0.0
 var cloud_nudge_px: float = 0.0
 var cloud_nudge_count: int = 0
 var cloud_nudge_time: float = 0.0
+# Round 17 Low-tier contact nudge, separate from cloud nudge and continuous shake.
+var contact_nudge_px: float = 0.0
+var contact_nudge_count: int = 0
+var contact_nudge_time: float = 0.0
+var last_contact_trauma_request: float = 0.0
 var last_shake_source: String = "none"
 const TRAUMA_DECAY_PER_S := 1.2
 const TRAUMA_MAX_OFFSET_M := 0.06
@@ -68,6 +73,8 @@ const CLOUD_FREQ_MID_HZ := 5.1
 const CLOUD_FREQ_HI_HZ := 6.3
 const CLOUD_NUDGE_PX := 2.0
 const CLOUD_NUDGE_TIME_S := 0.18
+const CONTACT_NUDGE_PX := 2.0
+const CONTACT_NUDGE_TIME_S := 0.18
 
 func _ready() -> void:
 	current = true
@@ -124,6 +131,9 @@ func reset_shake() -> void:
 	cloud_trauma_time = 0.0
 	cloud_nudge_px = 0.0
 	cloud_nudge_time = 0.0
+	contact_nudge_px = 0.0
+	contact_nudge_time = 0.0
+	last_contact_trauma_request = 0.0
 	last_shake_offset = Vector3.ZERO
 	last_shake_angle_rad = 0.0
 	last_shake_source = "none"
@@ -142,6 +152,23 @@ func trigger_low_cloud_nudge() -> void:
 	cloud_nudge_px = CLOUD_NUDGE_PX
 	cloud_nudge_time = 0.0
 	cloud_nudge_count += 1
+
+## Round 17: one contact feedback entry point. High/Balanced add bounded contact
+## trauma, Low gets one 2 px nudge only, and Reduced Motion / camera_shake off
+## give zero motion. Cloud trauma is untouched.
+func apply_contact_feedback(amount: float, p_tier: int = QualityTier.Tier.HIGH, p_reduced_motion: bool = false) -> bool:
+	last_contact_trauma_request = clampf(amount, 0.0, 1.0)
+	if not shake_enabled or p_reduced_motion:
+		last_contact_trauma_request = 0.0
+		return false
+	if int(p_tier) == QualityTier.Tier.LOW:
+		if contact_nudge_px <= 0.001:
+			contact_nudge_px = CONTACT_NUDGE_PX
+			contact_nudge_time = 0.0
+			contact_nudge_count += 1
+		return true
+	add_trauma(last_contact_trauma_request)
+	return true
 
 func effective_trauma() -> float:
 	return maxf(trauma, cloud_trauma)
@@ -176,6 +203,9 @@ func _process(delta: float) -> void:
 	if cloud_nudge_px > 0.001:
 		cloud_nudge_time += delta
 		cloud_nudge_px = maxf(0.0, CLOUD_NUDGE_PX * (1.0 - cloud_nudge_time / CLOUD_NUDGE_TIME_S))
+	if contact_nudge_px > 0.001:
+		contact_nudge_time += delta
+		contact_nudge_px = maxf(0.0, CONTACT_NUDGE_PX * (1.0 - contact_nudge_time / CONTACT_NUDGE_TIME_S))
 	v_offset = -cloud_nudge_px * 0.004
 
 	if not is_instance_valid(tracked_vehicle):
@@ -295,6 +325,8 @@ func _process(delta: float) -> void:
 		last_shake_offset = Vector3.ZERO
 		last_shake_angle_rad = 0.0
 		last_shake_source = "none"
+	if contact_nudge_px > 0.001:
+		global_position += Vector3(0.0, contact_nudge_px * 0.004, 0.0)
 	# Safety floor: never let the camera fall below sea level.
 	global_position.y = maxf(global_position.y, 1.0)
 

@@ -1,0 +1,123 @@
+{
+  "bits": 16,
+  "channels": 1,
+  "files": {
+    "contact_deck_crash.wav": {
+      "bytes": 48044,
+      "dc": 0.000584,
+      "duration_s": 0.5,
+      "event": "contact.deck_crash",
+      "peak_db": -3.0,
+      "seed": 1714,
+      "sha256": "b37376e143822b647f250e47fa13050c41a0d7f8d1182574e3acfe1798f9f5cd"
+    },
+    "contact_docking_hard.wav": {
+      "bytes": 32684,
+      "dc": 0.000893,
+      "duration_s": 0.34,
+      "event": "contact.docking_hard",
+      "peak_db": -3.0,
+      "seed": 1722,
+      "sha256": "220091cafd9b923f52ddad01e9cde20c0b5f47d69e68480cb87959b71b346b76"
+    },
+    "contact_docking_soft.wav": {
+      "bytes": 25004,
+      "dc": 0.000959,
+      "duration_s": 0.26,
+      "event": "contact.docking_soft",
+      "peak_db": -3.0,
+      "seed": 1721,
+      "sha256": "f2914dc3900f2824feae72f014292264a462497e113625bb5915e5fce783a6cc"
+    },
+    "contact_high_speed_impact.wav": {
+      "bytes": 43244,
+      "dc": 0.000575,
+      "duration_s": 0.45,
+      "event": "contact.high_speed_impact",
+      "peak_db": -3.0,
+      "seed": 1720,
+      "sha256": "6547f261fd1be1880e76dcf0988b6453ef7d2cb18f6cbe74cd300b2cb5a749a3"
+    },
+    "contact_pad.wav": {
+      "bytes": 43244,
+      "dc": 0.000521,
+      "duration_s": 0.45,
+      "event": "contact.pad",
+      "peak_db": -3.0,
+      "seed": 1711,
+      "sha256": "90795f9c1f9dec591fe868bcf879ffbac240129d1ac4f33e84f5fb84afe1b81b"
+    },
+    "contact_platform_edge_scrape.wav": {
+      "bytes": 32684,
+      "dc": 0.000451,
+      "duration_s": 0.34,
+      "event": "contact.platform_edge_scrape",
+      "peak_db": -3.0,
+      "seed": 1716,
+      "sha256": "269aba3771cbe138427094b59204cb83749c8a7d734d381b73b71be906e0a473"
+    },
+    "contact_structure_part_impact.wav": {
+      "bytes": 40364,
+      "dc": 0.000674,
+      "duration_s": 0.42,
+      "event": "contact.structure_part_impact",
+      "peak_db": -3.0,
+      "seed": 1719,
+      "sha256": "7a0103daf27c58b1bda9bbbf8fcb906579646b0a6e8db907cfb08c710a8b0f5d"
+    },
+    "contact_terrain_impact.wav": {
+      "bytes": 44204,
+      "dc": 0.000633,
+      "duration_s": 0.46,
+      "event": "contact.terrain_impact",
+      "peak_db": -3.0,
+      "seed": 1718,
+      "sha256": "90c6e7177abcae3498f12c9863d7dd88139220b5d9e97fa92f58ed34eded93d9"
+    },
+    "contact_touchdown_hard.wav": {
+      "bytes": 36524,
+      "dc": 0.000884,
+      "duration_s": 0.38,
+      "event": "contact.touchdown_hard",
+      "peak_db": -3.0,
+      "seed": 1713,
+      "sha256": "c9b04917850e05f3996b31cf1f79e8f17c0ce0130fe8cd884b3fbc5d55ff8741"
+    },
+    "contact_touchdown_soft.wav": {
+      "bytes": 28844,
+      "dc": 0.00071,
+      "duration_s": 0.3,
+      "event": "contact.touchdown_soft",
+      "peak_db": -3.0,
+      "seed": 1712,
+      "sha256": "9012eff46330fd8704d378ba82bcffe6c4a6c9396c8c9ab988a7083e46bcec43"
+    },
+    "contact_water_splash.wav": {
+      "bytes": 43244,
+      "dc": 0.000254,
+      "duration_s": 0.45,
+      "event": "contact.water_splash",
+      "peak_db": -3.0,
+      "seed": 1717,
+      "sha256": "968f1c7d64b2ce8f25468a1b56e1007909c5fe8c32e8203acf96c633ab69fed4"
+    },
+    "contact_wrong_platform_contact.wav": {
+      "bytes": 34604,
+      "dc": 0.000785,
+      "duration_s": 0.36,
+      "event": "contact.wrong_platform_contact",
+      "peak_db": -3.0,
+      "seed": 1715,
+      "sha256": "4197b5b0b3975d43481cfebd504ee8d6be310e5a603330c2382421c3211a4e8c"
+    }
+  },
+  "generator": "tools/render_contact_audio.py",
+  "limits": {
+    "dc_max": 0.002,
+    "peak_db_max": -2.5,
+    "total_bytes": 460800
+  },
+  "round": 17,
+  "sample_rate": 48000,
+  "total_bytes": 452688
+}
