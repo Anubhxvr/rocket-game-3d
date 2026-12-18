@@ -1,6 +1,6 @@
 {
 	"note": "No PNGs are written on the headless dummy renderer. Run this tool on a Mac/iPhone build with real Metal rendering to capture all 12 screens at three sizes.",
-	"renderer": "headless",
+	"renderer": "macOS",
 	"round": 14,
 	"screens": [
 		"title",
@@ -19,219 +19,255 @@
 	"shots": [
 		{
 			"file": "title_844x390.png",
+			"note": "",
 			"screen": "title",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "mission_control_844x390.png",
+			"note": "",
 			"screen": "mission_control",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "campaign_844x390.png",
+			"note": "",
 			"screen": "campaign",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "results_844x390.png",
+			"note": "",
 			"screen": "results",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "tech_tree_844x390.png",
+			"note": "",
 			"screen": "tech_tree",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "builder_844x390.png",
+			"note": "",
 			"screen": "builder",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "preflight_844x390.png",
+			"note": "",
 			"screen": "preflight",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "hangar_844x390.png",
+			"note": "",
 			"screen": "hangar",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "flight_hud_844x390.png",
+			"note": "mission earth_orbit_01 with Orbit Runner; HUD visible",
 			"screen": "flight_hud",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "map_844x390.png",
+			"note": "map opened through HUD toggle_orbit_map; R14 HUD hidden",
 			"screen": "map",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "pause_844x390.png",
+			"note": "",
 			"screen": "pause",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "help_844x390.png",
+			"note": "",
 			"screen": "help",
 			"size": "844x390",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "title_1280x720.png",
+			"note": "",
 			"screen": "title",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "mission_control_1280x720.png",
+			"note": "",
 			"screen": "mission_control",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "campaign_1280x720.png",
+			"note": "",
 			"screen": "campaign",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "results_1280x720.png",
+			"note": "",
 			"screen": "results",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "tech_tree_1280x720.png",
+			"note": "",
 			"screen": "tech_tree",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "builder_1280x720.png",
+			"note": "",
 			"screen": "builder",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "preflight_1280x720.png",
+			"note": "",
 			"screen": "preflight",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "hangar_1280x720.png",
+			"note": "",
 			"screen": "hangar",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "flight_hud_1280x720.png",
+			"note": "mission earth_orbit_01 with Orbit Runner; HUD visible",
 			"screen": "flight_hud",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "map_1280x720.png",
+			"note": "map opened through HUD toggle_orbit_map; R14 HUD hidden",
 			"screen": "map",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "pause_1280x720.png",
+			"note": "",
 			"screen": "pause",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "help_1280x720.png",
+			"note": "",
 			"screen": "help",
 			"size": "1280x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "title_1565x720.png",
+			"note": "",
 			"screen": "title",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "mission_control_1565x720.png",
+			"note": "",
 			"screen": "mission_control",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "campaign_1565x720.png",
+			"note": "",
 			"screen": "campaign",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "results_1565x720.png",
+			"note": "",
 			"screen": "results",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "tech_tree_1565x720.png",
+			"note": "",
 			"screen": "tech_tree",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "builder_1565x720.png",
+			"note": "",
 			"screen": "builder",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "preflight_1565x720.png",
+			"note": "",
 			"screen": "preflight",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "hangar_1565x720.png",
+			"note": "",
 			"screen": "hangar",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "flight_hud_1565x720.png",
+			"note": "mission earth_orbit_01 with Orbit Runner; HUD visible",
 			"screen": "flight_hud",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "map_1565x720.png",
+			"note": "map opened through HUD toggle_orbit_map; R14 HUD hidden",
 			"screen": "map",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "pause_1565x720.png",
+			"note": "",
 			"screen": "pause",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		},
 		{
 			"file": "help_1565x720.png",
+			"note": "",
 			"screen": "help",
 			"size": "1565x720",
-			"status": "not captured: headless has no renderer"
+			"status": "captured"
 		}
 	],
 	"sizes": [
@@ -239,5 +275,5 @@
 		"1280x720",
 		"1565x720"
 	],
-	"status": "not captured: headless has no renderer"
+	"status": "captured"
 }
