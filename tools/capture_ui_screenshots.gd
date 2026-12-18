@@ -104,7 +104,12 @@ func _setup_screen(which: String, key: String) -> void:
 		"results":
 			_menu.set_result_context({"mission_id": "I04", "mission_name": "Orbital Coast / 04", "planet_name": "Earth", "flight_profile": "orbit", "ship_state": "STABLE_ORBIT", "xp_gained": 250, "xp_after": 1450, "rank": "Pilot", "record": {"completed": true}})
 			_menu.show_results(true, 132.0, 1200.0, 900.0, true, true)
-			await _frames(50)
+			# Wait for the staged Results reveal to finish (bounded) before capture.
+			var wait_frames := 0
+			while _menu.is_results_sequence_active() and wait_frames < 360:
+				await _frames(1)
+				wait_frames += 1
+			await _frames(12)
 		"tech_tree":
 			_menu.show_title(false)
 			_menu._open_tech_tree()

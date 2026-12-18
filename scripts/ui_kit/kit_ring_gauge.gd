@@ -74,8 +74,8 @@ func _draw() -> void:
 	# Track: 270 degree arc.
 	var start := deg_to_rad(ARC_START_DEG)
 	var end := deg_to_rad(ARC_START_DEG + ARC_SPAN_DEG)
-	draw_arc(center, radius, start, end, 40, UITokens.PANEL_INSET, track_w, true)
-	draw_arc(center, radius + track_w * 0.5, start, end, 40, Color(UITokens.HAIRLINE.r, UITokens.HAIRLINE.g, UITokens.HAIRLINE.b, 0.55), 1.0, true)
+	draw_arc(center, radius, start, end, 40, UITokens.PANEL_RAISED, track_w, true)
+	draw_arc(center, radius + track_w * 0.5, start, end, 40, Color(UITokens.STROKE_STRONG.r, UITokens.STROKE_STRONG.g, UITokens.STROKE_STRONG.b, 0.75), 1.0, true)
 	var fill_end := start + deg_to_rad(ARC_SPAN_DEG * ratio())
 	if ratio() > 0.001:
 		draw_arc(center, radius, start, fill_end, 40, accent, track_w, true)
@@ -83,8 +83,8 @@ func _draw() -> void:
 		draw_circle(head, track_w * 0.34, UITokens.SOLAR_BRIGHT if accent.is_equal_approx(UITokens.SOLAR) or accent.is_equal_approx(UITokens.VIOLET) else Color(accent.r, accent.g, accent.b, 1.0).lightened(0.35))
 	# Value + unit centred.
 	var value_txt := str(int(round(value)))
-	var value_size := int(round(s * 0.235))
-	var unit_size := int(round(s * 0.125))
+	var value_size := maxi(10, int(round(s * 0.235)))
+	var unit_size := maxi(9, int(round(s * 0.125)))
 	var vf := UITokens.mono_font(UITokens.WEIGHT_SEMIBOLD)
 	var vw := vf.get_string_size(value_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, value_size).x
 	var uw := 0.0

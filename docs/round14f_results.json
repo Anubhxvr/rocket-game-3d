@@ -1,0 +1,69 @@
+{
+  "round": "14f",
+  "date": "2026-12-18",
+  "base": "4bc92d4717cb7ea6b2f2edb98302737130e44c65",
+  "scope": "Real-Mac UI layout repairs at 844x390, 1280x720 and 1565x720; no feature, High look, physics, outcome, save or settings format change.",
+  "new_test": "tests/round14f_real_layout_checks.gd",
+  "new_test_after": {
+    "checks_run": 2519,
+    "failures": [],
+    "exit_code": 0
+  },
+  "new_test_on_base_4bc92d47": {
+    "checks_run": 2363,
+    "failures": 112,
+    "exit_code": 1,
+    "by_screen": {
+      "builder": 10,
+      "campaign": 9,
+      "hangar": 12,
+      "help": 6,
+      "hud": 11,
+      "map": 3,
+      "mc": 35,
+      "preflight": 10,
+      "tech_tree": 8,
+      "title": 8
+    }
+  },
+  "capture_tool": {
+    "sizes": ["844x390", "1280x720", "1565x720"],
+    "forced_tier": "High",
+    "sizes_or_tier_changed": false,
+    "change": "Results capture waits for is_results_sequence_active() to finish (max 360 frames) plus 12 settle frames."
+  },
+  "screen_fixes": {
+    "title": "Desktop row split 3+3+2, compact 5+3; autowrap off with fitted text, compact font 10; lockup 92 desktop / 44 compact; continue 88; status inside panel; desktop panel bg alpha 0.94.",
+    "mission_control": "XP ring caption only (no unit spill); compact rank title h2 clear of help; legacy ACTIVE MISSION tag hidden; hero content margin 14; actions separation 6 and min width 108; compact world strip 9 cols h96; desktop 4 cols h276; orbit ellipse clamped inside diagram.",
+    "campaign": "Dim alpha 0.97; Mission Control body hidden while Campaign is open and restored on close; progress label/big value/bar do not overlap scroll; scroll aligned to focused CampaignWorldRow heading after layout.",
+    "results": "Capture and test wait for staged reveal; settled alphas verified; banner cause text fitted; outcome card, telemetry, sparkline, XP and buttons in viewport.",
+    "tech_tree": "XP ring x=26 and text x=106; tier header 36/40 with progress bar below name; compact nodes 92 high; compact detail sheet 116 high above bottom reserve 118; desktop detail reserve 288; unlock/help docked; header controls no longer overlap.",
+    "builder": "World chips horizontal ScrollContainer (single row, chips 92x88); compact margins 10/6/6/6; hangar preview ambient 0.55 plus HangarFill light; desktop actions remain in viewport.",
+    "preflight": "Compact telemetry/bars/check rows start x=236 clear of rocket name and close button; rocket name measured and fitted before close; check row label/value fitted; compact blocked reason chip wrapped in free middle area; orbit diagram body centered 0.46w with clamped orbit/transfer radii.",
+    "hangar": "BACK icon/label right-aligned with left margin 36/right 10; preview ambient 0.55 plus fill light.",
+    "flight_hud": "Compact Simple shows only the Simple HUD: MapContainer hidden, navball rect kept with alpha 0, all R14 HUD controls alpha 0 and badge hidden, simple_compact draw skip; desktop R14 throttle ring moved above ControlsBar; Advanced telemetry/navball/R14 controls visible and inside viewport; legacy Map text/geometry suppressed under R14 map overlay; closing orbit map restores HUD mode.",
+    "map": "Legacy map draw suppressed when R14 overlay is active; R14 diagram, data card, pills, legend and scale inside map rect without overlap.",
+    "pause": "Mode chip width measured from text; sheet, rows and buttons inside viewport without overlap.",
+    "help": "HelpRoot fills panel; compact hides topic scroll while still building chips; article list height >= 80; selected article scrolled into view (deferred ensure_control_visible); compact tab icons/labels drawn over buttons; reader/diagram/steps in viewport."
+  },
+  "suite": {
+    "existing_scripts": 48,
+    "new_script": 1,
+    "notes": "All 49 scripts (48 existing + round14f) ran with --fixed-fps 60 and clean user data where a test depends on a fresh profile. round16b_planet_checks and round17_contact_checks need PYTHONPATH with the existing /tmp numpy/Pillow/soundfile deps; with it they PASS 901 and 756.",
+    "long_tests_pass": {
+      "planet_missions_checks": "PASS passed=12/12 failures=[]",
+      "round16_cloud_flight_checks": "PASS checks=703 failures=[]",
+      "round9_builder_checks": "rc=0",
+      "test_mission_simulation": "rc=0"
+    },
+    "known_environment_or_base_issues": [
+      "orbit_checks and orbit_return_checks fail only the 2.5 s + 0.9 s contact-hold timing under --fixed-fps 60; base 4bc92d47 fails the same timing (26.03 s vs 3.40 s expected), so not a regression. All other checks pass (97/98 and 40/41).",
+      "round3_checks fails only because build/macos/AetherSpaceProgram.zip is an untracked gitignored build artifact absent in this VM."
+    ]
+  },
+  "mac_look_items": [
+    "No renderer in the headless VM, so none of the 36 frames were re-captured; measured rect/text/geometry checks pass but pixel look needs a real Mac run.",
+    "Title at 844x390: the dark/faint Earth arc was only noted, not restyled.",
+    "Check real High-look spacing and legibility at 844x390 and 1280x720/1565x720 for: Flight HUD Simple vs Advanced, Map overlay, Preflight blocked card, Tech Tree compact sheet, Builder world chips/actions, Hangar preview brightness, Help compact tabs/selected article, Results settled card."
+  ]
+}

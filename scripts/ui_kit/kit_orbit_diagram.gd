@@ -53,19 +53,22 @@ func _process(delta: float) -> void:
 func _build_cache() -> void:
 	_cache_key = "%s:%s:%s" % [str(size), str(body_color), str(orbit_color)]
 	var body := _body_center()
-	var rx := minf(size.x * 0.44, size.y * 0.78)
-	var ry := size.y * 0.34
+	var rx := minf(minf(size.x * 0.44, size.y * 0.78), minf(body.x - 4.0, size.x - body.x - 4.0))
+	var ry := minf(size.y * 0.34, minf(body.y - 4.0, size.y - body.y - 4.0))
 	_orbit_pts = PackedVector2Array()
 	for i in 33:
 		var a := TAU * float(i) / 32.0
 		_orbit_pts.append(body + Vector2(cos(a) * rx, sin(a) * ry))
 	_transfer_pts = PackedVector2Array()
+	var trx := minf(rx * 1.15, minf(body.x - 3.0, size.x - body.x - 3.0))
+	var try_ := minf(ry * 0.85, minf(body.y - 3.0, size.y - body.y - 3.0))
+	var tc := body + Vector2(0.0, -ry * 0.15)
 	for i in 33:
 		var a := TAU * float(i) / 32.0
-		_transfer_pts.append(body + Vector2(cos(a) * rx * 1.15 + rx * 0.12, sin(a) * ry * 0.52 - ry * 0.85))
+		_transfer_pts.append(tc + Vector2(cos(a) * trx, sin(a) * try_))
 
 func _body_center() -> Vector2:
-	return Vector2(size.x * 0.32, size.y * 0.62)
+	return Vector2(size.x * 0.46, size.y * 0.62)
 
 func _draw() -> void:
 	draw_count += 1
@@ -85,8 +88,8 @@ func _draw() -> void:
 	var launch := body + Vector2(rr * 0.95, -rr * 1.35)
 	draw_circle(launch, 2.0, UITokens.SAND)
 	# Craft dot + arrow on the orbit ellipse.
-	var rx := minf(size.x * 0.44, size.y * 0.78)
-	var ry := size.y * 0.34
+	var rx := minf(minf(size.x * 0.44, size.y * 0.78), minf(body.x - 4.0, size.x - body.x - 4.0))
+	var ry := minf(size.y * 0.34, minf(body.y - 4.0, size.y - body.y - 4.0))
 	var p := body + Vector2(cos(craft_angle) * rx, sin(craft_angle) * ry)
 	var tangent := Vector2(-sin(craft_angle) * rx, cos(craft_angle) * ry).normalized()
 	var side := Vector2(-tangent.y, tangent.x)

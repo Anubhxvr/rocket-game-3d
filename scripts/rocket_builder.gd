@@ -357,10 +357,10 @@ class HangarPreview extends Control:
 		env.name = "HangarEnvironment"
 		var e := Environment.new()
 		e.background_mode = Environment.BG_COLOR
-		e.background_color = Color("0A0908")
+		e.background_color = Color("14110F")
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		e.ambient_light_color = Color("C4B9A8")
-		e.ambient_light_energy = 0.35
+		e.ambient_light_energy = 0.55
 		env.environment = e
 		viewport.add_child(env)
 		var key := DirectionalLight3D.new()
@@ -377,6 +377,13 @@ class HangarPreview extends Control:
 		rim.light_energy = 1.2
 		rim.omni_range = 240.0
 		viewport.add_child(rim)
+		var fill := OmniLight3D.new()
+		fill.name = "HangarFill"
+		fill.position = Vector3(55.0, 75.0, 135.0)
+		fill.light_color = Color("FFD9B0")
+		fill.light_energy = 1.0
+		fill.omni_range = 420.0
+		viewport.add_child(fill)
 		camera = Camera3D.new()
 		camera.name = "HangarCamera"
 		camera.fov = 32.0
@@ -1888,16 +1895,22 @@ func _build_stats_panel() -> PanelContainer:
 	# World strip: 9 capability chips (3 x 3).
 	var world_header := _named_label("LblWorldHeader", "WORLD CAPABILITY", 11, ACCENT_GOLD)
 	stats.add_child(world_header)
-	var chips := GridContainer.new()
+	# One horizontal row that scrolls sideways, so the actions stay above the fold.
+	var chips_scroll := ScrollContainer.new()
+	chips_scroll.name = "WorldChipsScroll"
+	chips_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	chips_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	chips_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chips_scroll.custom_minimum_size = Vector2(0.0, 98.0)
+	stats.add_child(chips_scroll)
+	var chips := HBoxContainer.new()
 	chips.name = "WorldChips"
-	chips.columns = 3
-	chips.add_theme_constant_override("h_separation", 4)
-	chips.add_theme_constant_override("v_separation", 4)
+	chips.add_theme_constant_override("separation", 4)
 	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stats.add_child(chips)
+	chips_scroll.add_child(chips)
 	for wid in RocketMathScript.WORLD_IDS:
 		var chip := _make_button("WorldChip_%s" % wid, "", 0.0, TARGET_PX)
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size = Vector2(92.0, 88.0)
 		chip.add_theme_font_size_override("font_size", 9)
 		chip.clip_text = true
 		chip.set_meta("world_id", str(wid))
@@ -2075,6 +2088,12 @@ func _apply_layout() -> void:
 	var mode_changed := compact != _compact or not _layout_ready
 	_compact = compact
 	_layout_ready = true
+	var layout_margin := get_node_or_null("Layout") as MarginContainer
+	if layout_margin != null:
+		layout_margin.add_theme_constant_override("margin_left", 10 if compact else 6)
+		layout_margin.add_theme_constant_override("margin_right", 6 if compact else 6)
+		layout_margin.add_theme_constant_override("margin_top", 6 if compact else 4)
+		layout_margin.add_theme_constant_override("margin_bottom", 6 if compact else 4)
 	if mode_changed:
 		_desktop_body.visible = not compact
 		_compact_body.visible = compact

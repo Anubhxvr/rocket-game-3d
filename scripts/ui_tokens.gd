@@ -222,7 +222,46 @@ static func text_width(text: String, role: String, tracking_em: float = 0.0) -> 
 static func draw_text(canvas: CanvasItem, pos: Vector2, text: String, role: String, color: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, tracking_em: float = 0.0) -> void:
 	if canvas == null or text == "":
 		return
+	# Godot ignores RIGHT alignment when width is negative. Anchor it from the
+	# measured text width so callers can pass a right edge directly.
+	if align == HORIZONTAL_ALIGNMENT_RIGHT and width < 0.0:
+		pos.x -= text_width(text, role, tracking_em)
+		align = HORIZONTAL_ALIGNMENT_LEFT
 	canvas.draw_string(role_font(role, tracking_em), pos, text, align, width, role_size(role), color)
+
+static func fit_text(text: String, role: String, max_width: float, tracking_em: float = 0.0) -> String:
+	if max_width <= 1.0 or text == "" or text_width(text, role, tracking_em) <= max_width:
+		return text
+	var out := text
+	var ell := "…"
+	while out.length() > 1 and text_width(out + ell, role, tracking_em) > max_width:
+		out = out.substr(0, out.length() - 1)
+	out = out.strip_edges(false, true)
+	return out + ell
+
+static func wrap_text(text: String, role: String, max_width: float, max_lines: int = 3, tracking_em: float = 0.0) -> Array:
+	var out: Array = []
+	if text == "" or max_lines <= 0:
+		return out
+	var font := role_font(role, tracking_em)
+	var px := role_size(role)
+	var cur := ""
+	for raw_word in text.split(" ", false):
+		var word := str(raw_word)
+		var trial := word if cur == "" else cur + " " + word
+		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= max_width or cur == "":
+			cur = trial
+		else:
+			out.append(cur)
+			cur = word
+			if out.size() >= max_lines:
+				break
+	if out.size() < max_lines and cur != "":
+		out.append(cur)
+	elif cur != "" and out.size() >= max_lines:
+		var last_i := out.size() - 1
+		out[last_i] = fit_text(str(out[last_i]) + " " + cur, role, max_width, tracking_em)
+	return out
 
 static func tracked(font: Font, px: int, tracking_em: float) -> FontVariation:
 	var fv := FontVariation.new()

@@ -254,11 +254,8 @@ class TechTreeArt extends Control:
 			var sub_lbl := tree.find_child("LblTechTierSub_%d" % (i + 1), true, false) as Control
 			if sub_lbl != null:
 				sub_lbl.visible = false
-		# Keep the legacy header row as a fixed 88 px spacer for the R14 header,
-		# and move the two header buttons into the R14 art layer.
-		var hdr := tree.find_child("Header", true, false) as Control
-		if hdr != null:
-			hdr.custom_minimum_size = Vector2(0.0, 84.0 if bool(tree._compact) else 88.0)
+		# The legacy header row is a spacer sized by tech_tree_ui.apply_layout.
+		# Move the two header buttons into the R14 art layer.
 		for bname in ["BtnTechHelp", "BtnTechBack"]:
 			var hb := tree.find_child(bname, true, false) as Button
 			if hb != null and hb.get_parent() != self:
@@ -347,7 +344,7 @@ class TechTreeArt extends Control:
 		compact = vp.x <= 900.0 or vp.y <= 480.0
 		var avail := ProgressionScript.available_xp()
 		var max_ring := maxf(1.0, float(XpRulesScript.paid_cost_total()))
-		xp_ring.position = Vector2(10.0, 8.0)
+		xp_ring.position = Vector2(26.0, 8.0)
 		xp_ring.custom_minimum_size = Vector2(72.0, 88.0)
 		xp_ring.size = Vector2(72.0, 88.0)
 		xp_ring.setup(float(avail), max_ring, "XP", "", UITokens.VIOLET, true)
@@ -402,11 +399,11 @@ class TechTreeArt extends Control:
 				leg_p.visible = false
 			if i < tier_bars.size():
 				var bar: KitBarGauge = tier_bars[i]
-				bar.position = Vector2(pr.position.x + 80.0, pr.position.y + 22.0)
-				bar.size = Vector2(minf(160.0, maxf(60.0, pr.size.x * 0.32)), 10.0)
-		# Detail panel rect: Mac right column 280 px; phone bottom sheet 160 px.
+				bar.position = Vector2(pr.position.x + 46.0, pr.position.y + 8.0 + 27.0)
+				bar.size = Vector2(minf(140.0, maxf(60.0, pr.size.x * 0.24)), 8.0)
+		# Detail panel rect: desktop right column 280 px; compact bottom sheet 116 px.
 		if compact:
-			detail_rect = Rect2(12.0, vp.y - 168.0, vp.x - 24.0, 160.0)
+			detail_rect = Rect2(12.0, vp.y - 124.0, vp.x - 24.0, 116.0)
 		else:
 			detail_rect = Rect2(vp.x - 296.0, 96.0, 280.0, maxf(180.0, vp.y - 112.0))
 		detail_panel.position = detail_rect.position
@@ -553,8 +550,8 @@ class TechTreeArt extends Control:
 		if vp.x < 10.0:
 			vp = Vector2(1280, 720)
 		# Header ring gauge sits left; ring drawn by KitRingGauge node; add XP text here.
-		UITokens.draw_text(self, Vector2(92.0, 22.0), "SPENDABLE XP", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
-		UITokens.draw_text(self, Vector2(92.0, 46.0), UITokens.format_int(ProgressionScript.available_xp()), "h2", UITokens.IVORY)
+		UITokens.draw_text(self, Vector2(106.0, 22.0), "SPENDABLE XP", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+		UITokens.draw_text(self, Vector2(106.0, 46.0), UITokens.format_int(ProgressionScript.available_xp()), "h2", UITokens.IVORY)
 		# Connectors between adjacent nodes in each tier (2 px violet when both ends unlocked).
 		connector_count = 0
 		unlocked_connector_count = 0
@@ -586,11 +583,12 @@ class TechTreeArt extends Control:
 				continue
 			var pr: Rect2 = tier_panel_rects[i]
 			var th: Dictionary = tier_headers[i]
-			var tile := Rect2(pr.position.x + 10.0, pr.position.y + 6.0, 28.0, 28.0)
+			var top := pr.position.y + 8.0
+			var tile := Rect2(pr.position.x + 10.0, top + 4.0, 28.0, 28.0)
 			draw_style_box(UITokens.box(UITokens.PANEL_INSET, UITokens.VIOLET, 7, 1), tile)
 			UITokens.draw_text(self, Vector2(tile.position.x, tile.position.y + 19.0), str(ROMAN[i % ROMAN.size()]), "label", UITokens.VIOLET, HORIZONTAL_ALIGNMENT_CENTER, tile.size.x)
-			UITokens.draw_text(self, Vector2(pr.position.x + 46.0, pr.position.y + 24.0), str(th.get("name", "")), "label", UITokens.IVORY, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_LABEL)
-			UITokens.draw_text(self, Vector2(pr.end.x - 150.0, pr.position.y + 24.0), str(th.get("progress_label", "")), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_RIGHT, 140.0)
+			UITokens.draw_text(self, Vector2(pr.position.x + 46.0, top + 22.0), str(th.get("name", "")), "label", UITokens.IVORY, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_LABEL)
+			UITokens.draw_text(self, Vector2(pr.end.x - 12.0, top + 22.0), str(th.get("progress_label", "")), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_RIGHT)
 		# Node cards.
 		for raw in tree._node_buttons.keys():
 			var nid := str(raw)
@@ -649,7 +647,8 @@ class TechTreeArt extends Control:
 		var r := Rect2(Vector2.ZERO, detail_rect.size)
 		var pad := 12.0
 		var thumb_size := 96.0 if not compact else 36.0
-		var inset := Rect2(pad if not compact else 8.0, pad if not compact else 6.0, thumb_size, thumb_size)
+		# Compact sheet keeps the docked buttons at left/right; info sits between.
+		var inset := Rect2(pad if not compact else 120.0, pad if not compact else 8.0, thumb_size, thumb_size)
 		canvas.draw_style_box(UITokens.box(UITokens.PANEL_INSET, UITokens.HAIRLINE, 10 if not compact else 7, 1), inset)
 		var tex: Texture2D = tree._thumb(selected_node_id) if tree != null and tree.has_method("_thumb") else null
 		if tex != null:
@@ -668,9 +667,9 @@ class TechTreeArt extends Control:
 			chip_state = "warning"
 		var chip_txt := "START" if cost <= 0 else ("%d XP" % cost)
 		if compact:
-			UITokens.draw_text(canvas, Vector2(tx, 20.0), str(st.get("name", "")), "label", UITokens.IVORY)
-			UITokens.draw_text(canvas, Vector2(tx, 34.0), str(st.get("role", "")), "micro", UITokens.SAND)
-			KitStateChip.draw_chip(canvas, Rect2(tx, 38.0, 96.0, 22.0), chip_state, chip_txt, false, "delta_v")
+			UITokens.draw_text(canvas, Vector2(tx, 24.0), str(st.get("name", "")), "label", UITokens.IVORY)
+			UITokens.draw_text(canvas, Vector2(tx, 40.0), str(st.get("role", "")), "micro", UITokens.SAND)
+			KitStateChip.draw_chip(canvas, Rect2(tx, 48.0, 96.0, 22.0), chip_state, chip_txt, false, "delta_v")
 			return
 		UITokens.draw_text(canvas, Vector2(tx, 26.0), str(st.get("name", "")), "h2", UITokens.IVORY)
 		UITokens.draw_text(canvas, Vector2(tx, 44.0), str(st.get("role", "")), "micro", UITokens.SAND)
@@ -923,7 +922,7 @@ class PauseArt extends Control:
 		var cx := rect.position.x + 12.0
 		for chip in mode_chips:
 			var txt := str(chip)
-			var cw := UITokens.text_width(txt, "micro") + 16.0
+			var cw := UITokens.text_width(txt, "micro") + 46.0
 			if cx + cw > rect.end.x - 8.0:
 				break
 			KitStateChip.draw_chip(self, Rect2(cx, chip_y, cw, 22.0), "open", txt, false, "info")
@@ -992,22 +991,31 @@ class HelpArt extends Control:
 			search_icon_drawn = true
 		# Left category rail: icon + label, active has 2 px solar left bar + 6 % tint. Low drops rail slide.
 		var cat_buttons: Dictionary = help.get("_category_buttons") if help.get("_category_buttons") != null else {}
+		var bar_buttons: Dictionary = help.get("_category_bar_buttons") if help.get("_category_bar_buttons") != null else {}
 		var cats := HelpContentScript.CATEGORIES
 		var cat_icons := {"Quick Start": "play", "Controls": "move", "Flight": "rocket", "Building": "tank", "Reference": "info"}
 		for cat in cats:
 			var b: Button = cat_buttons.get(cat) as Button
-			if b == null or not is_instance_valid(b) or not b.is_visible_in_tree():
-				continue
-			var r := Rect2(b.get_global_rect().position - o, b.get_global_rect().size)
-			var active := str(help.get("current_category")) == str(cat)
-			if active:
-				active_rail_cat = str(cat)
-				draw_rect(Rect2(r.position.x, r.position.y, 2.0, r.size.y), UITokens.SOLAR, true)
-				draw_rect(r, UITokens.SOLAR_TINT, true)
-			var glyph := str(cat_icons.get(cat, "info"))
-			var cat_col := UITokens.SOLAR if active else UITokens.SAND
-			KitIcon.draw_glyph(self, glyph, Rect2(r.position.x + 6.0, r.position.y + (r.size.y - 16.0) * 0.5, 16.0, 16.0), cat_col, 1.6)
-			UITokens.draw_text(self, Vector2(r.position.x + 28.0, r.position.y + r.size.y * 0.5 + 4.0), str(cat), "micro", cat_col, HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, r.size.x - 32.0))
+			if b != null and is_instance_valid(b) and b.is_visible_in_tree():
+				var r := Rect2(b.get_global_rect().position - o, b.get_global_rect().size)
+				var active := str(help.get("current_category")) == str(cat)
+				if active:
+					active_rail_cat = str(cat)
+					draw_rect(Rect2(r.position.x, r.position.y, 2.0, r.size.y), UITokens.SOLAR, true)
+					draw_rect(r, UITokens.SOLAR_TINT, true)
+				var glyph := str(cat_icons.get(cat, "info"))
+				var cat_col := UITokens.SOLAR if active else UITokens.SAND
+				KitIcon.draw_glyph(self, glyph, Rect2(r.position.x + 6.0, r.position.y + (r.size.y - 16.0) * 0.5, 16.0, 16.0), cat_col, 1.6)
+				UITokens.draw_text(self, Vector2(r.position.x + 28.0, r.position.y + r.size.y * 0.5 + 4.0), str(cat), "micro", cat_col, HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, r.size.x - 32.0))
+			# Compact tab bar: draw icon + label over the hidden-text buttons.
+			var bb: Button = bar_buttons.get(cat) as Button
+			if bb != null and is_instance_valid(bb) and bb.is_visible_in_tree():
+				var br := Rect2(bb.get_global_rect().position - o, bb.get_global_rect().size)
+				var b_active := str(help.get("current_category")) == str(cat)
+				var b_col := UITokens.SOLAR if b_active else UITokens.SAND
+				var b_glyph := str(cat_icons.get(cat, "info"))
+				KitIcon.draw_glyph(self, b_glyph, Rect2(br.position.x + 8.0, br.position.y + (br.size.y - 16.0) * 0.5, 16.0, 16.0), b_col, 1.6)
+				UITokens.draw_text(self, Vector2(br.position.x + 28.0, br.position.y + br.size.y * 0.5 + 4.0), str(cat), "micro", b_col, HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, br.size.x - 32.0))
 		# Diagram 96 px inset frame.
 		var diag: Control = help.get("_diagram")
 		if diag != null and is_instance_valid(diag) and diag.is_visible_in_tree():
@@ -1026,10 +1034,10 @@ class HelpArt extends Control:
 				# Only prose step cards have a Num label; table rows keep their cells.
 				if card.find_child("Num", true, false) == null:
 					continue
-				var c := Vector2(cr.position.x + 14.0, cr.position.y + 14.0)
-				draw_circle(c, 9.0, UITokens.PANEL_INSET)
-				draw_arc(c, 9.0, 0.0, TAU, 18, UITokens.SOLAR, 1.2, true)
-				UITokens.draw_text(self, Vector2(c.x - 9.0, c.y + 4.0), str(i + 1), "micro", UITokens.SOLAR, HORIZONTAL_ALIGNMENT_CENTER, 18.0)
+				var c := Vector2(cr.position.x + 20.0, cr.position.y + 18.0)
+				draw_circle(c, 7.5, UITokens.PANEL_INSET)
+				draw_arc(c, 7.5, 0.0, TAU, 18, UITokens.SOLAR, 1.2, true)
+				UITokens.draw_text(self, Vector2(c.x - 7.5, c.y + 4.0), str(i + 1), "micro", UITokens.SOLAR, HORIZONTAL_ALIGNMENT_CENTER, 15.0)
 				numbered_dots += 1
 		# Deep-link pulse: solar outline around the target reader title/card.
 		if pulse_active:
@@ -1037,7 +1045,8 @@ class HelpArt extends Control:
 			if target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
 				target = help.get("_diagram")
 			if target != null and is_instance_valid(target):
-				var tr := Rect2(target.get_global_rect().position - o, target.get_global_rect().size).grow(6.0)
+				var tr0 := Rect2(target.get_global_rect().position - o, target.get_global_rect().size)
+				var tr := Rect2(tr0.position.x - 4.0, tr0.position.y - 2.0, tr0.size.x + 8.0, tr0.size.y + 4.0)
 				var alpha := 0.85
 				if not pulse_static:
 					var prog := clampf(pulse_t / maxf(0.01, pulse_duration), 0.0, 1.0)
@@ -1123,6 +1132,14 @@ class HangarArt extends Control:
 			btn_mission_board.pressed.connect(_on_mission_board)
 			btn_back = _make_ghost_button("R14HangarBack", "BACK")
 			btn_back.custom_minimum_size = Vector2(88.0, 88.0)
+			btn_back.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			for sty_name in ["normal", "hover", "pressed"]:
+				var sb := btn_back.get_theme_stylebox(sty_name)
+				if sb is StyleBoxFlat:
+					var dup := (sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+					dup.content_margin_left = 36.0
+					dup.content_margin_right = 10.0
+					btn_back.add_theme_stylebox_override(sty_name, dup)
 			add_child(btn_back)
 			btn_back.pressed.connect(_on_back)
 			icon_layer = HangarIconLayer.new()
@@ -1640,18 +1657,21 @@ class PreflightArt extends Control:
 		# Rocket column children.
 		telemetry.set_phone(compact)
 		if compact:
-			telemetry.position = Vector2(128.0, 126.0)
-			telemetry.size = Vector2(592.0, 48.0)
-			dv_bar.position = Vector2(128.0, 178.0)
-			dv_bar.size = Vector2(544.0, 10.0)
-			twr_bar.position = Vector2(128.0, 193.0)
-			twr_bar.size = Vector2(544.0, 10.0)
+			# Start right of the rocket name so the header text never sits under the strip.
+			var col_x := 236.0
+			var col_w := maxf(160.0, rocket_rect.end.x - 108.0 - col_x)
+			telemetry.position = Vector2(col_x, 126.0)
+			telemetry.size = Vector2(col_w, 48.0)
+			dv_bar.position = Vector2(col_x, 178.0)
+			dv_bar.size = Vector2(col_w - 48.0, 10.0)
+			twr_bar.position = Vector2(col_x, 193.0)
+			twr_bar.size = Vector2(col_w - 48.0, 10.0)
 			for i in check_panels.size():
 				var p: KitPanelV2 = check_panels[i]
 				p.custom_minimum_size = Vector2(80.0, 14.0)
 				p.radius = 4.0
-				p.position = Vector2(128.0, 208.0 + i * 15.0)
-				p.size = Vector2(592.0, 14.0)
+				p.position = Vector2(col_x, 208.0 + i * 15.0)
+				p.size = Vector2(col_w, 14.0)
 			close_btn.position = Vector2(rocket_rect.end.x - 108.0, rocket_rect.position.y + 4.0)
 			close_btn.size = Vector2(88.0, 88.0)
 			edit_btn.position = Vector2(rocket_rect.position.x + 12.0, rocket_rect.position.y + 170.0)
@@ -1659,7 +1679,7 @@ class PreflightArt extends Control:
 			fix_btn.position = Vector2(edit_btn.position.x + 112.0, edit_btn.position.y)
 			fix_btn.size = Vector2(96.0, 88.0)
 			launch_btn.position = Vector2(rocket_rect.end.x - 144.0, edit_btn.position.y)
-			launch_btn.size = Vector2(128.0, 88.0)
+			launch_btn.size = Vector2(132.0, 88.0)
 		else:
 			telemetry.position = Vector2(855.0, 116.0)
 			telemetry.size = Vector2(397.0, 64.0)
@@ -1731,6 +1751,9 @@ class PreflightArt extends Control:
 		if mission.is_empty():
 			mission = MissionCatalogScript.get_mission(MissionCatalogScript.get_default_id())
 		var mtitle := str(mission.get("name", "Coastal Flight / 01"))
+		var mtitle_max := (orbit_diagram.position.x - tx - 8.0) if compact and orbit_diagram != null else -1.0
+		if mtitle_max > 10.0:
+			mtitle = UITokens.fit_text(mtitle, "label", mtitle_max)
 		UITokens.draw_text(canvas, Vector2(tx, mission_rect.position.y + (36.0 if compact else 54.0)), mtitle, "label" if compact else "h2", UITokens.IVORY)
 		var mid := str(mission.get("id", ""))
 		var step_num := CampaignLadderScript.step_number_for_mission(mid)
@@ -1761,7 +1784,13 @@ class PreflightArt extends Control:
 			UITokens.draw_text(canvas, Vector2(rx, rocket_rect.position.y + 28.0), "ROCKET", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
 		if design != null:
 			var dname := str(design.design_name) if design.design_name != "" else "Custom Rocket"
-			UITokens.draw_text(canvas, Vector2(rx + 48.0, rocket_rect.position.y + (16.0 if compact else 28.0)), dname, "label", UITokens.IVORY)
+			var rocket_lbl_w := UITokens.text_width("ROCKET", "micro", 0.04)
+			var dname_x := rx + rocket_lbl_w + 10.0
+			if compact and close_btn != null:
+				var dname_max := close_btn.position.x - dname_x - 8.0
+				if dname_max > 20.0:
+					dname = UITokens.fit_text(dname, "label", dname_max)
+			UITokens.draw_text(canvas, Vector2(dname_x, rocket_rect.position.y + (16.0 if compact else 28.0)), dname, "label", UITokens.IVORY)
 			var parts: Array = []
 			for cat in ["booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins"]:
 				var pid := str(design.get_slot_id(cat))
@@ -1827,17 +1856,29 @@ class PreflightArt extends Control:
 			var lab_x := pr.position.x + (28.0 if compact else 34.0)
 			var val_x := pr.position.x + (100.0 if compact else 120.0)
 			KitIcon.draw_glyph(canvas, glyph, Rect2(icon_x, pr.position.y + (pr.size.y - icon_s) * 0.5, icon_s, icon_s), col, 1.7)
-			UITokens.draw_text(canvas, Vector2(lab_x, pr.position.y + pr.size.y * 0.5 + 4.0), str(row.get("label", "")), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+			var lab_max := maxf(20.0, val_x - lab_x - 4.0)
+			UITokens.draw_text(canvas, Vector2(lab_x, pr.position.y + pr.size.y * 0.5 + 4.0), UITokens.fit_text(str(row.get("label", "")), "micro", lab_max, 0.04), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
 			var text_w := maxf(20.0, pr.size.x - (110.0 if compact else 130.0))
-			UITokens.draw_text(canvas, Vector2(val_x, pr.position.y + pr.size.y * 0.5 + 4.0), str(row.get("text", "")), "micro", col if st != "pass" else UITokens.IVORY, HORIZONTAL_ALIGNMENT_LEFT, text_w)
+			UITokens.draw_text(canvas, Vector2(val_x, pr.position.y + pr.size.y * 0.5 + 4.0), UITokens.fit_text(str(row.get("text", "")), "micro", text_w), "micro", col if st != "pass" else UITokens.IVORY, HORIZONTAL_ALIGNMENT_LEFT, text_w)
 		# Reason chip when blocked.
 		if launch_disabled and reason_chip != "":
-			var chip_r := Rect2(launch_btn.position.x - (208.0 if compact else 204.0), launch_btn.position.y + (26.0 if compact else 18.0), 200.0, 36.0)
-			if chip_r.position.x < rocket_rect.position.x + 8.0:
-				chip_r.position.x = rocket_rect.position.x + 8.0
-				chip_r.size.x = minf(200.0, launch_btn.position.x - chip_r.position.x - 4.0)
-			KitStateChip.draw_chip(canvas, chip_r, "fail", "Launch blocked", false)
-			UITokens.draw_text(canvas, Vector2(chip_r.position.x, chip_r.end.y + 12.0), reason_chip.substr(0, 46), "micro", UITokens.ALERT, HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, chip_r.size.x))
+			if compact:
+				# Use the free middle area between the edit buttons and Launch.
+				var area_x := (fix_btn.position.x + fix_btn.size.x + 8.0) if fix_btn.visible else (edit_btn.position.x + edit_btn.size.x + 8.0)
+				var area_r := launch_btn.position.x - 8.0
+				var area_w := maxf(80.0, area_r - area_x)
+				var chip_r := Rect2(area_x, edit_btn.position.y + 12.0, minf(148.0, area_w), 28.0)
+				KitStateChip.draw_chip(canvas, chip_r, "fail", "Launch blocked", false)
+				var lines := UITokens.wrap_text(reason_chip, "micro", area_w, 2)
+				for li in lines.size():
+					UITokens.draw_text(canvas, Vector2(area_x, chip_r.end.y + 14.0 + li * 13.0), str(lines[li]), "micro", UITokens.ALERT)
+			else:
+				var chip_r := Rect2(launch_btn.position.x - 204.0, launch_btn.position.y + 18.0, 196.0, 36.0)
+				if chip_r.position.x < rocket_rect.position.x + 8.0:
+					chip_r.position.x = rocket_rect.position.x + 8.0
+					chip_r.size.x = minf(196.0, launch_btn.position.x - chip_r.position.x - 4.0)
+				KitStateChip.draw_chip(canvas, chip_r, "fail", "Launch blocked", false)
+				UITokens.draw_text(canvas, Vector2(chip_r.position.x, chip_r.end.y + 12.0), UITokens.fit_text(reason_chip, "micro", chip_r.size.x), "micro", UITokens.ALERT, HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, chip_r.size.x))
 		# Row panel count / state exposure.
 		if planet_badge != null:
 			planet_badge.position = Vector2(mx, badge_y)

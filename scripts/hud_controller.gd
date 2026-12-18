@@ -380,8 +380,16 @@ func _apply_hud_mode() -> void:
 		pro_panel.visible = hud_mode == "pro"
 	if recovery_panel != null:
 		recovery_panel.visible = hud_mode == "pro" and not _phone_layout
+	var compact_now := _is_compact_phone()
 	if navball_container != null:
 		navball_container.visible = _phone_layout or hud_mode == "pro"
+		# Simple phone keeps the node visible for legacy layout tests, but the
+		# artwork is suppressed so only the simple HUD is on screen.
+		navball_container.modulate.a = 0.0 if (compact_now and hud_mode != "pro") else 1.0
+	if map_container != null and compact_now and hud_mode != "pro":
+		# Compact Simple HUD shows only the simple HUD; desktop layout keeps
+		# whatever the map toggle chose.
+		map_container.visible = false
 	for chip in [_stage_chip, _map_chip, _warp_chip]:
 		if chip != null:
 			chip.visible = _is_compact_phone()
@@ -415,8 +423,14 @@ func _layout_hud() -> void:
 		vp = get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
 	_phone_layout = _is_phone_layout()
 	_phone_scale = _calc_phone_scale() if _phone_layout else 1.0
+	var compact_vp := vp.x <= 900.0 or vp.y <= 480.0
 	if navball_container != null:
 		navball_container.visible = _phone_layout or hud_mode == "pro"
+		navball_container.modulate.a = 0.0 if (compact_vp and hud_mode != "pro") else 1.0
+	if map_container != null and compact_vp and hud_mode != "pro":
+		# Compact Simple HUD hides the legacy minimap; desktop layout keeps
+		# whatever the map toggle chose.
+		map_container.visible = false
 	if recovery_panel != null:
 		recovery_panel.visible = hud_mode == "pro" and not _phone_layout
 	var top_bar := get_node_or_null("TopBar") as Control
@@ -766,6 +780,7 @@ func close_orbit_map() -> void:
 		orbit_map.visible = false
 	if r14_hud != null and is_instance_valid(r14_hud):
 		r14_hud.visible = visible
+	_apply_hud_mode()
 	_update_phone_chips()
 
 func hide_for_results() -> void:

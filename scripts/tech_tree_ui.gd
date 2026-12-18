@@ -16,7 +16,7 @@ signal closed
 signal help_requested
 
 const MIN_TARGET := 88.0
-const NODE_HEIGHT_COMPACT := 100.0
+const NODE_HEIGHT_COMPACT := 92.0
 const NODE_HEIGHT_DESKTOP := 112.0
 
 var _built: bool = false
@@ -34,6 +34,7 @@ var _thumb_cache: Dictionary = {}
 var _status_text: String = ""
 var _status_color: Color = InterfaceStyle.SAND
 var _detail_reserve: Control = null
+var _bottom_reserve: Control = null
 var r14_art = null
 
 
@@ -150,6 +151,11 @@ func ensure_built() -> void:
 	_detail_reserve.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_detail_reserve.custom_minimum_size = Vector2(0, 0)
 	body.add_child(_detail_reserve)
+	_bottom_reserve = Control.new()
+	_bottom_reserve.name = "R14DetailBottomReserve"
+	_bottom_reserve.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom_reserve.custom_minimum_size = Vector2(0, 0)
+	root.add_child(_bottom_reserve)
 
 	_tech_vbox = VBoxContainer.new()
 	_tech_vbox.name = "TechVBox"
@@ -184,6 +190,13 @@ func _apply_layout_refs() -> void:
 		var l := raw_lbl as Label
 		if l != null and is_instance_valid(l):
 			l.add_theme_font_size_override("font_size", 12 if _compact else 14)
+	var hdr := find_child("Header", true, false) as Control
+	if hdr != null:
+		hdr.custom_minimum_size = Vector2(0.0, 80.0 if _compact else 88.0)
+	for gi in _grids.size():
+		var h_i := find_child("TierHeader_%d" % (gi + 1), true, false) as Control
+		if h_i != null:
+			h_i.custom_minimum_size = Vector2(0.0, 36.0 if _compact else 40.0)
 
 
 func apply_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
@@ -193,6 +206,8 @@ func apply_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	_compact = vp.x <= 900.0 or vp.y <= 480.0
 	if _detail_reserve != null:
 		_detail_reserve.custom_minimum_size = Vector2(0.0 if _compact else 288.0, 0.0)
+	if _bottom_reserve != null:
+		_bottom_reserve.custom_minimum_size = Vector2(0.0, 118.0 if _compact else 0.0)
 	if _panel != null:
 		var pm := _panel.get_theme_stylebox("panel")
 		if pm is StyleBoxFlat:

@@ -163,6 +163,7 @@ class HudRound14 extends Control:
 	var tier: int = -1
 	var phone: bool = false
 	var compact: bool = false
+	var simple_compact: bool = false
 	var reduced: bool = false
 	var throttle_ring: KitRingGauge = null
 	var dv_bar: KitBarGauge = null
@@ -295,9 +296,12 @@ class HudRound14 extends Control:
 		var w := maxf(320.0, vp.x)
 		var h := maxf(200.0, vp.y)
 		var bottom_y := h - 12.0
-		# Throttle ring bottom-left on Mac, bottom-centre-left on phone.
+		# Simple + compact shows only the simple HUD: keep the nodes laid out
+		# (tests and layout read them) but draw nothing and zero their alpha.
+		simple_compact = compact and hud != null and str(hud.get("hud_mode")) != "pro"
+		# Desktop: clear the ControlsBar strip (top y = h - 124); phone: bottom-left.
 		var ring_x := 16.0 if not phone else maxf(62.0, w * 0.18)
-		var ring_y := maxf(8.0, bottom_y - 116.0)
+		var ring_y := maxf(8.0, bottom_y - 116.0) if phone else maxf(8.0, h - 242.0)
 		throttle_ring.position = Vector2(ring_x, ring_y)
 		throttle_ring.custom_minimum_size = Vector2(RING_PX, RING_PX + 16.0)
 		throttle_ring.size = Vector2(RING_PX, RING_PX + 16.0)
@@ -326,6 +330,11 @@ class HudRound14 extends Control:
 		sparkline.position = Vector2(alt_tape.position.x - 14.0, maxf(4.0, alt_tape.position.y - 28.0))
 		badge.position = Vector2(w * 0.5 - 56.0, 10.0)
 		badge.size = Vector2(20.0, 20.0)
+		# One planet badge only: the phase chip draws its own.
+		badge.visible = false
+		for c in [throttle_ring, dv_bar, heat_bar, puck_active, puck_next, alt_tape, attitude, sparkline, badge]:
+			if c != null and is_instance_valid(c):
+				(c as CanvasItem).modulate.a = 0.0 if simple_compact else 1.0
 		queue_redraw()
 
 	func update_telemetry_sample(sample: Dictionary, delta: float = 0.016) -> void:
@@ -476,6 +485,8 @@ class HudRound14 extends Control:
 		if flash_alpha > 0.001:
 			var fc := UITokens.SOLAR if flash_amber else UITokens.IVORY
 			draw_rect(Rect2(Vector2.ZERO, size), Color(fc.r, fc.g, fc.b, flash_alpha), true)
+		if simple_compact:
+			return
 		# Throttle caption/value handled by the ring gauge; draw the fuel bar (kept on Low).
 		var ring := throttle_ring
 		if ring != null:
@@ -501,7 +512,10 @@ class HudRound14 extends Control:
 			UITokens.draw_text(self, Vector2(hx + 18.0, hy - 5.0), "%d K · %s" % [int(round(engine_heat_k)), engine_heat_word], "micro", hcol)
 		# Phase chip top-centre with 20 px planet badge + 180 ms crossfade on change.
 		var chip_w := 196.0
-		var chip_r := Rect2((size.x - chip_w) * 0.5, 8.0, chip_w, 28.0)
+		var chip_x := (size.x - chip_w) * 0.5
+		if compact:
+			chip_x = maxf(chip_x, 370.0)
+		var chip_r := Rect2(chip_x, 56.0, chip_w, 28.0)
 		draw_style_box(UITokens.box(UITokens.PANEL_BASE, UITokens.HAIRLINE, int(UITokens.RADIUS_CHIP), 1), chip_r)
 		var cy := chip_r.position.y + chip_r.size.y * 0.5
 		KitPlanetBadge.draw_badge(self, planet_id, Rect2(chip_r.position.x + 6.0, cy - 10.0, 20.0, 20.0))
@@ -516,7 +530,7 @@ class HudRound14 extends Control:
 		if toast_kind != "" and toast_alpha > 0.01 and EVENT_TOASTS.has(toast_kind):
 			var td: Dictionary = EVENT_TOASTS[toast_kind]
 			var tw := 176.0
-			var tr := Rect2(size.x - tw - 12.0, 12.0 + toast_slide, tw, 34.0)
+			var tr := Rect2(size.x - tw - 12.0, 56.0 + toast_slide, tw, 34.0)
 			draw_style_box(UITokens.box(UITokens.PANEL_RAISED, UITokens.HAIRLINE, int(UITokens.RADIUS_CHIP), 1), tr)
 			var accent := UITokens.state_accent(str(td.get("state", "warning")))
 			draw_rect(Rect2(tr.position.x + 1.0, tr.position.y + 6.0, UITokens.ACCENT_BAR_W, tr.size.y - 12.0), accent, true)

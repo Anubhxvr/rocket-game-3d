@@ -181,6 +181,18 @@ func build_title() -> void:
 		title["btn_tree"] = b_tree
 		title["btn_free"] = b_free
 		title["btn_settings"] = b_set
+		# Desktop third row: Builder + Controls (compact folds them into row 1).
+		var row3 := HBoxContainer.new()
+		row3.name = "SecondaryRow3"
+		row3.add_theme_constant_override("separation", 6)
+		vbox.add_child(row3)
+		vbox.move_child(row3, row1.get_index() + 2)
+		title["row1"] = row1
+		title["row3"] = row3
+		for bmove in [menu.btn_rocket_builder_title, menu.btn_controls_title]:
+			if bmove != null and bmove.get_parent() != null:
+				bmove.get_parent().remove_child(bmove)
+				row3.add_child(bmove)
 	# Telemetry strip (compact at phone) + 40 px XP BarGauge + status line.
 	var strip := KitTelemetryStrip.new([], false)
 	strip.name = "R13TitleTelemetry"
@@ -304,7 +316,8 @@ func _style_row_button(btn: Button, glyph: String) -> void:
 	btn.add_theme_color_override("font_pressed_color", UITokens.SOLAR)
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.custom_minimum_size = Vector2(88.0, UITokens.TOUCH_MIN)
-	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+	btn.clip_text = true
 	if btn.get_node_or_null("R13RowArt") == null:
 		var art := RowArt.new(glyph)
 		art.name = "R13RowArt"
@@ -449,7 +462,7 @@ func build_mission_control(mc_node: Control) -> void:
 		_panels.append(pv2)
 		var active_vbox := hero.find_child("ActiveVBox", true, false) as VBoxContainer
 		if active_vbox != null:
-			for legacy_name in ["LblActiveTarget", "LblActiveVehicle", "LblActiveBest", "LblActiveLocked"]:
+			for legacy_name in ["LblActiveTag", "LblActiveTarget", "LblActiveVehicle", "LblActiveBest", "LblActiveLocked"]:
 				var ll := active_vbox.get_node_or_null(legacy_name) as Control
 				if ll != null:
 					ll.visible = false
@@ -704,7 +717,8 @@ func refresh_mission_control() -> void:
 	var xp_total := int(summary.get("xp_total", 0))
 	if ring != null and is_instance_valid(ring):
 		ring.max_value = 3000.0
-		ring.unit = "XP"
+		# Keep the unit as the caption only; inline "XP" made 4 digits spill out of the ring.
+		ring.unit = ""
 		ring.caption = "XP"
 		ring.accent = UITokens.VIOLET
 		var rr := clampf(float(xp_total) / 3000.0, 0.0, 1.0)
@@ -720,7 +734,9 @@ func refresh_mission_control() -> void:
 	var title_lbl := mc["node"].find_child("LblTitle", true, false) as Label
 	if title_lbl != null:
 		title_lbl.text = str(ProfileScript.get_rank()).to_upper()
-		UITokens.style_label(title_lbl, "h1", UITokens.IVORY)
+		var mc_vp: Vector2 = menu.get_viewport_rect().size if menu.is_inside_tree() else Vector2(1280, 720)
+		var mc_compact: bool = mc_vp.x <= 900.0 or mc_vp.y <= 480.0
+		UITokens.style_label(title_lbl, "h2" if mc_compact else "h1", UITokens.IVORY)
 	var mid := str(menu._mc_selected_mission_id)
 	var mission := MissionCatalogScript.get_mission(mid)
 	var planet_id := str(mission.get("planet_id", menu._mc_planet_id))
@@ -1503,23 +1519,49 @@ func apply_layout(vp: Vector2, compact: bool) -> void:
 		var lockup = title.get("lockup")
 		if lockup != null and is_instance_valid(lockup):
 			lockup.compact = compact
-			lockup.custom_minimum_size = Vector2(0, 44 if compact else 112)
+			lockup.custom_minimum_size = Vector2(0, 44 if compact else 92)
 			lockup.queue_redraw()
+		# Desktop 3+3+2 rows; compact folds Builder + Controls into row 1 (5+3).
+		var title_row1 = title.get("row1")
+		var title_row3 = title.get("row3")
+		if title_row1 != null and title_row3 != null and is_instance_valid(title_row1) and is_instance_valid(title_row3):
+			for bmove in [menu.btn_rocket_builder_title, menu.btn_controls_title]:
+				if bmove == null:
+					continue
+				var target: Node = title_row1 if compact else title_row3
+				if bmove.get_parent() != target:
+					if bmove.get_parent() != null:
+						bmove.get_parent().remove_child(bmove)
+					target.add_child(bmove)
+		for brow in [menu.btn_new, menu.btn_campaign_title, menu.btn_mission_control_title, menu.btn_rocket_builder_title, menu.btn_controls_title]:
+			if brow == null:
+				continue
+			(brow as Button).add_theme_font_size_override("font_size", 10 if compact else 12)
+			(brow as Button).autowrap_mode = TextServer.AUTOWRAP_OFF
+			(brow as Button).clip_text = true
+			for sty_name in ["normal", "hover", "pressed"]:
+				var sb_row := (brow as Button).get_theme_stylebox(sty_name)
+				if sb_row is StyleBoxFlat:
+					var dup_row := (sb_row as StyleBoxFlat).duplicate() as StyleBoxFlat
+					dup_row.content_margin_left = 28.0 if compact else 34.0
+					dup_row.content_margin_right = 20.0 if compact else 22.0
+					(brow as Button).add_theme_stylebox_override(sty_name, dup_row)
 		if menu.btn_launch != null:
-			menu.btn_launch.custom_minimum_size = Vector2(0, 88.0 if compact else 104.0)
+			menu.btn_launch.custom_minimum_size = Vector2(0, 88.0)
 			menu.btn_launch.visible = not (menu._resume_btn_title != null and menu._resume_btn_title.visible)
 			if compact:
 				for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 					menu.btn_launch.add_theme_color_override(col_key, Color(0, 0, 0, 0))
 		var status_node = title.get("status")
 		if status_node != null and is_instance_valid(status_node):
-			status_node.custom_minimum_size = Vector2(0, 14 if compact else 20)
+			status_node.custom_minimum_size = Vector2(0, 12 if compact else 20)
 		var tbox := menu.get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
 		if tbox != null:
 			tbox.add_theme_constant_override("separation", 2 if compact else 6)
 		var strip = title.get("strip")
 		if strip != null and is_instance_valid(strip):
 			strip.set_phone(compact)
+			strip.custom_minimum_size = Vector2(0, 48 if compact else 64)
 			var xpbar = title.get("xpbar")
 			if xpbar != null and is_instance_valid(xpbar):
 				xpbar.position = Vector2(strip.size.x * 0.25 + 84.0, strip.size.y - 16.0)
@@ -1606,7 +1648,21 @@ func apply_layout(vp: Vector2, compact: bool) -> void:
 		if missions_panel != null:
 			missions_panel.visible = false
 		if hero != null:
-			hero.add_theme_stylebox_override("panel", UITokens.box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), int(UITokens.RADIUS_CARD), 0, 8.0))
+			hero.add_theme_stylebox_override("panel", UITokens.box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), int(UITokens.RADIUS_CARD), 0, 14.0))
+		if actions != null:
+			actions.add_theme_constant_override("separation", 6)
+			for act_name in ["BtnBuildRocket", "BtnLaunchSelected", "BtnBriefMC"]:
+				var ab := actions.get_node_or_null(act_name) as Button
+				if ab != null:
+					ab.custom_minimum_size = Vector2(maxf(108.0, ab.custom_minimum_size.x), 88.0)
+		var world_scroll := mc_node.find_child("WorldStripScroll", true, false) as ScrollContainer
+		var world_grid := mc_node.find_child("PlanetGrid", true, false) as GridContainer
+		if world_grid != null:
+			world_grid.columns = 9 if compact else 4
+		if world_scroll != null:
+			world_scroll.custom_minimum_size = Vector2(0.0, 96.0 if compact else 276.0)
+			world_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if compact else ScrollContainer.SCROLL_MODE_DISABLED
+			world_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		if compact:
 			if detail_panel != null:
 				detail_panel.visible = false
@@ -1942,14 +1998,14 @@ class CampaignProgress extends Control:
 	func _draw() -> void:
 		draw_count += 1
 		var big := str(completed)
-		UITokens.draw_text(self, Vector2(0.0, 38.0), big, "display", UITokens.IVORY)
-		var bw := UITokens.text_width(big, "display")
-		UITokens.draw_text(self, Vector2(bw + 8.0, 38.0), "/ %d" % total, "h2", UITokens.MUTED)
-		UITokens.draw_text(self, Vector2(size.x, 38.0), "XP earned %s" % UITokens.format_int(xp_earned), "value", UITokens.VIOLET, HORIZONTAL_ALIGNMENT_RIGHT)
+		UITokens.draw_text(self, Vector2(0.0, 10.0), "CAMPAIGN", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_LABEL)
+		UITokens.draw_text(self, Vector2(0.0, 46.0), big, "h1", UITokens.IVORY)
+		var bw := UITokens.text_width(big, "h1")
+		UITokens.draw_text(self, Vector2(bw + 8.0, 46.0), "/ %d" % total, "h2", UITokens.MUTED)
+		UITokens.draw_text(self, Vector2(size.x, 22.0), "XP earned %s" % UITokens.format_int(xp_earned), "value", UITokens.VIOLET, HORIZONTAL_ALIGNMENT_RIGHT)
 		if bar != null:
-			bar.position = Vector2(0.0, 46.0)
-			bar.size = Vector2(maxf(80.0, size.x - 2.0), 8.0)
-		UITokens.draw_text(self, Vector2(0.0, 12.0), "CAMPAIGN", "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_LEFT, -1.0, UITokens.TRACKING_LABEL)
+			bar.position = Vector2(0.0, 49.0)
+			bar.size = Vector2(maxf(80.0, size.x - 2.0), 6.0)
 
 class CampaignSpineCell extends Control:
 	var planet_id: String = "earth"
@@ -2184,7 +2240,8 @@ class ResultVerdictBanner extends Control:
 		UITokens.draw_text(self, Vector2(tx, h * 0.5 - (4.0 if not small else 0.0)), verdict, "h1" if not small else "h2", accent)
 		UITokens.draw_text(self, Vector2(tx, h * 0.5 + (16.0 if not small else 12.0)), "%s · %s" % [mission_name, planet_name], "label" if not small else "micro", UITokens.SAND)
 		if cause != "" and size.x > tx + 240.0:
-			UITokens.draw_text(self, Vector2(size.x - 18.0, h * 0.5 + 5.0), cause.substr(0, 54), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_RIGHT)
+			var cause_max := maxf(80.0, size.x - 18.0 - tx - 300.0)
+			UITokens.draw_text(self, Vector2(size.x - 18.0, h * 0.5 + 5.0), UITokens.fit_text(cause, "micro", cause_max), "micro", UITokens.SAND, HORIZONTAL_ALIGNMENT_RIGHT)
 		# One T_SWEEP light band on entry (High only).
 		if success and sweep_count > 0 and sweep_progress > 0.0 and sweep_progress < 1.0:
 			var band_w := 120.0

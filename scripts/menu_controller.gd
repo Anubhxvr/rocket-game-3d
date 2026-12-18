@@ -1980,6 +1980,7 @@ func _build_mission_control() -> void:
 	active_vbox.add_theme_constant_override("separation", 2)
 	active_card.add_child(active_vbox)
 	var active_tag := _make_label("ACTIVE MISSION", 11, InterfaceStyle.SOLAR)
+	active_tag.name = "LblActiveTag"
 	InterfaceStyle.style_label(active_tag, "label_sm", InterfaceStyle.SOLAR)
 	active_vbox.add_child(active_tag)
 	_lbl_active_target = _make_label("", 13, InterfaceStyle.IVORY)
@@ -2197,7 +2198,7 @@ func _build_campaign_view(mc: Control) -> void:
 
 	var dim := ColorRect.new()
 	dim.name = "CampaignDim"
-	dim.color = Color(0.039, 0.035, 0.031, 0.86)
+	dim.color = Color(0.035, 0.031, 0.028, 0.97)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	cv.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2286,8 +2287,17 @@ func _layout_campaign_view(_vp: Vector2, compact: bool) -> void:
 		croot.add_theme_constant_override("separation", 4 if compact else 6)
 	if _lbl_campaign_summary != null:
 		_lbl_campaign_summary.add_theme_font_size_override("font_size", 11 if compact else 12)
+	# Hide the Mission Control body while Campaign is open so no ghost text shows through.
+	if _mission_control != null:
+		var mc_margin := _mission_control.get_node_or_null("Margin") as Control
+		if mc_margin != null:
+			mc_margin.visible = not (_campaign_open and _campaign_view.visible)
+	var cdim := _campaign_view.get_node_or_null("CampaignDim") as ColorRect
+	if cdim != null:
+		cdim.color = Color(0.035, 0.031, 0.028, 0.97)
 	if _campaign_open and _campaign_view.visible:
 		_refresh_campaign_view()
+		call_deferred("_scroll_campaign_to_focus")
 
 
 func _refresh_campaign_view() -> void:
@@ -2476,14 +2486,30 @@ func _close_campaign_view() -> void:
 
 
 func _scroll_campaign_to_focus() -> void:
-	if not _campaign_open or _campaign_view == null:
+	if not _campaign_open or _campaign_view == null or _campaign_list == null:
+		return
+	await get_tree().process_frame
+	if not _campaign_open or _campaign_view == null or not _campaign_view.visible:
 		return
 	var btn: Button = _campaign_cards.get(_campaign_focus_mission_id) as Button
 	if btn == null or not is_instance_valid(btn):
 		return
 	var scroll := _campaign_view.find_child("CampaignScroll", true, false) as ScrollContainer
-	if scroll != null:
-		scroll.ensure_control_visible(btn)
+	if scroll == null:
+		return
+	# Align the scroll to the focused row's world-group heading, not mid-card.
+	var row: Node = btn.get_parent()
+	var heading: Control = null
+	for ch in _campaign_list.get_children():
+		if str(ch.name).begins_with("CampaignWorldRow_"):
+			heading = ch as Control
+		if ch == row:
+			break
+	var target: Control = heading if heading != null else (row as Control)
+	if target == null:
+		return
+	var max_scroll := maxf(0.0, _campaign_list.size.y - scroll.size.y)
+	scroll.scroll_vertical = int(clampf(target.position.y, 0.0, max_scroll))
 
 
 func _on_campaign_card_pressed(step_num: int) -> void:
@@ -3361,10 +3387,14 @@ func _layout_responsive() -> void:
 		var tsb := title_panel.get_theme_stylebox("panel")
 		if tsb is StyleBoxFlat:
 			var tm := 2.0 if compact else 16.0
-			(tsb as StyleBoxFlat).content_margin_left = tm
-			(tsb as StyleBoxFlat).content_margin_right = tm
-			(tsb as StyleBoxFlat).content_margin_top = tm
-			(tsb as StyleBoxFlat).content_margin_bottom = tm
+			var td := (tsb as StyleBoxFlat).duplicate() as StyleBoxFlat
+			td.content_margin_left = tm
+			td.content_margin_right = tm
+			td.content_margin_top = tm
+			td.content_margin_bottom = tm
+			if not compact:
+				td.bg_color = Color(td.bg_color.r, td.bg_color.g, td.bg_color.b, 0.94)
+			title_panel.add_theme_stylebox_override("panel", td)
 	var title_vbox := get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
 	if title_vbox != null:
 		title_vbox.add_theme_constant_override("separation", 2 if compact else 6)

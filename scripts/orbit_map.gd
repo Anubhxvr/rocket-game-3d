@@ -734,11 +734,17 @@ func _advanced_heat_text() -> String:
 			return "%d K" % int(round(float(rh.get("engine_heat_k"))))
 	return "--"
 
+func legacy_text_suppressed() -> bool:
+	return r14_map != null and is_instance_valid(r14_map) and r14_map.visible
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), COL_BG, true)
 	var mr := map_rect()
 	draw_rect(mr, COL_PANEL, true)
 	draw_rect(mr, COL_BORDER, false, 1.5)
+	# When the R14 map layer is visible it owns all geometry, labels and data.
+	if legacy_text_suppressed():
+		return
 	if session == null:
 		_refresh_view()
 	var geom: Dictionary = _render_geometry()

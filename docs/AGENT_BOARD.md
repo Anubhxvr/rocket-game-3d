@@ -9,6 +9,12 @@ Rules for helper agents (also in `AGENTS.md`):
 - When helpers run in parallel, the main agent is the only writer of this file. Each helper returns its entry in its report and the main agent adds it to the board, so two helpers never edit the board at the same time.
 - Keep entries short and dated.
 
+## Round 2026-12-18 — Round 14f: real-Mac UI layout repairs
+
+- MAIN [2026-12-18] Goals: repair confirmed 844x390 / 1280x720 / 1565x720 defects without removing features or changing High look, physics, outcomes, save/settings formats. New measured test `tests/round14f_real_layout_checks.gd`: base `4bc92d47` fails **112** checks out of 2363; after fails 0 of 2519.
+- MAIN [2026-12-18] Files: edited `scripts/ui_tokens.gd`, `scripts/help_screen.gd`, `scripts/round14_ui.gd`, `scripts/round14_flight_ui.gd`, `scripts/hud_controller.gd`, `scripts/orbit_map.gd`, `scripts/round13_ui.gd`, `scripts/menu_controller.gd`, `scripts/tech_tree_ui.gd`, `scripts/rocket_builder.gd`, `scripts/ui_kit/kit_orbit_diagram.gd`, `scripts/ui_kit/kit_ring_gauge.gd`, `tools/capture_ui_screenshots.gd` (Results wait only; SIZES/High unchanged); new `tests/round14f_real_layout_checks.gd`, `docs/round14f_results.json`.
+- MAIN [2026-12-18] Worst defect fixed: compact Simple HUD now shows only the Simple HUD (legacy MapContainer hidden, navball alpha 0 with rect preserved, all R14 overlay controls alpha 0/badge hidden, legacy map draw suppressed under R14 map). Suite: focused UI tests PASS; environment/base-only items are `round3_checks` missing gitignored macOS zip, orbit hold timing under `--fixed-fps 60` (base fails too), and long planet/cloud flight tests run with longer timeout. No renderer here: pixel look of all 36 frames still needs a real Mac check; Title 844 Earth arc only noted.
+
 ## Round 2026-12-18 — Round 16b part 2: planet visuals wired
 
 - MAIN [2026-12-18] Goals: wire title Earth, flight globe (9 worlds), shared 256 map preview (20/15 Hz), portrait atlas badges, tier handling and boot preload on base `5e3cd2e`; all six items, no cloud/physics/mission/save changes.

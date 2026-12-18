@@ -147,6 +147,7 @@ func _ensure_built() -> void:
 	_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_root.add_theme_constant_override("separation", 6)
 	add_child(_root)
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_search_edit = LineEdit.new()
 	_search_edit.name = "HelpSearch"
@@ -386,9 +387,9 @@ func _refresh_topic_chips() -> void:
 	for c in _topic_chips.get_children():
 		_topic_chips.remove_child(c)
 		c.queue_free()
-	var show := current_category == "Quick Start" and search_query == ""
-	_topic_scroll.visible = show
-	if not show:
+	var in_quick := current_category == "Quick Start" and search_query == ""
+	_topic_scroll.visible = in_quick and not _compact
+	if not in_quick:
 		return
 	for id in HelpContent.QUICK_TOPIC_IDS:
 		var art := HelpContent.get_article(str(id))
@@ -511,6 +512,7 @@ func open_article(id: String, animate: bool = true) -> bool:
 	_refresh_topic_chips()
 	_refresh_article_list()
 	_render_reader(art, animate)
+	call_deferred("_scroll_selected_article")
 	if animate:
 		_fade_content()
 	if r14_art != null and r14_art.has_method("pulse_highlight"):
@@ -612,6 +614,17 @@ func _enter_step_card_id(instance_id: int, index: int) -> void:
 	var m := MotionScript.ensure(card)
 	m.enter(MotionScript.CARD_ENTRY_RISE_PX, MotionScript.stagger_delay(index), MotionScript.CARD_ENTRY_MS)
 
+func _scroll_selected_article() -> void:
+	if _article_scroll == null or _article_list == null:
+		return
+	for c in _article_list.get_children():
+		var b := c as Button
+		if b == null:
+			continue
+		if str(b.name) == "HelpArticle_" + _slug(current_article_id):
+			_article_scroll.ensure_control_visible(b)
+			break
+
 func _apply_reader_width() -> void:
 	if _reader_scroll == null or _reader == null:
 		return
@@ -647,7 +660,10 @@ func _layout_help() -> void:
 		_diagram.visible = not _compact
 	if _article_scroll != null:
 		_article_scroll.visible = not (search_query != "" and _visible_ids.is_empty())
+	if _topic_scroll != null:
+		_topic_scroll.visible = (current_category == "Quick Start" and search_query == "") and not _compact
 	_slide_tab_pill(false)
+	call_deferred("_scroll_selected_article")
 	call_deferred("_apply_reader_width")
 	if r14_art != null:
 		r14_art.apply_tier(int(QualityTier.current_tier))
