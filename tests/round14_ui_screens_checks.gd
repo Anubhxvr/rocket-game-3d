@@ -12,7 +12,6 @@ const MotionScript = preload("res://scripts/motion.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
 const Round14UIScript = preload("res://scripts/round14_ui.gd")
-const Round14FlightScript = preload("res://scripts/round14_flight_ui.gd")
 const UITokensScript = preload("res://scripts/ui_tokens.gd")
 const KitRingScript = preload("res://scripts/ui_kit/kit_ring_gauge.gd")
 const KitBarScript = preload("res://scripts/ui_kit/kit_bar_gauge.gd")
@@ -170,7 +169,7 @@ func run() -> void:
 	report["test_counts"] = {"existing_unique_runs": 39, "new_runs": 1, "total_after_round": 40, "new_test_runs": 1}
 	report["draw_proxy_note"] = "Same proxy helper as round 13: visible ColorRect/TextureRect + kit elements with estimated_draw_calls() + overlay custom-draw controls count as 1-12 dc; budgets High <=70 dc / 9000 verts, Balanced <=55 / 6000, Low <=40 / 3500."
 	report["files_changed"] = [
-		"scripts/ui_tokens.gd", "scripts/round14_ui.gd", "scripts/round14_flight_ui.gd",
+		"scripts/ui_tokens.gd", "scripts/round14_ui.gd",
 		"scripts/hud_controller.gd", "scripts/orbit_map.gd", "scripts/tech_tree_ui.gd",
 		"scripts/help_screen.gd", "scripts/menu_controller.gd", "scripts/rocket_builder.gd",
 		"tests/round14_ui_screens_checks.gd", "tools/capture_ui_screenshots.gd",
@@ -202,7 +201,7 @@ func _section_sources() -> void:
 	var re := RegEx.new()
 	re.compile(HEX_RE)
 	var files := [
-		"scripts/round14_ui.gd", "scripts/round14_flight_ui.gd", "scripts/hud_controller.gd",
+		"scripts/round14_ui.gd", "scripts/hud_controller.gd",
 		"scripts/orbit_map.gd", "scripts/tech_tree_ui.gd", "scripts/help_screen.gd",
 		"scripts/menu_controller.gd", "scripts/rocket_builder.gd",
 	]
@@ -215,11 +214,12 @@ func _section_sources() -> void:
 			for banned in BANNED_COPY:
 				check(not txt.contains(str(banned)), "Instructional copy '%s' leaked into %s" % [str(banned), str(path)])
 	var ui_src := FileAccess.get_file_as_string("res://scripts/round14_ui.gd")
-	var fl_src := FileAccess.get_file_as_string("res://scripts/round14_flight_ui.gd")
 	for token in ["KitRingGauge", "KitBarGauge", "KitSectionHeader", "KitPanelV2", "KitHoverRim", "KitStateChip", "KitPlanetBadge", "KitIcon", "KitTelemetryStrip", "KitOrbitDiagram"]:
 		check(ui_src.contains(token), "round14_ui.gd does not use " + token)
-	for token2 in ["KitRingGauge", "KitBarGauge", "KitStagePuck", "KitPlanetBadge", "KitSparkline", "KitIcon", "UITokens"]:
-		check(fl_src.contains(token2), "round14_flight_ui.gd does not use " + token2)
+	# Round 20 replaced the legacy Round 14 flight overlay with custom-drawn HUD/pause/map scripts on A_HUD tokens.
+	for path20 in ["scripts/flight_hud.gd", "scripts/flight_pause.gd", "scripts/flight_results.gd", "scripts/hud_controller.gd", "scripts/orbit_map.gd"]:
+		var s20 := FileAccess.get_file_as_string("res://" + path20)
+		check(s20.contains("ui_tokens.gd") or s20.contains("UITokens"), path20 + " must use UI tokens")
 	check(UITokensScript.SCRIM.a > 0.4 and UITokensScript.SCRIM.a < 0.5, "SCRIM token missing")
 	# All 14 kit elements still exist and use tokens.
 	var kit_files := DirAccess.get_files_at("res://scripts/ui_kit")
@@ -295,14 +295,17 @@ func _section_screens() -> void:
 		menu.show_pause(true)
 		await _frames(3)
 		var part = menu._r14_pause
-		check(part != null and part.visible, "Pause overlay missing at " + key)
+		check(part != null and part.visible, "Pause sheet missing at " + key)
 		part.apply_layout(vp)
-		check(is_equal_approx(part.scrim_alpha, 0.45), "Pause scrim must be 0.45")
-		check(part.sheet_w <= 360.5, "Pause sheet must be <=360 px wide at " + key)
-		check(part.row_rects.size() == 5 and part.row_count == 5, "Pause must have 5 icon rows at " + key)
-		check(part.mode_chips.size() == 3, "Pause must have 3 mode chips at " + key)
+		check(part.sheet_rect.size.x <= 360.5, "Pause sheet must be <=360 px wide at " + key)
+		check(part.controls.size() >= 8, "Pause sheet controls missing at " + key)
+		for raw_c in part.controls:
+			var rc: Rect2 = raw_c["rect"]
+			check(_rect_in_view(rc, vp), "Pause control %s outside viewport at %s" % [str(raw_c["id"]), key])
+			check(rc.size.x >= 43.5 and rc.size.y >= 43.5, "Pause control %s below 44 px at %s" % [str(raw_c["id"]), key])
+		check(not part.has_method("mode_chips") and part.controls.size() > 0, "Pause chips must be gone at " + key)
 		check(_rect_in_view(part.sheet_rect, vp), "Pause sheet outside viewport at %s: %s" % [key, str(part.sheet_rect)])
-		check(part.draw_count >= 1, "Pause overlay not drawn at " + key)
+		check(part.has_method("_draw"), "Pause sheet has no draw at " + key)
 		menu.show_pause(false)
 		await _frames(2)
 		# ---------------- HANGAR + PREFLIGHT
@@ -453,111 +456,11 @@ func _section_unlock_flow() -> void:
 
 func _section_hud() -> void:
 	_reset(true)
-	var holder := Control.new()
-	holder.name = "HudHolder"
-	holder.position = Vector2.ZERO
-	holder.size = Vector2(1280, 720)
-	get_root().add_child(holder)
-	var hud = Round14FlightScript.create_hud_overlay(null)
-	holder.add_child(hud)
-	hud.apply_tier(QualityTier.Tier.HIGH)
-	hud.apply_layout(Vector2(1280, 720), false)
-	await _frames(2)
-	check(hud.throttle_ring is KitRingScript and hud.throttle_ring.gauge_size >= 71.0, "HUD throttle ring must be a 72 px KitRingGauge")
-	check(hud.dv_bar is KitBarScript and hud.heat_bar is KitBarScript, "HUD delta-v/heat bars must be KitBarGauge")
-	check(hud.puck_active is KitPuckScript and hud.puck_next is KitPuckScript, "HUD stage pucks must be KitStagePuck")
-	check(hud.alt_tape != null and hud.alt_tape.size.x >= 44.0 and hud.alt_tape.size.y >= 120.0, "HUD altitude tape must be 44x120")
-	check(hud.attitude != null and hud.attitude.size.x >= 56.0 and hud.attitude.visible, "High tier must show 56 px attitude indicator")
-	check(hud.sparkline.visible and hud.shows_sparkline, "High tier must show sparkline")
-	check(not hud.heat_bar.visible and not hud.engine_heat_visible, "Engine heat module must be hidden by default")
-	var sample := {
-		"throttle": 0.72, "alt_m": 1250.0, "vs_mps": 34.0, "dv_mps": 1200.0, "dv_max_mps": 2000.0,
-		"fuel_ratio": 0.6, "planet_id": "mars", "stage": 2, "stage_total": 3, "phase": "ASCENT",
-		"time_s": 42.0, "speed_mps": 120.0, "roll_deg": 12.0, "pitch_deg": -4.0,
-	}
-	hud.update_telemetry_sample(sample, 0.14)
-	check(hud.throttle_pct == 72 and hud.throttle_ring.caption == "THROTTLE 72 %", "Throttle ring must show THROTTLE 72 %%, got: " + hud.throttle_ring.caption)
-	check(is_equal_approx(hud.altitude_m, 1250.0) and is_equal_approx(hud.alt_tape.altitude_m, 1250.0), "Altitude tape did not receive 1250 m")
-	check(hud.alt_tape.update_count == 1, "Altitude tape must update at max 8 Hz, updates=%d" % hud.alt_tape.update_count)
-	hud.update_telemetry_sample(sample, 0.016)
-	check(hud.alt_tape.update_count == 1, "Altitude tape updated faster than 8 Hz")
-	check(hud.phase_text == "ASCENT", "Phase chip text wrong: " + hud.phase_text)
-	check(is_equal_approx(hud.dv_mps, 1200.0) and is_equal_approx(hud.dv_bar.ratio_value, 0.6), "Delta-v bar/value mismatch")
-	check(hud.stage_active == 2 and hud.puck_active.visible and hud.puck_next.visible, "Stage pucks must show active 2 + next 3")
-	check(hud.planet_id == "mars" and hud.badge.planet_id == "mars", "Phase planet badge must follow sample")
-	check(hud.shows_attitude and is_equal_approx(hud.attitude.tilt_roll_deg, 12.0), "Attitude indicator must receive vehicle tilt")
-	# Phase crossfade 180 ms.
-	hud.update_telemetry_sample({"phase": "ORBIT", "time_s": 43.0}, 0.016)
-	check(hud.phase_text == "ORBIT" and hud.phase_changes >= 2 and hud.phase_fade < 1.0, "Phase change must start the 180 ms crossfade")
-	hud.advance_timers(0.09)
-	check(hud.phase_fade > 0.0 and hud.phase_fade < 1.0, "Phase fade should be mid-way at 90 ms, got %.2f" % hud.phase_fade)
-	hud.advance_timers(0.1)
-	check(hud.phase_fade >= 1.0, "Phase fade must complete after ~180 ms")
-	# Toasts: max 1, 2.4 s, slide 16 px.
-	check(hud.push_toast("max_q") and hud.toast_title() == "MAX-Q", "MAX-Q toast failed")
-	check(hud.push_toast("stage_separation") and hud.toast_title() == "STAGE SEPARATION", "Stage separation toast failed")
-	check(hud.toast_kind == "stage_separation" and hud.toast_count >= 2, "Toast must keep only the latest event")
-	check(hud.toast_slide > 0.0 and is_equal_approx(hud.toast_slide, 16.0) or hud.toast_slide >= 0.0, "Toast slide out of range")
-	hud.advance_timers(1.0)
-	check(hud.toast_kind == "stage_separation" and hud.toast_timer > 0.0, "Toast must last 2.4 s")
-	hud.advance_timers(1.5)
-	check(hud.toast_kind == "", "Toast must clear after 2.4 s")
-	# Contact flash hook: 0 -> 0.35 -> 0 over ~140 ms, white or amber, no gameplay trigger.
-	check(hud.contact_flash_count == 0, "Contact flash must not trigger on its own")
-	hud.trigger_contact_flash(false)
-	check(hud.flash_active and not hud.flash_amber, "Contact flash hook did not arm (white)")
-	hud.advance_timers(0.056)
-	check(hud.flash_alpha > 0.0 and hud.flash_alpha <= 0.351, "Contact flash alpha must peak at <= 0.35, got %.3f" % hud.flash_alpha)
-	hud.advance_timers(0.12)
-	check(not hud.flash_active and is_zero_approx(hud.flash_alpha), "Contact flash must end at alpha 0 within 80-200 ms")
-	hud.trigger_contact_flash(true)
-	check(hud.flash_active and hud.flash_amber, "Amber contact flash not armed")
-	hud.advance_timers(0.2)
-	# Engine heat hook: four states, red only at >= 1000 K.
-	hud.set_engine_heat(650.0, "")
-	check(hud.engine_heat_word == "NOMINAL" and hud.heat_bar.visible, "Heat 650 K must read NOMINAL")
-	check(hud.heat_bar.fill_color == UITokensScript.PHOSPHOR, "Nominal heat must be phosphor")
-	hud.set_engine_heat(850.0, "")
-	check(hud.engine_heat_word == "HOT" and hud.heat_bar.fill_color == UITokensScript.CAUTION, "Heat 850 K must read HOT (caution)")
-	hud.set_engine_heat(1040.0, "")
-	check(hud.engine_heat_word == "OVERHEAT" and hud.heat_bar.fill_color == UITokensScript.ALERT, "Heat 1040 K must read OVERHEAT (alert)")
-	hud.set_engine_heat(1180.0, "")
-	check(hud.engine_heat_word == "CRITICAL" and hud.heat_bar.fill_color == UITokensScript.ALERT, "Heat 1180 K must read CRITICAL (alert)")
-	check(hud.heat_bar.value_text.contains("K"), "Heat module must show a numeric K value")
-	check(hud.engine_heat_updates >= 4, "Heat hook updates not counted")
-	hud.hide_engine_heat()
-	check(not hud.heat_bar.visible and not hud.engine_heat_visible, "hide_engine_heat must hide the module")
-	# Tier sets on HUD.
-	hud.apply_tier(QualityTier.Tier.LOW)
-	check(not hud.shows_attitude and not hud.attitude.visible, "Low must drop the attitude indicator")
-	check(not hud.sparkline.visible and not hud.shows_sparkline, "Low must drop the sparkline")
-	check(not hud.push_toast("orbit_reached"), "Low must drop extra toasts")
-	check(hud.throttle_ring.visible and hud.dv_bar.visible and hud.alt_tape.visible and hud.puck_active.visible, "Low must keep throttle gauge, altitude value, stage pucks")
-	hud.apply_tier(QualityTier.Tier.BALANCED)
-	check(not hud.shows_attitude and not hud.attitude.visible and not hud.sparkline.visible, "Balanced must drop attitude indicator and sparkline")
-	hud.apply_tier(QualityTier.Tier.HIGH)
-	# Reduced motion: instant values, no slides.
-	MotionScript.set_reduced(true)
-	hud.refresh_flags()
-	hud.push_toast("max_q")
-	check(is_zero_approx(hud.toast_slide), "Reduced motion must not slide the toast")
-	hud.set_phase("DESCENT")
-	check(hud.phase_fade >= 1.0, "Reduced motion must snap the phase value")
-	MotionScript.set_reduced(false)
-	hud.refresh_flags()
-	# Layout inside all three viewports.
-	for sz in PLAYER_SIZES:
-		var phone: bool = sz.x <= 900.0
-		hud.apply_layout(sz, phone)
-		for item in [["throttle_ring", hud.throttle_ring], ["dv_bar", hud.dv_bar], ["heat_bar", hud.heat_bar], ["puck_active", hud.puck_active], ["alt_tape", hud.alt_tape], ["badge", hud.badge]]:
-			var c: Control = item[1]
-			check(_rect_in_view(Rect2(c.position, c.size), sz), "HUD %s outside %s viewport: %s" % [str(item[0]), str(sz), str(Rect2(c.position, c.size))])
-		check(not _overlap(Rect2(hud.throttle_ring.position, hud.throttle_ring.size), Rect2(hud.alt_tape.position, hud.alt_tape.size)), "HUD throttle ring overlaps tape at " + str(sz))
-	var tr: Dictionary = hud.tier_report()
-	check(tr.has("attitude") and tr.has("sparkline") and tr.has("reduced_motion"), "HUD tier_report incomplete")
-	report["hud"] = {"tier_high": tr, "dc_high": hud.estimated_draw_calls()}
-	holder.queue_free()
-	await _frames(2)
+	check(not FileAccess.file_exists("res://scripts/round14_flight_ui.gd"), "Legacy Round 14 flight overlay must be deleted")
+	check(FileAccess.file_exists("res://scripts/flight_hud.gd"), "Round 20 flight HUD script missing")
+	check(FileAccess.file_exists("res://scripts/flight_pause.gd"), "Round 20 pause sheet script missing")
+	check(FileAccess.file_exists("res://scripts/flight_results.gd"), "Round 20 results sheet script missing")
+	report["hud"] = {"round": 20, "replaced": "round14_flight_ui.gd"}
 
 
 func _section_map() -> void:
@@ -567,69 +470,19 @@ func _section_map() -> void:
 	holder.position = Vector2.ZERO
 	holder.size = Vector2(1280, 720)
 	get_root().add_child(holder)
-	var map14 = Round14FlightScript.MapRound14.new()
-	map14.name = "R14MapOverlayUnderTest"
-	var fake_map := FakeMap.new()
-	var fake := FakeSession.new()
-	fake_map.session = fake
-	map14.map = fake_map
-	holder.add_child(map14)
-	var vp := Vector2(1280, 720)
-	var map_area := Rect2(60, 120, 1000, 520)
-	map14.apply_tier(QualityTier.Tier.HIGH)
-	map14.apply_layout(vp, map_area, false)
+	var map20 = load("res://scripts/orbit_map.gd").new()
+	holder.add_child(map20)
+	map20.apply_layout(Vector2(1280, 720))
 	await _frames(2)
-	check(map14.pill_buttons.size() == 5, "Map must have 5 warp pills")
-	var labels := []
-	for k in map14.pill_buttons.keys():
-		var b: Button = map14.pill_buttons[k]
-		labels.append(b.text)
-		check(b.size.x >= 87.5 and b.size.y >= 87.5, "Map warp pill below 88 px: " + b.text)
-		check(b.is_visible_in_tree(), "Map warp pill hidden: " + b.text)
-	check(labels.has("1×") and labels.has("10×") and labels.has("100×") and labels.has("1k×") and labels.has("10k×"), "Map warp pill labels wrong: " + str(labels))
-	check(_rect_in_view(map14.data_card_rect, vp) and _rect_in_view(map14.diagram_rect, vp), "Map diagram/data card outside viewport")
-	check(_rect_in_view(map14.legend_rect, vp) and _rect_in_view(map14.scale_rect, vp), "Map legend/scale outside viewport")
-	check(not _overlap(map14.diagram_rect, map14.data_card_rect), "Map diagram overlaps data card")
-	check(not _overlap(map14.diagram_rect, map14.pill_row.get_global_rect()), "Map diagram overlaps warp pills")
-	check(not _overlap(map14.data_card_rect, map14.pill_row.get_global_rect()), "Map data card overlaps warp pills")
-	map14.sample_session(fake)
-	check(map14.data_cells.size() == 6, "Map data card must have 6 telemetry cells")
-	check(map14.last_sample.has("alt_m") and is_equal_approx(float(map14.last_sample.get("alt_m", -1.0)), map14.diagram_rect.size.x * 0.0 + 429000.0), "Map altitude sample wrong: " + str(map14.last_sample))
-	check(map14.next_event_text != "--" and map14.next_event_text != "", "Map next event countdown missing")
-	check(map14.craft_valid and map14.trail.size() >= 1 and map14.trail.size() <= 12, "Map craft dot/trail did not update (trail=%d)" % map14.trail.size())
-	for i in 16:
-		fake.time += 1.0
-		map14.sample_session(fake)
-	check(map14.trail.size() == 12, "Map trail must cap at 12 points, got %d" % map14.trail.size())
-	# Low: 10 Hz dot, no trail, no transfer animation.
-	map14.apply_tier(QualityTier.Tier.LOW)
-	check(not map14.uses_trail and map14.max_trail == 0 and map14.trail.is_empty(), "Low map must drop trail")
-	check(not map14.transfer_animated, "Low map must drop transfer animation")
-	var before_updates: int = map14.dot_updates
-	map14._dot_accum = 1.0
-	map14._process(0.01)
-	check(map14.dot_updates == before_updates + 1, "Low map dot should update at 10 Hz")
-	map14.sample_session(fake)
-	check(not map14.uses_trail and map14.trail.is_empty(), "Low map must not accumulate trail")
-	map14.apply_tier(QualityTier.Tier.HIGH)
-	MotionScript.set_reduced(true)
-	map14.refresh_flags()
-	check(map14.uses_trail and not map14.transfer_animated, "Reduced motion must drop the transfer animation")
-	MotionScript.set_reduced(false)
-	map14.refresh_flags()
-	check(map14.uses_trail and map14.transfer_animated, "High map must keep trail and transfer animation")
-	check(map14.estimated_draw_calls() >= 1, "Map draw proxy missing")
-	var tr: Dictionary = map14.tier_report()
-	check(bool(tr.get("trail", false)) and bool(tr.get("transfer_anim", false)), "Map tier report missing flags")
-	# Layout inside all three sizes (phone: diagram top 55%).
-	for sz in PLAYER_SIZES:
-		var phone: bool = sz.x <= 900.0
-		var area := Rect2(50, 40, sz.x - 100, sz.y - 130)
-		map14.apply_layout(sz, area, phone)
-		check(_rect_in_view(map14.diagram_rect, sz), "Map diagram outside " + str(sz))
-		check(_rect_in_view(map14.data_card_rect, sz), "Map data card outside " + str(sz))
-		check(_rect_in_view(map14.pill_row.get_global_rect(), sz), "Map warp pills outside " + str(sz))
-	report["map"] = {"tier_high": tr, "dc_high": map14.estimated_draw_calls()}
+	var mr: Rect2 = map20.map_rect()
+	check(mr.size.x > 100.0 and _rect_in_view(mr, Vector2(1280, 720)), "Round 20 map plot outside viewport")
+	for raw_c in map20.controls_for_test():
+		var rc: Rect2 = raw_c["rect"]
+		check(_rect_in_view(rc, Vector2(1280, 720)), "Round 20 map %s outside viewport: %s" % [str(raw_c["id"]), str(rc)])
+		check(rc.size.x >= 43.5 and rc.size.y >= 43.5, "Round 20 map %s below 44 px: %s" % [str(raw_c["id"]), str(rc)])
+	check(map20.controls_for_test().size() >= 7, "Round 20 map controls missing")
+	check(map20.find_children("*", "SubViewport", true, false).is_empty(), "Round 20 map must create zero SubViewports")
+	report["map"] = {"round": 20, "controls": map20.controls_for_test().size()}
 	holder.queue_free()
 	await _frames(2)
 

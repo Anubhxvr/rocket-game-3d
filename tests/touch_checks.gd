@@ -285,11 +285,13 @@ func run() -> void:
 	_touch_at(tc, more_rect.get_center(), 5)
 	await process_frame
 	check(tc.drawer_open, "Drawer did not reopen for item tests")
-	var map_before: bool = hud.map_container.visible
+	var map_before: bool = hud.is_orbit_map_open()
 	tc.simulate_tap("BtnMap", 0)
 	await process_frame
 	check(not tc.drawer_open and not tc.drawer.visible, "Drawer did not close after Map")
-	check(hud.map_container.visible != map_before, "Map item did not toggle the minimap")
+	check(hud.is_orbit_map_open() != map_before, "Map item did not toggle the full-screen map")
+	hud.toggle_orbit_map()
+	await process_frame
 	# SAS
 	var sas_before: bool = vehicle.is_manual_attitude_assist
 	tc.simulate_tap("BtnMore", 0)

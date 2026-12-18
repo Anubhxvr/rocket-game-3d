@@ -106,8 +106,7 @@ func _fly_to_stable_orbit(max_frames: int) -> Dictionary:
 	}
 
 func _set_layout_size(dim: Vector2i) -> void:
-	# Drive the HUD/map layout at the requested size directly (the headless
-	# window is fixed, the Control layout is what is under test).
+	# Drive the HUD/map layout at the requested size directly.
 	hud.set_anchors_preset(Control.PRESET_TOP_LEFT, true)
 	hud.position = Vector2.ZERO
 	hud.size = Vector2(dim)
@@ -115,7 +114,7 @@ func _set_layout_size(dim: Vector2i) -> void:
 		hud.orbit_map.set_anchors_preset(Control.PRESET_TOP_LEFT, true)
 		hud.orbit_map.position = Vector2.ZERO
 		hud.orbit_map.size = Vector2(dim)
-		hud.orbit_map._layout()
+		hud.orbit_map.apply_layout(Vector2(dim))
 		hud.orbit_map.queue_redraw()
 
 func _restore_layout() -> void:
@@ -132,91 +131,69 @@ func _test_map(s) -> void:
 		await process_frame
 		var mr: Rect2 = om.map_rect()
 		var bad: Array = []
-		var buttons: Dictionary = om._buttons
-		for id in buttons:
-			var b: Control = buttons[id]
-			var r: Rect2 = b.get_rect()
-			if r.size.x < 88.0 or r.size.y < 88.0:
-				bad.append("%s size %s < 88" % [id, str(r.size)])
-			if r.position.x < 8.0 or r.position.y < 8.0 or r.end.x > float(dim.x) - 8.0 or r.end.y > float(dim.y) - 8.0:
-				bad.append("%s outside safe area %s" % [id, str(r)])
-			if r.intersects(mr):
-				bad.append("%s overlaps map rect" % id)
-			for other_id in buttons:
-				if other_id <= id:
+		var buttons: Array = om.controls_for_test()
+		var ids: Array = []
+		for c in buttons:
+			var id: String = str(c["id"])
+			ids.append(id)
+			var r: Rect2 = c["rect"]
+			if r.size.x < 43.5 or r.size.y < 43.5:
+				bad.append("%s size %s < 44" % [id, str(r.size)])
+			if r.position.x < -1.0 or r.position.y < -1.0 or r.end.x > float(dim.x) + 1.0 or r.end.y > float(dim.y) + 1.0:
+				bad.append("%s outside viewport %s" % [id, str(r)])
+			for other in buttons:
+				if str(other["id"]) <= id:
 					continue
-				var o: Control = buttons[other_id]
-				if r.intersects(o.get_rect()):
-					bad.append("%s overlaps %s" % [id, other_id])
-		check(bad.is_empty(), "Map %s: 22 buttons >= 88x88, inside safe area, no overlap" % key, str(bad))
-		check(buttons.size() == 22, "Map %s: button count 22" % key, str(buttons.size()))
+				if r.intersects(other["rect"]):
+					bad.append("%s overlaps %s" % [id, str(other["id"])])
+		check(bad.is_empty(), "Map %s: controls >= 44 px, inside viewport, no overlap" % key, str(bad))
+		for need in ["back", "help", "warp_0", "warp_1", "warp_2", "warp_3", "warp_4", "primary"]:
+			check(ids.has(need), "Map %s: control %s missing" % [key, need], str(ids))
 		check(mr.size.x > 100.0 and mr.size.y > 100.0, "Map %s: canvas rect usable" % key, str(mr))
 		var cost: float = om.sample_cost_ms(40)
 		check(cost < 1.0, "Map %s: cost < 1 ms/frame (%.3f ms)" % [key, cost], "%.4f" % cost)
-		# Simple vs Pro text.
+		# Simple vs Advanced: Advanced adds steppers, handles and data tiles.
 		hud.set_hud_mode("simple")
 		await process_frame
-		var simple_geom: Dictionary = om._render_geometry(true)
+		var simple_n: int = om.controls_for_test().size()
+		var simple_tags: Array = om._tags()
+		check(simple_tags.size() <= 4, "Map %s: Simple caps tags at 4" % key, str(simple_tags.size()))
 		hud.set_hud_mode("pro")
 		await process_frame
-		var pro_geom: Dictionary = om._render_geometry(true)
-		check(pro_geom.strings.size() > simple_geom.strings.size(), "Map %s: Pro adds telemetry lines" % key, "simple=%d pro=%d" % [simple_geom.strings.size(), pro_geom.strings.size()])
-		var simple_txt := _join_strings(simple_geom.strings)
-		var pro_txt := _join_strings(pro_geom.strings)
-		check(pro_txt.contains("e ") and pro_txt.contains("i ") and pro_txt.contains("SOI") and pro_txt.contains("Events:"), "Map %s: Pro shows elements, SOI radius, event times" % key, pro_txt.substr(0, 200))
-		check(simple_txt.contains("ORBIT MAP") and simple_txt.contains("Ap ") and simple_txt.contains("Node") and simple_txt.contains("TRANSFER") and not simple_txt.contains("Events:"), "Map %s: Simple shows orbit, Ap/Pe, node, transfer, no Pro list" % key, simple_txt.substr(0, 200))
-		var prims_ok: bool = simple_geom.polylines.size() >= 1 and simple_geom.circles.size() >= 4 and simple_geom.strings.size() >= 6
-		check(prims_ok, "Map %s: live orbit, bodies, markers drawn" % key, "poly=%d circles=%d strings=%d" % [simple_geom.polylines.size(), simple_geom.circles.size(), simple_geom.strings.size()])
-		menu_cycle.append({"size": key, "cost_ms": snappedf(cost, 0.0001), "buttons": buttons.size(), "simple_lines": simple_geom.strings.size(), "pro_lines": pro_geom.strings.size(), "map_rect": [mr.position.x, mr.position.y, mr.size.x, mr.size.y]})
-	# Pan, zoom, centre, tier button, back.
+		var pro_n: int = om.controls_for_test().size()
+		check(pro_n >= simple_n + 6, "Map %s: Advanced adds steppers/handles" % key, "%d -> %d" % [simple_n, pro_n])
+		var g: Dictionary = om._compute_geometry(true)
+		check(g.orbit.size() >= 5 and g.markers.size() >= 3, "Map %s: live orbit and markers drawn" % key, "orbit=%d markers=%d" % [g.orbit.size(), g.markers.size()])
+		check(om._next_event_short() != "", "Map %s: next event text present" % key)
+		menu_cycle.append({"size": key, "cost_ms": snappedf(cost, 0.0001), "controls_simple": simple_n, "controls_pro": pro_n, "map_rect": [mr.position.x, mr.position.y, mr.size.x, mr.size.y]})
+	# Zoom.
 	hud.set_hud_mode("simple")
 	_set_layout_size(Vector2i(1280, 720))
 	await process_frame
-	var z0: float = om.zoom_scale
-	om._zoom_by(1.4)
-	check(om.manual_view and om.zoom_scale > z0 * 1.2, "Map: zoom changes scale")
-	var c0: Vector2 = om.view_center_world
-	om._pan_by(Vector2(30, 10))
-	check(om.view_center_world.distance_to(c0) > 1.0, "Map: pan moves view centre")
-	var cm0: int = om.center_mode
-	om._on_centre()
-	check(om.center_mode != cm0 and not om.manual_view, "Map: Centre cycles vessel->primary and auto-fits")
-	om._on_centre()
-	check(om.center_mode == 2 and not om.manual_view, "Map: Centre reaches target")
-	om._on_tier()
+	var z0: float = om._zoom
+	om._zoom_at(om.orbit_rect.get_center(), 1.4)
+	check(om._zoom > z0 * 1.2, "Map: zoom changes scale")
+	# Node edit + predicted conic + clear (Advanced draws the planned conic).
+	hud.set_hud_mode("pro")
 	await process_frame
-	check(str(hud.hud_mode) == "pro", "Map: Tier button toggles Simple/Pro", str(hud.hud_mode))
-	om._on_tier()
-	await process_frame
-	check(str(hud.hud_mode) == "simple", "Map: Tier button returns to Simple")
-	# Node edit + predicted conic + cancel/re-plan + replace.
 	var t_node: float = s.next_apoapsis_time()
 	s.plan_node_at_time(t_node, 0.0, 0.0, 0.0, "custom")
-	om._edit_node(10.0)
-	om._edit_node(10.0)
-	om._edit_node(-1.0)
+	om._adjust_node(10.0)
+	om._adjust_node(10.0)
+	om._adjust_node(-1.0)
 	near(float(s.node.dv_total), 19.0, 1e-6, "Node: edit -1/+10/+10 gives 19.0 m/s")
 	check(bool(s.node.active) and str(s.node.kind) == "custom", "Node: active after edit")
-	var pred_state = s.node.predicted_state
-	var pred_el: Dictionary = OrbitMathScript.elements_from_state(pred_state, s.mu())
-	check(bool(pred_el.valid) and absf(float(pred_el.apoapsis) - float(s.elements().apoapsis)) > 1000.0, "Node: live predicted conic differs from current orbit")
-	var geom_node: Dictionary = om._render_geometry(true)
-	check(geom_node.dashed.size() >= 1, "Node: dashed predicted conic drawn", "dashed=%d" % geom_node.dashed.size())
+	var geom_node: Dictionary = om._compute_geometry(true)
+	check(geom_node.planned.size() >= 1, "Node: predicted conic drawn", "planned=%d" % geom_node.planned.size())
 	var n1_time: float = float(s.node.time)
 	s.plan_node_at_time(n1_time + 120.0, 55.0, 0.0, 0.0, "custom")
 	check(s.node.has("active") and absf(float(s.node.time) - (n1_time + 120.0)) < 1e-6 and absf(float(s.node.dv_total) - 55.0) < 1e-6, "Node: new node replaces old (one node only)")
-	om._on_cancel()
-	check(not bool(s.node.get("active", false)) and str(s.phase) == "STABLE_ORBIT", "Node: Cancel clears node and stays stable", str(s.phase))
-	om._on_cancel()
-	check(str(s.phase) == "STABLE_ORBIT", "Node: Cancel is always safe")
-	report["node"] = {
-		"edit_dv_mps": 19.0,
-		"duration_s": float(s._node_duration_for(19.0)),
-		"predicted_apo_km": float(pred_el.apoapsis - s.body_radius()) / 1000.0 if bool(pred_el.get("valid", false)) and not bool(pred_el.get("hyperbolic", false)) else -1.0,
-		"one_node_replace": true,
-		"cancel_safe": true,
-	}
-	# Transfer plan to Moon: node + patched conic + SOI marker + window; cancel.
+	om._clear_plan()
+	check(not bool(s.node.get("active", false)) and str(s.phase) == "STABLE_ORBIT", "Node: Clear Plan clears node and stays stable", str(s.phase))
+	om._clear_plan()
+	check(str(s.phase) == "STABLE_ORBIT", "Node: Clear Plan is always safe")
+	report["node"] = {"edit_dv_mps": 19.0, "one_node_replace": true, "cancel_safe": true}
+	# Transfer plan to Moon: node + patched conic + SOI marker + window; clear.
 	gm.orbit_transfer_choice = 0
 	var planned: bool = gm.request_plan_transfer()
 	check(planned and bool(s.node.get("active", false)), "Transfer: Plan creates departure node")
@@ -232,28 +209,17 @@ func _test_map(s) -> void:
 			has_soi = true
 	check(has_soi, "Transfer: patched-conic SOI entry marker present")
 	check(float(tr.get("soi_entry_time", -1.0)) > float(s.time), "Transfer: SOI entry time predicted")
-	om.center_mode = 1
-	om.manual_view = false
-	om._render_geometry(true)
-	var geom_tr: Dictionary = om._render_geometry(true)
-	var tr_txt := _join_strings(geom_tr.strings)
-	check(tr_txt.contains("SOI marker") or tr_txt.contains("TRANSFER"), "Map: transfer plan/SOI marker drawn", tr_txt.substr(0, 160))
-	om._on_cancel()
-	check(not bool(s.node.get("active", false)) and not bool(s.transfer.get("active", false)) and str(s.phase) == "STABLE_ORBIT", "Transfer: Cancel clears plan and node")
+	var geom_tr: Dictionary = om._compute_geometry(true)
+	check(geom_tr.transfer.size() >= 1 or geom_tr.soi.size() >= 1, "Map: transfer plan/SOI marker drawn")
+	om._clear_plan()
+	check(not bool(s.node.get("active", false)) and not bool(s.transfer.get("active", false)) and str(s.phase) == "STABLE_ORBIT", "Transfer: Clear Plan clears plan and node")
 	report["transfer"] = {
-		"target": "moon",
-		"dv1_mps": float(tr.get("dv1", 0.0)),
-		"wait_s": wait_s,
-		"limit_s": 10.0 * t_moon,
-		"transfer_time_s": float(tr.get("transfer_time", 0.0)),
-		"soi_entry_time_s": float(tr.get("soi_entry_time", -1.0)),
-		"soi_marker": has_soi,
+		"target": "moon", "dv1_mps": float(tr.get("dv1", 0.0)), "wait_s": wait_s,
+		"limit_s": 10.0 * t_moon, "transfer_time_s": float(tr.get("transfer_time", 0.0)),
+		"soi_entry_time_s": float(tr.get("soi_entry_time", -1.0)), "soi_marker": has_soi,
 	}
-	# Back button (GM path) restores world/touch.
-	om.center_mode = 0
-	om.manual_view = false
 	_restore_layout()
-	om._on_back()
+	om._activate("back")
 	await process_frame
 	check(not bool(hud.is_orbit_map_open()) and not om.visible and main_world().visible, "Map: Back closes map and restores 3D world")
 	check(hud.touch_controls == null or hud.touch_controls._should_show() or not bool(hud.is_orbit_map_open()), "Map: touch controls no longer suppressed after close")
@@ -362,7 +328,7 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	check(opened and bool(hud.is_orbit_map_open()) and hud.orbit_map.visible, "Map: opens via toggle_orbit_map (More > MAP)")
-	check(hud.orbit_map is Control and hud.orbit_map.get_parent() == hud and hud.orbit_map.get_class() == "Control", "Map: is a 2D canvas Control layer, not a 3D viewport", str(hud.orbit_map.get_class()))
+	check(hud.orbit_map is Control and hud.orbit_map.get_parent() == hud.map_layer and hud.map_layer.get_parent() == hud and hud.orbit_map.get_class() == "Control", "Map: is a 2D canvas Control layer, not a 3D viewport", str(hud.orbit_map.get_class()))
 	check(not main_world().visible, "Map: 3D World view hidden while map is open")
 	check(not hud.touch_controls.visible, "Map: touch controls hidden while map open")
 	for i in 12:

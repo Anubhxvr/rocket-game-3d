@@ -193,6 +193,7 @@ var _help_screen = null
 var _r13 = null
 var _r18_title = null
 var _r14_pause = null
+var _r20_results: Control = null
 var _launch_screen: LoadingScreen = null
 var _launch_runner: LoadingRunner = null
 var _launch_job_done: bool = false
@@ -454,9 +455,11 @@ func show_pause(visible_state: bool) -> void:
 		return
 	$PauseMenu.visible = visible_state
 	_ensure_round14_pause()
-	if _r14_pause != null and is_instance_valid(_r14_pause):
+	var hud := _hud_node()
+	if hud != null and hud.has_method("set_paused"):
+		hud.set_paused(visible_state)
+	if _r14_pause != null and is_instance_valid(_r14_pause) and _r14_pause.has_method("apply_layout"):
 		_r14_pause.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720))
-		_r14_pause.on_pause(visible_state)
 	_update_pause_safety_buttons()
 	if visible_state:
 		_last_fps = -1
@@ -984,7 +987,25 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 	_layout_responsive()
 	if _r13 != null:
 		_r13.refresh_results(full_success, elapsed, booster_fuel, ship_fuel, b_success, s_success)
+	_ensure_round20_results()
 	_start_results_sequence()
+
+func _ensure_round20_results() -> void:
+	var screen := get_node_or_null("ResultsScreen") as Control
+	if screen == null:
+		return
+	if _r20_results == null or not is_instance_valid(_r20_results):
+		var script = load("res://scripts/flight_results.gd")
+		if script == null:
+			return
+		_r20_results = script.new()
+		_r20_results.name = "R20ResultsSheet"
+		_r20_results.set("menu", self)
+		_r20_results.z_index = 100
+		screen.add_child(_r20_results)
+	_r20_results.visible = true
+	if _r20_results.has_method("apply_layout"):
+		_r20_results.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(844, 390))
 
 func _result_cause_line(full_success: bool, elapsed: float, b_success: bool, s_success: bool) -> String:
 	if not full_success:
@@ -1456,51 +1477,23 @@ func _on_results_title_pressed() -> void:
 		show_title(true)
 	_refresh_resume_cards()
 
+## Round 20: the pause sheet lives in HUD layer 30. The legacy PauseMenu panel
+## stays hidden; its buttons remain as action adapters for existing handlers.
 func _ensure_round14_pause() -> void:
-	if _r14_pause == null or not is_instance_valid(_r14_pause):
-		_r14_pause = Round14UIScript.attach_pause(self)
-		var sp := get_node_or_null("PauseMenu/SettingsPanel") as Control
-		if sp != null:
-			sp.z_index = 50
-	_setup_round14_pause_legacy()
-	_r14_pause.apply_tier(int(QualityTier.current_tier))
-	_r14_pause.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720))
-
-## Round 14b: hide the legacy PauseMenu panel and keep its five buttons as
-## transparent 88 px hit targets inside the R14 PauseArt sheet.
-func _setup_round14_pause_legacy() -> void:
-	if _r14_pause == null or not is_instance_valid(_r14_pause):
-		return
+	var hud := _hud_node()
+	if hud != null and hud.get("pause_sheet") != null:
+		_r14_pause = hud.get("pause_sheet")
 	var legacy_panel := get_node_or_null("PauseMenu/Panel") as Control
 	if legacy_panel != null:
 		legacy_panel.visible = false
-	var pairs := [
-		[btn_resume, true],
-		[btn_pause_to_title, false],
-		[btn_restart_pause, false],
-		[btn_controls_pause, false],
-		[btn_settings, false],
-	]
-	for item in pairs:
-		var b: Button = item[0]
-		if b == null or not is_instance_valid(b):
-			continue
-		if b.get_parent() != _r14_pause:
-			if b.get_parent() != null:
-				b.get_parent().remove_child(b)
-			_r14_pause.add_child(b)
-		b.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		b.focus_mode = Control.FOCUS_NONE
-		b.clip_text = true
-		b.custom_minimum_size = Vector2(88.0, 88.0)
-		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-		b.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
-		for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-			b.add_theme_color_override(col_key, Color(0, 0, 0, 0))
-		b.set_meta("primary", bool(item[1]))
+	var sp := get_node_or_null("PauseMenu/SettingsPanel") as Control
+	if sp != null:
+		sp.z_index = 50
+	if _r14_pause != null and _r14_pause.has_method("apply_layout"):
+		_r14_pause.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720))
+
+func _setup_round14_pause_legacy() -> void:
+	pass
 
 func _ensure_round13_ui() -> void:
 	if _r13 == null:

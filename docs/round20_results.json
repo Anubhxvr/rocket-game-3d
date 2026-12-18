@@ -1,0 +1,78 @@
+{
+  "round": "20 / R2",
+  "date": "2026-12-18",
+  "base": "dad5043b3e9b4d2280738bdbf35ebc0cce1988ac",
+  "scope": "One HUD root with layers HUD 10, Map 20, Pause 30, Toast 40; legacy HUD and in-flight mini-map removed; Simple default and saved setting; full-screen orbital map with tags, rail, warp chips and Advanced handles; pause/results sheets; HUD-only countdown HOLD.",
+  "new_test": "tests/round20_hud_checks.gd",
+  "new_test_result": {"checks": 3497, "failures": 0, "exit_code": 0},
+  "focused_results": {
+    "hud_checks": "PASS checks=43",
+    "touch_checks": "PASS",
+    "perf_checks": "PASS",
+    "menu_checks": "PASS",
+    "round7_ui_checks": "PASS",
+    "round11_ui_feel_checks": "PASS checks=885",
+    "round14_ui_screens_checks": "PASS checks=374",
+    "round14b_ui_layout_checks": "PASS",
+    "round14f_real_layout_checks": "PASS checks=2484",
+    "round16b_wiring_checks": "PASS",
+    "round16b_planet_checks": "PASS checks=901 (with PYTHONPATH deps)",
+    "round17_contact_checks": "PASS checks=756 (with PYTHONPATH deps)",
+    "qa_round4b_checks": "PASS sections=14",
+    "round12_flight_safety_checks": "PASS checks=1187",
+    "round13_ui_kit_checks": "PASS checks=941",
+    "round18_title_look_checks": "PASS checks=927",
+    "orbit_session_checks": "PASS passed=74"
+  },
+  "suite": {
+    "scripts_run": 52,
+    "scripts_pass": 49,
+    "environment_or_base_only": {
+      "round3_checks": "macOS export zip missing (untracked gitignored build artifact absent in clean VM)",
+      "orbit_checks": "PASS 105/106; only 2.5 s + 0.9 s contact-hold wall-clock timing under --fixed-fps 60, same as base",
+      "orbit_return_checks": "PASS 40/41; only the same contact-hold wall-clock timing under --fixed-fps 60, same as base"
+    }
+  },
+  "settings_at_844x390": {
+    "simple_default_and_saved": "PASS",
+    "simple_advanced_toggle_pause_and_settings": "PASS",
+    "video_quality_rows": "reachable on Video tab",
+    "reduced_motion": "reachable on Accessibility tab",
+    "warp": "No WARP control exists in Settings; WARP is an in-flight HUD/map control only."
+  },
+  "unverified_headless": [
+    "Real pixels/legibility of HUD, map, pause and results at 844x390, 1280x720 and 1565x720",
+    "Touch thumb feel and hit comfort on device",
+    "Real font metrics and Metal renderer",
+    "Frame timing on device",
+    "Safe-area cutout on iPhone"
+  ],
+  "mac_look_checks": {
+    "844x390": [
+      "Default HUD is Simple with clear view in the center; no legacy HUD or mini-map ghost",
+      "Top bar phase/clock/auto/warp/pause controls do not touch or clip; 44 px targets",
+      "Next action, countdown HOLD, message lane and warnings stay readable and do not overlap",
+      "Pause sheet is 320x318 centered at (262,36), dim 55%, Simple/Advanced segmented toggle, no WARP/TIER/REDUCED-MOTION chips",
+      "Settings at 844x390: Video shows Graphics quality rows (TIER), Accessibility shows Reduce motion, Controls help opens; no WARP control exists",
+      "Map: full-screen plot, opaque rail and tiles, 5 warp chips, next event, primary key, CLEAR PLAN, tags <=4 without collisions, legend and scale readable, no old map keys",
+      "Advanced HUD and map: DATA drawer, 8 tiles, steppers and 4 handles P/R/N/D inside viewport with no overlap",
+      "Results sheet is opaque, headline 24, body >=14, 48 px keys, no scroll"
+    ],
+    "1280x720": [
+      "HUD Simple has fixed zones, clear center, rail MAP/CAM at 52x56 and no Advanced-only DATA key",
+      "Advanced HUD shows data rows, Dv and DATA drawer; no overlap with rail, throttle or stage key",
+      "Pause sheet is 360x360 centered; same controls and no chips",
+      "Map rail shows 6 tags max in Simple and 8 data tiles + steppers + 4 handles in Advanced; labels legible",
+      "Tag leaders and edge labels stay inside plot; no label crosses rail or strip",
+      "Results and toast lane are legible and do not cover primary keys"
+    ],
+    "1565x720": [
+      "Wide HUD rail stays pinned at right edge; top bar centered clock and phase do not collide",
+      "Advanced HUD keeps a clear center and readable data rows at wide aspect",
+      "Pause sheet remains 360x360 centered; controls unchanged",
+      "Map plot fills wide screen without stretching tokens; rail is opaque and tags <=6 with no overlap",
+      "Warp chips and primary/clear keys remain 44 px and inside the rail",
+      "Toast and warning lane centered without covering the map rail or HUD keys"
+    ]
+  }
+}

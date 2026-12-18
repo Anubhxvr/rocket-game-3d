@@ -96,6 +96,32 @@ const A_MOTION_SHORT_MS := 180
 const A_MOTION_STAGGER_MS := 20
 const A_MOTION_STAGGER_MAX := 6
 
+# ------------------------------------------------------------------ Round 20 flight HUD / map
+# Append-only. Legacy and R1 constants above stay frozen.
+const A_HUD_SURFACE := Color(0.0392157, 0.0509804, 0.0745098, 0.76) # #0A0D13 @ .76
+const A_HUD_MAP_BG := Color(0.0274510, 0.0431373, 0.0705882, 1.0) # #070B12
+const A_HUD_RAIL := Color(0.0509804, 0.0666667, 0.0941176, 0.96) # #0D1118 @ .96
+const A_HUD_RESULTS := Color(0.0431373, 0.0588235, 0.0862745, 0.96) # #0B0F16 @ .96
+const A_HUD_BORDER := Color(1.0, 1.0, 1.0, 0.10)
+const A_HUD_TEXT := Color(0.949020, 0.960784, 0.972549, 1.0) # #F2F5F8
+const A_HUD_TEXT2 := Color(0.717647, 0.752941, 0.803922, 1.0) # #B7C0CD
+const A_HUD_ORANGE := Color(1.0, 0.701961, 0.278431, 1.0) # #FFB347
+const A_HUD_CYAN := Color(0.435294, 0.839216, 1.0, 1.0) # #6FD6FF
+const A_HUD_GREEN := Color(0.427451, 0.890196, 0.603922, 1.0) # #6DE39A
+const A_HUD_AMBER := Color(1.0, 0.784314, 0.341176, 1.0) # #FFC857
+const A_HUD_RED := Color(1.0, 0.419608, 0.419608, 1.0) # #FF6B6B
+const A_HUD_ON_ORANGE := Color(0.101961, 0.0705882, 0.0235294, 1.0) # #1A1206
+const A_HUD_RADIUS := 12
+const A_HUD_PAD := 10.0
+const A_HUD_GAP := 16.0
+const A_HUD_TARGET := 44.0
+const A_HUD_SCRIM_PX := 56.0
+const A_HUD_SCRIM_ALPHA := 0.62
+const A_HUD_PHONE := [12, 12, 13, 17, 22, 40] # label, small, body, value, large, hero
+const A_HUD_DESKTOP := [12, 14, 15, 20, 26, 48]
+const A_HUD_MAP_PHONE := [12, 13, 15, 16]
+const A_HUD_MAP_DESKTOP := [12, 13, 15, 16]
+
 # Panel recipe extras.
 const PANEL_TOP_LIFT := 0.03
 const GRAIN_ALPHA := 0.03
@@ -470,6 +496,46 @@ static func a_body_font(strong: bool = false) -> Font:
 static func a_mono_font() -> Font:
 	var f := _load_aether_font(A_FONT_MONO)
 	return f if f != null else ThemeDB.fallback_font
+
+## Round 20: one sans family for flight. Numeric text asks for tabular figures.
+static func a_hud_font(strong: bool = false, tabular: bool = false) -> Font:
+	var key := "aether-hud:%s:%s" % [str(strong), str(tabular)]
+	if _font_cache.has(key):
+		return _font_cache[key] as Font
+	var base := a_body_font(strong)
+	if not tabular:
+		_font_cache[key] = base
+		return base
+	var fv := FontVariation.new()
+	fv.base_font = base
+	fv.opentype_features = {"tnum": 1}
+	_font_cache[key] = fv
+	return fv
+
+static func a_hud_text_width(text: String, px: int, strong: bool = false, tabular: bool = false, tracking_em: float = 0.0) -> float:
+	var f := a_hud_font(strong, tabular)
+	if absf(tracking_em) > 0.0001:
+		f = a_tracked(f, px, tracking_em)
+	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+
+static func a_hud_draw(canvas: CanvasItem, pos: Vector2, text: String, px: int, color: Color, strong: bool = false, tabular: bool = false, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, tracking_em: float = 0.0) -> void:
+	if canvas == null or text == "":
+		return
+	var f := a_hud_font(strong, tabular)
+	if absf(tracking_em) > 0.0001:
+		f = a_tracked(f, px, tracking_em)
+	if align == HORIZONTAL_ALIGNMENT_RIGHT and width < 0.0:
+		pos.x -= f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		align = HORIZONTAL_ALIGNMENT_LEFT
+	elif align == HORIZONTAL_ALIGNMENT_CENTER and width < 0.0:
+		pos.x -= f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5
+		align = HORIZONTAL_ALIGNMENT_LEFT
+	canvas.draw_string(f, pos, text, align, width, px, color)
+
+## Composite a translucent surface over a background, for contrast checks.
+static func a_composite(fg: Color, bg: Color) -> Color:
+	var a := clampf(fg.a, 0.0, 1.0)
+	return Color(fg.r * a + bg.r * (1.0 - a), fg.g * a + bg.g * (1.0 - a), fg.b * a + bg.b * (1.0 - a), 1.0)
 
 static func a_font_ok() -> bool:
 	return _load_aether_font(A_FONT_DISPLAY) != null and _load_aether_font(A_FONT_BODY) != null and _load_aether_font(A_FONT_BODY_STRONG) != null and _load_aether_font(A_FONT_MONO) != null

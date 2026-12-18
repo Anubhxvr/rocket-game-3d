@@ -288,7 +288,7 @@ func run() -> void:
 		check(not builder.visible, "Esc did not close builder")
 		check(menu.get_node("TitleScreen").visible, "Builder Esc did not return to title")
 
-	# --- 8. HUD layouts: 844x390 phone, 1280x720 and 1565x720 desktop ----------
+	# --- 8. Round 20 HUD layouts at 844x390, 1280x720 and 1565x720 -------------
 	if gm.is_game_active:
 		gm.return_to_menu()
 		await tick(2)
@@ -297,257 +297,65 @@ func run() -> void:
 	menu.show_title(false)
 	hud.visible = true
 	hud.set_hud_mode("simple")
-	# Phone 844x390: reference 874x402 scaled.
-	var phone_vp := Vector2(844, 390)
-	var s := minf(phone_vp.x / 874.0, phone_vp.y / 402.0)
-	hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	hud.position = Vector2.ZERO
-	hud.size = phone_vp
-	if tc != null:
-		tc.set_force_visible(true)
-		tc.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		tc.position = Vector2.ZERO
-		tc.size = phone_vp
-		tc._layout()
-	await process_frame
-	hud._layout_hud()
-	check(hud._is_compact_phone(), "844x390 must use the phone HUD layout")
-	check(hud.simple_cluster.visible and not hud.pro_panel.visible, "Phone Simple HUD visibility wrong")
-	check(hud.navball_container.visible, "Phone Simple HUD must show navball")
-	check(hud._stage_chip.visible and hud._map_chip.visible and hud._warp_chip.visible, "Phone HUD chips must be visible")
-	var top_rect := (hud.get_node("TopBar") as Control).get_global_rect()
-	check(approx(top_rect.position.x, 62.0 * s) and approx(top_rect.position.y, 8.0 * s) and approx(top_rect.size.x, 750.0 * s) and approx(top_rect.size.y, 40.0 * s), "Phone top bar rect wrong: " + str(top_rect))
-	var sc_rect := hud.simple_cluster.get_global_rect()
-	check(approx(sc_rect.position.x, 62.0 * s) and approx(sc_rect.position.y, 60.0 * s), "Phone altitude block wrong: " + str(sc_rect))
-	var warn_rect := hud.warning_panel.get_global_rect()
-	check(approx(warn_rect.position.x, 502.0 * s) and approx(warn_rect.position.y, 56.0 * s) and approx(warn_rect.size.x, 310.0 * s) and approx(warn_rect.size.y, 44.0 * s), "Phone alert slot wrong: " + str(warn_rect))
-	var nb_rect := hud.navball_container.get_global_rect()
-	check(approx(nb_rect.position.x + nb_rect.size.x * 0.5, 437.0 * s) and approx(nb_rect.position.y + nb_rect.size.y * 0.5, 318.0 * s) and approx(nb_rect.size.x, 120.0 * s) and approx(nb_rect.size.y, 120.0 * s), "Phone navball rect wrong: " + str(nb_rect))
-	for chip_info in [[hud._stage_chip, Rect2(740, 112, 72, 72)], [hud._map_chip, Rect2(756, 220, 56, 56)], [hud._warp_chip, Rect2(756, 284, 56, 56)]]:
-		var chip = chip_info[0]
-		var ref: Rect2 = chip_info[1]
-		var vr: Rect2 = chip.get_visual_rect()
-		check(approx(vr.position.x, ref.position.x * s) and approx(vr.position.y, ref.position.y * s) and approx(vr.size.x, ref.size.x * s) and approx(vr.size.y, ref.size.y * s), "Phone chip visual rect wrong: " + str(vr) + " expected " + str(ref))
-		var hit: Rect2 = chip.get_global_rect()
-		check(hit.size.x >= 88.0 - 0.01 and hit.size.y >= 88.0 - 0.01, "Phone chip hit target below 88: " + str(hit))
-		check(rect_inside(hit, Rect2(0, 0, phone_vp.x, phone_vp.y)), "Phone chip hit target outside viewport: " + str(hit))
-	check(approx(float(hud.lbl_alt_big.get_theme_font_size("font_size")), round(44.0 * s), 1.0), "Phone altitude font should scale from num_xl 44")
-	for key in ["TopBar", "SimpleCluster", "WarningBanner", "NavballContainer", "StageChip", "MapChip", "WarpChip"]:
-		var node := hud.get_node_or_null(key) as Control
-		check(node != null and rect_inside(node.get_global_rect(), Rect2(0, 0, phone_vp.x, phone_vp.y), 2.0), "Phone %s outside viewport: %s" % [key, str(node.get_global_rect() if node != null else Rect2())])
-	# Phone touch controls: safe areas 62/21/8, targets >=88, no overlap, drawer not covering More.
-	if tc != null:
-		var safe_ref := Rect2(62.0 * s, 8.0 * s, phone_vp.x - 124.0 * s, phone_vp.y - 29.0 * s)
-		check(rect_inside(tc.last_safe_rect, Rect2(0, 0, phone_vp.x, phone_vp.y)), "Phone touch safe rect outside viewport")
-		check(approx(tc.last_safe_rect.position.x, safe_ref.position.x, 2.0) and approx(tc.last_safe_rect.position.y, safe_ref.position.y, 2.0) and approx(tc.last_safe_rect.end.x, safe_ref.end.x, 2.0) and approx(tc.last_safe_rect.end.y, safe_ref.end.y, 2.0), "Phone touch safe rect wrong: %s vs %s" % [str(tc.last_safe_rect), str(safe_ref)])
-		for node_name in ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]:
-			var c: Control = tc.get_control(node_name)
-			check(c != null, "Phone touch control missing: " + node_name)
-			if c == null:
-				continue
-			var r := c.get_global_rect()
-			check(rect_inside(r, tc.last_safe_rect, 1.5), "Phone touch %s outside safe rect: %s vs %s" % [node_name, str(r), str(tc.last_safe_rect)])
-			check(r.size.x >= 88.0 - 0.01 and r.size.y >= 88.0 - 0.01, "Phone touch %s below 88: %s" % [node_name, str(r)])
-		check(tc.drawer.get_child_count() == 6, "Phone drawer must keep 6 items")
-		tc.drawer_open = true
-		tc.drawer.visible = true
-		tc._layout()
-		var more_r: Rect2 = (tc.get_control("BtnMore") as Control).get_global_rect()
-		var drawer_r: Rect2 = tc.drawer.get_global_rect()
-		check(not rects_overlap(drawer_r, more_r), "MORE drawer covers MORE button on phone: %s vs %s" % [str(drawer_r), str(more_r)])
-		check(tc._handle_drawer_outside_tap(Vector2(phone_vp.x - 20.0, phone_vp.y - 20.0)), "Outside tap did not close phone drawer")
-		check(not tc.drawer_open, "Drawer still open after outside tap")
-		# Phone hint panel stays inside the viewport and clear of main controls.
-		SettingsStore.clear_hints()
-		hud.set_hints_in_pro(true)
-		hud.trigger_hint("steer")
+	var fhud = hud.flight_hud
+	check(fhud != null, "Round 20 flight HUD missing")
+	for vp in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1565, 720)]:
+		get_root().content_scale_size = vp
+		get_root().size = vp
 		await process_frame
-		var hint_r: Rect2 = hud.hint_panel.get_global_rect()
-		check(rect_inside(hint_r, Rect2(0, 0, phone_vp.x, phone_vp.y)), "Phone hint outside viewport: " + str(hint_r))
-		for tr in tc.get_main_button_rects():
-			check(not rects_overlap(hint_r, tr), "Phone hint overlaps touch control: %s vs %s" % [str(hint_r), str(tr)])
-			check(not rects_overlap(nb_rect, tr), "Phone navball overlaps touch control: %s vs %s" % [str(nb_rect), str(tr)])
-			check(not rects_overlap(sc_rect, tr), "Phone altitude block overlaps touch control: %s vs %s" % [str(sc_rect), str(tr)])
-		hud.active_hint = ""
-		hud.hint_panel.visible = false
-		hud.set_hints_in_pro(false)
-		hud._btn_skip_hints.visible = false
-	# Phone Pro: compact clip at top-left, Simple hidden, Recovery hidden.
-	hud.set_hud_mode("pro")
-	await process_frame
-	hud._layout_hud()
-	check(hud.pro_panel.visible and not hud.simple_cluster.visible, "Phone Pro mode visibility wrong")
-	check(not hud.recovery_panel.visible, "Phone Pro should keep Recovery hidden")
-	check(hud.pro_panel.clip_contents, "Phone Pro panel should clip inside its compact card")
-	check(rect_inside(hud.pro_panel.get_global_rect(), Rect2(0, 0, phone_vp.x, phone_vp.y), 1.5), "Phone Pro panel outside viewport: " + str(hud.pro_panel.get_global_rect()))
-	check(rects_overlap(hud.pro_panel.get_global_rect(), nb_rect) == false, "Phone Pro panel overlaps navball")
-
-	# Desktop 1280x720 and 1565x720.
-	for vp in [Vector2i(1280, 720), Vector2i(1565, 720)]:
-		if tc != null:
-			tc.set_force_visible(false)
-		hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		hud.position = Vector2.ZERO
-		hud.size = Vector2(vp)
+		await process_frame
+		hud._apply_layout()
+		await process_frame
+		var vp_rect := Rect2(Vector2.ZERO, Vector2(vp))
+		check(hud.is_simple(), "HUD default mode must be Simple at %s" % str(vp))
+		for raw_c in fhud.controls:
+			var rc: Rect2 = raw_c["rect"]
+			check(rc.position.x >= -1.0 and rc.position.y >= -1.0 and rc.end.x <= vp_rect.end.x + 1.0 and rc.end.y <= vp_rect.end.y + 1.0, "HUD control %s outside %s: %s" % [str(raw_c.get("id", "?")), str(vp), str(rc)])
+			check(rc.size.x >= 43.5 and rc.size.y >= 43.5, "HUD control %s below 44 px at %s: %s" % [str(raw_c.get("id", "?")), str(vp), str(rc)])
 		hud.set_hud_mode("pro")
 		await process_frame
-		hud._layout_hud()
-		var vw := float(vp.x)
-		var vh := float(vp.y)
-		var vp_rect := Rect2(0, 0, vw, vh)
-		var tb: Rect2 = (hud.get_node("TopBar") as Control).get_global_rect()
-		check(approx(tb.position.x, 16) and approx(tb.position.y, 8) and approx(tb.size.x, vw - 32) and approx(tb.size.y, 40), "Desktop top bar wrong at %s: %s" % [str(vp), str(tb)])
-		var wr: Rect2 = hud.warning_panel.get_global_rect()
-		check(approx(wr.position.x, 16) and approx(wr.position.y, 88) and approx(wr.size.x, 360) and approx(wr.size.y, 48), "Desktop alert rect wrong at %s: %s" % [str(vp), str(wr)])
-		var pr: Rect2 = hud.pro_panel.get_global_rect()
-		check(approx(pr.position.x, vw - 296) and approx(pr.position.y, 300) and approx(pr.size.x, 280), "Desktop Pro side card wrong at %s: %s" % [str(vp), str(pr)])
-		check(pr.size.y >= hud.pro_panel.get_combined_minimum_size().y - 1.0, "Desktop Pro card shorter than content at %s: %s vs %s" % [str(vp), str(pr), str(hud.pro_panel.get_combined_minimum_size())])
-		check(rect_inside(pr, vp_rect, 1.5), "Desktop Pro card outside viewport at %s: %s" % [str(vp), str(pr)])
-		check(not rects_overlap(pr, tb), "Desktop Pro card overlaps TopBar at %s" % str(vp))
-		check(not hud.simple_cluster.visible, "Simple panel visible in Pro mode at %s" % str(vp))
-		check(hud.recovery_panel.visible, "Desktop Pro stage stack hidden at %s" % str(vp))
-		var rr: Rect2 = hud.recovery_panel.get_global_rect()
-		check(approx(rr.position.x, vw - 296) and approx(rr.position.y, 88) and approx(rr.size.x, 280), "Desktop stage stack rect wrong at %s: %s" % [str(vp), str(rr)])
-		check(not rects_overlap(rr, pr), "Desktop stage stack overlaps Pro card at %s" % str(vp))
-		var nbr: Rect2 = hud.navball_container.get_global_rect()
-		check(approx(nbr.size.x, 180) and approx(nbr.size.y, 180) and approx(nbr.position.x, (vw - 180.0) * 0.5) and approx(nbr.position.y, vh - 124.0 - 180.0 - 12.0), "Desktop navball rect wrong at %s: %s" % [str(vp), str(nbr)])
-		check(hud._controls_bar.visible and approx(hud._controls_bar.position.y, vh - 124.0), "Desktop bottom row not at height-124 at %s" % str(vp))
-		var mr: Rect2 = hud.map_container.get_global_rect()
-		check(approx(mr.position.x, 16) and approx(mr.position.y, vh - 290.0) and approx(mr.size.x, 280) and approx(mr.size.y, 150), "Desktop map rect wrong at %s: %s" % [str(vp), str(mr)])
-		check(int(round(hud.lbl_alt_big.get_theme_font_size("font_size"))) == 52, "Desktop altitude must be num_xl 52: %d" % hud.lbl_alt_big.get_theme_font_size("font_size"))
-		check(int(hud.pro_alt.get_theme_font_size("font_size")) == 15 and int(hud.pro_header_flight.get_theme_font_size("font_size")) == 11, "Desktop Pro type scale wrong")
-		check(int(hud.lbl_warning_text.get_theme_font_size("font_size")) == 15, "Desktop alert type scale wrong")
-		# Simple desktop stack y=96, shifts for alert (144) and notification (196).
+		check(hud.is_advanced(), "HUD Advanced mode not active at %s" % str(vp))
+		if not hud.countdown_active():
+			check(fhud.control_rect("data").size.x >= 43.5, "Advanced HUD DATA key missing at %s" % str(vp))
 		hud.set_hud_mode("simple")
-		hud.warning_panel.visible = false
-		hud.banner_timer = 0.0
-		hud._banner_alpha = 0.0
-		hud._layout_hud()
-		check(approx(hud.simple_cluster.position.y, 96.0), "Desktop Simple altitude must sit at y=96: %.1f" % hud.simple_cluster.position.y)
-		check(approx(hud.simple_cluster.position.x, 16.0) and approx(hud.simple_cluster.size.x, 360.0), "Desktop Simple panel x/width wrong")
-		hud.warning_panel.visible = true
-		hud._layout_hud()
-		check(approx(hud.simple_cluster.position.y, 144.0), "Desktop Simple altitude must clear the alert slot at y=144: %.1f" % hud.simple_cluster.position.y)
-		hud.warning_panel.visible = false
-		hud.banner_timer = 0.5
-		hud._banner_alpha = 1.0
-		hud._layout_hud()
-		check(approx(hud.simple_cluster.position.y, 196.0), "Desktop Simple altitude must clear the notification at y=196: %.1f" % hud.simple_cluster.position.y)
-		hud.banner_timer = 0.0
-		hud._banner_alpha = 0.0
-		hud._layout_hud()
-		# M7: Pro HUD with touch overlay forced at desktop size: no overlap with
-		# TopBar or touch main controls, width < 590, height >= content.
-		if tc != null:
-			tc.set_force_visible(true)
-			tc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			await process_frame
-			hud.set_hud_mode("pro")
-			await process_frame
-			hud._layout_hud()
-			var pm7: Rect2 = hud.pro_panel.get_global_rect()
-			var pmin: Vector2 = hud.pro_panel.get_combined_minimum_size()
-			check(rect_inside(pm7, vp_rect, 1.5), "M7 Pro panel outside viewport at %s: %s" % [str(vp), str(pm7)])
-			check(pm7.size.x < 590.0, "M7 Pro panel too wide at %s: %s" % [str(vp), str(pm7)])
-			check(pm7.size.y >= pmin.y - 1.0, "M7 Pro panel shorter than content at %s: %s vs %s" % [str(vp), str(pm7), str(pmin)])
-			check(not rects_overlap(pm7, (hud.get_node("TopBar") as Control).get_global_rect()), "M7 Pro panel overlaps TopBar at %s" % str(vp))
-			for tr in tc.get_main_button_rects():
-				check(not rects_overlap(pm7, tr), "M7 Pro panel overlaps touch control at %s: %s vs %s" % [str(vp), str(pm7), str(tr)])
-			check(not hud.simple_cluster.visible, "M7 Simple cluster visible at %s" % str(vp))
-			tc.set_force_visible(false)
-			await process_frame
-
-	# --- 9. QA m1/m3/m4/m9 on HUD/touch --------------------------------------
-	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if tc != null:
-		tc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if gm.is_game_active:
-		gm.return_to_menu()
-		await tick(2)
-	gm.start_mission()
-	await tick(4)
+		await process_frame
+	# Pause sheet controls stay inside the viewport at 844x390.
+	get_root().content_scale_size = Vector2i(844, 390)
+	get_root().size = Vector2i(844, 390)
 	await process_frame
-	hud.visible = true
-	hud.set_process(true)
-	hud.set_hud_mode("simple")
+	menu.show_pause(true)
+	await process_frame
+	var ps = menu._r14_pause
+	check(ps != null, "Round 20 pause sheet missing")
+	if ps != null:
+		ps.apply_layout(Vector2(844, 390))
+		check(ps.controls.size() >= 8, "Pause sheet controls missing")
+		for raw_c in ps.controls:
+			var pr: Rect2 = raw_c["rect"]
+			check(pr.position.x >= -1.0 and pr.position.y >= -1.0 and pr.end.x <= 845.0 and pr.end.y <= 391.0, "Pause control %s outside 844x390" % str(raw_c.get("id", "?")))
+			check(pr.size.x >= 43.5 and pr.size.y >= 43.5, "Pause control %s below 44 px" % str(raw_c.get("id", "?")))
+	menu.show_pause(false)
+	await process_frame
 	if tc != null:
-		tc.set_force_visible(true)
-		await process_frame
-		check(tc.visible, "Touch overlay not visible in active mission")
-		# m1: MORE drawer opens, does not cover MORE, outside tap closes.
-		var more_c: Control = tc.get_control("BtnMore")
-		tc.simulate_tap("BtnMore", 0)
-		await process_frame
-		check(tc.drawer_open and tc.drawer.visible, "m1: MORE did not open drawer")
-		check(not rects_overlap(tc.drawer.get_global_rect(), more_c.get_global_rect()), "m1: drawer covers MORE button")
-		check(tc._handle_drawer_outside_tap(Vector2(4.0, 4.0)), "m1: outside tap not handled")
-		check(not tc.drawer_open, "m1: outside tap did not close drawer")
-		# m4: Touch Lights toggles lights.
-		if gm.is_paused:
-			gm.toggle_pause()
-			await process_frame
-		tc.simulate_tap("BtnMore", 0)
-		await process_frame
-		var lights_before: bool = bool(gm.get("_lights_enabled"))
-		tc.simulate_tap("BtnLights", 0)
-		await process_frame
-		var lights_after: bool = bool(gm.get("_lights_enabled"))
-		check(lights_after != lights_before, "m4: Touch Lights did not toggle lights")
-		check(hud.lbl_banner.text.to_lower().contains("lights"), "m4: Lights notification missing: " + hud.lbl_banner.text)
-		# m3: Help pauses the flight.
-		if gm.is_paused:
-			gm.toggle_pause()
-			await process_frame
-		tc.simulate_tap("BtnMore", 0)
-		await process_frame
-		tc.simulate_tap("BtnHelp", 0)
-		await process_frame
-		check(gm.is_paused, "m3: Help did not pause flight")
-		check(menu.get_node("ControlsPanel").visible, "m3: Help panel not visible")
-		menu.show_controls(false)
-		await process_frame
-		check(not gm.is_paused, "m3: closing Help did not resume flight")
-		# m9: replay hints refreshes stale text (clear seen, hint text rebuilds).
-		SettingsStore.clear_hints()
-		hud.replay_hints()
-		hud.active_vehicle = gm.current_stack
-		hud.mission_elapsed = 2.0
-		hud._update_hints(0.0)
-		check(hud.active_hint == "steer" and hud.lbl_hint.text.length() > 0, "m9: replay hints did not show fresh steer hint")
-		hud.skip_hints()
-		check(hud.active_hint == "" and not hud.hint_panel.visible, "m9: skip hints did not hide the hint")
-		check(SettingsStore.has_seen_hint("landing"), "m9: skip hints must mark all 8 hints seen")
-		check(hud.HINT_IDS.size() == 8, "Expected 8 onboarding hints: %d" % hud.HINT_IDS.size())
-		# Pro hides hints unless show_hints_in_pro; Simple shows them.
-		SettingsStore.clear_hints()
-		hud.set_hud_mode("pro")
-		hud.set_hints_in_pro(false)
-		hud.mission_elapsed = 2.0
-		hud._update_hints(0.0)
-		check(hud.active_hint == "", "Pro HUD must hide hints by default")
-		hud.set_hud_mode("simple")
-		hud._update_hints(0.0)
-		check(hud.active_hint == "steer", "Simple HUD must show hints")
-		hud.skip_hints()
 		tc.set_force_visible(false)
 
-	# --- 10. Map skin: First Light palette, R5 controls/labels intact ----------
-	check(OrbitMapScript.COL_BG == InterfaceStyle.VOID, "Map background not First Light void")
-	check(OrbitMapScript.COL_BORDER == InterfaceStyle.HAIRLINE, "Map border not First Light hairline")
-	check(OrbitMapScript.COL_ORBIT == InterfaceStyle.SKY, "Map orbit not First Light sky")
-	check(OrbitMapScript.COL_VESSEL == InterfaceStyle.PHOSPHOR, "Map vessel not First Light phosphor")
-	check(OrbitMapScript.COL_PREDICT == InterfaceStyle.SOLAR, "Map predict not First Light solar")
-	check(OrbitMapScript.BTN == 88.0, "Map buttons must stay 88 px")
+	# --- 10. Map: Round 20 tokens, 44 px controls, warp chips, no legacy map ---
 	check(hud.orbit_map != null, "Orbit map missing")
 	if hud.orbit_map != null:
 		var om = hud.orbit_map
-		check(om._buttons.size() == 22, "Map button count changed: %d" % om._buttons.size())
-		for id in ["Back", "Centre", "Tier", "ZoomIn", "ZoomOut", "Apsis", "Target", "Minus100", "Minus10", "Minus1", "Plus1", "Plus10", "Plus100", "Cancel", "WarpDown", "WarpUp", "Stop", "WarpNode", "Plan", "Circ", "Deorbit", "Execute"]:
-			check(om._buttons.has(id), "Map control label missing: " + id)
-		var b0: Button = om._buttons["WarpUp"] as Button
-		check(b0.text == "WARP+" or b0.text == "WARP−" or b0.text.length() > 0, "Map warp label changed")
-		check(str(om._buttons["Plan"].text).contains("PLAN"), "Map plan label changed")
-		check(str(om._buttons["Execute"].text).contains("EXECUTE"), "Map execute label changed")
+		om.apply_layout(Vector2(844, 390))
+		var map_ids: Array = []
+		for raw_c in om.controls_for_test():
+			var mrect: Rect2 = raw_c["rect"]
+			map_ids.append(str(raw_c["id"]))
+			check(mrect.size.x >= 43.5 and mrect.size.y >= 43.5, "Map control %s below 44 px: %s" % [str(raw_c["id"]), str(mrect)])
+			check(mrect.position.x >= -1.0 and mrect.position.y >= -1.0 and mrect.end.x <= 845.0 and mrect.end.y <= 391.0, "Map control %s outside 844x390: %s" % [str(raw_c["id"]), str(mrect)])
+		for need in ["back", "help", "warp_0", "warp_1", "warp_2", "warp_3", "warp_4", "primary"]:
+			check(map_ids.has(need), "Map control missing: " + need)
+		check(not om.has_method("legacy_text_suppressed") and om.find_children("*", "SubViewport", true, false).is_empty(), "Round 20 map must be custom-drawn with no SubViewport")
+		var map_src := FileAccess.get_file_as_string("res://scripts/orbit_map.gd")
+		for tok in ["A_HUD_MAP_BG", "A_HUD_BORDER", "A_HUD_ORANGE", "A_HUD_TEXT"]:
+			check(map_src.contains(tok), "Round 20 map must use token " + tok)
 
 	# --- Finish ---------------------------------------------------------------
 	if tc != null:

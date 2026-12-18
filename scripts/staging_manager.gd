@@ -36,6 +36,8 @@ enum MissionState {
 @export var staging_altitude: float = 32000.0 # meters
 @export var staging_speed: float = 1000.0 # m/s
 @export var countdown_start_seconds: float = 4.0
+## Round 20: HUD HOLD freezes only the countdown clock and automatic liftoff.
+var countdown_hold: bool = false
 
 # Gravity-turn profile: straight up to ~1 km, a small pitch kick, then follow prograde.
 const GRAVITY_TURN_ALTITUDE := 1000.0
@@ -225,6 +227,7 @@ func start_mission_countdown() -> void:
 	if current_state == MissionState.PRELAUNCH:
 		current_state = MissionState.COUNTDOWN
 		_ignition_called = false
+		countdown_hold = false
 		countdown_timer = countdown_start_seconds
 		last_reported_second = int(countdown_start_seconds) + 1
 		stage_notification.emit("T-minus 4 seconds and counting. Automatic launch sequence initiated.")
@@ -278,6 +281,8 @@ func _physics_process(delta: float) -> void:
 			_check_mission_conclusion()
 
 func _process_countdown(delta: float) -> void:
+	if countdown_hold:
+		return
 	if not is_instance_valid(rocket_stack):
 		stage_notification.emit("Launch failed: vehicle lost during countdown.")
 		_conclude(false, _stack_failure_results("VEHICLE_LOST", 0.0))

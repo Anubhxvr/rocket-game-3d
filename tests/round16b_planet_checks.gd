@@ -684,11 +684,11 @@ func _section_offline_invariants() -> void:
 	check(not boot_list.has("res://assets/title_earth.gdshader"), "unused title_earth.gdshader must leave BOOT_RESOURCES")
 	check(boot_list.has("res://assets/ui/planets.png"), "old planets.png must stay in BOOT_RESOURCES")
 	var wiring_hits: Array[String] = []
-	for spec in [["res://scripts/title_scene.gd", "PlanetVisual"], ["res://scripts/game_manager.gd", "PlanetVisual"], ["res://scripts/round14_flight_ui.gd", "PlanetPreview"]]:
+	for spec in [["res://scripts/title_scene.gd", "PlanetVisual"], ["res://scripts/game_manager.gd", "PlanetVisual"]]:
 		var txt := FileAccess.get_file_as_string(str(spec[0]))
 		if txt.contains(str(spec[1])):
 			wiring_hits.append(str(spec[0]) + ":" + str(spec[1]))
-	check(wiring_hits.size() == 3, "planet visuals must be wired in title, flight and map: " + str(wiring_hits))
+	check(wiring_hits.size() == 2, "planet visuals must be wired in title and game: " + str(wiring_hits))
 	var kit_src := FileAccess.get_file_as_string("res://scripts/ui_kit/kit_planet_badge.gd")
 	check(kit_src.contains("assets/ui/planets.png"), "KitPlanetBadge must keep using old planets.png")
 	# New files exist.

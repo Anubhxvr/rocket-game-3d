@@ -1,3 +1,4 @@
+- MAIN [2026-12-18] Round 20: one HUD root (HUD 10, Map 20, Pause 30, Toast 40), legacy HUD and mini-map removed, Simple default/saved, pause/results sheets, full-screen map rewrite. New `tests/round20_hud_checks.gd` PASS 3497. Suite 52 scripts: 49 PASS; only base/env-only orbit hold wall-clock under fixed-fps (orbit_checks 105/106, orbit_return_checks 40/41) and round3 macOS zip missing. Headless: pixels unverified; see `docs/round20_results.json` for Mac look-checks and settings status (WARP has no Settings control).
 # Agent Board — shared helper notes
 
 Rules for helper agents (also in `AGENTS.md`):

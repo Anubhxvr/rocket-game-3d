@@ -1122,7 +1122,10 @@ func _physics_process(delta: float) -> void:
 			phase = str(orbit_session_now.phase)
 		elif orbit_entry_active and is_instance_valid(staging_manager.guidance_ship):
 			phase = staging_manager.guidance_ship.get_phase_name()
-		hud_controller.lbl_flight_phase.text = phase.replace("_", " ")
+		if hud_controller.has_method("set_phase"):
+			hud_controller.set_phase(phase)
+		else:
+			hud_controller.lbl_flight_phase.text = phase.replace("_", " ")
 		if hud_controller.has_method("set_orbit_session"):
 			hud_controller.set_orbit_session(orbit_session_now)
 	_update_round6_visual_hooks(delta)

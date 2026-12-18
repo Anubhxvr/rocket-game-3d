@@ -514,14 +514,9 @@ func run() -> void:
 	check(menu.btn_open_controls_from_settings != null and str(menu.btn_open_controls_from_settings.text).contains("HELP"), "Settings Help button must open Help")
 	var mc_help := _find_button(menu, "BtnMissionControlHelp")
 	check(mc_help != null and mc_help.text == "?", "Mission Control header needs a '?' Help button")
-	var hud_help_btn := _find_button(hud, "BtnControls")
-	check(hud_help_btn != null and hud_help_btn.text == "?", "HUD Help button must be a '?'")
-	check(hud._btn_hint_help != null and hud._btn_hint_help.text == "?", "HUD hint line needs its own '?' Help button")
-	for hid in hud.HINT_IDS:
-		var htxt: String = hud._hint_text(str(hid))
-		check(htxt.length() > 0 and htxt.length() <= 90, "HUD hint %s too long: %s" % [str(hid), htxt])
-		check(not htxt.contains("Tap a slot") and not htxt.contains("Press "), "HUD hint should be a short label, not an instruction: " + htxt)
-	check(hud._hint_text("target").contains("100 km"), "HUD target hint must keep the 100 km target")
+	# Round 20 removed the legacy HUD hint line and its '?' button; Help stays reachable from the pause sheet.
+	check(hud.pause_sheet != null and str(hud.pause_sheet.controls[6].get("id", "")) == "help", "Pause sheet must keep a Help control")
+	check(hud.has_method("open_help"), "HUD open_help adapter missing")
 	# Open Help from the title "?" button at its deep link.
 	menu.btn_controls_title.pressed.emit()
 	await frames(2)

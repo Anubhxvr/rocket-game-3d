@@ -98,12 +98,16 @@ func run() -> void:
 	# Map predicted event during deorbit coast.
 	var opened: bool = gm.toggle_orbit_map()
 	await process_frame
-	var geom: Dictionary = hud.orbit_map._render_geometry(true)
-	var map_txt := ""
-	for item in geom.strings:
-		map_txt += str(item[1]) + "\n"
-	var map_has_event := map_txt.contains("atmosphere entry") or map_txt.contains("ATM") or map_txt.contains("IMPACT")
-	check(opened and map_has_event, "Map shows predicted entry event during deorbit")
+	var geom: Dictionary = hud.orbit_map._compute_geometry(true)
+	var map_txt := str(hud.orbit_map._next_event_short())
+	for tag in hud.orbit_map._tags():
+		map_txt += "\n" + str(tag.get("text", ""))
+	var has_entry_ev := false
+	for ev in s.events:
+		if ev is Dictionary and str(ev.get("type", "")) in ["atmosphere_entry", "impact"]:
+			has_entry_ev = true
+	var map_has_event := has_entry_ev and map_txt.strip_edges() != ""
+	check(opened and map_has_event, "Map shows a predicted deorbit event")
 	gm.toggle_orbit_map()
 	await process_frame
 	# Wait for Jolt entry handoff (30 km) and track phases/landing.

@@ -195,22 +195,15 @@ func run() -> void:
 	check(hud.text_updates == first_updates, "HUD rewrote unchanged text (%d -> %d)" % [first_updates, hud.text_updates])
 	hud.visible = false
 
-	# --- Minimap bounds cover far platforms and the pad ---
-	hud.active_vehicle = null
-	hud.booster_vehicle = null
-	hud.ship_vehicle = null
-	hud.platform_a_pos = Vector3(900, 2, 60)
-	hud.platform_b_pos = Vector3(120000, 2, -40000)
-	var bounds: Rect2 = hud.get_map_bounds()
-	check(bounds.has_point(Vector2(0, 0)), "Minimap bounds miss the pad: " + str(bounds))
-	check(bounds.has_point(Vector2(900, 60)), "Minimap bounds miss Platform A: " + str(bounds))
-	check(bounds.has_point(Vector2(120000, -40000)), "Minimap bounds miss far Platform B: " + str(bounds))
-	check(bounds.size.x > 100000.0, "Minimap bounds did not grow for far platforms: " + str(bounds))
-	hud.platform_b_pos = Vector3(60000, 2, -90000)
-	var bounds2: Rect2 = hud.get_map_bounds()
-	check(bounds2.has_point(Vector2(0, 0)) and bounds2.has_point(Vector2(60000, -90000)), "Minimap bounds miss far negative Z platform: " + str(bounds2))
-	hud.platform_a_pos = Vector3(900, 2, 60)
-	hud.platform_b_pos = Vector3(3500, 2, -60)
+	# Round 20: the in-flight mini-map is deleted; Map is a full-screen layer.
+	hud.visible = true
+	var opened: bool = hud.toggle_orbit_map()
+	await process_frame
+	check(opened and hud.map_layer.visible and not hud.hud_layer.visible, "Full-screen map did not replace HUD")
+	hud.toggle_orbit_map()
+	await process_frame
+	check(hud.hud_layer.visible and not hud.map_layer.visible, "HUD did not return after map close")
+	hud.visible = false
 
 	main.queue_free()
 	await process_frame

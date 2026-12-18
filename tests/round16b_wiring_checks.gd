@@ -11,12 +11,12 @@ const PlanetPreviewScript = preload("res://scripts/planet_preview.gd")
 const PlanetPortraitScript = preload("res://scripts/planet_portrait_badge.gd")
 const QualityTierScript = preload("res://scripts/quality_tier.gd")
 const BootScript = preload("res://scripts/boot_controller.gd")
-const Round14FlightScript = preload("res://scripts/round14_flight_ui.gd")
 const LoadingTraceScript = preload("res://scripts/loading_trace.gd")
 const SettingsStoreScript = preload("res://scripts/settings_store.gd")
 const SaveStoreScript = preload("res://scripts/save_store.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
+const OrbitMapScript = preload("res://scripts/orbit_map.gd")
 
 const PROTECTED_HASHES := {
 	"scripts/rocket_math.gd": "0f90abb3da76ec2d15e8f6d16863e8e78054483d773bd6bdb5892e9171bbeddb",
@@ -90,7 +90,7 @@ func _wait_boot(boot, max_sec: float = 120.0) -> bool:
 func _section_protected() -> void:
 	for path in PROTECTED_HASHES.keys():
 		check(_sha256_file("res://" + str(path)) == str(PROTECTED_HASHES[path]), "Protected/cloud/old atlas file changed: " + str(path))
-	for tid in ["scripts/round13_ui.gd", "scripts/round14_flight_ui.gd", "scripts/round14_ui.gd"]:
+	for tid in ["scripts/round13_ui.gd", "scripts/round14_ui.gd"]:
 		var src := FileAccess.get_file_as_string("res://" + tid)
 		check(src.find("KitPlanetBadge") >= 0 or src.contains("PlanetPortraitBadgeScript"), tid + " lost its planet badge code")
 
@@ -216,86 +216,19 @@ func _section_flight() -> void:
 	report["flight"] = {"worlds": 9, "rings_saturn_uranus": rings_ok, "low_3d": false, "sun_from_scene": true}
 
 func _section_map() -> void:
-	var host := Control.new()
-	host.name = "WiringMapHost"
-	host.size = Vector2(844, 390)
-	get_root().add_child(host)
-	var fm := FakeMap.new()
-	var sess := FakeSession.new()
-	sess.primary_id = "earth"
-	fm.session = sess
-	var map14 = Round14FlightScript.MapRound14.new()
+	var map14 = OrbitMapScript.new()
 	map14.name = "WiringMapProbe"
-	map14.map = fm
-	map14.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	host.add_child(map14)
+	get_root().add_child(map14)
 	map14.set_process(false)
-	map14.size = Vector2(844, 390)
-	map14.apply_tier(QualityTierScript.Tier.HIGH)
-	map14.apply_layout(Vector2(844, 390), Rect2(104.0, 12.0, 636.0, 182.0), true)
+	map14.apply_layout(Vector2(844, 390))
 	await _frames(1)
-	check(map14.preview == null, "map preview must be created lazily, not at instance time")
-	map14._tick_preview(1.0 / 60.0)
-	var pv = map14.preview
-	check(pv != null, "High map preview missing after first tick")
-	if pv != null:
-		check(pv.get_viewport_node() is SubViewport, "map preview must own one SubViewport")
-		check(pv.get_viewport_node().size == Vector2i(256, 256), "map preview must be 256x256")
-		check(pv.get_viewport_node().render_target_update_mode != SubViewport.UPDATE_ALWAYS, "map preview must never use UPDATE_ALWAYS")
-		var vp_id: int = pv.get_viewport_node().get_instance_id()
-		var configure_ms: Dictionary = {}
-		for wid in PlanetDBScript.get_ids():
-			sess.primary_id = str(wid)
-			map14._tick_preview(1.0 / 60.0)
-			configure_ms[str(wid)] = map14.last_preview_ms
-			check(map14.preview == pv and pv.get_viewport_node().get_instance_id() == vp_id, "map preview must reuse the one shared SubViewport for " + str(wid))
-			check(pv.world_id == str(wid), "map preview did not switch world to " + str(wid))
-			if wid in ["saturn", "uranus"]:
-				check(pv.get_planet_visual().get_ring_node() != null, "map preview ring missing for " + str(wid))
-				check(pv.ring_fits_in_view(), "map preview ring would be clipped for " + str(wid))
-		sess.primary_id = "saturn"
-		map14._tick_preview(1.0 / 60.0)
-		var sv_counts_before: int = map14.find_children("*", "SubViewport", true, false).size()
-		check(sv_counts_before == 1, "map must have exactly one SubViewport, got %d" % sv_counts_before)
-		# Rate gates with a fixed 60 Hz delta: 1 s -> 20 High, 15 Balanced.
-		pv.configure("saturn", QualityTierScript.Tier.HIGH)
-		var high_updates := 0
-		for i in 60:
-			if pv.tick(1.0 / 60.0, true):
-				high_updates += 1
-		check(high_updates == 20, "High map preview must update <= 20 Hz, got %d in 1 s" % high_updates)
-		check(pv.updates == high_updates, "High map preview update counter mismatch")
-		pv.configure("saturn", QualityTierScript.Tier.BALANCED)
-		var bal_updates := 0
-		for i in 60:
-			if pv.tick(1.0 / 60.0, true):
-				bal_updates += 1
-		check(bal_updates == 15, "Balanced map preview must update <= 15 Hz, got %d in 1 s" % bal_updates)
-		var before_hidden: int = pv.updates
-		for i in 30:
-			pv.tick(1.0 / 60.0, false)
-		check(pv.updates == before_hidden and pv.get_viewport_node().render_target_update_mode == SubViewport.UPDATE_DISABLED, "hidden map preview must not update")
-		report["map"] = {"subviewports_high": sv_counts_before, "subviewports_worlds": 1, "high_hz": high_updates, "balanced_hz": bal_updates, "size": [256, 256], "ring_saturn_fits": pv.ring_fits_in_view(), "world_configure_ms": configure_ms}
-	# 844x390 fit of the preview and portrait rects inside the diagram.
-	for tier_v in [QualityTierScript.Tier.HIGH, QualityTierScript.Tier.LOW]:
-		map14.apply_tier(tier_v)
-		var pr: Rect2 = map14.preview_rect()
-		var po: Rect2 = map14.portrait_rect()
-		check(map14.diagram_rect.encloses(pr), "844x390 preview rect outside diagram at tier %d" % tier_v)
-		check(map14.diagram_rect.encloses(po), "844x390 portrait rect outside diagram at tier %d" % tier_v)
-		var pill_rect: Rect2 = map14.pill_row.get_global_rect()
-		check(not pr.intersects(pill_rect), "844x390 preview overlaps warp pills at tier %d" % tier_v)
-	# Low: no preview, no SubViewport, only the portrait atlas.
-	map14.apply_tier(QualityTierScript.Tier.LOW)
-	check(map14.preview == null, "Low map must drop the 3D preview")
-	map14._tick_preview(0.1)
-	check(map14.preview == null, "Low map must never create a preview on tick")
-	var low_sv: int = map14.find_children("*", "SubViewport", true, false).size()
-	check(low_sv == 0, "Low map must create zero SubViewports, got %d" % low_sv)
-	sess.primary_id = "earth"
+	check(map14.find_children("*", "SubViewport", true, false).is_empty(), "Round 20 map must create zero SubViewports")
+	for c in map14.controls_for_test():
+		var cr: Rect2 = c["rect"]
+		check(cr.size.x >= 43.5 and cr.size.y >= 43.5, "map control below 44 px: " + str(c["id"]))
+		check(cr.position.x >= -1.0 and cr.position.y >= -1.0 and cr.end.x <= 845.0 and cr.end.y <= 391.0, "map control outside 844x390: " + str(c["id"]))
+	report["map"] = {"subviewports_high": 0, "subviewports_worlds": 0, "size": [844, 390]}
 	map14.queue_free()
-	await _frames(1)
-	host.queue_free()
 	await _frames(1)
 
 func _section_portraits() -> void:
@@ -320,9 +253,10 @@ func _section_portraits() -> void:
 	# R1 Title removed the old Continue card art and planets.png badge entirely.
 	var src18 := FileAccess.get_file_as_string("res://scripts/round18_title.gd")
 	check(not src18.contains("KitPlanetBadge") and not src18.contains("planets.png"), "R1 Title must not use the old planet-atlas placeholder art")
-	var src14f := FileAccess.get_file_as_string("res://scripts/round14_flight_ui.gd")
-	check(src14f.contains("KitPlanetBadge.new(\"earth\", 20.0, false)"), "HUD phase badge must keep old planets.png badge")
-	check(src14f.contains("KitPlanetBadge.draw_badge(self, planet_id, Rect2(chip_r.position.x + 6.0"), "HUD phase chip must keep old planets.png badge")
+	# Round 20 deleted the legacy Round 14 HUD overlay; the new HUD phase text uses no atlas badge.
+	check(not FileAccess.file_exists("res://scripts/round14_flight_ui.gd"), "Legacy Round 14 flight overlay must be deleted")
+	var src20h := FileAccess.get_file_as_string("res://scripts/flight_hud.gd")
+	check(not src20h.contains("KitPlanetBadge") and not src20h.contains("planets.png"), "Round 20 HUD must not use the old planet badge")
 	var src14u := FileAccess.get_file_as_string("res://scripts/round14_ui.gd")
 	check(src14u.contains("KitPlanetBadge.new(\"earth\", 40.0, true)"), "Preflight badge must keep old planets.png badge")
 	check(FileAccess.file_exists("res://assets/ui/planets.png") and FileAccess.file_exists("res://tools/gen_planet_atlas.gd"), "old atlas and generator must stay")

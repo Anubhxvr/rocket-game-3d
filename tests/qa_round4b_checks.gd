@@ -510,20 +510,16 @@ func run() -> void:
 		await process_frame
 		await process_frame
 		check(absf(hud.size.x - float(vp.x)) < 2.0 and absf(hud.size.y - float(vp.y)) < 2.0, "HUD size %.0fx%.0f != viewport %s" % [hud.size.x, hud.size.y, str(vp)])
-		check(not hud.simple_cluster.visible, "Simple cluster visible in Pro mode at %s" % str(vp))
-		check(hud.pro_panel.visible, "Pro panel hidden in Pro mode at %s" % str(vp))
-		var pro_rect: Rect2 = hud.pro_panel.get_global_rect()
-		var vp_rect := Rect2(Vector2.ZERO, Vector2(vp))
-		check(pro_rect.position.x >= 0.0 and pro_rect.position.y >= 64.0 - 0.5 and pro_rect.end.x <= float(vp.x) + 0.5 and pro_rect.end.y <= float(vp.y) + 0.5, "Pro panel outside viewport at %s: %s" % [str(vp), str(pro_rect)])
-		check(pro_rect.size.x <= float(vp.x) - 32.0 + 0.5, "Pro panel wider than viewport at %s: %s" % [str(vp), str(pro_rect)])
-		check(pro_rect.size.x < 590.0, "Pro panel still 590 wide at %s: %s" % [str(vp), str(pro_rect)])
-		var pro_min: Vector2 = hud.pro_panel.get_combined_minimum_size()
-		check(pro_rect.size.x >= minf(pro_min.x, float(vp.x) - 32.0) - 1.0, "Pro panel narrower than content at %s: %s vs %s" % [str(vp), str(pro_rect), str(pro_min)])
-		check(pro_rect.size.y >= minf(pro_min.y, float(vp.y) - 72.0) - 1.0, "Pro panel shorter than content at %s: %s vs %s" % [str(vp), str(pro_rect), str(pro_min)])
-		var top_bar_rect: Rect2 = (hud.get_node("TopBar") as Control).get_global_rect()
-		check(not pro_rect.intersects(top_bar_rect), "Pro panel overlaps TopBar at %s: %s vs %s" % [str(vp), str(pro_rect), str(top_bar_rect)])
-		for tr in tc.get_main_button_rects():
-			check(not pro_rect.intersects(tr), "Pro panel overlaps touch control at %s: %s vs %s" % [str(vp), str(pro_rect), str(tr)])
+		check(hud.is_advanced(), "Advanced mode not active at %s" % str(vp))
+		var fhud = hud.flight_hud
+		check(fhud != null and fhud.visible and fhud.is_visible_in_tree(), "Round 20 flight HUD missing at %s" % str(vp))
+		if fhud != null:
+			for raw_c in fhud.controls:
+				var rc: Rect2 = raw_c["rect"]
+				check(rc.position.x >= -1.0 and rc.position.y >= -1.0 and rc.end.x <= float(vp.x) + 1.0 and rc.end.y <= float(vp.y) + 1.0, "HUD control %s outside viewport at %s: %s" % [str(raw_c.get("id", "?")), str(vp), str(rc)])
+			if not hud.countdown_active():
+				check(fhud.control_rect("data").size.x >= 43.5, "Advanced DATA drawer key missing at %s" % str(vp))
+		check(not (hud.get("simple_cluster") != null and hud.simple_cluster.visible), "Legacy Simple cluster visible in Advanced mode at %s" % str(vp))
 	root.size = Vector2i(1280, 720)
 	await process_frame
 	hud.set_hud_mode("simple")

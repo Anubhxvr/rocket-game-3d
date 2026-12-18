@@ -471,64 +471,38 @@ func _section_flight(vp: Vector2, label: String, compact: bool) -> void:
 	check(hud != null and hud.is_visible_in_tree(), label + "/hud: HUD not visible")
 	hud.set_hud_mode("simple")
 	await _frames(4)
-	var r14 = hud.get_round14_hud() as Control
-	check(r14 != null and r14.is_visible_in_tree(), label + "/hud: R14 overlay missing")
-	var simple_cluster := hud.simple_cluster as Control
-	check(simple_cluster != null and simple_cluster.is_visible_in_tree() and _in_view(simple_cluster, vp), label + "/hud: SimpleCluster missing/outside viewport")
-	var map_c := hud.map_container as Control
-	var nav_c := hud.navball_container as Control
-	if compact:
-		check(r14.get("simple_compact") == true, label + "/hud: simple_compact flag not set")
-		check(map_c != null and not map_c.is_visible_in_tree(), label + "/hud: legacy MapContainer visible over Simple HUD")
-		check(nav_c != null and nav_c.modulate.a <= 0.01, "%s/hud: navball artwork visible over Simple HUD (alpha %.2f)" % [label, nav_c.modulate.a if nav_c != null else -1.0])
-		for nm in ["R14ThrottleRing", "R14DeltaVBar", "R14AltTape", "R14Attitude", "R14StageActive", "R14StageNext"]:
-			var c := r14.find_child(nm, true, false) as Control
-			check(c != null and c.modulate.a <= 0.01, "%s/hud: %s artwork visible over Simple HUD (alpha %.2f)" % [label, nm, c.modulate.a if c != null else -1.0])
-	else:
-		check(not (r14.get("simple_compact") == true), label + "/hud: desktop simple must not use simple_compact")
-		var controls := hud.get_node_or_null("ControlsBar") as Control
-		var ring := r14.find_child("R14ThrottleRing", true, false) as Control
-		check(controls != null and controls.is_visible_in_tree(), label + "/hud: ControlsBar missing")
-		check(ring != null and ring.modulate.a >= 0.99, label + "/hud: throttle ring hidden on desktop simple")
-		if controls != null and ring != null:
-			check(ring.get_global_rect().end.y <= controls.get_global_rect().position.y - 4.0, "%s/hud: throttle cluster overlaps ControlsBar (ring end %.1f, bar top %.1f)" % [label, ring.get_global_rect().end.y, controls.get_global_rect().position.y])
-		for nm in ["R14ThrottleRing", "R14DeltaVBar", "R14AltTape", "R14Attitude", "R14StageActive"]:
-			var c2 := r14.find_child(nm, true, false) as Control
-			check(c2 != null and _in_view(c2, vp), "%s/hud: %s outside viewport" % [label, nm])
-	# Advanced HUD (motion/telemetry overlay) must stay visible and inside the viewport.
+	var fhud = hud.flight_hud as Control
+	check(fhud != null and fhud.is_visible_in_tree(), label + "/hud: flight HUD layer missing")
+	check(hud.hud_layer.visible and not hud.map_layer.visible, label + "/hud: layer state wrong for flight")
+	check(hud.is_simple(), label + "/hud: default mode must be Simple")
+	for c in fhud.static_controls():
+		var rr: Rect2 = c["rect"]
+		check(_rect_in_view(rr, vp), "%s/hud: %s outside viewport: %s" % [label, str(c.get("id", "?")), str(rr)])
+		check(rr.size.x >= 43.5 and rr.size.y >= 43.5, "%s/hud: %s below 44 px: %s" % [label, str(c.get("id", "?")), str(rr)])
+	# Advanced HUD shows data rows and the DATA drawer key inside the viewport.
 	hud.set_hud_mode("pro")
 	await _frames(5)
-	var pro := hud.pro_panel as Control
-	check(pro != null and pro.is_visible_in_tree() and _in_view(pro, vp), label + "/hud-pro: Pro panel missing/outside viewport")
-	check(nav_c != null and nav_c.is_visible_in_tree() and nav_c.modulate.a >= 0.99, label + "/hud-pro: navball hidden in Advanced")
-	check(not (r14.get("simple_compact") == true), label + "/hud-pro: simple_compact still set in Advanced")
-	for nm in ["R14ThrottleRing", "R14DeltaVBar", "R14AltTape", "R14Attitude", "R14StageActive"]:
-		var c3 := r14.find_child(nm, true, false) as Control
-		check(c3 != null and c3.modulate.a >= 0.99 and _in_view(c3, vp), "%s/hud-pro: %s hidden/outside viewport" % [label, nm])
+	check(hud.is_advanced(), label + "/hud-pro: Advanced mode not active")
+	if not hud.countdown_active():
+		var drawer_rect: Rect2 = fhud.control_rect("data")
+		check(drawer_rect.size.x >= 43.5 and drawer_rect.size.y >= 43.5 and _rect_in_view(drawer_rect, vp), label + "/hud-pro: DATA drawer key missing/outside viewport")
+	for c in fhud.static_controls():
+		var rr2: Rect2 = c["rect"]
+		check(_rect_in_view(rr2, vp), "%s/hud-pro: %s outside viewport: %s" % [label, str(c.get("id", "?")), str(rr2)])
 	hud.set_hud_mode("simple")
 	await _frames(3)
 	# Map screen.
 	var opened: bool = hud.toggle_orbit_map()
 	await _frames(8)
 	check(opened and hud.orbit_map != null and hud.orbit_map.visible, label + "/map: map did not open")
+	check(not hud.hud_layer.visible, label + "/map: HUD layer visible over map")
 	var map = hud.orbit_map
-	var r14m = map.r14_map
-	check(r14m != null and r14m.is_visible_in_tree(), label + "/map: R14 map overlay missing")
-	check(map.has_method("legacy_text_suppressed") and bool(map.legacy_text_suppressed()), label + "/map: legacy map geometry/text not suppressed under R14 layer")
 	var mr: Rect2 = map.map_rect()
-	check(_rect_in_view(mr, vp), label + "/map: map rect outside viewport")
-	if r14m != null:
-		for nm2 in ["diagram_rect", "data_card_rect", "legend_rect", "scale_rect"]:
-			var rr: Rect2 = r14m.get(nm2)
-			check(_rect_in_view(rr, vp), "%s/map: %s outside viewport: %s" % [label, nm2, str(rr)])
-		check(not _overlap(r14m.diagram_rect, r14m.data_card_rect), label + "/map: diagram overlaps data card")
-		var pr: Rect2 = r14m.pill_row.get_global_rect()
-		check(_rect_in_view(pr, vp) and pr.position.x >= mr.position.x - 1.0 and pr.end.x <= mr.end.x + 1.0 and pr.position.y >= mr.position.y - 1.0 and pr.end.y <= mr.end.y + 1.0, "%s/map: warp pills spill outside map rect: %s vs %s" % [label, str(pr), str(mr)])
-		check(not _overlap(r14m.diagram_rect, pr) and not _overlap(r14m.data_card_rect, pr), label + "/map: pills overlap diagram/data card")
-		for raw in r14m.pill_buttons.values():
-			var pb := raw as Button
-			check(pb != null and pb.is_visible_in_tree() and _rect_in_view(pb.get_global_rect(), vp), "%s/map: pill %s outside viewport" % [label, str(pb.name) if pb != null else "?"])
-	_check_buttons(map, ["MapBtnBack", "MapBtnCentre", "MapBtnZoomIn", "MapBtnZoomOut"], vp, label + "/map")
+	check(mr.size.x > 100.0 and mr.size.y > 60.0 and _rect_in_view(mr, vp), label + "/map: map rect outside viewport")
+	for c in map.controls_for_test():
+		var cr: Rect2 = c["rect"]
+		check(_rect_in_view(cr, vp), "%s/map: control %s outside viewport: %s" % [label, str(c["id"]), str(cr)])
+		check(cr.size.x >= 43.5 and cr.size.y >= 43.5, "%s/map: control %s below 44 px: %s" % [label, str(c["id"]), str(cr)])
 	hud.toggle_orbit_map()
 	await _frames(4)
 	_gm.return_to_menu()
@@ -538,22 +512,21 @@ func _section_flight(vp: Vector2, label: String, compact: bool) -> void:
 func _section_pause(vp: Vector2, label: String) -> void:
 	await _start_orbit()
 	await _frames(10)
-	_menu.show_pause(true)
+	_gm.toggle_pause()
 	await _frames(8)
 	var pause = _menu._r14_pause
-	check(pause != null and pause.is_visible_in_tree(), label + "/pause: PauseArt missing")
+	check(pause != null and pause.is_visible_in_tree(), label + "/pause: pause sheet missing")
 	if pause != null:
 		check(_rect_in_view(pause.sheet_rect, vp), "%s/pause: sheet outside viewport: %s" % [label, str(pause.sheet_rect)])
 		var rects: Array = []
-		for r in pause.row_rects:
-			var rr := r as Rect2
-			check(_rect_in_view(rr, vp), "%s/pause: row outside viewport: %s" % [label, str(rr)])
+		for raw in pause.controls:
+			var rr: Rect2 = raw["rect"]
+			check(_rect_in_view(rr, vp), "%s/pause: control %s outside viewport: %s" % [label, str(raw["id"]), str(rr)])
+			check(rr.size.x >= 43.5 and rr.size.y >= 43.5, "%s/pause: control %s below 44 px: %s" % [label, str(raw["id"]), str(rr)])
 			for prev in rects:
-				check(not _overlap(rr, prev), "%s/pause: rows overlap" % label)
+				check(not _overlap(rr, prev), "%s/pause: controls overlap" % label)
 			rects.append(rr)
-		check(pause.row_rects.size() == 5, label + "/pause: expected 5 rows")
-	_check_buttons(_menu.get_node("PauseMenu"), ["BtnResume", "BtnMissionControlPause", "BtnRestart", "BtnControls", "BtnSettings"], vp, label + "/pause")
-	_menu.show_pause(false)
+	_gm.toggle_pause()
 	await _frames(3)
 	_gm.return_to_menu()
 	await _frames(8)

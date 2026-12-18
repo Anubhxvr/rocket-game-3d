@@ -521,39 +521,21 @@ func _section_pause(vp: Vector2, label: String, compact: bool) -> void:
 	var pm := _menu.get_node("PauseMenu") as Control
 	var art = _menu._r14_pause
 	check(pm.is_visible_in_tree(), label + "/pause: PauseMenu not visible")
-	check(art != null and art.is_visible_in_tree(), label + "/pause: R14PauseArt not visible")
-	_check_hidden_names(pm, ["Title", "LblPauseSub", "LblFPS", "LblRenderStats"], label + "/pause")
-	check(art.row_rects.size() == 5, "%s/pause: expected 5 rows, got %d" % [label, art.row_rects.size()])
-	check(_rect_in_view(art.sheet_rect, vp), "%s/pause: sheet outside viewport: %s" % [label, str(art.sheet_rect)])
-	check(art.sheet_rect.size.x <= 360.5, "%s/pause: sheet wider than 360: %s" % [label, str(art.sheet_rect)])
-	var row_rects: Array = []
-	for i in art.row_rects.size():
-		var rr: Rect2 = art.row_rects[i]
-		check(_rect_in_view(rr, vp), "%s/pause: row %d outside viewport: %s" % [label, i, str(rr)])
-		check(rr.size.x >= 87.5 and rr.size.y >= 43.5, "%s/pause: row %d too small: %s" % [label, i, str(rr)])
-		for j in row_rects.size():
-			check(not _overlap(rr, row_rects[j]), "%s/pause: row %d overlaps row %d (%s vs %s)" % [label, i, j, str(rr), str(row_rects[j])])
-		row_rects.append(rr)
-	var hit_names := ["BtnResume", "BtnMissionControlPause", "BtnRestart", "BtnControls", "BtnSettings"]
-	var expected := ["BtnResume", "BtnMissionControlPause", "BtnRestart", "BtnControls", "BtnSettings"]
-	for i in hit_names.size():
-		var b := _find_visible_button(pm, str(hit_names[i]))
-		if not check(b != null, "%s/pause: hit button %s not visible" % [label, str(hit_names[i])]):
-			continue
-		var br := b.get_global_rect()
-		check(br.size.x >= 87.5 and br.size.y >= 87.5, "%s/pause: %s below 88 px: %s" % [label, str(hit_names[i]), str(br)])
-		check(_rect_in_view(br, vp), "%s/pause: %s outside viewport: %s" % [label, str(hit_names[i]), str(br)])
-		check(br.position.distance_to((art.row_rects[i] as Rect2).position) < 3.0 and br.size.distance_to((art.row_rects[i] as Rect2).size) < 3.0, "%s/pause: %s not aligned to drawn row %d: %s vs %s" % [label, str(hit_names[i]), i, str(br), str(art.row_rects[i])])
-		check(b.get_theme_color("font_color").a <= 0.01, "%s/pause: %s legacy font visible over R14 art" % [label, str(hit_names[i])])
-		check(b.get_theme_stylebox("normal") is StyleBoxEmpty or (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a <= 0.01, "%s/pause: %s legacy panel visible over R14 art" % [label, str(hit_names[i])])
-	for i in hit_names.size():
-		var a := _find_visible_button(pm, str(hit_names[i]))
-		for j in range(i + 1, hit_names.size()):
-			var c := _find_visible_button(pm, str(hit_names[j]))
-			if a != null and c != null:
-				check(not _overlap(a.get_global_rect(), c.get_global_rect()), "%s/pause: %s overlaps %s" % [label, str(hit_names[i]), str(hit_names[j])])
-	_check_label_fit(pm, vp, label + "/pause")
-	_check_text_overlap(pm, vp, label + "/pause")
+	check(art != null and art.visible, label + "/pause: pause sheet missing")
+	if art != null:
+		check(_rect_in_view(art.sheet_rect, vp), "%s/pause: sheet outside viewport: %s" % [label, str(art.sheet_rect)])
+		check(art.sheet_rect.size.x <= 360.5, "%s/pause: sheet wider than 360: %s" % [label, str(art.sheet_rect)])
+		check(art.controls.size() >= 8, "%s/pause: expected sheet controls, got %d" % [label, art.controls.size()])
+		var row_rects: Array = []
+		for c in art.controls:
+			var rr: Rect2 = c["rect"]
+			check(_rect_in_view(rr, vp), "%s/pause: control %s outside viewport: %s" % [label, str(c["id"]), str(rr)])
+			check(rr.size.x >= 43.5 and rr.size.y >= 43.5, "%s/pause: control %s below 44 px: %s" % [label, str(c["id"]), str(rr)])
+			for j in row_rects.size():
+				check(not _overlap(rr, row_rects[j]), "%s/pause: control %s overlaps control %d (%s vs %s)" % [label, str(c["id"]), j, str(rr), str(row_rects[j])])
+			row_rects.append(rr)
+		for old_nm in ["Title", "LblPauseSub", "LblFPS", "LblRenderStats"]:
+			check(_is_hidden(pm, old_nm), "%s/pause: legacy %s visible" % [label, old_nm])
 	_menu.show_pause(false)
 	await _frames(3)
 
@@ -624,63 +606,36 @@ func _section_flight(vp: Vector2, label: String) -> void:
 	check(hud != null and hud.is_visible_in_tree(), label + "/flight: HUD not visible after mission start")
 	var backdrop = _menu.get_node_or_null("UIBackdrop") as Control
 	check(backdrop != null and not backdrop.is_visible_in_tree(), label + "/flight: UIBackdrop still visible over flight (sky seam layer)")
-	var r14 = hud.get_round14_hud() as Control
-	check(r14 != null and r14.is_visible_in_tree(), label + "/flight: R14HudOverlay not visible")
-	var hud_names := ["R14ThrottleRing", "R14AltTape", "R14DeltaVBar", "R14StageActive"]
+	var fhud = hud.flight_hud as Control
+	check(fhud != null and fhud.is_visible_in_tree(), label + "/flight: flight HUD layer not visible")
 	var hud_rects: Array = []
-	for nm in hud_names:
-		var c := r14.find_child(nm, true, false) as Control
-		if not check(c != null and _in_viewport(c, vp), "%s/flight: HUD %s outside viewport or hidden" % [label, nm]):
+	for c in fhud.static_controls():
+		var rr: Rect2 = c["rect"]
+		if not check(_rect_in_view(rr, vp), "%s/flight: HUD %s outside viewport or hidden: %s" % [label, str(c.get("id", "?")), str(rr)]):
 			continue
-		hud_rects.append([nm, c.get_global_rect()])
+		hud_rects.append([str(c.get("id", "?")), rr])
 	for i in hud_rects.size():
 		for j in range(i + 1, hud_rects.size()):
 			check(not _overlap(hud_rects[i][1], hud_rects[j][1]), "%s/flight: HUD %s overlaps %s" % [label, str(hud_rects[i][0]), str(hud_rects[j][0])])
-	_check_label_fit(r14, vp, label + "/flight")
 	# Open Map through the HUD toggle.
 	var opened: bool = hud.toggle_orbit_map()
 	await _frames(6)
 	check(opened, label + "/map: toggle_orbit_map did not open")
 	check(hud.orbit_map != null and hud.orbit_map.visible, label + "/map: orbit_map not visible")
 	check(hud.is_orbit_map_open(), label + "/map: HUD map state not open")
-	check(not r14.is_visible_in_tree(), label + "/map: R14 HUD still visible over map (shots would match)")
+	check(not fhud.is_visible_in_tree(), label + "/map: HUD still visible over map")
 	var map = hud.orbit_map
-	var r14m = map.r14_map
-	check(r14m != null and r14m.is_visible_in_tree(), label + "/map: R14MapOverlay not visible")
 	var mr: Rect2 = map.map_rect()
-	check(_rect_in_view(mr, vp), "%s/map: map rect outside viewport: %s" % [label, str(mr)])
-	check(r14m != null, label + "/map: r14_map missing")
-	if r14m != null:
-		check(r14m.diagram_rect.size.x > 40.0 and _rect_in_view(r14m.diagram_rect, vp), "%s/map: diagram outside viewport: %s" % [label, str(r14m.diagram_rect)])
-		check(r14m.data_card_rect.size.x > 40.0 and _rect_in_view(r14m.data_card_rect, vp), "%s/map: data card outside viewport: %s" % [label, str(r14m.data_card_rect)])
-		check(_rect_in_view(r14m.legend_rect, vp), "%s/map: legend outside viewport: %s" % [label, str(r14m.legend_rect)])
-		check(_rect_in_view(r14m.scale_rect, vp), "%s/map: scale outside viewport: %s" % [label, str(r14m.scale_rect)])
-		check(not _overlap(r14m.diagram_rect, r14m.data_card_rect), label + "/map: diagram overlaps data card")
-		var pr: Rect2 = r14m.pill_row.get_global_rect()
-		check(_rect_in_view(pr, vp), "%s/map: pill row outside viewport: %s" % [label, str(pr)])
-		check(not _overlap(r14m.diagram_rect, pr), label + "/map: diagram overlaps warp pills")
-		check(not _overlap(r14m.data_card_rect, pr), label + "/map: data card overlaps warp pills")
-		check(pr.position.x >= mr.position.x - 1.0 and pr.end.x <= mr.end.x + 1.0 and pr.position.y >= mr.position.y - 1.0 and pr.end.y <= mr.end.y + 1.0, "%s/map: warp pills spill outside map rect %s vs %s" % [label, str(pr), str(mr)])
-		check(r14m.data_cells.size() == 6, "%s/map: expected 6 data cells, got %d" % [label, r14m.data_cells.size()])
-		check(r14m.pill_buttons.size() == 5, "%s/map: expected 5 warp pills, got %d" % [label, r14m.pill_buttons.size()])
-		var pill_rects: Array = []
-		for raw in r14m.pill_buttons.values():
-			var pb := raw as Button
-			var pbr := pb.get_global_rect()
-			check(pbr.size.x >= 87.5 and pbr.size.y >= 87.5, "%s/map: warp pill below 88: %s" % [label, str(pb.name)])
-			check(_rect_in_view(pbr, vp), "%s/map: warp pill outside viewport: %s" % [label, str(pbr)])
-			for pj in pill_rects.size():
-				check(not _overlap(pbr, pill_rects[pj]), "%s/map: warp pills overlap" % label)
-			pill_rects.append(pbr)
-	# Map's own key buttons should be reachable at both sizes.
-	for nm in ["MapBtnBack", "MapBtnCentre", "MapBtnZoomIn", "MapBtnZoomOut"]:
-		var mb := map.find_child(nm, true, false) as Button
-		check(mb != null and _in_viewport(mb, vp), "%s/map: button %s outside viewport" % [label, nm])
+	check(mr.size.x > 40.0 and mr.size.y > 40.0 and _rect_in_view(mr, vp), "%s/map: map rect outside viewport: %s" % [label, str(mr)])
+	for c in map.controls_for_test():
+		var cr: Rect2 = c["rect"]
+		check(cr.size.x >= 43.5 and cr.size.y >= 43.5, "%s/map: control %s below 44 px: %s" % [label, str(c["id"]), str(cr)])
+		check(_rect_in_view(cr, vp), "%s/map: control %s outside viewport: %s" % [label, str(c["id"]), str(cr)])
 	# Close Map through HUD and check HUD returns.
 	var closed_toggle: bool = hud.toggle_orbit_map()
 	await _frames(4)
 	check(not closed_toggle and not map.visible, label + "/map: toggle_orbit_map did not close")
-	check(r14.is_visible_in_tree(), label + "/map: R14 HUD not restored after closing map")
+	check(fhud.is_visible_in_tree(), label + "/map: HUD not restored after closing map")
 	_gm.return_to_menu()
 	await _frames(8)
 	check(not _gm.is_game_active, label + "/flight: mission did not return to menu")
