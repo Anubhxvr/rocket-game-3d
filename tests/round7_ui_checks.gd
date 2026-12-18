@@ -132,7 +132,7 @@ func run() -> void:
 	check(title_lbl != null and title_lbl.text == "AETHER SPACE PROGRAM", "Title label wrong")
 	var eyebrow := menu.get_node_or_null("TitleScreen/Panel/VBox/Eyebrow") as Label
 	check(eyebrow != null and eyebrow.text.to_upper().contains("FIRST LIGHT"), "First Light eyebrow missing")
-	check(menu.btn_launch != null and menu.btn_launch.text == "CONTINUE", "Continue button missing")
+	check(menu.btn_launch != null and menu.btn_launch.text.begins_with("Continue · "), "Continue button missing")
 	check(menu.btn_new != null and menu.btn_new.text == "NEW", "New button missing")
 	check(menu.mission_cards != null and menu.mission_cards.get_child_count() >= 3, "Mission cards missing on title")
 	if menu.mission_cards != null:
@@ -149,10 +149,10 @@ func run() -> void:
 	# Title fades in from alpha 0 over 900 ms.
 	menu.show_title(true)
 	await process_frame
-	var title_panel := menu.get_node_or_null("TitleScreen/Panel") as Control
-	check(title_panel != null and title_panel.modulate.a < 1.0, "Title did not start faded in")
+	var title_root := menu._r18_title.root as Control
+	check(title_root != null and title_root.modulate.a < 1.0, "Title did not start faded in")
 	await create_timer(1.0).timeout
-	check(title_panel != null and approx(title_panel.modulate.a, 1.0, 0.02), "Title fade did not finish: %.2f" % (title_panel.modulate.a if title_panel != null else -1.0))
+	check(title_root != null and approx(title_root.modulate.a, 1.0, 0.02), "Title fade did not finish: %.2f" % (title_root.modulate.a if title_root != null else -1.0))
 	check(ts != null and ts.visible, "Title scene not active on title")
 	# Copy/tone: no exclamation marks in title/menu labels and buttons.
 	var bad_copy: Array = []

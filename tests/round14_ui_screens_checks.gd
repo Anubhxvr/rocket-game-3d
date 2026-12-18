@@ -225,7 +225,8 @@ func _section_sources() -> void:
 	var kit_files := DirAccess.get_files_at("res://scripts/ui_kit")
 	var kit_count := 0
 	for f in kit_files:
-		if str(f).ends_with(".gd"):
+		# R1 adds aether_brand.gd / aether_top_bar.gd in the same folder; count only the legacy kit_*.gd set.
+		if str(f).begins_with("kit_") and str(f).ends_with(".gd"):
 			kit_count += 1
 			var src := FileAccess.get_file_as_string("res://scripts/ui_kit/" + str(f))
 			check(src.contains("UITokens"), str(f) + " does not use UITokens")

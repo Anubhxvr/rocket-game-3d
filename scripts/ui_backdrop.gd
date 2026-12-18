@@ -22,8 +22,9 @@ const PARALLAX_FAR_PX := 2.6
 const PARALLAX_NEAR_PX := 8.0
 const TOUCH_PARALLAX_PX := 4.0
 const PARALLAX_SMOOTH := 6.0
-const SATELLITE_MAX := 4
-const SATELLITE_LOW_COUNT := 2
+# R1: menu backdrops no longer draw blue satellite placeholders on any screen.
+const SATELLITE_MAX := 0
+const SATELLITE_LOW_COUNT := 0
 const LOW_UPDATE_HZ := 30.0
 const LOW_UPDATE_STEP := 1.0 / 30.0
 const ROCKET_PERIOD_S := 32.0
@@ -603,8 +604,8 @@ func get_cloud_band_node() -> Control:
 	return _cloud_band
 
 func estimated_draw_calls() -> int:
-	# Plate + dawn glow + satellites + rocket (+ additive cloud band on High).
-	return 1 + 1 + satellite_count + 1 + (1 if cloud_band_enabled else 0)
+	# Plate + dawn glow + rocket (+ additive cloud band on High).
+	return 1 + 1 + 1 + (1 if cloud_band_enabled else 0)
 
 func get_beacon_alpha(index: int) -> float:
 	if index < 0 or index >= _satellites.size():

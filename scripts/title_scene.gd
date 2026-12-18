@@ -4,6 +4,7 @@ extends SubViewportContainer
 ## <=60 particles. Camera crane 2.5% over 24 s; ignite push 1.2 s +28%.
 
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const UITokens = preload("res://scripts/ui_tokens.gd")
 const CloudDBScript = preload("res://scripts/cloud_db.gd")
 const CloudSystemScript = preload("res://scripts/cloud_system.gd")
 const PlanetDBScript = preload("res://scripts/planet_db.gd")
@@ -34,6 +35,8 @@ var _flare: MeshInstance3D
 var _flare_mat: StandardMaterial3D
 var _cloud_shell_mat: ShaderMaterial = null
 var _cloud_shell: MeshInstance3D = null
+var _atmo_shell: MeshInstance3D = null
+var _earth_offset_x: float = 0.0
 var _planet_visual = null
 var _tier: int = QualityTierScript.current_tier
 var _planet_tier: int = -1
@@ -81,6 +84,8 @@ func _build_scene() -> void:
 	_viewport = null
 	_planet_visual = null
 	_cloud_shell = null
+	_atmo_shell = null
+	_earth_offset_x = 0.0
 	_cloud_shell_mat = null
 	_camera = null
 	_sun_light = null
@@ -110,7 +115,7 @@ func _build_scene() -> void:
 	env_node.name = "TitleEnvironment"
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0A0908")
+	env.background_color = UITokens.A_VOID
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.16, 0.20, 0.28)
 	env.ambient_light_energy = 0.22
@@ -192,6 +197,7 @@ func _build_earth() -> void:
 	atmo.material_override = amat
 	atmo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_viewport.add_child(atmo)
+	_atmo_shell = atmo
 	_triangles += shell.radial_segments * shell.rings * 2
 
 	# Round 15: Earth's first orbital cloud shell on the title limb. It stays at
@@ -217,6 +223,7 @@ func _build_earth() -> void:
 		_cloud_shell_mat = cmat
 		_cloud_shell = clouds
 		_triangles += cloud_sphere.radial_segments * cloud_sphere.rings * 2
+	_apply_earth_framing()
 
 func _build_sun() -> void:
 	var sun_dir := TITLE_SUN_DIR.normalized()
@@ -362,7 +369,7 @@ func _update_scene(t: float) -> void:
 	if _planet_visual != null:
 		_planet_visual.set_time(t)
 	if _cloud_shell != null:
-		_cloud_shell.position = EARTH_CENTER
+		_cloud_shell.position = EARTH_CENTER + Vector3(_earth_offset_x, 0.0, 0.0)
 		_cloud_shell.basis = Basis(Vector3.UP, t * _earth_spin_rad_s) * _earth_tilt_basis
 
 func set_active(active: bool) -> void:
@@ -384,6 +391,29 @@ func _apply_active_state() -> void:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if running else SubViewport.UPDATE_DISABLED
 	visible = _active and not low
 	set_process(running)
+
+## R1: at the phone landscape size keep Earth right of centre so the left
+## column and scrim do not cover the whole limb. Framing only, same PlanetVisual.
+func _apply_earth_framing() -> void:
+	var compact: bool = size.x > 0.0 and (size.x <= 900.0 or size.y <= 480.0)
+	_earth_offset_x = 3.35 if compact else 0.0
+	var center := EARTH_CENTER + Vector3(_earth_offset_x, 0.0, 0.0)
+	if _planet_visual != null and is_instance_valid(_planet_visual):
+		_planet_visual.position = center
+	if _atmo_shell != null and is_instance_valid(_atmo_shell):
+		_atmo_shell.position = center
+	if _cloud_shell != null and is_instance_valid(_cloud_shell):
+		_cloud_shell.position = center
+
+func earth_offset_x() -> float:
+	return _earth_offset_x
+
+func earth_live_running() -> bool:
+	return _viewport != null and is_instance_valid(_viewport) and _viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_apply_earth_framing()
 
 func reset_time(t: float = 0.0) -> void:
 	_elapsed = t

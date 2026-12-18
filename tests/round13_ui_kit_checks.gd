@@ -346,32 +346,22 @@ func _section_screens() -> void:
 	menu._set_tier(QualityTier.Tier.HIGH)
 	menu.show_title(true)
 	await _frames(2)
-	check(menu.btn_launch.text == "CONTINUE", "Legacy Continue text changed")
-	check((menu.get_node("TitleScreen/Panel/VBox/Title") as Control).visible == false and (menu.get_node("TitleScreen/Panel/VBox/Subtitle") as Control).visible == false, "Legacy title labels must be hidden behind lockup")
+	# R1 Title: new flat editorial Title replaces the R13 panel/cards.
+	check(menu.btn_launch.text.begins_with("Continue · "), "R1 Continue primary copy changed: " + menu.btn_launch.text)
+	check(not (menu.get_node("TitleScreen/Panel/VBox/Title") as Control).is_visible_in_tree() and not (menu.get_node("TitleScreen/Panel/VBox/Subtitle") as Control).is_visible_in_tree(), "Legacy title labels must stay hidden")
 	check(menu.mission_cards != null and not menu.mission_cards.visible, "Legacy title mission cards must stay hidden")
-	var lockup = menu.get_node_or_null("TitleScreen/Panel/VBox/R13TitleLockup")
-	check(lockup != null and lockup.visible and lockup.draw_count >= 1, "Title lockup missing or not drawn")
-	var strip = menu.find_child("R13TitleTelemetry", true, false)
-	check(strip != null and strip.cells.size() == 4, "Title telemetry strip must have 4 cells")
-	check((strip as Control).get_node_or_null("R13TitleXPBar") != null, "Title XP bar missing")
-	check(menu.find_child("R13TitleStatus", true, false) != null, "Title status line missing")
-	check(menu.find_child("BtnTechTreeTitle", true, false) != null and menu.find_child("BtnFreeFlightTitle", true, false) != null and menu.find_child("BtnSettingsTitle", true, false) != null, "Title secondary row 2 buttons missing")
+	var r18 = menu._r18_title
+	check(r18 != null and r18.root != null and r18.root.visible and r18.brand != null and r18.brand.draw_count >= 1, "R1 Title root/brand missing or not drawn")
+	check((menu.get_node("TitleScreen/Panel") as Control).visible == false, "Old Title glass panel must be hidden")
+	check(menu.find_child("R13TitleLockup", true, false) == null and menu.find_child("R13TitleTelemetry", true, false) == null and menu.find_child("R13TitleStatus", true, false) == null, "Old R13 Title widgets must not be built")
+	check(menu.find_child("BtnTechTreeTitle", true, false) != null and menu.find_child("BtnFreeFlightTitle", true, false) != null and menu.find_child("BtnSettingsTitle", true, false) != null and menu.find_child("BtnQuitTitle", true, false) != null, "R1 Title rows/actions missing")
 	var prim_lum: float = (menu.btn_launch.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.get_luminance()
-	var sec_lum: float = (menu.btn_new.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.get_luminance()
-	check(prim_lum > sec_lum + 0.15, "Continue card must be the single bright SOLAR primary: %.2f vs %.2f" % [prim_lum, sec_lum])
+	var sec_lum: float = (menu.btn_mission_control_title.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.get_luminance()
+	check(prim_lum > sec_lum + 0.15, "Continue must be the single bright amber primary: %.2f vs %.2f" % [prim_lum, sec_lum])
 	check(bool(menu.btn_launch.get_meta("primary", false)), "Continue must carry primary meta")
-	# Tier flags applied to titles: HoverRims only on High.
-	var rim_on_high: int = 0
-	for rim in menu._r13._hover_rims:
-		if is_instance_valid(rim) and rim.visible and rim.enabled:
-			rim_on_high += 1
-	check(rim_on_high > 0, "High tier must enable HoverRim")
+	# R1 Title is flat on every tier: no HoverRim bound to Title buttons; tier flags still work for other screens.
 	menu._set_tier(QualityTier.Tier.LOW)
-	var rim_low: int = 0
-	for rim2 in menu._r13._hover_rims:
-		if is_instance_valid(rim2) and rim2.visible and rim2.enabled:
-			rim_low += 1
-	check(rim_low == 0, "Low tier must have 0 HoverRim active, got %d" % rim_low)
+	check(menu.get_node("TitleScreen").find_children("R13RowRim", "", true, false).is_empty() and r18.root.visible, "Title must keep the flat R1 look with no HoverRim")
 	check(not bool(UITokens.tier_flags(QualityTier.Tier.LOW).get("sparkline", true)) and not bool(UITokens.tier_flags(QualityTier.Tier.LOW).get("grain", true)), "Low tier must drop sparkline/grain")
 	menu._set_tier(QualityTier.Tier.HIGH)
 	# Campaign fixture: step 1 done so Next is step 2 and trial steps 4..15 locked.
@@ -397,23 +387,22 @@ func _section_screens() -> void:
 		check(menu._resume_btn_title.visible and menu._resume_btn_title.text.begins_with("Resume: M04"), "Title resume card text/visibility wrong at " + key)
 		check(not menu.btn_launch.visible, "Continue card must hide while resume card is visible at " + key)
 		var rb_rect: Rect2 = menu._resume_btn_title.get_global_rect()
-		check(rb_rect.size.y >= 87.5 and _rect_in_view(rb_rect, vp_now), "Title resume card must be >=88 and in view at %s: %s" % [key, str(rb_rect)])
-		check(menu._r13.title.get("continue_art") != null and menu._r13.title["continue_art"].step_label != "", "Continue art has no next step label")
-		var title_rects: Array = _visible_controls(menu.get_node("TitleScreen/Panel"), ["BtnResumeFlightTitle", "BtnNew", "BtnCampaign", "BtnMissionControl", "BtnRocketBuilder", "BtnControls", "BtnTechTreeTitle", "BtnFreeFlightTitle", "BtnSettingsTitle"])
+		check(rb_rect.size.y >= 43.5 and _rect_in_view(rb_rect, vp_now), "Title resume primary must be >=44 and in view at %s: %s" % [key, str(rb_rect)])
+		var title_rects: Array = _visible_controls(menu.get_node("TitleScreen"), ["BtnResumeFlightTitle", "BtnCampaign", "BtnMissionControl", "BtnRocketBuilder", "BtnControls", "BtnTechTreeTitle", "BtnFreeFlightTitle", "BtnSettingsTitle", "BtnQuitTitle"])
 		for tr in title_rects:
-			var tc: Control = menu.get_node("TitleScreen/Panel").find_child(str(tr[0]), true, false) as Control
-			check(float(tr[1].size.y) >= 87.5, "Title button %s below 88 at %s: %s" % [str(tr[0]), key, str(tr[1])])
+			var tc: Control = menu.get_node("TitleScreen").find_child(str(tr[0]), true, false) as Control
+			check(float(tr[1].size.y) >= 43.5, "Title button %s below 44 at %s: %s" % [str(tr[0]), key, str(tr[1])])
 			check(tc.visible, "Title button hidden unexpectedly: " + str(tr[0]))
 		_no_pairwise_overlap(title_rects, "Title %s" % key)
-		# Without resume card: Continue primary card visible.
+		# Without resume card: Continue primary visible.
 		SaveStoreScript.clear_flight_slot()
 		menu._refresh_resume_cards()
 		menu._layout_responsive()
 		await _frames(2)
-		check(menu.btn_launch.visible and not menu._resume_btn_title.visible, "Continue card must show without a flight slot at " + key)
+		check(menu.btn_launch.visible and not menu._resume_btn_title.visible, "Continue primary must show without a flight slot at " + key)
 		var lb: Rect2 = menu.btn_launch.get_global_rect()
-		check(lb.size.y >= 87.5 and _rect_in_view(lb, vp_now), "Continue card layout wrong at %s: %s" % [key, str(lb)])
-		check((menu._r13.title.get("continue_art") as Control).draw_count >= 1, "Continue card art not drawn at " + key)
+		check(lb.size.y >= 43.5 and _rect_in_view(lb, vp_now), "Continue primary layout wrong at %s: %s" % [key, str(lb)])
+		check(menu._r18_title.brand.draw_count >= 1, "R1 Title brand not drawn at " + key)
 		# ---------------- MISSION CONTROL
 		menu._open_mission_control()
 		menu._layout_responsive()
@@ -674,13 +663,13 @@ func _section_reduced_and_copy() -> void:
 				rims_on += 1
 		check(rims_on == 0, "No HoverRim may be active without hover at tier " + QualityTier.tier_label(int(tv)))
 		if int(tv) == QualityTier.Tier.LOW:
-			check(int(bd.satellite_count) == 2, "Low backdrop must use 2 satellites, got %d" % int(bd.satellite_count))
+			check(int(bd.satellite_count) == 0, "R1: menu backdrop must draw 0 satellites, got %d" % int(bd.satellite_count))
 			check(not bool(flags.get("hover_rim", true)) and not bool(flags.get("grain", true)) and not bool(flags.get("sparkline", true)), "Low tier must have no HoverRim/grain/sparkline")
 		elif int(tv) == QualityTier.Tier.BALANCED:
-			check(int(bd.satellite_count) == 4, "Balanced backdrop must use 4 satellites, got %d" % int(bd.satellite_count))
+			check(int(bd.satellite_count) == 0, "R1: menu backdrop must draw 0 satellites, got %d" % int(bd.satellite_count))
 			check(not bool(flags.get("hover_rim", true)) and not bool(flags.get("grain", true)) and bool(flags.get("sparkline", false)), "Balanced tier must drop HoverRim/grain but keep sparkline")
 		else:
-			check(int(bd.satellite_count) == 4 and bool(bd.cloud_band_enabled), "High backdrop must keep 4 satellites + cloud band")
+			check(int(bd.satellite_count) == 0 and bool(bd.cloud_band_enabled), "R1: High backdrop must draw 0 satellites and keep the cloud band")
 			check(bool(flags.get("hover_rim", false)) and bool(flags.get("grain", false)) and bool(flags.get("sparkline", false)) and bool(flags.get("sweep", false)), "High tier must enable HoverRim/grain/sparkline/sweep")
 		var tr: Dictionary = menu._r13.tier_report()
 		check(str(tr.get("tier", "")).to_upper() == QualityTier.tier_label(int(tv)).to_upper(), "Tier report label wrong")

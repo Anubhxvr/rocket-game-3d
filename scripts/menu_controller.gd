@@ -33,6 +33,7 @@ const Round14UIScript = preload("res://scripts/round14_ui.gd")
 const SaveStoreScript = preload("res://scripts/save_store.gd")
 const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 const Round13UIScript = preload("res://scripts/round13_ui.gd")
+const Round18TitleScript = preload("res://scripts/round18_title.gd")
 const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
 const LoadingRunnerScript = preload("res://scripts/loading_runner.gd")
 
@@ -190,6 +191,7 @@ var render_stats_updates: int = 0
 var _backdrop = null
 var _help_screen = null
 var _r13 = null
+var _r18_title = null
 var _r14_pause = null
 var _launch_screen: LoadingScreen = null
 var _launch_runner: LoadingRunner = null
@@ -516,6 +518,8 @@ func _update_backdrop_state() -> void:
 	_backdrop.visible = show_backdrop
 	if title_scene != null and title_scene.has_method("set_active_backdrop_paused"):
 		title_scene.set_active_backdrop_paused(sheet_open)
+	if _r18_title != null:
+		_r18_title.set_covered(sheet_open)
 	_backdrop.set_ui_paused(sheet_open)
 
 ## Native default: index of High in [Low, Balanced, High]; web default: index of Low.
@@ -1501,14 +1505,22 @@ func _setup_round14_pause_legacy() -> void:
 func _ensure_round13_ui() -> void:
 	if _r13 == null:
 		_r13 = Round13UIScript.new(self)
-	_r13.build_title()
 	if _mission_control != null:
 		_r13.build_mission_control(_mission_control)
 	if _campaign_view != null:
 		_r13.build_campaign(_campaign_view)
 	_r13.build_results()
+	_ensure_round18_title()
 	_r13.apply_tier(int(QualityTier.current_tier))
 	_ensure_round14_pause()
+
+## R1: new Title replaces the Round 13 panel/card Title only. R2/R3 screens keep
+## their current R13/R14 look until their own rounds.
+func _ensure_round18_title() -> void:
+	if _r18_title == null:
+		_r18_title = Round18TitleScript.new(self)
+	if _r18_title.root == null:
+		_r18_title.build()
 
 func _ensure_round12_ui() -> void:
 	var title_box := get_node_or_null("TitleScreen/Panel/VBox") as VBoxContainer
@@ -1636,6 +1648,8 @@ func _refresh_resume_cards() -> void:
 	_layout_responsive()
 	if _r13 != null:
 		_r13.title_resume_became_visible()
+	if _r18_title != null:
+		_r18_title.refresh()
 
 func _apply_debrief_ui(full_success: bool) -> void:
 	var debrief: Dictionary = _result_context.get("failure_debrief", {}) if _result_context.get("failure_debrief", {}) is Dictionary else {}
@@ -2621,6 +2635,8 @@ func _refresh_title() -> void:
 	_refresh_title_cards()
 	if _r13 != null:
 		_r13.refresh_title()
+	if _r18_title != null:
+		_r18_title.refresh()
 
 func _mission_target_text(mission: Dictionary) -> String:
 	if MissionCatalogScript.is_orbit_mission(mission):
@@ -3143,6 +3159,9 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- style & options
 
 func _apply_primary_button(btn: Button, text_color: Color = Color(0.10, 0.08, 0.06)) -> void:
+	if btn == btn_launch and _r18_title != null:
+		_r18_title.style_primary(btn)
+		return
 	InterfaceStyle.apply_primary(btn, text_color)
 
 func _style_muted_button(btn: Button, selected: bool = false) -> void:
@@ -3157,7 +3176,7 @@ func _refresh_launch_button_visual() -> void:
 			_apply_primary_button(btn_launch, Color(0.55, 0.52, 0.48))
 		else:
 			_apply_primary_button(btn_launch)
-		if _r13 != null:
+		if _r13 != null and _r18_title == null:
 			for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 				btn_launch.add_theme_color_override(col_key, Color(0, 0, 0, 0))
 	var mc_launch := _mc_launch_button()
@@ -3286,8 +3305,13 @@ func _apply_settings_tab() -> void:
 		if b != null:
 			InterfaceStyle.apply_secondary(b, key == tab)
 
+func _title_fade_target() -> Control:
+	if _r18_title != null and _r18_title.root != null and is_instance_valid(_r18_title.root):
+		return _r18_title.root as Control
+	return get_node_or_null("TitleScreen/Panel") as Control
+
 func _start_title_fade() -> void:
-	var panel := get_node_or_null("TitleScreen/Panel") as Control
+	var panel := _title_fade_target()
 	if panel == null:
 		return
 	if SettingsStore.reduce_motion():
@@ -3300,7 +3324,7 @@ func _start_title_fade() -> void:
 	panel.modulate.a = 0.0
 
 func _update_title_fade(delta: float) -> void:
-	var panel := get_node_or_null("TitleScreen/Panel") as Control
+	var panel := _title_fade_target()
 	if panel == null:
 		_title_fade_active = false
 		return
@@ -3411,7 +3435,8 @@ func _layout_responsive() -> void:
 			lbl.visible = not compact
 	if mission_cards != null:
 		mission_cards.custom_minimum_size = Vector2(0, 76 if compact else 104)
-		mission_cards.visible = not (compact and _resume_btn_title != null and _resume_btn_title.visible)
+		# R1 Title removes the old mission cards; keep the legacy node hidden.
+		mission_cards.visible = false
 	if _resume_btn_title != null:
 		_resume_btn_title.custom_minimum_size = Vector2(0, 88.0)
 	if _resume_btn_mc != null:
@@ -3589,6 +3614,8 @@ func _layout_responsive() -> void:
 		_layout_campaign_view(vp, compact)
 	if _r13 != null:
 		_r13.apply_layout(vp, compact)
+	if _r18_title != null:
+		_r18_title.apply_layout(vp)
 	if _r14_pause != null and is_instance_valid(_r14_pause):
 		_r14_pause.apply_layout(vp)
 
@@ -3612,6 +3639,8 @@ func _set_tier(tier: int) -> void:
 	_update_render_stats()
 	if _r13 != null:
 		_r13.apply_tier(tier)
+	if _r18_title != null:
+		_r18_title.apply_tier(tier)
 	if _r14_pause != null and is_instance_valid(_r14_pause):
 		_r14_pause.apply_tier(tier)
 	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui) and _tech_tree_ui.r14_art != null:

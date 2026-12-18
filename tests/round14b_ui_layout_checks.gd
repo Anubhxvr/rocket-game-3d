@@ -225,27 +225,36 @@ func _check_hidden_names(root: Node, names: Array, label: String) -> void:
 
 
 func _section_title(vp: Vector2, label: String) -> void:
+	# R1 Title: no panel, 44 px targets, one amber primary, five rows.
 	_menu.show_title(true)
 	_menu._refresh_resume_cards()
 	_menu._layout_responsive()
 	await _frames(5)
 	var title := _menu.get_node("TitleScreen") as Control
+	var r18 = _menu._r18_title
+	check(r18 != null and r18.root != null, label + ": R18Title missing")
+	if r18 == null or r18.root == null:
+		return
 	var panel := title.get_node_or_null("Panel") as Control
-	check(panel != null and _in_viewport(panel, vp), label + ": title panel outside viewport")
+	check(panel != null and not panel.is_visible_in_tree(), label + ": old title glass panel must be hidden")
 	var names_all: Array = []
 	for raw in title.find_children("*", "Button", true, false):
 		var b := raw as Button
 		if b != null and b.is_visible_in_tree():
 			names_all.append(str(b.name))
+			var r := b.get_global_rect()
+			check(r.size.x >= 43.5 and r.size.y >= 43.5, "%s/title: button %s below 44 px: %s" % [label, str(b.name), str(r)])
+			check(_rect_in_view(r, vp, 1.0), "%s/title: button %s outside viewport: %s" % [label, str(b.name), str(r)])
 	check(names_all.size() >= 9, "%s: expected >=9 visible title buttons, got %d" % [label, names_all.size()])
-	_check_all_visible_buttons(title, vp, label + "/title")
 	_check_hidden_names(title, ["Eyebrow", "Title", "Subtitle", "LblActiveMission", "LblActivePlanet", "LblMissionInfo", "LblRocketInfo", "LblProgress", "Brief"], label + "/title")
-	for nm in ["R13TitleLockup", "R13TitleTelemetry", "R13TitleStatus"]:
+	for nm in ["R18Title", "TitleBrand", "TitleScrim", "TitlePilotChip", "TitleLayout"]:
 		var c := title.find_child(nm, true, false) as Control
 		check(c != null and _in_viewport(c, vp), "%s: %s outside viewport or missing" % [label, nm])
+	check(r18.rows.size() == 5, "%s/title: expected 5 rows, got %d" % [label, r18.rows.size()])
 	var launch := title.find_child("BtnLaunch", true, false) as Button
 	if launch != null and launch.is_visible_in_tree():
-		check(launch.get_theme_color("font_color").a <= 0.01, label + ": BtnLaunch legacy dark font is visible over Continue card")
+		check(launch.get_theme_color("font_color").a >= 0.99, label + ": BtnLaunch primary text must be visible")
+		check(launch.text.begins_with("Continue · "), label + ": BtnLaunch primary copy wrong: " + launch.text)
 	_check_label_fit(title, vp, label + "/title")
 	_check_text_overlap(title, vp, label + "/title")
 

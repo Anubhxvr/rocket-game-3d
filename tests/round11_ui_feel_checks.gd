@@ -159,7 +159,7 @@ func run() -> void:
 	bd.size = Vector2(1280, 720)
 	host.add_child(bd)
 	await frames(2)
-	check(bd.get_satellite_count() == 4, "Balanced should keep all 4 satellites")
+	check(bd.get_satellite_count() == 0, "R1: menu backdrop must draw 0 satellites")
 	check(bd.parallax_enabled, "Balanced should keep parallax")
 	check(not bd.cloud_band_enabled, "Balanced should not add cloud band")
 	check(bd.plate_path == UIBackdropScript.PLATE_BASE, "Balanced should use base plate")
@@ -167,14 +167,14 @@ func run() -> void:
 	bd.apply_quality(QualityTierScript.Tier.LOW)
 	await frames(1)
 	check(not bd.parallax_enabled, "Low must stop parallax")
-	check(bd.get_satellite_count() == 2, "Low must keep 2 satellites")
-	check(bd.get_active_satellite_nodes().size() == 2, "Low active satellite nodes must be 2")
+	check(bd.get_satellite_count() == 0, "R1: Low menu backdrop must draw 0 satellites")
+	check(bd.get_active_satellite_nodes().size() == 0, "R1: Low active satellite nodes must be 0")
 	check(bd.update_fps == 30, "Low must update at 30 fps")
 	check(not bd.cloud_band_enabled, "Low must not enable cloud band")
 	check(bd.estimated_draw_calls() <= UIBackdropScript.DRAW_CALL_BUDGET, "Low draw calls over budget: %d" % bd.estimated_draw_calls())
 	bd.apply_quality(QualityTierScript.Tier.HIGH)
 	await frames(1)
-	check(bd.get_satellite_count() == 4, "High should keep all 4 satellites")
+	check(bd.get_satellite_count() == 0, "R1: High menu backdrop must draw 0 satellites")
 	check(bd.parallax_enabled, "High should keep parallax")
 	check(bd.cloud_band_enabled and bd.get_cloud_band_node().visible, "High must add the additive cloud band")
 	check(bd.plate_high_res and bd.plate_path == UIBackdropScript.PLATE_HIGH, "High must use the higher-res plate (got %s)" % bd.plate_path)
@@ -191,29 +191,9 @@ func run() -> void:
 	await frames(1)
 
 	section("backdrop_motion")
-	var sats: Array = bd.get_active_satellite_nodes()
-	check(sats.size() == 4, "Backdrop should expose 4 active satellite nodes on Balanced")
-	for i in sats.size():
-		var sat: Control = sats[i] as Control
-		var period := float(sat.get_meta("period_s", 0.0))
-		var ang := absf(float(sat.get_meta("angle_deg", 0.0)))
-		check(period >= 40.0 and period <= 90.0, "Satellite %d period must be 40-90 s, got %.1f" % [i, period])
-		check(ang >= 5.0 and ang <= 15.0, "Satellite %d angle must be 5-15 deg, got %.1f" % [i, ang])
-		check(approx(float(sat.get_meta("beacon_hz", 0.0)), 1.0), "Satellite %d beacon must be 1 Hz" % i)
-	var sat0: Control = sats[0] as Control
-	var period0 := float(sat0.get_meta("period_s", 52.0))
+	# R1 shared placeholder cleanup: menu backdrop no longer spawns satellite sprites.
+	check(bd.get_active_satellite_nodes().is_empty(), "R1: Backdrop must expose 0 satellite nodes on Balanced")
 	bd.set_process(false)
-	bd.anim_time = 0.0
-	bd._update_visuals(0.0)
-	var prog_a := float(sat0.get_meta("progress", 0.0))
-	var beacon_a: float = bd.get_beacon_alpha(0)
-	bd.anim_time = 0.25
-	bd._update_visuals(0.25)
-	var beacon_b: float = bd.get_beacon_alpha(0)
-	check(not approx(beacon_a, beacon_b, 0.01), "Satellite beacon alpha must blink over time")
-	bd.anim_time = period0
-	bd._update_visuals(period0)
-	check(approx(float(sat0.get_meta("progress", 0.0)), prog_a, 0.001), "Satellite path must wrap seamlessly each period")
 	bd.anim_time = 15.0
 	bd._update_visuals(15.0)
 	var drift_px: float = bd.get_earth_drift_px()
@@ -241,18 +221,7 @@ func run() -> void:
 	check(approx(bd.parallax_current.x, bd.parallax_target.x * expect_k, 0.0001), "Parallax smoothing must use 1 - exp(-6 * delta)")
 	for i in 120:
 		bd._update_parallax(delta)
-	var far_off := Vector2.ZERO
-	var near_off := Vector2.ZERO
-	for i in bd.get_active_satellite_nodes().size():
-		var s: Control = bd.get_active_satellite_nodes()[i] as Control
-		var off: Vector2 = s.get_meta("layer_offset", Vector2.ZERO) as Vector2
-		if i % 2 == 1:
-			near_off = off
-		else:
-			far_off = off
-	check(far_off.length() <= 3.05, "Far parallax must stay within +-2-3 px, got %.2f" % far_off.length())
-	check(near_off.length() <= 8.05, "Near parallax must stay within +-6-10 px, got %.2f" % near_off.length())
-	check(near_off.length() > far_off.length(), "Near parallax should move more than far")
+	check(bd.get_active_satellite_nodes().is_empty(), "R1: no satellite parallax layers remain")
 	# Touch drag gives +-4 px max on empty space.
 	bd.set_touch_mode(true)
 	bd.clear_manual_pointer()
@@ -541,7 +510,7 @@ func run() -> void:
 	check(help_title != null and help_title.text == "HELP", "Controls sheet title must be HELP")
 
 	section("help_screen_ui")
-	check(menu.btn_controls_title != null and menu.btn_controls_title.text == "?", "Title Help button must be a '?'")
+	check(menu.btn_controls_title != null and menu.btn_controls_title.text == "Help", "R1 Title Help action must read 'Help'")
 	check(menu.btn_open_controls_from_settings != null and str(menu.btn_open_controls_from_settings.text).contains("HELP"), "Settings Help button must open Help")
 	var mc_help := _find_button(menu, "BtnMissionControlHelp")
 	check(mc_help != null and mc_help.text == "?", "Mission Control header needs a '?' Help button")

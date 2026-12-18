@@ -29,6 +29,73 @@ const ICE := Color(0.498039, 0.784314, 1.0, 1.0) # #7FC8FF
 const VIOLET := Color(0.607843, 0.549020, 1.0, 1.0) # #9B8CFF
 const SCRIM := Color(0.0, 0.0, 0.0, 0.45) # #000000 @ .45 (pause scrim)
 
+# ------------------------------------------------------------------ R1 menu look "Cold vacuum, warm signal"
+# New Title and the R2/R3 rounds read only these tokens. The legacy constants
+# above stay frozen so other screens do not change look in R1.
+const A_VOID := Color(0.0196078, 0.027451, 0.0470588, 1.0) # #05070C
+const A_INK := Color(0.0392157, 0.0666667, 0.109804, 0.88) # #0A111C @ .88
+const A_INK_SOLID := Color(0.0392157, 0.0666667, 0.109804, 1.0) # #0A111C
+const A_SLATE := Color(0.0705882, 0.109804, 0.168627, 1.0) # #121C2B
+const A_SLATE_PLUS := Color(0.109804, 0.164706, 0.239216, 1.0) # #1C2A3D
+const A_LINE := Color(0.14902, 0.219608, 0.305882, 1.0) # #26384E
+const A_TEXT1 := Color(0.94902, 0.960784, 0.972549, 1.0) # #F2F5F8
+const A_TEXT2 := Color(0.654902, 0.705882, 0.768627, 1.0) # #A7B4C4
+const A_TEXT3 := Color(0.435294, 0.494118, 0.568627, 1.0) # #6F7E91
+const A_AMBER := Color(1.0, 0.690196, 0.227451, 1.0) # #FFB03A
+const A_AMBER_DEEP := Color(0.85098, 0.541176, 0.109804, 1.0) # #D98A1C
+const A_ON_AMBER := Color(0.101961, 0.0705882, 0.0235294, 1.0) # #1A1206
+const A_CYAN := Color(0.403922, 0.847059, 0.937255, 1.0) # #67D8EF
+const A_GO := Color(0.368627, 0.901961, 0.627451, 1.0) # #5EE6A0
+const A_STOP := Color(1.0, 0.419608, 0.368627, 1.0) # #FF6B5E
+const A_WHITE8 := Color(1.0, 1.0, 1.0, 0.08) # 1 px edge
+const A_SCRIM_ALPHA := 0.92
+const A_SHADOW_ALPHA := 0.35
+const A_SHADOW_OFFSET := Vector2(0, 4)
+const A_SHADOW_SIZE := 12
+const A_GRAIN_ALPHA := 0.043
+
+const A_FONT_DISPLAY := "res://assets/fonts/SpaceGrotesk-SemiBold.ttf"
+const A_FONT_BODY := "res://assets/fonts/IBMPlexSans-Regular.ttf"
+const A_FONT_BODY_STRONG := "res://assets/fonts/IBMPlexSans-SemiBold.ttf"
+const A_FONT_MONO := "res://assets/fonts/IBMPlexMono-Medium.ttf"
+const A_TYPE_DISPLAY_C := 36
+const A_TYPE_DISPLAY_W := 52
+const A_TYPE_TITLE_C := 26
+const A_TYPE_TITLE_W := 34
+const A_TOPBAR_TITLE_C := 20
+const A_TOPBAR_TITLE_W := 28
+const A_TYPE_SECTION_C := 16
+const A_TYPE_SECTION_W := 20
+const A_TYPE_CARD_C := 13
+const A_TYPE_CARD_W := 17
+const A_TYPE_BUTTON_C := 12
+const A_TYPE_BUTTON_W := 14
+const A_TYPE_BODY_C := 12
+const A_TYPE_BODY_W := 14
+const A_TYPE_LABEL_C := 10
+const A_TYPE_LABEL_W := 11
+const A_TYPE_DATA_C := 13
+const A_TYPE_DATA_W := 16
+const A_TRACK_BRAND := 0.14
+const A_TRACK_LABEL_C := 0.06
+const A_TRACK_LABEL_W := 0.08
+const A_SPACE_1 := 4.0
+const A_SPACE_2 := 8.0
+const A_SPACE_3 := 12.0
+const A_SPACE_4 := 16.0
+const A_MARGIN_C := 20.0
+const A_MARGIN_W := 40.0
+const A_TOPBAR_C := 48.0
+const A_TOPBAR_W := 64.0
+const A_CONTROL_MIN := 44.0
+const A_RADIUS_CHIP := 4
+const A_RADIUS_CARD := 8
+const A_RADIUS_SHEET := 12
+const A_MOTION_HOVER_MS := 100
+const A_MOTION_SHORT_MS := 180
+const A_MOTION_STAGGER_MS := 20
+const A_MOTION_STAGGER_MAX := 6
+
 # Panel recipe extras.
 const PANEL_TOP_LIFT := 0.03
 const GRAIN_ALPHA := 0.03
@@ -363,6 +430,69 @@ static func stagger_seconds(index: int) -> float:
 	if is_reduced_motion():
 		return 0.0
 	return float(clampi(index, 0, T_STAGGER_MAX - 1) * T_STAGGER) / 1000.0
+
+# ------------------------------------------------------------------ R1 fonts and contrast
+
+static func _load_aether_font(path: String) -> FontFile:
+	var key := "aether:" + path
+	if _font_cache.has(key):
+		return _font_cache[key] as FontFile
+	var font: FontFile = null
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is FontFile:
+			font = res as FontFile
+	if font == null:
+		var raw := FontFile.new()
+		if raw.load_dynamic_font(path) == OK:
+			font = raw
+	_font_cache[key] = font
+	return font
+
+static func a_display_font() -> Font:
+	var key := "aether:display600"
+	if _font_cache.has(key):
+		return _font_cache[key] as Font
+	var base := _load_aether_font(A_FONT_DISPLAY)
+	if base == null:
+		return ThemeDB.fallback_font
+	# The OFL Space Grotesk file is variable; lock the display face to SemiBold 600.
+	var fv := FontVariation.new()
+	fv.base_font = base
+	fv.variation_opentype = {"wght": 600}
+	_font_cache[key] = fv
+	return fv
+
+static func a_body_font(strong: bool = false) -> Font:
+	var f := _load_aether_font(A_FONT_BODY_STRONG if strong else A_FONT_BODY)
+	return f if f != null else ThemeDB.fallback_font
+
+static func a_mono_font() -> Font:
+	var f := _load_aether_font(A_FONT_MONO)
+	return f if f != null else ThemeDB.fallback_font
+
+static func a_font_ok() -> bool:
+	return _load_aether_font(A_FONT_DISPLAY) != null and _load_aether_font(A_FONT_BODY) != null and _load_aether_font(A_FONT_BODY_STRONG) != null and _load_aether_font(A_FONT_MONO) != null
+
+static func a_tracked(font: Font, px: int, tracking_em: float) -> FontVariation:
+	var key := "aether-track:%d:%.3f:%d" % [font.get_instance_id(), tracking_em, px]
+	if _font_cache.has(key):
+		return _font_cache[key] as FontVariation
+	var fv := FontVariation.new()
+	fv.base_font = font
+	fv.spacing_glyph = int(round(float(px) * tracking_em))
+	_font_cache[key] = fv
+	return fv
+
+static func a_contrast(fg: Color, bg: Color) -> float:
+	var a := _relative_luminance(fg)
+	var b := _relative_luminance(bg)
+	return (maxf(a, b) + 0.05) / (minf(a, b) + 0.05)
+
+static func _relative_luminance(c: Color) -> float:
+	var lin := func(v: float) -> float:
+		return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * float(lin.call(c.r)) + 0.7152 * float(lin.call(c.g)) + 0.0722 * float(lin.call(c.b))
 
 # ------------------------------------------------------------------ formatting
 

@@ -1001,9 +1001,10 @@ func _section_menu_ui() -> void:
 	var main: Node = await _spawn_main()
 	var menu = main.get_node("UI/Menu")
 	var gm = main.get_node("GameManager")
-	check(menu.get_node_or_null("TitleScreen/Panel/VBox/SecondaryRow/BtnCampaign") != null, "Title needs Campaign button")
-	var title_campaign: Button = menu.get_node_or_null("TitleScreen/Panel/VBox/SecondaryRow/BtnCampaign") as Button
-	check(title_campaign != null and title_campaign.text == "CAMPAIGN" and not title_campaign.text.contains("!"), "Title Campaign button copy wrong")
+	# R1 Title: Campaign is the first row action in the new flat Title.
+	var title_campaign: Button = menu.get_node("TitleScreen").find_child("BtnCampaign", true, false) as Button
+	check(title_campaign != null and menu._r18_title.rows.has(title_campaign), "Title needs Campaign button")
+	check(title_campaign != null and title_campaign.text == "Campaign" and not title_campaign.text.contains("!"), "Title Campaign button copy wrong")
 	title_campaign.pressed.emit()
 	await _frames(3)
 	check(menu.is_campaign_open() and menu._mission_control.visible, "Title Campaign button must open Campaign inside Mission Control")

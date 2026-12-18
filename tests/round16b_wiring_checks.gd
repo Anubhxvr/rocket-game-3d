@@ -317,15 +317,16 @@ func _section_portraits() -> void:
 	check(src13.contains("PlanetPortraitBadgeScript.new(group_planet, 24.0, false)"), "Campaign group header must use the portrait atlas")
 	check(src13.contains("PlanetPortraitBadgeScript.draw_portrait(self, planet_id, Rect2(cx - 6.0"), "Campaign spine badge must use the portrait atlas")
 	check(src13.contains("PlanetPortraitBadgeScript.draw_portrait(self, planet_id, Rect2(18.0 if not small"), "Results card badge must use the portrait atlas")
-	# Title Continue card, HUD phase badge, Pause header and Preflight keep the old atlas.
-	check(src13.contains("KitPlanetBadge.draw_badge(self, planet_id, Rect2(14.0"), "title Continue card must keep old planets.png badge")
+	# R1 Title removed the old Continue card art and planets.png badge entirely.
+	var src18 := FileAccess.get_file_as_string("res://scripts/round18_title.gd")
+	check(not src18.contains("KitPlanetBadge") and not src18.contains("planets.png"), "R1 Title must not use the old planet-atlas placeholder art")
 	var src14f := FileAccess.get_file_as_string("res://scripts/round14_flight_ui.gd")
 	check(src14f.contains("KitPlanetBadge.new(\"earth\", 20.0, false)"), "HUD phase badge must keep old planets.png badge")
 	check(src14f.contains("KitPlanetBadge.draw_badge(self, planet_id, Rect2(chip_r.position.x + 6.0"), "HUD phase chip must keep old planets.png badge")
 	var src14u := FileAccess.get_file_as_string("res://scripts/round14_ui.gd")
 	check(src14u.contains("KitPlanetBadge.new(\"earth\", 40.0, true)"), "Preflight badge must keep old planets.png badge")
 	check(FileAccess.file_exists("res://assets/ui/planets.png") and FileAccess.file_exists("res://tools/gen_planet_atlas.gd"), "old atlas and generator must stay")
-	report["portraits"] = {"atlas": "res://assets/ui/planet_portraits.webp", "cells": 9, "cell_px": 192, "scoped": ["mission_control_hero", "mission_control_world_strip", "campaign_group_header", "campaign_spine", "results_card"], "old_users": ["title_continue", "hud_phase", "pause_header", "preflight"]}
+	report["portraits"] = {"atlas": "res://assets/ui/planet_portraits.webp", "cells": 9, "cell_px": 192, "scoped": ["mission_control_hero", "mission_control_world_strip", "campaign_group_header", "campaign_spine", "results_card"], 		"old_users": ["hud_phase", "pause_header", "preflight"]}
 
 func run() -> void:
 	_section_protected()

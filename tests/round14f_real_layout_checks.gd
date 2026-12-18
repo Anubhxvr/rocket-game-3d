@@ -150,38 +150,46 @@ func _start_orbit() -> void:
 
 
 func _section_title(vp: Vector2, label: String, compact: bool) -> void:
+	# R1 Title spec: left column, no glass panel, one amber primary, five rows,
+	# bottom-right text actions. 44 px targets replace the old 88 px cards.
 	_menu.show_title(true)
 	_menu._refresh_resume_cards()
 	_menu._layout_responsive()
 	await _frames(5)
 	var title := _menu.get_node("TitleScreen") as Control
+	var r18 = _menu._r18_title
+	check(r18 != null and r18.root != null, label + "/title: R18Title missing")
+	if r18 == null or r18.root == null:
+		return
+	var root := r18.root as Control
+	check(_in_view(root, vp), label + "/title: R18Title outside viewport")
 	var panel := title.get_node_or_null("Panel") as Control
-	check(panel != null and _in_view(panel, vp), label + "/title: panel outside viewport")
-	var row1 := title.find_child("SecondaryRow", true, false) as HBoxContainer
-	var row2 := title.find_child("SecondaryRow2", true, false) as HBoxContainer
-	var row3 := title.find_child("SecondaryRow3", true, false) as HBoxContainer
-	check(row1 != null and row2 != null, label + "/title: rows missing")
-	if row1 != null and row2 != null:
-		if compact:
-			check(row1.get_child_count() == 5 and row2.get_child_count() == 3, "%s/title: compact rows should be 5+3, got %d+%d" % [label, row1.get_child_count(), row2.get_child_count()])
-		else:
-			check(row3 != null and row1.get_child_count() == 3 and row2.get_child_count() == 3 and row3.get_child_count() == 2, "%s/title: desktop rows should be 3+3+2, got %d+%d+%d" % [label, row1.get_child_count(), row2.get_child_count(), row3.get_child_count() if row3 != null else 0])
+	check(panel == null or not panel.visible, label + "/title: old glass panel still visible")
+	check(r18.rows.size() == 5, "%s/title: expected 5 rows, got %d" % [label, r18.rows.size()])
+	var expected_rows := ["BtnCampaign", "BtnMissionControl", "BtnRocketBuilder", "BtnTechTreeTitle", "BtnFreeFlightTitle"]
+	for i in r18.rows.size():
+		var rb := r18.rows[i] as Button
+		check(rb != null and rb.visible and str(rb.name) == str(expected_rows[i]), "%s/title: row %d wrong: %s" % [label, i, str(rb.name) if rb != null else "null"])
+		if rb != null:
+			_button_text_fits(rb, 24.0, 14.0, label + "/title")
 	for raw in title.find_children("*", "Button", true, false):
 		var b := raw as Button
-		if b == null or not b.is_visible_in_tree() or b.name == "BtnLaunch" or b.name.begins_with("BtnResume"):
+		if b == null or not b.is_visible_in_tree():
 			continue
 		var r := b.get_global_rect()
-		check(r.size.x >= 87.5 and r.size.y >= 87.5, "%s/title: %s below 88: %s" % [label, str(b.name), str(r)])
+		check(r.size.x >= 43.5 and r.size.y >= 43.5, "%s/title: %s below 44: %s" % [label, str(b.name), str(r)])
 		check(_rect_in_view(r, vp), "%s/title: %s outside viewport: %s" % [label, str(b.name), str(r)])
-		_button_text_fits(b, 28.0 if compact else 34.0, 24.0, label + "/title")
-	var lockup := title.find_child("R13TitleLockup", true, false) as Control
-	check(lockup != null and _in_view(lockup, vp), label + "/title: lockup outside viewport")
-	if lockup != null and not compact:
-		check(lockup.size.y <= 96.0, "%s/title: desktop lockup too tall: %.1f" % [label, lockup.size.y])
-	var status := title.find_child("R13TitleStatus", true, false) as Control
-	check(status != null and _in_view(status, vp), label + "/title: status line outside viewport")
-	if status != null and panel != null:
-		check(status.get_global_rect().end.y <= panel.get_global_rect().end.y + 1.0, "%s/title: status line spills below panel" % label)
+		if b == r18.btn_launch or b == r18.btn_resume:
+			_button_text_fits(b, 16.0, 16.0, label + "/title")
+		else:
+			_button_text_fits(b, 11.0, 11.0, label + "/title")
+	var brand := title.find_child("TitleBrand", true, false) as Control
+	check(brand != null and _in_view(brand, vp), label + "/title: brand outside viewport")
+	var chip := title.find_child("TitlePilotChip", true, false) as Control
+	check(chip != null and _in_view(chip, vp), label + "/title: pilot chip outside viewport")
+	var primary: Rect2 = r18.primary_rect()
+	check(is_equal_approx(primary.size.y, 44.0 if compact else 56.0) and _rect_in_view(primary, vp), "%s/title: primary layout wrong: %s" % [label, str(primary)])
+	check(title.find_children("R13Title*", "", true, false).is_empty(), label + "/title: legacy R13 title widgets still exist")
 	_check_labels(title, vp, label + "/title")
 
 

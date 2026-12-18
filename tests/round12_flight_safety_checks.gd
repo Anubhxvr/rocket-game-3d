@@ -842,8 +842,9 @@ func _section_live_flight() -> void:
 		await _frames(1)
 		var vp_now: Vector2 = Vector2(get_root().size)
 		var rb_rect: Rect2 = (menu._resume_btn_title as Control).get_global_rect()
-		var rb_ok: bool = bool(menu._resume_btn_title.visible) and rb_rect.size.y >= 88.0 - 0.5 and _rect_in_view(rb_rect, vp_now)
-		check(rb_ok, "Title resume card layout failed at %s: rect=%s vp=%s" % [str(sz), str(rb_rect), str(vp_now)])
+		var rb_min_h: float = 44.0 if compact_now else 56.0
+		var rb_ok: bool = bool(menu._resume_btn_title.visible) and rb_rect.size.y >= rb_min_h - 0.5 and _rect_in_view(rb_rect, vp_now)
+		check(rb_ok, "Title resume primary layout failed at %s: rect=%s vp=%s" % [str(sz), str(rb_rect), str(vp_now)])
 		menu._open_mission_control()
 		await _frames(3)
 		menu._layout_responsive()
@@ -902,7 +903,7 @@ func _section_live_flight() -> void:
 	SaveStoreScript.clear_flight_slot()
 	menu._refresh_resume_cards()
 	check(not menu._resume_btn_title.visible and not menu._resume_btn_mc.visible, "Clearing slot must hide both Resume cards")
-	ui_probe["resume_card"] = {"title_text": resume_text_card, "card_height": 88.0, "cleared_after_finish": not menu._resume_btn_title.visible}
+	ui_probe["resume_card"] = {"title_text": resume_text_card, "title_height": 44.0, "mc_height": 88.0, "cleared_after_finish": not menu._resume_btn_title.visible}
 	ui_probe["layouts"] = layout_rows
 	numbers["live"] = live_probe
 	numbers["ui"] = ui_probe

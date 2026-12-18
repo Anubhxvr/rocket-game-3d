@@ -1,0 +1,59 @@
+{
+  "round": "18 / R1",
+  "date": "2026-12-18",
+  "base": "f2463e4211bb282044e0caa4f67b2521348c7a13",
+  "scope": "R1 menu look foundations and rebuilt Title: fonts, A_* tokens, AetherKit, monochrome brand, 18 icons, reusable top bar, shared placeholder cleanup. Old token constants unchanged; Title visual change only.",
+  "new_test": "tests/round18_title_look_checks.gd",
+  "new_test_result": {
+    "checks_run": 927,
+    "failures": 0,
+    "exit_code": 0
+  },
+  "focused_results": {
+    "round18_title_look_checks": "PASS checks=927 failures=0",
+    "round14f_real_layout_checks": "PASS checks=2565 failures=0",
+    "round14b_ui_layout_checks": "PASS checks=1950 failures=0",
+    "round13_ui_kit_checks": "PASS checks=941 failures=[]",
+    "round12_flight_safety_checks": "PASS checks=1187 failures=[]",
+    "round11_ui_feel_checks": "PASS checks=902 failures=[]",
+    "round11b_content_checks": "PASS checks=1112 failures=[]",
+    "round14_ui_screens_checks": "PASS checks=421 failures=[]",
+    "round16b_wiring_checks": "PASS checks=220 failures=0",
+    "round7_ui_checks": "PASS failures=[]",
+    "menu_checks": "PASS failures=[]"
+  },
+  "suite": {
+    "scripts_run": 51,
+    "scripts_pass": 48,
+    "environment_or_base_only": {
+      "round3_checks": "macOS export zip missing (untracked gitignored build artifact absent in clean VM)",
+      "orbit_checks": "PASS 97/98; only 2.5 s + 0.9 s contact-hold under --fixed-fps 60 (25.88 s vs 3.40 s expected)",
+      "orbit_return_checks": "PASS 40/41; only the same contact-hold timing under --fixed-fps 60"
+    },
+    "long_tests": {
+      "planet_missions_checks": "PASS 12/12 across three built-in mission-filter runs (4+4+4)",
+      "round16_cloud_flight_checks": "PASS checks=703",
+      "regression": "PASS failures=[]",
+      "test_mission_simulation": "PASS failures=[]"
+    },
+    "isolation": "Each test ran headless with --fixed-fps 60 and a fresh XDG_DATA_HOME; long tests were rerun with longer timeouts."
+  },
+  "title_assertion_updates": [
+    "round13_ui_kit_checks.gd: legacy labels/cards checked hidden instead of visible; R13 Title lockup/telemetry/status/continue_art replaced by R1 brand/root/rows/actions, amber primary, 44 px primary/resume hit, no HoverRim on Title; menu backdrop satellite counts 2/4 -> 0.",
+    "round7_ui_checks.gd: Continue copy starts with 'Continue · '; title fade target moved from TitleScreen/Panel to the R1 root.",
+    "round16b_wiring_checks.gd: old atlas Continue-art assertion replaced by 'R1 Title must not use KitPlanetBadge/planets.png'; title_continue removed from legacy atlas users.",
+    "round12_flight_safety_checks.gd: Title resume primary minimum height is 44 compact / 56 wide (was 88); UI probe title_height 44, mc_height 88.",
+    "round11_ui_feel_checks.gd: menu backdrop satellites must be 0 (was 4/2), satellite motion/beacon/parallax assertions removed with the placeholder sprites; Title Help copy 'Help' (was '?').",
+    "round11b_content_checks.gd: Title Campaign button is now found in the R1 rows and reads 'Campaign' (was legacy path/'CAMPAIGN').",
+    "round14f_real_layout_checks.gd and round14b_ui_layout_checks.gd: Title sections rewritten for the R1 left column, 36/52 brand, one amber primary at 44/56, five 40/48 rows (>=44 hit), top-right pilot chip, bottom-right 14 px Settings/Help/Quit, and no glass panel.",
+    "round14_ui_screens_checks.gd: kit inventory counts only the legacy 14 kit_*.gd elements; R1 adds aether_brand.gd/aether_top_bar.gd in the same folder."
+  ],
+  "mac_look_check_focus": [
+    "No renderer in the headless VM: pixel look is unverified. Check on Mac at 844x390, 1280x720 and 1565x720.",
+    "Title: Void 92%->0 scrim falloff over live Earth, compact Earth framing/arc, left column x20/520 vs x40/480, no glass panel or legacy widgets, one amber 'Continue · <mission>' at 44 compact / 56 wide full column width.",
+    "Title: brand orbit mark + AETHER 36/52 + small tracked label; five rows 40/48 with readable 12/14 px text; pilot chip top-right; bottom-right Settings/Help/Quit at 14 px; hover/press states and >=44 px hit areas.",
+    "Title states: Resume replaces Continue in the same amber slot with one amber action; pause dims; Low uses baked Earth fallback with no live PlanetVisual; covered state hides/pauses correctly.",
+    "Shared menu backdrop: no satellite sprites; cloud band still reads as intended; grain subtle at 4.3% and no blur/frost/glow on UI.",
+    "Check README research report contrast on real display: body >=4.5:1, muted labels and bottom actions still legible at 844x390."
+  ]
+}
