@@ -15,6 +15,12 @@ Rules for helper agents (also in `AGENTS.md`):
 - REQ-101 to REQ-106 were answered and closed on 2026-12-16: GameManager now selects the ship and targets the camera on the ship after staging (toggle 0 -> booster, toggle 1 -> ship); HUD minimap bounds are dynamic and cover far platforms; ocean plane is 600 km x 600 km; camera near 0.5 / far 600,000; `gimbal_pitch/yaw`, `gimbal_range_deg`, `rcs_activity` semantics kept; HUD text writes skip unchanged values; cloud layer uses StandardMaterial3D in `theme_materials["cloud"]`.
 
 
+## Round 2026-12-18 — Round 16b part 1: planet visuals layer (standalone)
+
+- MAIN [2026-12-18] Goals: standalone planet data + offline assets + shaders + builder + 12-group test for all 9 worlds; no scene/UI wiring and no `BOOT_RESOURCES` change; base `ecd188b`, full suite, docs, push `main`.
+- MAIN [2026-12-18] Files: new `tools/render_planet_textures.py`, 17 maps + `assets/planets/manifest.json` (224,039 B dir; 220,330 B maps q85), `assets/ui/planet_portraits.webp` (27,578 B, 768x576, 4x3 x 192), 18 new `.import`, `scripts/planet_db.gd`, `shaders/planet_surface.gdshader`, `shaders/planet_ring.gdshader`, `scripts/planet_visual.gd`, `tests/round16b_planet_checks.gd`, `docs/round16b_results.json`; docs updated. Existing runtime, scenes, clouds, tests and `BOOT_RESOURCES` untouched; old `planets.png` kept.
+- MAIN [2026-12-18] Verification: `ROUND16B_PLANET_CHECKS PASS checks=911 failures=[]` (twice); deterministic generator re-run matches manifest + all hashes; High = Balanced 220,330 B, Low 27,578 B; existing **46/46 PASS** (31 + 15 rerun after runner restart; `round3_checks` needed headless macOS zip rebuild 70,394,382 B); total **47/47 green**. Unverified/needs device: no Mac/iPhone/Metal run, no real look/frames/screenshots, ring shadow visuals, part 2 scene wiring not built. 0 kr, offline, no deploy.
+
 ## Round 2026-12-17 — Round 14e: startup and loading repair
 
 - MAIN [2026-12-17] Goals: fix 7 read-only review defects — Enter uses staged launch loader; launch loader real labels/sub-progress with painted frame before blocking steps; null-main boot failure reaches error screen; title inline shaders moved to `assets/title_*.gdshader` and loader held until first title frame; cloud deck shaders/puff atlases/title shaders in `BOOT_RESOURCES`; `TitleScene.set_active_backdrop_paused`; `CloudOverlay` skips dry redraws. No look/token/physics/mission/save changes.

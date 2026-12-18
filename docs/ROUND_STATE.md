@@ -1,3 +1,25 @@
+# Round 16b part 1 state — 18 December 2026 (planet visuals layer, standalone)
+
+Base: `ecd188be7ad7aae5c672182ef1b4317297d0679c` (round 14e, 46/46 green). Branch: `freebuff/f2f2ab627c8a5f7e286195b4` -> push to `main` (Anubhxvr/rocket-game-3d). 0 kr, offline generated assets, High look, no scene/UI wiring.
+
+## Shipped in round 16b part 1
+
+- **Offline generator** `tools/render_planet_textures.py` (numpy 2.5.5 + Pillow 13.0.0, fixed seed per world, no downloads, no input images): 9 albedo maps 1024x512 WebP q85, 5 rocky detail maps 512x256, `earth_night.webp` 1024x512, `saturn_ring.webp` and `uranus_ring.webp` 512x32, `assets/planets/manifest.json` (bytes, sha256, dimensions, sorted paths, no timestamps), and `assets/ui/planet_portraits.webp` 768x576 (4x3 cells of 192 px, 9 filled, 3 empty).
+- **Assets**: `assets/planets/` = 224,039 B total (maps 220,330 B + manifest), under the 3 MB cap. High = Balanced maps 220,330 B (caps 8.5 MB / 2.5 MB). Low loads only `planet_portraits.webp` 27,578 B (cap 0.6 MB; atlas cap 120 KB). Old `assets/ui/planets.png` kept unchanged at 1152x128. All new `.import` files committed.
+- **Data** `scripts/planet_db.gd`: 9 rows with albedo/detail/night/ring paths, texture sizes and bytes per tier, tilt, real sidereal spin rate, longitude wrap, rim/atmosphere colour and strength, ring inner/outer ratios (Saturn 1.24-2.35 R, Uranus 1.6-2.0 R), shell delta from `CloudDB`, polar cap facts. Ids, radii and rim/atmosphere colours match `PlanetTheme` / `PlanetCatalog`.
+- **Shaders** `shaders/planet_surface.gdshader` (albedo, detail micro-normal + roughness, sun terminator, rim/atmosphere, night lights, polar caps, ring shadow on planet) and `shaders/planet_ring.gdshader` (annulus texture, sun tint, planet shadow on ring). Both parse headless.
+- **Builder** `scripts/planet_visual.gd`: `Node3D` with tilt/spin, sphere 96x48 High (9,408 tris) / 64x32 Balanced (4,224) / 32x16 Low (1,088), ring `ArrayMesh` annulus (128/96 segments High/Balanced, none on Low), `set_time(u)`, `set_tier(tier)`, `set_sun_dir(dir)`, `set_ring_shadow(on)`. No scene, UI, cloud file or `BOOT_RESOURCES` changed. Low keeps the baked backdrop decision for part 2.
+- **Test** `tests/round16b_planet_checks.gd`: 12 groups, **PASS checks=911 failures=[]**, exit 0. Report in `docs/round16b_results.json`.
+
+## Verification (round 16b part 1)
+
+- New test PASS 911 checks, exit 0, twice. Generator re-run in cache dir gives identical manifest and sha256 for all 17 maps and the atlas. Network token scan 0.
+- Full existing suite: **46/46 existing scripts PASS** (31 before the cloud runner restart + 15 rerun after; `round3_checks` first failed only because the gitignored macOS zip was missing, rebuilt headlessly `build/macos/AetherSpaceProgram.zip` 70,394,382 B and reran PASS). Total with new test: **47/47 green**.
+- Protected hashes unchanged (RocketMath, ComboTable, RocketDesign presets, MissionDefs, CampaignLadder, SaveStore); 37 missions, 9 presets, 15 ladder steps, save `VERSION = 3`, settings v1. No existing test script or runtime file edited.
+- Unverified/needs device: no Mac/iPhone 17 landscape 844x390 run; no Metal shader compile, GPU cost or real frames; sunlit/rim/night/ring-shadow look and ring shadow visuals not viewed on a device; no screenshots (headless). Part 2 wiring stays for the next round.
+
+---
+
 # Round 14e state — 17 December 2026 (startup and loading repair)
 
 Base: `c5c7d20bd2df08997bed08dee3b27958ebfe68a3` (round 14d done, 45/45 green). Branch: `freebuff/ecee4f71938c36091ea22ab5` -> push to `main` (Anubhxvr/rocket-game-3d). 0 kr, offline, High look full, no deploy, no look/token changes.

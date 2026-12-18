@@ -1,0 +1,148 @@
+{
+ "files": [
+  {
+   "bytes": 21176,
+   "height": 512,
+   "path": "assets/planets/earth_albedo.webp",
+   "sha256": "04c632eb134ca3a53a33aa5bacc4d3382bea47cae1e6fc5da5a25fa73150c2f2",
+   "width": 1024
+  },
+  {
+   "bytes": 10378,
+   "height": 256,
+   "path": "assets/planets/earth_detail.webp",
+   "sha256": "72ae98f60b525842328ab5d0445b0d0dd8781e0a83fa454b5cce0a327c665959",
+   "width": 512
+  },
+  {
+   "bytes": 2670,
+   "height": 512,
+   "path": "assets/planets/earth_night.webp",
+   "sha256": "fc0d360e3e1cbd6f6dd26fc1d08baebd1ee61cc0264e85bd72d239d9e3e53515",
+   "width": 1024
+  },
+  {
+   "bytes": 17930,
+   "height": 512,
+   "path": "assets/planets/jupiter_albedo.webp",
+   "sha256": "bab946b1bb5c12f958b85af99149a97d9d6b480195553f33e40b69697925efeb",
+   "width": 1024
+  },
+  {
+   "bytes": 18448,
+   "height": 512,
+   "path": "assets/planets/mars_albedo.webp",
+   "sha256": "028cc668506b2163bbfd010876b0377703bbe6c663f06a54d0504a4fb58c2f7a",
+   "width": 1024
+  },
+  {
+   "bytes": 10016,
+   "height": 256,
+   "path": "assets/planets/mars_detail.webp",
+   "sha256": "df6be9028ae2ed429dc8b8f54dc2d6fb48a5f7c2c363319aede9808c5d0eaa27",
+   "width": 512
+  },
+  {
+   "bytes": 33070,
+   "height": 512,
+   "path": "assets/planets/mercury_albedo.webp",
+   "sha256": "9c13e23bd4e152588c204d8b42416cd34253775895a8b6910b8a705cba8d098f",
+   "width": 1024
+  },
+  {
+   "bytes": 17636,
+   "height": 256,
+   "path": "assets/planets/mercury_detail.webp",
+   "sha256": "9ceddd2759ef52e3089a79691127f5c6000a12c4a4215c1fde49f20c2b449e61",
+   "width": 512
+  },
+  {
+   "bytes": 34372,
+   "height": 512,
+   "path": "assets/planets/moon_albedo.webp",
+   "sha256": "b2d5515b3d7e721f4cea752a9d67428d7e20622555831da45c5d1fed58aaaafb",
+   "width": 1024
+  },
+  {
+   "bytes": 17076,
+   "height": 256,
+   "path": "assets/planets/moon_detail.webp",
+   "sha256": "aaf798a630743939bfaf3d049954499a4669eb1cdf12ba130039998b0b969066",
+   "width": 512
+  },
+  {
+   "bytes": 7782,
+   "height": 512,
+   "path": "assets/planets/neptune_albedo.webp",
+   "sha256": "9d7cdc1c48f01a535abbfa4a364a37c0f8b3b4ccd512c7ad84bb49f65098eb78",
+   "width": 1024
+  },
+  {
+   "bytes": 7698,
+   "height": 512,
+   "path": "assets/planets/saturn_albedo.webp",
+   "sha256": "6b4639147b5bfab4972bf801585ccacb83b752e73384d82973b73550682fb864",
+   "width": 1024
+  },
+  {
+   "bytes": 606,
+   "height": 32,
+   "path": "assets/planets/saturn_ring.webp",
+   "sha256": "96effc2ed8a37ac60663233022dafc3f0e026d6285c480cfc5cfef15bda6ab5e",
+   "width": 512
+  },
+  {
+   "bytes": 4628,
+   "height": 512,
+   "path": "assets/planets/uranus_albedo.webp",
+   "sha256": "78dd13f88e9d5ec24c41aa4a367c686a041eeb11b79b9dd190ffc44b4a68831d",
+   "width": 1024
+  },
+  {
+   "bytes": 486,
+   "height": 32,
+   "path": "assets/planets/uranus_ring.webp",
+   "sha256": "649d16ae4c10ab23eafa07db793e2ff62268e68e445cce536b402020b0527b6b",
+   "width": 512
+  },
+  {
+   "bytes": 11942,
+   "height": 512,
+   "path": "assets/planets/venus_albedo.webp",
+   "sha256": "22153cbbb271fd51ff1128e79e4c27a77a5aebb49558cd4c9683dbc53c4f1d58",
+   "width": 1024
+  },
+  {
+   "bytes": 4416,
+   "height": 256,
+   "path": "assets/planets/venus_detail.webp",
+   "sha256": "04b05d3667bd850c00c9d0eb5bd051cf2f88f04f081bc6caaa5cc23e842ec360",
+   "width": 512
+  }
+ ],
+ "portrait_atlas": {
+  "bytes": 27578,
+  "cell": 192,
+  "cols": 4,
+  "height": 576,
+  "path": "assets/ui/planet_portraits.webp",
+  "quality": 85,
+  "rows": 3,
+  "sha256": "0564fa6423aa6232dc8e71c8abde327b929d1d1592864ea85fdfe2539aa4fe65",
+  "width": 768
+ },
+ "quality": 85,
+ "tool": "tools/render_planet_textures.py",
+ "version": 1,
+ "world_order": [
+  "mercury",
+  "venus",
+  "earth",
+  "moon",
+  "mars",
+  "jupiter",
+  "saturn",
+  "uranus",
+  "neptune"
+ ]
+}

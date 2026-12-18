@@ -1,3 +1,28 @@
+# Round 16b part 1 verification — 18 December 2026 (planet visuals layer, standalone)
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), numpy 2.5.5, Pillow 13.0.0, no GPU/display, no Metal, no Mac/iPhone. Base `ecd188be7ad7aae5c672182ef1b4317297d0679c`. 0 kr, offline, High look, no scene/UI wiring, no `BOOT_RESOURCES` change. Logs: `/tmp/r16b_suite/` and `/tmp/r16b_new.log` (not committed).
+
+| Check | Result |
+|---|---|
+| `tests/round16b_planet_checks.gd` | `ROUND16B_PLANET_CHECKS PASS checks=911 failures=[]`, exit 0 (12 groups, ran twice) |
+| Asset sizes | `assets/planets/` 224,039 B (maps 220,330 B + manifest), under 3 MB; atlas 27,578 B |
+| Tier loads | High = Balanced 220,330 B (caps 8.5 MB / 2.5 MB); Low 27,578 B atlas only (cap 0.6 MB; atlas cap 120 KB) |
+| Determinism | Fresh generator run gives identical `manifest.json`, all 17 map sha256 and atlas sha256 |
+| Offline | Generator uses numpy + Pillow only; 0 network tokens; no input images |
+| Shader parse | `planet_surface.gdshader` and `planet_ring.gdshader` load/parse headless; materials instantiate |
+| Existing suite | **46/46 existing scripts PASS** (45 first pass + `round3_checks` rerun alone after rebuilding the missing gitignored macOS zip); total **47/47 green** |
+| Protected invariants | 6 file SHA-256 hashes unchanged; 37 mission defs, 9 presets, 15 ladder steps, save `VERSION = 3`, settings v1; old `planets.png` kept |
+| macOS export zip | `build/macos/AetherSpaceProgram.zip` 70,394,382 B (headless rebuild for `round3_checks`) |
+
+## Round 16b part 1 notes
+
+- 17 maps: 9 albedo 1024x512, 5 rocky detail 512x256, Earth night 1024x512, Saturn and Uranus ring strips 512x32; WebP q85. Portrait atlas `assets/ui/planet_portraits.webp` 768x576, 4x3 x 192 px, 9 filled and 3 empty, q85.
+- `PlanetVisual` sphere triangles: High 96x48 = 9,408; Balanced 64x32 = 4,224; Low 32x16 = 1,088 (Godot SphereMesh cap rows included). Ring annulus: 128 segments High, 96 Balanced, none Low.
+- Cloud runner restarted during the background suite after 31 tests; the remaining 15 were rerun from the missing list. No test was edited or weakened.
+- Unverified/needs device: no Mac/iPhone 17 landscape 844x390 run, no Metal shader compile, no GPU cost or frame time, no visual review of sunlit/rim/night/polar/ring-shadow or ring shadow on device, no screenshots (headless). Part 2 wires title, flight, orbit view, map and mission cards; Low keeps the baked backdrop.
+
+---
+
 # Round 14e verification — 17 December 2026 (startup and loading repair)
 
 Environment: Godot 4.7.2.stable.official.ed1daf0bf (Linux x86_64 headless), no GPU/display, no Metal, no macOS runtime, no iPhone. 0 kr, offline, High look full, no deploy. Base `c5c7d20`.

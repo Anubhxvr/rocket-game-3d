@@ -1,0 +1,277 @@
+{
+	"asset_bytes": {
+		"atlas": 27578,
+		"dir_total": 224039
+	},
+	"atlas": {
+		"cell": 192,
+		"cols": 4,
+		"empty_cells": 3,
+		"filled_cells": 9,
+		"max_cell_colour_diff": 1.052,
+		"rows": 3,
+		"size": [
+			768,
+			576
+		]
+	},
+	"builder": {
+		"deterministic": true,
+		"earth_tilt_deg": 23.44,
+		"ring_shadow_toggle": true,
+		"saturn_tilt_deg": 26.73,
+		"tiers": [
+			96,
+			64,
+			32
+		]
+	},
+	"caps": {
+		"atlas_bytes": 27578,
+		"balanced_total_bytes": 220330,
+		"caps": {
+			"atlas": 122880,
+			"balanced": 2621440.0,
+			"dir": 3145728,
+			"high": 8912896.0,
+			"low": 629145.6
+		},
+		"dir_total_bytes": 224039,
+		"high_total_bytes": 220330,
+		"low_bytes": 27578
+	},
+	"checks_run": 911,
+	"db": {
+		"dims": {
+			"earth_albedo": [
+				1024,
+				512
+			],
+			"earth_detail": [
+				512,
+				256
+			],
+			"earth_night": [
+				1024,
+				512
+			],
+			"jupiter_albedo": [
+				1024,
+				512
+			],
+			"mars_albedo": [
+				1024,
+				512
+			],
+			"mars_detail": [
+				512,
+				256
+			],
+			"mercury_albedo": [
+				1024,
+				512
+			],
+			"mercury_detail": [
+				512,
+				256
+			],
+			"moon_albedo": [
+				1024,
+				512
+			],
+			"moon_detail": [
+				512,
+				256
+			],
+			"neptune_albedo": [
+				1024,
+				512
+			],
+			"saturn_albedo": [
+				1024,
+				512
+			],
+			"saturn_ring": [
+				512,
+				32
+			],
+			"uranus_albedo": [
+				1024,
+				512
+			],
+			"uranus_ring": [
+				512,
+				32
+			],
+			"venus_albedo": [
+				1024,
+				512
+			],
+			"venus_detail": [
+				512,
+				256
+			]
+		},
+		"rows": 9
+	},
+	"determinism": {
+		"atlas_identical": true,
+		"exit": 0,
+		"files_identical": true,
+		"manifest_identical": true
+	},
+	"failures": [],
+	"manifest": {
+		"dir_total_bytes": 224039,
+		"files": 17,
+		"manifest_ok": true,
+		"portrait_atlas": {
+			"bytes": 27578.0,
+			"cell": 192.0,
+			"cols": 4.0,
+			"height": 576.0,
+			"path": "assets/ui/planet_portraits.webp",
+			"quality": 85.0,
+			"rows": 3.0,
+			"sha256": "0564fa6423aa6232dc8e71c8abde327b929d1d1592864ea85fdfe2539aa4fe65",
+			"width": 768.0
+		}
+	},
+	"not_verified_on_device": [
+		"No Mac or iPhone 17 landscape 844x390 run; no Metal shader compile or GPU cost measurement.",
+		"No visual review of sunlit/rim/night/ring-shadow look on a device; headless has no renderer.",
+		"No screenshots of the planet spheres or rings; only offline albedo and portrait images were viewed.",
+		"Part 2 scene wiring (title, flight, orbit view, map, mission cards) is not built in this round."
+	],
+	"offline_invariants": {
+		"ladder_steps": 15,
+		"mission_defs": 37,
+		"network_tokens": 0,
+		"presets": 9,
+		"protected_ok": true,
+		"save_version": 3,
+		"settings_version": 1,
+		"wiring_hits": []
+	},
+	"pass": true,
+	"reuse_earth": {
+		"atmosphere_strength": 0.85,
+		"polar_cap": true,
+		"radius_m": 6371000.0,
+		"rim_strength": 0.6,
+		"shell_delta": 1.01
+	},
+	"reuse_jupiter": {
+		"atmosphere_strength": 0.55,
+		"polar_cap": false,
+		"radius_m": 69911000.0,
+		"rim_strength": 0.4,
+		"shell_delta": 1.01
+	},
+	"reuse_mars": {
+		"atmosphere_strength": 0.35,
+		"polar_cap": true,
+		"radius_m": 3389500.0,
+		"rim_strength": 0.3,
+		"shell_delta": 1.01
+	},
+	"reuse_mercury": {
+		"atmosphere_strength": 0.0,
+		"polar_cap": false,
+		"radius_m": 2439700.0,
+		"rim_strength": 0.0,
+		"shell_delta": 0.0
+	},
+	"reuse_moon": {
+		"atmosphere_strength": 0.0,
+		"polar_cap": false,
+		"radius_m": 1737400.0,
+		"rim_strength": 0.0,
+		"shell_delta": 0.0
+	},
+	"reuse_neptune": {
+		"atmosphere_strength": 0.58,
+		"polar_cap": false,
+		"radius_m": 24622000.0,
+		"rim_strength": 0.46,
+		"shell_delta": 1.01
+	},
+	"reuse_saturn": {
+		"atmosphere_strength": 0.55,
+		"polar_cap": false,
+		"radius_m": 58232000.0,
+		"rim_strength": 0.42,
+		"shell_delta": 1.01
+	},
+	"reuse_uranus": {
+		"atmosphere_strength": 0.55,
+		"polar_cap": false,
+		"radius_m": 25362000.0,
+		"rim_strength": 0.46,
+		"shell_delta": 1.01
+	},
+	"reuse_venus": {
+		"atmosphere_strength": 0.85,
+		"polar_cap": false,
+		"radius_m": 6051800.0,
+		"rim_strength": 0.55,
+		"shell_delta": 1.01
+	},
+	"ring_mesh": {
+		"saturn": {
+			"inner_ratio": 1.24,
+			"max_abs_y": 0.0,
+			"outer_ratio": 2.35000027476302,
+			"triangles": 256,
+			"u_max": 1.0,
+			"u_min": 0.0,
+			"vertices": 258
+		},
+		"uranus": {
+			"inner_ratio": 1.6,
+			"max_abs_y": 0.0,
+			"outer_ratio": 2.0,
+			"triangles": 256,
+			"u_max": 1.0,
+			"u_min": 0.0,
+			"vertices": 258
+		}
+	},
+	"rings": {
+		"saturn": {
+			"inner_r": 1.24,
+			"outer_r": 2.35
+		},
+		"uranus": {
+			"inner_r": 1.6,
+			"outer_r": 2.0
+		},
+		"worlds": [
+			"saturn",
+			"uranus"
+		]
+	},
+	"round": "16b_part1",
+	"screenshots": "not captured",
+	"shaders": {
+		"ring_parsed": true,
+		"surface_parsed": true
+	},
+	"sphere_tiers": {
+		"0": {
+			"radial_segments": 32,
+			"rings": 16,
+			"triangles": 1088
+		},
+		"1": {
+			"radial_segments": 64,
+			"rings": 32,
+			"triangles": 4224
+		},
+		"2": {
+			"radial_segments": 96,
+			"rings": 48,
+			"triangles": 9408
+		}
+	}
+}

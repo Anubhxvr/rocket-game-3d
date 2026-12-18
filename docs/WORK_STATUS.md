@@ -1,3 +1,15 @@
+# Round 16b part 1 work status — 18 December 2026 (planet visuals layer, standalone)
+
+Round 16b part 1 builds standalone planet visuals for all 9 worlds: offline data, assets, shaders, builder and tests. Base `ecd188b`; 0 kr, offline generated assets, High look, no scene/UI wiring, no `BOOT_RESOURCES` change.
+
+New files: `tools/render_planet_textures.py`, 17 maps + `assets/planets/manifest.json`, `assets/ui/planet_portraits.webp` (768x576, 4x3 x 192 px, 9 filled), new `.import` files, `scripts/planet_db.gd`, `shaders/planet_surface.gdshader`, `shaders/planet_ring.gdshader`, `scripts/planet_visual.gd`, `tests/round16b_planet_checks.gd`, `docs/round16b_results.json`; docs updated. No existing runtime script, scene, cloud file or test script edited.
+
+Sizes: `assets/planets/` 224,039 B (maps 220,330 B + manifest), q85; atlas 27,578 B. High = Balanced loaded maps 220,330 B (caps 8.5 MB / 2.5 MB); Low atlas only 27,578 B (cap 0.6 MB). Old `assets/ui/planets.png` kept.
+
+Tests: `tests/round16b_planet_checks.gd` **PASS checks=911 failures=[]** (12 groups; manifest hashes, caps, atlas, DB rows/reuse, rings, shader parse, tier meshes, ring mesh, builder API, determinism, offline/invariants). Existing **46/46 scripts PASS** (15 rerun after a cloud runner restart; `round3_checks` reran alone PASS after rebuilding the gitignored macOS zip 70,394,382 B). Total **47/47 green**. Unverified/needs device: Mac/iPhone 17 Metal compile, real look and frame cost, ring shadow visuals, screenshots; part 2 scene wiring not built.
+
+---
+
 # Round 14e work status — 17 December 2026 (startup and loading repair)
 
 Round 14e fixes seven startup/loading defects from a read-only code review. Base `c5c7d20`; 0 kr, offline, High look full, no deploy. No look, token, physics, cloud drag, mission, preset, ladder, save or settings changes.
