@@ -1,0 +1,38 @@
+[
+	{
+		"fps": 16.33,
+		"frames": 166,
+		"game_active": true,
+		"label": "r29:High",
+		"requested_scale": 1.0,
+		"state_end": "2",
+		"state_start": "1",
+		"tier": "High",
+		"viewport_scaling_3d_scale": 0.85,
+		"wall_s": 10.168
+	},
+	{
+		"fps": 14.76,
+		"frames": 150,
+		"game_active": true,
+		"label": "r29:Balanced",
+		"requested_scale": 1.0,
+		"state_end": "2",
+		"state_start": "2",
+		"tier": "Balanced",
+		"viewport_scaling_3d_scale": 0.75,
+		"wall_s": 10.164
+	},
+	{
+		"fps": 19.38,
+		"frames": 194,
+		"game_active": true,
+		"label": "r29:Low",
+		"requested_scale": 1.0,
+		"state_end": "2",
+		"state_start": "2",
+		"tier": "Low",
+		"viewport_scaling_3d_scale": 0.7,
+		"wall_s": 10.013
+	}
+]

@@ -1,0 +1,96 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.2.334 - Forward Mobile - Using Device #0: Intel - Intel(R) UHD Graphics 617
+
+AETHER_RENDERER platform=macos renderer=Mobile driver=Metal
+BOOT_WAIT_FRAMES=1
+SHOT /tmp/r29_logs/hang_01_01_open.png
+HSTATE[open] active_chip=engines options_family= selected_slot= design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[] last_ui_event=[] undo=0 dragging=false snap=[]
+LAYOUT rects={ "part_panel": [P: (8.0, 56.0), S: (152.0, 326.0)], "options": [P: (608.0, 64.0), S: (220.0, 266.0)], "specs": [P: (608.0, 64.0), S: (220.0, 270.0)], "colour": [P: (782.0, 72.0), S: (56.0, 240.0)], "hint": [P: (168.0, 334.0), S: (430.0, 46.0)] }
+BTN btn_back pos=(554,2) size=(44x44) visible=true text=[MENU]
+BTN btn_undo pos=(604,2) size=(44x44) visible=true text=[UNDO]
+BTN btn_remove pos=(654,2) size=(52x44) visible=true text=[REMOVE]
+BTN btn_save pos=(712,2) size=(44x44) visible=true text=[SAVE]
+BTN btn_use pos=(764,2) size=(72x44) visible=true text=[USE]
+BTN btn_legacy pos=(464,2) size=(82x44) visible=false text=[OLD BUILDER]
+BTN btn_options pos=(452,336) size=(68x44) visible=true text=[OPTIONS]
+BTN btn_specs pos=(524,336) size=(68x44) visible=true text=[SPECS]
+BTN btn_drag_grip pos=(618,282) size=(200x44) visible=false text=[]
+BTN btn_sheet_close pos=(782,66) size=(44x44) visible=false text=[X]
+BTN btn_specs_close pos=(782,66) size=(44x44) visible=false text=[X]
+BTN btn_colour_close pos=(788,74) size=(44x44) visible=false text=[X]
+CHIP engines pos=(16,72) size=(66x20) visible=true text=[Engines]
+CHIP tanks pos=(86,72) size=(66x20) visible=true text=[Tanks]
+CHIP boosters pos=(16,94) size=(66x20) visible=true text=[Boosters]
+CHIP utility pos=(86,94) size=(66x20) visible=true text=[Utility]
+ENGINES_TILES:
+  TILE booster_engine pos=(14,118) size=(68x64) visible=true   menu_btn pos=(50,118) size=(32x40) visible=true
+  TILE ship_engine pos=(14,190) size=(68x64) visible=true   menu_btn pos=(50,190) size=(32x40) visible=true
+  HOTSPOT booster_engine pos=(414,272) size=(44x44) visible=true
+  HOTSPOT booster_tank pos=(414,140) size=(44x44) visible=true
+  HOTSPOT ship_engine pos=(414,138) size=(44x44) visible=true
+  HOTSPOT ship_tank pos=(414,77) size=(44x44) visible=true
+  HOTSPOT nose pos=(414,59) size=(44x44) visible=true
+  HOTSPOT fins pos=(414,160) size=(44x44) visible=true
+SHOT /tmp/r29_logs/hang_02_02_ship_engine_tile_click.png
+HSTATE[after_ship_engine_tile_click] active_chip=engines options_family=ship_engine selected_slot=ship_engine design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[] last_ui_event=[tile:ship_engine] undo=0 dragging=false snap=[]
+VARIANTS count=4
+  VARIANT Variant_vector_3 text=[Vector Three] pos=(616,112) size=(200x48) visible=true
+  VARIANT Variant_mini_vac text=[Mini Vacuum] pos=(616,164) size=(200x48) visible=true
+  VARIANT Variant_vacuum_9 text=[Vacuum Nine] pos=(616,216) size=(200x48) visible=true
+  VARIANT Variant_titan_ship text=[Titan Ship Engine] pos=(616,268) size=(200x48) visible=true
+CLICK_VARIANT Variant_mini_vac Mini Vacuum
+SHOT /tmp/r29_logs/hang_03_03_after_variant_click.png
+HSTATE[after_variant_click] active_chip=engines options_family=ship_engine selected_slot=ship_engine design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[] last_ui_event=[tile:ship_engine] undo=0 dragging=false snap=[]
+SHOT /tmp/r29_logs/hang_04_03b_after_variant_click_settled.png
+SHOT /tmp/r29_logs/hang_05_04_tanks_chip.png
+HSTATE[tanks_chip] active_chip=tanks options_family=ship_engine selected_slot=ship_engine design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[] last_ui_event=[chip:tanks] undo=0 dragging=false snap=[]
+TANK_TILES:
+  TILE booster_tank pos=(14,118) size=(68x64) visible=true
+  TILE ship_tank pos=(14,190) size=(68x64) visible=true
+SHOT /tmp/r29_logs/hang_06_05_booster_tank_selected.png
+HSTATE[booster_tank_selected] active_chip=tanks options_family=booster_tank selected_slot=booster_tank design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[] last_ui_event=[tile:booster_tank] undo=0 dragging=false snap=[]
+COLOUR_STRIP pos=(782,72) size=(56x240) visible=true finishes=10
+  FINISH polar_white pos=(788,138) size=(44x44) visible=true
+  FINISH flight_grey pos=(788,186) size=(44x44) visible=true
+  FINISH carbon_black pos=(788,234) size=(44x44) visible=true
+  FINISH roll_pattern pos=(788,282) size=(44x44) visible=true
+  FINISH insulation_orange pos=(788,330) size=(44x44) visible=true
+  FINISH brushed_steel pos=(788,378) size=(44x44) visible=true
+  FINISH bare_aluminium pos=(788,426) size=(44x44) visible=true
+  FINISH gunmetal pos=(788,474) size=(44x44) visible=true
+  FINISH gold_foil pos=(788,522) size=(44x44) visible=true
+  FINISH checker_band pos=(788,570) size=(44x44) visible=true
+SHOT /tmp/r29_logs/hang_07_06_after_finish_click.png
+HSTATE[after_finish_click] active_chip=tanks options_family=booster_tank selected_slot=booster_tank design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[Finish: Carbon Black] last_ui_event=[finish:carbon_black] undo=1 dragging=false snap=[]
+HSTATE[after_fins_hotspot_click] active_chip=tanks options_family=fins selected_slot=fins design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[Finish: Carbon Black] last_ui_event=[hotspot:fins] undo=1 dragging=false snap=[]
+SHOT /tmp/r29_logs/hang_08_07_fins_selected.png
+HSTATE[after_remove_click] active_chip=tanks options_family= selected_slot=fins design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins= livery=stainless) status=[Part removed] last_ui_event=[remove] undo=2 dragging=false snap=[]
+SHOT /tmp/r29_logs/hang_09_08_after_remove.png
+HSTATE[after_undo_click] active_chip=tanks options_family= selected_slot= design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[Undone] last_ui_event=[undo] undo=1 dragging=false snap=[]
+SHOT /tmp/r29_logs/hang_10_09_after_undo.png
+DRAG from tile pos=(14,118) size=(68x64) visible=true to hotspot pos=(414,272) size=(44x44) visible=true
+  DRAG step 1 pt=(80,162) drag=true snap=[]
+  DRAG step 2 pt=(113,174) drag=true snap=[]
+  DRAG step 3 pt=(145,186) drag=true snap=[]
+  DRAG step 4 pt=(177,198) drag=true snap=[]
+  DRAG step 5 pt=(210,210) drag=true snap=[]
+SHOT /tmp/r29_logs/hang_11_10_mid_drag.png
+  DRAG step 6 pt=(242,222) drag=true snap=[]
+  DRAG step 7 pt=(274,234) drag=true snap=[]
+  DRAG step 8 pt=(306,246) drag=true snap=[]
+  DRAG step 9 pt=(339,258) drag=true snap=[]
+  DRAG step 10 pt=(371,270) drag=true snap=[booster_engine]
+  DRAG step 11 pt=(403,282) drag=true snap=[booster_engine]
+  DRAG step 12 pt=(436,294) drag=true snap=[booster_engine]
+HSTATE[after_drag_drop] active_chip=engines options_family= selected_slot= design=(be=raptor_cluster bt=standard_850 se=vector_3 st=standard_300 nose=starship_nose fins=grid_fins livery=stainless) status=[Placed on booster engine] last_ui_event=[drop:booster_engine] undo=1 dragging=false snap=[booster_engine]
+SHOT /tmp/r29_logs/hang_12_11_after_drag_drop.png
+LOCK_CHECK full_game=false
+  LOCK booster_engine -> ["raptor_cluster:ok", "kestrel_light:ok", "merlin_heavy:LOCKED", "titan_cluster:ok", "jupiter_array:LOCKED"]
+  LOCK ship_engine -> ["vector_3:ok", "mini_vac:LOCKED", "vacuum_9:ok", "titan_ship:LOCKED"]
+  LOCK booster_tank -> ["scout_400:ok", "standard_850:ok", "heavy_1300:LOCKED", "orbital_1800:ok", "mega_1800:LOCKED"]
+  LOCK ship_tank -> ["short_150:ok", "standard_300:ok", "long_600:ok", "xl_1000:LOCKED"]
+  LOCK nose -> ["starship_nose:ok", "needle_nose:ok", "cargo_blunt:LOCKED", "orbital_cap:LOCKED"]
+  LOCK fins -> ["grid_fins:LOCKED", "delta_fins:ok", "heavy_fins:LOCKED", "stub_fins:LOCKED"]
+PROBE_DONE
+ERROR: 2 RID allocations of type 'N10RendererRD14TextureStorage7TextureE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.

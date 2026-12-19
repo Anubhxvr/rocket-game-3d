@@ -1,0 +1,70 @@
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] apply_layout (res://scripts/hangar_editor.gd:764)
+         [1] _build (res://scripts/hangar_editor.gd:148)
+         [2] open_editor (res://scripts/hangar_editor.gd:119)
+         [3] _open_editor (res://scripts/menu_controller.gd:1803)
+         [4] run (/tmp/r29_hangar.gd:96)
+         [5] _frames (/tmp/r29_hangar.gd:22)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] apply_layout (res://scripts/hangar_editor.gd:766)
+         [1] _build (res://scripts/hangar_editor.gd:148)
+         [2] open_editor (res://scripts/hangar_editor.gd:119)
+         [3] _open_editor (res://scripts/menu_controller.gd:1803)
+         [4] run (/tmp/r29_hangar.gd:96)
+         [5] _frames (/tmp/r29_hangar.gd:22)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] apply_layout (res://scripts/hangar_editor.gd:764)
+         [1] _sync_advanced_visibility (res://scripts/hangar_editor.gd:513)
+         [2] _refresh_all (res://scripts/hangar_editor.gd:492)
+         [3] open_editor (res://scripts/hangar_editor.gd:122)
+         [4] _open_editor (res://scripts/menu_controller.gd:1803)
+         [5] run (/tmp/r29_hangar.gd:96)
+         [6] _frames (/tmp/r29_hangar.gd:22)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] apply_layout (res://scripts/hangar_editor.gd:766)
+         [1] _sync_advanced_visibility (res://scripts/hangar_editor.gd:513)
+         [2] _refresh_all (res://scripts/hangar_editor.gd:492)
+         [3] open_editor (res://scripts/hangar_editor.gd:122)
+         [4] _open_editor (res://scripts/menu_controller.gd:1803)
+         [5] run (/tmp/r29_hangar.gd:96)
+         [6] _frames (/tmp/r29_hangar.gd:22)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] apply_layout (res://scripts/hangar_editor.gd:764)
+         [1] _refresh_all (res://scripts/hangar_editor.gd:498)
+         [2] open_editor (res://scripts/hangar_editor.gd:122)
+         [3] _open_editor (res://scripts/menu_controller.gd:1803)
+         [4] run (/tmp/r29_hangar.gd:96)
+         [5] _frames (/tmp/r29_hangar.gd:22)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+     at: _set_size (scene/gui/control.cpp:1519)
+     GDScript backtrace (most recent call first):
+         [0] apply_layout (res://scripts/hangar_editor.gd:766)
+         [1] _refresh_all (res://scripts/hangar_editor.gd:498)
+         [2] open_editor (res://scripts/hangar_editor.gd:122)
+         [3] _open_editor (res://scripts/menu_controller.gd:1803)
+         [4] run (/tmp/r29_hangar.gd:96)
+         [5] _frames (/tmp/r29_hangar.gd:22)
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 2 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)
+WARNING: 28 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

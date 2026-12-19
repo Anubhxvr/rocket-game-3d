@@ -1,0 +1,89 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.2.334 - Forward Mobile - Using Device #0: Intel - Intel(R) UHD Graphics 617
+
+AETHER_RENDERER platform=macos renderer=Mobile driver=Metal
+BOOT_WAIT_FRAMES=1 title_visible=true
+SHOT /tmp/r29_logs/camp_01_title.png
+STATE[title] mission=earth_coastal_01 design=Coastal Standard design_id=grid_fins launch_block=[Launch blocked: Coastal Standard has locked parts (Grid Fins (locked in full game)). Locked in full game. Change the rocket in the Builder.] mission_block=[] game_active=false mc_open=false campaign_open=false r22_visible=false
+  R22 selected_step=1 btn_text=[FLY] btn_disabled=false lock=[] label=[STEP 1 OF 2 · EARTH] title=[Coastal Flight]
+  row[0] meta=next step=1 text=[Coastal Flight] rect=[P: (20.0, 58.0), S: (260.0, 44.0)]
+  row[1] meta=locked step=2 text=[Earth Orbit] rect=[P: (20.0, 106.0), S: (260.0, 44.0)]
+  row[2] meta=locked step=3 text=[Lunar Touchdown] rect=[P: (20.0, 154.0), S: (260.0, 44.0)]
+  row[3] meta=full_game_locked step=4 text=[Earth Orbit] rect=[P: (20.0, 202.0), S: (260.0, 44.0)]
+  row[4] meta=full_game_locked step=5 text=[Earth Hop] rect=[P: (20.0, 250.0), S: (260.0, 44.0)]
+  MC blocked label visible=false text=[]
+  launch_screen=none
+  is_blocked_beat=false
+ENTITLEMENTS full=false owned=[]
+PRESETS_NOT_SELECTABLE=["Coastal Standard", "Interplanetary Heavy", "Cargo Hauler", "Titan Ultra", "Lightest", "Heaviest", "Tanker XL"]
+SHOT /tmp/r29_logs/camp_02_campaign_open.png
+STATE[campaign_open] mission=earth_coastal_01 design=Coastal Standard design_id=grid_fins launch_block=[Launch blocked: Coastal Standard has locked parts (Grid Fins (locked in full game)). Locked in full game. Change the rocket in the Builder.] mission_block=[] game_active=false mc_open=true campaign_open=true r22_visible=true
+  R22 selected_step=1 btn_text=[FLY] btn_disabled=false lock=[] label=[STEP 1 OF 2 · EARTH] title=[Coastal Flight]
+  row[0] meta=next step=1 text=[Coastal Flight] rect=[P: (20.0, 58.0), S: (260.0, 44.0)]
+  row[1] meta=locked step=2 text=[Earth Orbit] rect=[P: (20.0, 106.0), S: (260.0, 44.0)]
+  row[2] meta=locked step=3 text=[Lunar Touchdown] rect=[P: (20.0, 154.0), S: (260.0, 44.0)]
+  row[3] meta=full_game_locked step=4 text=[Earth Orbit] rect=[P: (20.0, 202.0), S: (260.0, 44.0)]
+  row[4] meta=full_game_locked step=5 text=[Earth Hop] rect=[P: (20.0, 250.0), S: (260.0, 44.0)]
+  MC blocked label visible=false text=[]
+  launch_screen=none
+  is_blocked_beat=false
+SHOT /tmp/r29_logs/camp_03_campaign_step4_locked.png
+STATE[campaign_step4_locked] mission=earth_coastal_01 design=Coastal Standard design_id=grid_fins launch_block=[Launch blocked: Coastal Standard has locked parts (Grid Fins (locked in full game)). Locked in full game. Change the rocket in the Builder.] mission_block=[] game_active=false mc_open=true campaign_open=true r22_visible=true
+  R22 selected_step=4 btn_text=[LOCKED] btn_disabled=true lock=[Locked in full game] label=[STEP 1 OF 2 · EARTH] title=[Earth Orbit]
+  row[0] meta=locked step=2 text=[Earth Orbit] rect=[P: (20.0, 58.0), S: (260.0, 44.0)]
+  row[1] meta=locked step=3 text=[Lunar Touchdown] rect=[P: (20.0, 106.0), S: (260.0, 44.0)]
+  row[2] meta=full_game_locked step=4 text=[Earth Orbit] rect=[P: (20.0, 154.0), S: (260.0, 44.0)]
+  row[3] meta=full_game_locked step=5 text=[Earth Hop] rect=[P: (20.0, 202.0), S: (260.0, 44.0)]
+  row[4] meta=full_game_locked step=6 text=[Moon Orbit] rect=[P: (20.0, 250.0), S: (260.0, 44.0)]
+  MC blocked label visible=false text=[]
+  launch_screen=none
+  is_blocked_beat=false
+STATE[after_click_locked_step4] mission=earth_coastal_01 design=Coastal Standard design_id=grid_fins launch_block=[Launch blocked: Coastal Standard has locked parts (Grid Fins (locked in full game)). Locked in full game. Change the rocket in the Builder.] mission_block=[] game_active=false mc_open=true campaign_open=true r22_visible=true
+  R22 selected_step=4 btn_text=[LOCKED] btn_disabled=true lock=[Locked in full game] label=[STEP 1 OF 2 · EARTH] title=[Earth Orbit]
+  row[0] meta=locked step=2 text=[Earth Orbit] rect=[P: (20.0, 58.0), S: (260.0, 44.0)]
+  row[1] meta=locked step=3 text=[Lunar Touchdown] rect=[P: (20.0, 106.0), S: (260.0, 44.0)]
+  row[2] meta=full_game_locked step=4 text=[Earth Orbit] rect=[P: (20.0, 154.0), S: (260.0, 44.0)]
+  row[3] meta=full_game_locked step=5 text=[Earth Hop] rect=[P: (20.0, 202.0), S: (260.0, 44.0)]
+  row[4] meta=full_game_locked step=6 text=[Moon Orbit] rect=[P: (20.0, 250.0), S: (260.0, 44.0)]
+  MC blocked label visible=false text=[]
+  launch_screen=none
+  is_blocked_beat=false
+SHOT /tmp/r29_logs/camp_04_campaign_step1.png
+STATE[campaign_step1] mission=earth_coastal_01 design=Coastal Standard design_id=grid_fins launch_block=[Launch blocked: Coastal Standard has locked parts (Grid Fins (locked in full game)). Locked in full game. Change the rocket in the Builder.] mission_block=[] game_active=false mc_open=true campaign_open=true r22_visible=true
+  R22 selected_step=1 btn_text=[FLY] btn_disabled=false lock=[] label=[STEP 1 OF 2 · EARTH] title=[Coastal Flight]
+  row[0] meta=next step=1 text=[Coastal Flight] rect=[P: (20.0, 58.0), S: (260.0, 44.0)]
+  row[1] meta=locked step=2 text=[Earth Orbit] rect=[P: (20.0, 106.0), S: (260.0, 44.0)]
+  row[2] meta=locked step=3 text=[Lunar Touchdown] rect=[P: (20.0, 154.0), S: (260.0, 44.0)]
+  row[3] meta=full_game_locked step=4 text=[Earth Orbit] rect=[P: (20.0, 202.0), S: (260.0, 44.0)]
+  row[4] meta=full_game_locked step=5 text=[Earth Hop] rect=[P: (20.0, 250.0), S: (260.0, 44.0)]
+  MC blocked label visible=false text=[]
+  launch_screen=none
+  is_blocked_beat=false
+SHOT /tmp/r29_logs/camp_05_after_step1_fly.png
+STATE[after_step1_fly] mission=earth_coastal_01 design=Coastal Standard design_id=grid_fins launch_block=[Launch blocked: Coastal Standard has locked parts (Grid Fins (locked in full game)). Locked in full game. Change the rocket in the Builder.] mission_block=[] game_active=false mc_open=true campaign_open=false r22_visible=false
+  R22 selected_step=1 btn_text=[FLY] btn_disabled=false lock=[] label=[STEP 1 OF 2 · EARTH] title=[Coastal Flight]
+  row[0] meta=next step=1 text=[Coastal Flight] rect=[P: (20.0, 58.0), S: (260.0, 44.0)]
+  row[1] meta=locked step=2 text=[Earth Orbit] rect=[P: (20.0, 106.0), S: (260.0, 44.0)]
+  row[2] meta=locked step=3 text=[Lunar Touchdown] rect=[P: (20.0, 154.0), S: (260.0, 44.0)]
+  row[3] meta=full_game_locked step=4 text=[Earth Orbit] rect=[P: (20.0, 202.0), S: (260.0, 44.0)]
+  row[4] meta=full_game_locked step=5 text=[Earth Hop] rect=[P: (20.0, 250.0), S: (260.0, 44.0)]
+  MC blocked label visible=false text=[]
+  launch_screen=none
+  is_blocked_beat=false
+MC_LAUNCH_BTN=text=[FLY] disabled=false rect=[P: (16.0, 262.0), S: (178.0, 44.0)]
+SHOT /tmp/r29_logs/camp_06_after_launch_press.png
+STATE[after_launch_press] mission=earth_coastal_01 design=Coastal Standard design_id=grid_fins launch_block=[Launch blocked: Coastal Standard has locked parts (Grid Fins (locked in full game)). Locked in full game. Change the rocket in the Builder.] mission_block=[] game_active=false mc_open=true campaign_open=false r22_visible=false
+  R22 selected_step=1 btn_text=[FLY] btn_disabled=false lock=[] label=[STEP 1 OF 2 · EARTH] title=[Coastal Flight]
+  row[0] meta=next step=1 text=[Coastal Flight] rect=[P: (20.0, 58.0), S: (260.0, 44.0)]
+  row[1] meta=locked step=2 text=[Earth Orbit] rect=[P: (20.0, 106.0), S: (260.0, 44.0)]
+  row[2] meta=locked step=3 text=[Lunar Touchdown] rect=[P: (20.0, 154.0), S: (260.0, 44.0)]
+  row[3] meta=full_game_locked step=4 text=[Earth Orbit] rect=[P: (20.0, 202.0), S: (260.0, 44.0)]
+  row[4] meta=full_game_locked step=5 text=[Earth Hop] rect=[P: (20.0, 250.0), S: (260.0, 44.0)]
+  MC blocked label visible=true text=[Launch blocked: Coastal Standard has locked parts (Grid Fins (locked in full game)). Locked in full game. Change the rocket in the Builder.]
+  launch_screen=none
+  is_blocked_beat=false
+MISSION_STATE=?
+SHOT /tmp/r29_logs/camp_07_still_blocked.png
+PROBE_DONE
+ERROR: 2 RID allocations of type 'N10RendererRD14TextureStorage7TextureE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
