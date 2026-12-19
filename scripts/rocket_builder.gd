@@ -19,6 +19,7 @@ const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const Round14UIScript = preload("res://scripts/round14_ui.gd")
 const AetherBuilderScript = preload("res://scripts/ui_kit/aether_builder.gd")
+const AetherPreflightScript = preload("res://scripts/ui_kit/aether_preflight.gd")
 const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const ContentDBScript = preload("res://scripts/content_db.gd")
@@ -118,6 +119,7 @@ var _preview = null
 var r21_builder = null
 var r14_hangar = null
 var r14_preflight = null
+var _r14_legacy_preflight = null
 var _r14_tier: int = -1
 var _btn_preflight: Button = null
 var _btn_hangar: Button = null
@@ -489,11 +491,30 @@ class HangarPreview extends Control:
 
 # ---------------------------------------------------------------- lifecycle
 
+func _retire_legacy_preflight(old) -> void:
+	if old == null or not is_instance_valid(old):
+		return
+	old.name = "R14LegacyPreflight"
+	for nm in ["R14PreflightLaunch", "R14PreflightClose", "R14PreflightEdit", "R14PreflightFix", "R14PreflightContent", "R14PreflightTelemetry", "R14PreflightOrbit", "R14PreflightBadge"]:
+		var ch: Node = old.find_child(nm, true, false)
+		if ch != null:
+			ch.name = "Legacy" + nm
+	old.visible = false
+	_make_legacy_inert(old)
+
 func _ensure_round14() -> void:
 	if r14_hangar == null or not is_instance_valid(r14_hangar):
 		var pair = Round14UIScript.attach_hangar_preflight(self)
 		r14_hangar = pair["hangar"]
-		r14_preflight = pair["preflight"]
+		_r14_legacy_preflight = pair["preflight"]
+		_retire_legacy_preflight(_r14_legacy_preflight)
+		r14_preflight = AetherPreflightScript.new(self, _r14_legacy_preflight)
+		r14_preflight.name = "R14Preflight"
+		r14_preflight.z_index = 3
+		add_child(r14_preflight)
+		r14_preflight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		r14_preflight.visible = false
+		r14_preflight.build()
 	_r14_tier = int(QualityTier.current_tier)
 	if r14_hangar != null and r14_hangar.has_method("refresh_flags"):
 		r14_hangar.refresh_flags()
@@ -817,11 +838,11 @@ func handle_escape() -> bool:
 		var cp := menu.get_node_or_null("ControlsPanel") as Control
 		if cp != null and cp.visible:
 			return false
-	if _hangar_mode:
-		close_hangar()
-		return true
 	if r14_preflight != null and is_instance_valid(r14_preflight) and r14_preflight.visible:
 		close_preflight()
+		return true
+	if _hangar_mode:
+		close_hangar()
 		return true
 	if _palette_open:
 		close_palette()

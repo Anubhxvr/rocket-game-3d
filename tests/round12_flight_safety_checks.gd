@@ -876,11 +876,12 @@ func _section_live_flight() -> void:
 		var launch_rect: Rect2 = (menu.btn_restart_results as Control).get_global_rect()
 		var deb_ok: bool = bool((menu.get_node("ResultsScreen") as Control).visible) and str(menu.lbl_result_cause.text).contains("Hard landing") and bool(menu._lbl_debrief_numbers.visible) and bool(menu._lbl_debrief_hint.visible) and str(menu.btn_next_step.text) == "Retry from landing" and str(menu.btn_restart_results.text) == "Retry from launch" and float(menu.btn_next_step.custom_minimum_size.y) >= 88.0 and float(menu.btn_restart_results.custom_minimum_size.y) >= 88.0 and next_rect.size.y >= 88.0 - 0.5 and launch_rect.size.y >= 88.0 - 0.5 and next_rect.position.x >= 0.0 and next_rect.position.y >= 0.0 and launch_rect.position.x >= 0.0 and launch_rect.position.y >= 0.0
 		check(deb_ok, "Failure debrief layout failed at %s: next=%s launch=%s" % [str(sz), str(next_rect), str(launch_rect)])
-		var panel_rect: Rect2 = (menu.get_node("ResultsScreen/Panel") as Control).get_global_rect()
-		if not compact_now:
-			check(_rect_in_view(panel_rect, vp_now), "Results panel outside viewport at %s: %s" % [str(sz), str(panel_rect)])
-		else:
-			check(panel_rect.position.x >= 0.0 and panel_rect.position.y >= 0.0 and panel_rect.end.x <= vp_now.x + 1.0, "Compact results panel horizontally outside viewport at %s: %s" % [str(sz), str(panel_rect)])
+		var r22r = menu._r22_results
+		var panel_rect: Rect2 = r22r.get_global_rect() if r22r != null else Rect2()
+		check(r22r != null and r22r.is_visible_in_tree() and _rect_in_view(panel_rect, vp_now), "R22 Results outside viewport at %s: %s" % [str(sz), str(panel_rect)])
+		var r22_ok: bool = r22r != null and r22r.btn_primary.is_visible_in_tree() and r22r.btn_primary.get_global_rect().size.y >= 43.5 and _rect_in_view(r22r.btn_primary.get_global_rect(), vp_now) and r22r.lbl_label.text == "FLIGHT ENDED"
+		check(r22_ok, "R22 failure Results action/label missing at %s" % str(sz))
+		check(not (menu.get_node("ResultsScreen/Panel") as Control).is_visible_in_tree(), "Legacy Results panel must stay hidden under R3 at %s" % str(sz))
 		layout_rows[str(sz)] = {
 			"title_resume_rect": [rb_rect.position.x, rb_rect.position.y, rb_rect.size.x, rb_rect.size.y],
 			"mc_resume_rect": [mc_rect.position.x, mc_rect.position.y, mc_rect.size.x, mc_rect.size.y],

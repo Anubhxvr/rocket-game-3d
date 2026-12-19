@@ -321,22 +321,21 @@ func _section_campaign(vp: Vector2, label: String) -> void:
 	await _frames(6)
 	var cv := _menu.get_campaign_view() as Control
 	check(cv != null and cv.is_visible_in_tree(), label + "/campaign: campaign view not visible")
-	_check_controls(cv, ["BtnStepIndex", "BtnCampaignHelp", "BtnCampaignBack"], vp, label + "/campaign")
-	_check_hidden_names(cv, ["LblCampaignHint", "LblCampaignSummary"], label + "/campaign")
-	var header := cv.find_child("CampaignHeader", true, false) as Control
-	check(header != null and _in_viewport(header, vp), label + "/campaign: header outside viewport")
-	var panel := cv.find_child("CampaignPanel", true, false) as Control
-	check(panel != null and _in_viewport(panel, vp), label + "/campaign: panel outside viewport")
-	var prog := cv.find_child("R13CampaignProgress", true, false) as Control
-	check(prog != null and _in_viewport(prog, vp), label + "/campaign: progress outside viewport")
-	var cards := cv.find_children("CampaignStep_*", "Button", true, false)
-	check(cards.size() == 15, "%s/campaign: expected 15 step cards, got %d" % [label, cards.size()])
-	for raw in cards:
-		var b := raw as Button
-		if b != null and b.is_visible_in_tree():
-			check(b.get_theme_color("font_color").a <= 0.01, label + "/campaign: legacy card text visible on " + str(b.name))
-	_check_label_fit(cv, vp, label + "/campaign")
-	_check_text_overlap(cv, vp, label + "/campaign")
+	var r22 = _menu._r22_campaign
+	check(r22 != null and r22.is_visible_in_tree(), label + "/campaign: R22 Campaign not visible")
+	if r22 == null:
+		return
+	_check_r21_controls(r22, vp, label + "/campaign", 44.0)
+	for nm in ["TopBarBack", "TopBarHelp", "R22CampaignPrimary", "R22CampaignPrevious"]:
+		var cb := cv.find_child(nm, true, false) as Button
+		check(cb != null and cb.is_visible_in_tree() and _in_viewport(cb, vp), "%s/campaign: control %s missing" % [label, nm])
+	_check_hidden_names(cv, ["LblCampaignHint", "LblCampaignSummary", "CampaignPanel"], label + "/campaign")
+	check(r22.rows.size() == 5, label + "/campaign: expected 5 visible ladder rows")
+	check(r22.top_bar != null and _in_viewport(r22.top_bar, vp), label + "/campaign: top bar outside viewport")
+	check(_in_viewport(r22.btn_primary, vp) and _in_viewport(r22.btn_prev, vp), label + "/campaign: footer actions outside viewport")
+	check(r22.earth_limb != null and absf(r22.earth_limb.size.x - vp.x * 0.25) <= 1.0 and r22.earth_limb.position.x <= 1.0 and r22.earth_limb.position.y > vp.y * 0.5, label + "/campaign: Earth limb must be lower-left 25% width")
+	_check_label_fit(r22, vp, label + "/campaign")
+	_check_text_overlap(r22, vp, label + "/campaign")
 	_menu._close_campaign_view()
 	_menu._close_mission_control_to_title()
 	await _frames(2)
@@ -345,46 +344,36 @@ func _section_campaign(vp: Vector2, label: String) -> void:
 func _section_results(vp: Vector2, label: String, compact: bool) -> void:
 	_menu.show_title(true)
 	await _frames(2)
-	# Make sure overlays exist, then show results and verify they are hidden under it.
-	_menu._open_tech_tree()
-	await _frames(3)
-	_menu.show_title(true)
-	await _frames(2)
-	_menu.set_result_context({"mission_id": "I04", "mission_name": "Orbital Coast / 04", "planet_name": "Earth", "flight_profile": "orbit", "ship_state": "STABLE_ORBIT", "xp_gained": 250, "xp_after": 1450, "rank": "Pilot", "record": {"completed": true}})
+	_menu.set_result_context({"mission_id": "earth_coastal_01", "mission_name": "Coastal Flight / 01", "planet_name": "Earth", "flight_profile": "orbit", "ship_state": "STABLE_ORBIT", "xp_gained": 250, "xp_after": 1450, "rank": "Pilot", "record": {"completed": true}})
 	_menu.show_results(true, 132.0, 1200.0, 900.0, true, true)
-	await _frames(48)
+	await _frames(30)
 	var rs := _menu.get_node("ResultsScreen") as Control
 	check(rs.is_visible_in_tree(), label + "/results: ResultsScreen not visible")
-	var panel := rs.get_node_or_null("Panel") as Control
-	check(panel != null and _in_viewport(panel, vp), label + "/results: panel outside viewport")
-	_check_controls(rs, ["BtnNextStep", "BtnRestart", "BtnMissionControl", "BtnTitle", "BtnResultBrief", "BtnResultShare"], vp, label + "/results")
-	_check_all_visible_buttons(rs, vp, label + "/results")
+	var r22 = _menu._r22_results
+	check(r22 != null and r22.is_visible_in_tree(), label + "/results: R22 Results not visible")
+	if r22 == null:
+		return
+	check(not (rs.get_node("Panel") as Control).is_visible_in_tree(), label + "/results: legacy panel must stay hidden")
+	check(not _menu._r20_results_visible() if _menu.has_method("_r20_results_visible") else true, label + "/results: R20 sheet must not show")
+	_check_r21_controls(r22, vp, label + "/results", 44.0)
 	_check_hidden_names(rs, ["LblResultTitle", "LblResultMission", "LblResultXP", "LblResultCause", "LblResultDetails", "R13Medals"], label + "/results")
-	var outcome := _menu.outcome_card as Control
-	if outcome != null:
-		if compact:
-			check(not outcome.is_visible_in_tree(), label + "/results: outcome_card should be hidden compact")
-		else:
-			check(outcome.is_visible_in_tree(), label + "/results: outcome_card must stay visible at 1280x720")
 	for nm in ["TitleScreen", "MissionControl", "CampaignView", "TechTreeUI", "RocketBuilder"]:
 		var c := _menu.get_node_or_null(nm) as Control
 		if c != null:
 			check(not c.is_visible_in_tree(), "%s/results: %s visible under results" % [label, nm])
-	_check_label_fit(rs, vp, label + "/results")
-	_check_text_overlap(rs, vp, label + "/results")
-	# Failure with debrief must keep the retry controls and debrief rows in view.
-	_menu.set_result_context({"mission_id": "earth_coastal_01", "mission_name": "Coastal Flight / 01", "planet_name": "Earth", "xp_gained": 0, "xp_after": 300, "rank": "Cadet", "record": {"completed": false}, "failure_debrief": {"title": "Hard landing", "sentence": "Vertical speed was too high at touchdown.", "numbers": ["Vv -18.0 m/s", "Limit 8.0 m/s"], "hint": "Burn earlier and touch down slower.", "phase": "landing"}, "failure_phase": "landing", "retry_phase": "landing", "failure_reason": "Booster CRASH", "booster_error": 12.5, "ship_error": 0.8, "booster_vert_speed": -18.0, "ship_vert_speed": -1.2})
+	check(_in_viewport(r22.patch_control, vp) and _in_viewport(r22.btn_primary, vp), label + "/results: patch or primary outside viewport")
+	_check_label_fit(r22, vp, label + "/results")
+	_check_text_overlap(r22, vp, label + "/results")
+	# Failure keeps the single R3 screen with a working retry primary.
+	_menu.set_result_context({"mission_id": "earth_coastal_01", "mission_name": "Coastal Flight / 01", "planet_name": "Earth", "xp_gained": 0, "xp_after": 300, "rank": "Cadet", "record": {"completed": false}, "failure_reason": "Booster CRASH"})
 	_menu.show_results(false, 95.0, 900.0, 700.0, false, true)
-	await _frames(30)
+	await _frames(24)
 	check(rs.is_visible_in_tree(), label + "/results-fail: ResultsScreen not visible")
-	check(panel != null and _in_viewport(panel, vp), label + "/results-fail: panel outside viewport")
-	_check_controls(rs, ["BtnNextStep", "BtnRestart", "BtnMissionControl", "BtnTitle", "BtnResultBrief", "BtnResultShare"], vp, label + "/results-fail")
-	_check_all_visible_buttons(rs, vp, label + "/results-fail")
-	for nm in ["LblDebriefNumbers", "LblDebriefHint"]:
-		var dl := rs.find_child(nm, true, false) as Control
-		check(dl != null and _in_viewport(dl, vp), "%s/results-fail: %s outside viewport or missing" % [label, nm])
-	_check_label_fit(rs, vp, label + "/results-fail")
-	_check_text_overlap(rs, vp, label + "/results-fail")
+	check(r22.lbl_label.text == "FLIGHT ENDED", label + "/results-fail: label wrong")
+	check(r22.btn_primary.is_visible_in_tree() and r22.btn_primary.text == "Fly Again", label + "/results-fail: retry primary wrong: " + r22.btn_primary.text)
+	_check_r21_controls(r22, vp, label + "/results-fail", 44.0)
+	_check_label_fit(r22, vp, label + "/results-fail")
+	_check_text_overlap(r22, vp, label + "/results-fail")
 	rs.visible = false
 	_menu.show_title(true)
 	await _frames(2)
@@ -397,33 +386,31 @@ func _section_tech_tree(vp: Vector2, label: String) -> void:
 	await _frames(8)
 	var ui := _menu.get_tech_tree_ui() as Control
 	check(ui != null and ui.visible, label + "/tech: TechTreeUI not visible")
-	var art = ui.r14_art
-	check(art != null, label + "/tech: R14TechTreeArt missing")
-	_check_controls(ui, ["BtnTechHelp", "BtnTechBack", "R14TreeUnlock", "R14TreeDetailHelp"], vp, label + "/tech")
+	var r22 = ui.r22
+	check(r22 != null and r22.is_visible_in_tree(), label + "/tech: R22 Tech Tree not visible")
+	if r22 == null:
+		return
+	for nm in ["TopBarBack", "TopBarHelp"]:
+		var tb := r22.top_bar.find_child(nm, true, false) as Button
+		check(tb != null and tb.is_visible_in_tree() and _in_viewport(tb, vp), "%s/tech: control %s missing" % [label, nm])
+	if r22.selected_node_id != "":
+		check(r22.btn_research != null and r22.btn_research.is_visible_in_tree() and _in_viewport(r22.btn_research, vp), label + "/tech: Research missing")
+	else:
+		check(r22.lbl_sheet_benefit.text == "All current tech researched, next tier opens in Campaign" and not r22.btn_research.visible, label + "/tech: empty-state text wrong")
 	_check_hidden_names(ui, ["LblTechStatus", "LblTechXp", "LblTitle", "LblTechTier_1", "LblTechTierProgress_1", "LblTechTierSub_1"], label + "/tech")
-	check(art.node_rects.size() == 30, "%s/tech: expected 30 node rects, got %d" % [label, art.node_rects.size()])
-	var in_view_nodes := 0
-	for nid in art.node_rects.keys():
-		if _rect_in_view(art.node_rects[nid], vp):
-			in_view_nodes += 1
-	check(in_view_nodes >= 2, "%s/tech: no node cards visible in viewport (%d)" % [label, in_view_nodes])
-	check(_rect_in_view(art.detail_rect, vp), "%s/tech: detail rect outside viewport %s" % [label, str(art.detail_rect)])
-	check(art.detail_panel != null and _in_viewport(art.detail_panel, vp), label + "/tech: detail panel outside viewport")
-	check(art.detail_art != null and _in_viewport(art.detail_art, vp), label + "/tech: detail canvas outside viewport")
-	check(art.selected_node_id != "", label + "/tech: no selected node")
-	check(art.unlock_button != null and str(art.unlock_button.text) != "", label + "/tech: unlock text missing")
-	check(art.unlock_button.get_global_rect().position.distance_to(art.detail_art.get_global_rect().position + Vector2(12.0, art.detail_rect.size.y - art.unlock_button.size.y - 10.0)) < 3.0, "%s/tech: unlock button not docked inside detail sheet: %s" % [label, str(art.unlock_button.get_global_rect())])
-	var first_btn := ui.get_node_button("xl_1000") as Button
-	if first_btn != null:
-		check(first_btn.custom_minimum_size.x >= 87.5 and first_btn.custom_minimum_size.y >= 87.5, label + "/tech: node button below 88 px")
-	# Header buttons should be in the R14 art layer and not overlap the detail sheet.
-	var hb := ui.find_child("BtnTechHelp", true, false) as Button
-	var bb := ui.find_child("BtnTechBack", true, false) as Button
-	if hb != null and bb != null:
-		check(not _overlap(bb.get_global_rect(), hb.get_global_rect()), label + "/tech: header buttons overlap")
-		check(hb.get_parent() == art and bb.get_parent() == art, label + "/tech: legacy header buttons not reparented into R14 art (double layer)")
-	_check_label_fit(ui, vp, label + "/tech")
-	_check_text_overlap(ui, vp, label + "/tech")
+	check(r22.node_buttons.size() == 30, "%s/tech: expected 30 node buttons, got %d" % [label, r22.node_buttons.size()])
+	var selected := r22.node_buttons.get(r22.selected_node_id) as Button
+	if selected != null:
+		check(_rect_in_view(selected.get_global_rect(), r22.canvas_view.get_global_rect(), 2.0), label + "/tech: selected node outside canvas")
+	check(r22.canvas_view != null and _in_viewport(r22.canvas_view, vp), label + "/tech: canvas outside viewport")
+	check(r22.sheet != null and _in_viewport(r22.sheet, vp), label + "/tech: bottom sheet outside viewport")
+	check(r22.top_bar != null and _in_viewport(r22.top_bar, vp), label + "/tech: top bar outside viewport")
+	for zb in [r22.btn_zoom_in, r22.btn_zoom_out, r22.btn_fit]:
+		check(zb != null and _in_viewport(zb, vp) and zb.size.x >= 43.5 and zb.size.y >= 43.5, label + "/tech: zoom control missing or under 44 px")
+	_check_label_fit(r22.top_bar, vp, label + "/tech")
+	_check_label_fit(r22.sheet, vp, label + "/tech")
+	_check_r21_controls(r22.top_bar, vp, label + "/tech", 44.0)
+	_check_r21_controls(r22.sheet, vp, label + "/tech", 44.0)
 	_menu._on_tech_tree_closed()
 	_menu.show_title(true)
 	await _frames(2)
@@ -472,36 +459,25 @@ func _section_builder(vp: Vector2, label: String, compact: bool) -> void:
 	await _frames(4)
 	check(r21.is_visible_in_tree(), label + "/hangar: R21 Builder chrome not restored after close")
 	check(prev != null and prev.get_parent() != hangar and prev.get_parent() == r21.preview_host, label + "/hangar: preview not returned to builder")
-	# Preflight overlay.
+	# Preflight overlay (Round 22 R3).
 	b.open_preflight()
 	await _frames(8)
 	var pre = b.r14_preflight
 	check(pre != null and pre.is_visible_in_tree(), label + "/preflight: preflight overlay not visible")
-	var pre_keys := ["R14PreflightClose", "R14PreflightEdit", "R14PreflightLaunch"]
-	if _find_visible_button(pre, "R14PreflightFix") != null:
-		pre_keys.append("R14PreflightFix")
-	_check_controls(pre, pre_keys, vp, label + "/preflight")
-	check(_rect_in_view(pre.mission_rect, vp), "%s/preflight: mission rect outside viewport: %s" % [label, str(pre.mission_rect)])
-	check(_rect_in_view(pre.rocket_rect, vp), "%s/preflight: rocket rect outside viewport: %s" % [label, str(pre.rocket_rect)])
-	check(not _overlap(pre.mission_rect, pre.rocket_rect), label + "/preflight: mission and rocket cards overlap")
-	var pte := pre.find_child("R14PreflightTelemetry", true, false) as Control
-	check(pte != null and _in_viewport(pte, vp), label + "/preflight: telemetry outside viewport")
-	check(pre.rocket_profile_stage_bands >= 1, label + "/preflight: rocket profile missing")
-	check(pre.check_rows.size() == b.flight_check_rows().size(), "%s/preflight: check rows differ from builder rows (%d vs %d)" % [label, pre.check_rows.size(), b.flight_check_rows().size()])
-	var panel_rects: Array = []
-	for cp in pre.check_panels:
-		var p := cp as Control
-		if p != null and p.is_visible_in_tree():
-			var pr := p.get_global_rect()
-			check(_rect_in_view(pr, vp), "%s/preflight: check panel outside viewport: %s" % [label, str(pr)])
-			for prev_r in panel_rects:
-				check(not _overlap(pr, prev_r), "%s/preflight: check panels overlap" % label)
-			panel_rects.append(pr)
-	for raw in pre.find_children("*", "Button", true, false):
-		var pb := raw as Button
-		if pb != null and pb.is_visible_in_tree():
-			for pr in panel_rects:
-				check(not _overlap(pb.get_global_rect(), pr), "%s/preflight: button %s overlaps a check row" % [label, str(pb.name)])
+	pre.sync()
+	await _frames(2)
+	pre.reflow()
+	await _frames(2)
+	_check_r21_controls(pre, vp, label + "/preflight", 44.0)
+	for nm in ["TopBarBack", "TopBarHelp", "R14PreflightLaunch", "R22PreflightBack"]:
+		var pb := pre.find_child(nm, true, false) as Button
+		check(pb != null and pb.is_visible_in_tree() and _in_viewport(pb, vp), "%s/preflight: control %s missing" % [label, nm])
+	for nm2 in ["R22BriefCheck_rocket", "R22BriefCheck_pad", "R22BriefCheck_flight"]:
+		var rc := pre.find_child(nm2, true, false) as Control
+		check(rc != null and rc.is_visible_in_tree() and _in_viewport(rc, vp), "%s/preflight: brief row %s missing" % [label, nm2])
+	check(pre.pad_art != null and _in_viewport(pre.pad_art, vp), label + "/preflight: dawn pad art outside viewport")
+	check(pre.pad_art != null and absf(pre.pad_art.position.x - (300.0 if compact else 460.0)) <= 1.0, label + "/preflight: dawn pad not in right column")
+	check(pre.btn_launch.is_visible_in_tree() and _in_viewport(pre.btn_launch, vp) and pre.btn_launch.size.y >= 47.5, label + "/preflight: Launch not in view")
 	_check_label_fit(pre, vp, label + "/preflight")
 	_check_text_overlap(pre, vp, label + "/preflight")
 	b.close_preflight()

@@ -439,59 +439,23 @@ func _section_screens() -> void:
 		menu._layout_responsive()
 		await _frames(2)
 		check(menu._resume_btn_mc != null and not menu._resume_btn_mc.is_visible_in_tree(), "Legacy MC resume card must stay hidden under R21 hub at " + key)
-		# ---------------- CAMPAIGN
+		# ---------------- CAMPAIGN (Round 22 R3 screen)
 		menu._open_campaign()
-		await _frames(3)
+		await _frames(4)
 		var cv: Control = menu._campaign_view
 		check(cv.visible, "Campaign did not open at " + key)
-		check(cv.find_child("R13CampaignProgress", true, false) != null and (cv.find_child("R13CampaignProgress", true, false) as Control).visible, "Campaign progress header missing at " + key)
+		var r22c = menu._r22_campaign
+		check(r22c != null and r22c.is_visible_in_tree(), "R22 Campaign missing at " + key)
+		check(cv.find_child("CampaignMargin", true, false) != null and not (cv.find_child("CampaignMargin", true, false) as Control).is_visible_in_tree(), "Legacy campaign cards must stay hidden under R3 at " + key)
 		check(cv.find_child("LblCampaignHint", true, false) != null and not (cv.find_child("LblCampaignHint", true, false) as Control).visible, "Instructional campaign hint must be hidden outside Help")
-		var cards := cv.find_children("CampaignStep_*", "Button", true, false)
-		check(cards.size() == 15, "Campaign must build 15 step cards, got %d" % cards.size())
-		var groups := cv.find_children("CampaignWorldGroup_*", "Label", true, false)
-		check(groups.size() >= 9, "Campaign group labels wrong: %d" % groups.size())
-		check(cv.find_child("CampaignWorldGroup_0", true, false) != null and str((cv.find_child("CampaignWorldGroup_0", true, false) as Label).text) == "Earth · steps 1-2", "Legacy Earth group heading changed")
-		var art_drawn := 0
-		var lock_help := 0
-		var planned_sweep_cards := 0
-		for ch in cards:
-			var btn := ch as Button
-			var art = btn.find_child("R13CampaignArt", true, false)
-			check(art != null and btn.custom_minimum_size.y >= 87.5, "Campaign card %s missing art or height" % str(btn.name))
-			if art != null and int(art.draw_count) >= 1:
-				art_drawn += 1
-			if art != null and str(art.view.get("state", "")) == ProgressionScript.STEP_NEXT:
-				planned_sweep_cards += 1
-			if str(btn.get_meta("state", "")) == ProgressionScript.STEP_FULL_GAME_LOCKED:
-				lock_help += 1
-				var ib := btn.get_parent().find_child("BtnCampaignLockHelp_%d" % int(btn.get_meta("step", 0)), true, false) as Button
-				check(ib != null and ib.custom_minimum_size.y >= 87.5, "Trial lock card lacks 88 px info button: " + str(btn.name))
-				check(str(btn.text).contains("Step "), "Legacy campaign card text must stay intact")
-			if str(btn.get_meta("state", "")) == ProgressionScript.STEP_DONE:
-				check(str(btn.text).contains("Best:"), "Legacy done card text missing best line")
-		check(art_drawn >= 15, "Campaign cards not drawing: %d/15 at %s" % [art_drawn, key])
-		check(lock_help == 12, "Trial lock info buttons expected 12, got %d" % lock_help)
-		check(planned_sweep_cards == 1, "Expected exactly one Next card, got %d" % planned_sweep_cards)
-		var chips_badges := 0
-		for grp in groups:
-			if grp.get_parent().find_child("R13WorldBadge", true, false) != null:
-				chips_badges += 1
-		check(chips_badges == groups.size(), "Every campaign world group needs a 24 px PlanetBadge")
-		# Step index: toggle open, contains 15 rows, never unlocks, Esc closes it first.
-		var idx_btn := cv.find_child("BtnStepIndex", true, false) as Button
-		check(idx_btn != null and idx_btn.custom_minimum_size.y >= 87.5 and idx_btn.text == "STEP INDEX", "Step index button missing/small")
-		idx_btn.pressed.emit()
-		await _frames(2)
-		var idx_panel := cv.find_child("StepIndexPanel", true, false) as Control
-		check(idx_panel != null and idx_panel.visible, "Step index panel did not open")
-		check(cv.find_children("StepIndexRow_*", "Label", true, false).size() == 15, "Step index must list 15 steps")
-		check(int(ProgressionScript.campaign_summary().get("completed", 0)) == 1, "Step index must not unlock/complete anything")
+		var cards: Array = r22c.rows if r22c != null else []
+		check(cards.size() == 5, "Campaign must show a 5-row window, got %d" % cards.size())
+		check(r22c != null and r22c.top_bar.lbl_chip.text.ends_with("of 15"), "Campaign progress chip missing at " + key)
+		check(r22c != null and r22c.earth_limb != null and r22c.earth_limb.texture != null, "Campaign baked Earth limb missing at " + key)
+		check(r22c != null and r22c.btn_primary != null and r22c.btn_primary.size.y >= 43.5, "Campaign primary below 44 at " + key)
 		var esc1: bool = menu.handle_escape()
-		await _frames(2)
-		check(esc1 and not idx_panel.visible and cv.visible, "Esc must close StepIndex before Campaign")
-		var esc2: bool = menu.handle_escape()
-		await _frames(2)
-		check(esc2 and not cv.visible, "Second Esc must close Campaign")
+		await _frames(3)
+		check(esc1 and not menu.is_campaign_open(), "Esc must close Campaign at " + key)
 		# ---------------- RESULTS (orbit success + failure debrief)
 		menu.set_result_context({
 			"mission_id": "I04", "mission_name": "Orbital Coast / 04", "planet_name": "Earth",
@@ -519,9 +483,15 @@ func _section_screens() -> void:
 		check(share_btn != null and share_btn.disabled and share_btn.text.contains("soon"), "SHARE button must be present and disabled with soon label")
 		check(str((menu.get_node("ResultsScreen/Panel/VBox/LblResultTitle") as Label).text) == "MISSION SUCCESS", "Legacy results title text changed")
 		check(str(menu.btn_next_step.text) != "", "Results next button lost label: " + str(menu.btn_next_step.text))
-		var res_btns: Array = [menu.btn_next_step, menu.btn_restart_results, menu.get_node_or_null("ResultsScreen/Panel/VBox/ResultNav/BtnResultBrief"), menu.get_node_or_null("ResultsScreen/Panel/VBox/ResultNav/BtnResultShare")]
+		check(menu._r22_results != null and menu._r22_results.is_visible_in_tree(), "R22 Results missing at " + key)
+		check(not (menu.get_node("ResultsScreen/Panel") as Control).is_visible_in_tree(), "Legacy Results panel must stay hidden under R3 at " + key)
+		var res_btns: Array = [menu._r22_results.btn_primary, menu._r22_results.btn_secondary, menu._r22_results.btn_campaign]
 		for rb2 in res_btns:
-			check(rb2 != null and (rb2 as Control).is_visible_in_tree() and (rb2 as Control).size.y >= 87.5, "Results button %s below 88 at %s: %s" % [str((rb2 as Control).name) if rb2 != null else "null", key, str((rb2 as Control).size) if rb2 != null else "missing"])
+			var btn2 := rb2 as Button
+			if btn2 != null and btn2.is_visible_in_tree():
+				check(btn2.get_global_rect().size.y >= 43.5 and btn2.get_global_rect().size.x >= 43.5, "R22 Results button %s below 44 at %s: %s" % [str(btn2.name), key, str(btn2.get_global_rect().size)])
+		var prim_sb := menu._r22_results.btn_primary.get_theme_stylebox("normal") as StyleBoxFlat
+		check(menu._r22_results.btn_primary.visible and menu._r22_results.btn_primary.text != "" and prim_sb != null and prim_sb.bg_color.is_equal_approx(Color(1.0, 0.690196, 0.227451, 1.0)), "R22 Results amber primary action missing at " + key)
 		check((menu.find_child("R13SparkAltitude", true, false) as Control).visible == bool(UITokens.tier_flags(QualityTier.Tier.HIGH).get("sparkline", false)), "Altitude sparkline visible state wrong")
 		menu.get_node("ResultsScreen").visible = false
 		# Failure + round 12 debrief fields.

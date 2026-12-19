@@ -35,6 +35,8 @@ const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 const Round13UIScript = preload("res://scripts/round13_ui.gd")
 const Round18TitleScript = preload("res://scripts/round18_title.gd")
 const Round21MCScript = preload("res://scripts/ui_kit/aether_mission_control.gd")
+const Round22CampaignScript = preload("res://scripts/ui_kit/aether_campaign.gd")
+const Round22ResultsScript = preload("res://scripts/ui_kit/aether_results.gd")
 const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
 const LoadingRunnerScript = preload("res://scripts/loading_runner.gd")
 
@@ -194,6 +196,8 @@ var _help_screen = null
 var _r13 = null
 var _r18_title = null
 var _r21_mc = null
+var _r22_campaign = null
+var _r22_results = null
 var _r14_pause = null
 var _r20_results: Control = null
 var _launch_screen: LoadingScreen = null
@@ -993,21 +997,37 @@ func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_
 	_start_results_sequence()
 
 func _ensure_round20_results() -> void:
+	# Round 22: the full-screen R3 Results is the only end-of-flight view.
+	_ensure_round22_results()
+
+func _ensure_round22_results() -> void:
 	var screen := get_node_or_null("ResultsScreen") as Control
 	if screen == null:
 		return
-	if _r20_results == null or not is_instance_valid(_r20_results):
-		var script = load("res://scripts/flight_results.gd")
-		if script == null:
-			return
-		_r20_results = script.new()
-		_r20_results.name = "R20ResultsSheet"
-		_r20_results.set("menu", self)
-		_r20_results.z_index = 100
-		screen.add_child(_r20_results)
-	_r20_results.visible = true
-	if _r20_results.has_method("apply_layout"):
-		_r20_results.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(844, 390))
+	var legacy_panel := screen.get_node_or_null("Panel") as Control
+	if legacy_panel != null:
+		legacy_panel.visible = false
+		_make_ui_inert(legacy_panel)
+	if _r20_results != null and is_instance_valid(_r20_results):
+		_r20_results.visible = false
+		_make_ui_inert(_r20_results)
+	if _r22_results == null or not is_instance_valid(_r22_results):
+		_r22_results = Round22ResultsScript.new(self)
+		_r22_results.name = "R22Results"
+		_r22_results.z_index = 120
+		screen.add_child(_r22_results)
+		_r22_results.build()
+	_r22_results.visible = true
+	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(844, 390)
+	_r22_results.apply_layout(vp)
+	_r22_results.refresh()
+
+func _make_ui_inert(c: Node) -> void:
+	if c is Control:
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		(c as Control).focus_mode = Control.FOCUS_NONE
+	for ch in c.get_children():
+		_make_ui_inert(ch)
 
 func _result_cause_line(full_success: bool, elapsed: float, b_success: bool, s_success: bool) -> String:
 	if not full_success:
@@ -1504,9 +1524,18 @@ func _ensure_round13_ui() -> void:
 		_r13.build_mission_control(_mission_control)
 	if _campaign_view != null:
 		_r13.build_campaign(_campaign_view)
+	_ensure_round22_campaign()
 	_r13.build_results()
 	_ensure_round18_title()
 	_ensure_round21_mc()
+
+func _ensure_round22_campaign() -> void:
+	if _campaign_view == null:
+		return
+	if _r22_campaign == null or not is_instance_valid(_r22_campaign):
+		_r22_campaign = Round22CampaignScript.new(self)
+	if _r22_campaign.get_parent() == null:
+		_r22_campaign.build()
 	_r13.apply_tier(int(QualityTier.current_tier))
 	_ensure_round14_pause()
 
@@ -2312,6 +2341,10 @@ func _layout_campaign_view(_vp: Vector2, compact: bool) -> void:
 			mc_margin.visible = false
 	if _r21_mc != null and _r21_mc.is_inside_tree():
 		_r21_mc.visible = not (_campaign_open and _campaign_view.visible)
+	if _r22_campaign != null and is_instance_valid(_r22_campaign):
+		_r22_campaign.visible = _campaign_open and _campaign_view.visible
+		if _r22_campaign.visible:
+			_r22_campaign.apply_layout(_vp)
 	var cdim := _campaign_view.get_node_or_null("CampaignDim") as ColorRect
 	if cdim != null:
 		cdim.color = Color(0.035, 0.031, 0.028, 0.97)
@@ -2490,6 +2523,10 @@ func _open_campaign(focus_mission_id: String = "") -> void:
 		if _campaign_focus_mission_id == "":
 			_campaign_focus_mission_id = CampaignLadderScript.mission_id_for_step(CampaignLadderScript.total_steps())
 	_refresh_campaign_view()
+	_ensure_round22_campaign()
+	if _r22_campaign != null and is_instance_valid(_r22_campaign):
+		_r22_campaign.visible = true
+		_r22_campaign.on_open(_campaign_focus_mission_id)
 	_layout_responsive()
 	call_deferred("_scroll_campaign_to_focus")
 
@@ -2501,6 +2538,8 @@ func _close_campaign_view() -> void:
 	_campaign_open = false
 	if _campaign_view != null:
 		_campaign_view.visible = false
+	if _r22_campaign != null and is_instance_valid(_r22_campaign):
+		_r22_campaign.visible = false
 	_refresh_all()
 	_layout_responsive()
 
@@ -3629,6 +3668,10 @@ func _layout_responsive() -> void:
 		_r18_title.apply_layout(vp)
 	if _r21_mc != null and _r21_mc.is_inside_tree():
 		_r21_mc.apply_layout(vp)
+	if _r22_campaign != null and is_instance_valid(_r22_campaign):
+		_r22_campaign.apply_layout(vp)
+	if _r22_results != null and is_instance_valid(_r22_results):
+		_r22_results.apply_layout(vp)
 	if _r14_pause != null and is_instance_valid(_r14_pause):
 		_r14_pause.apply_layout(vp)
 

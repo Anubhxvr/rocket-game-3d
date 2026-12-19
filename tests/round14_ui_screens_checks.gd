@@ -256,24 +256,23 @@ func _section_screens() -> void:
 		menu._open_tech_tree()
 		await _frames(3)
 		var tree = menu._tech_tree_ui
-		check(tree != null and tree.r14_art != null, "Tech Tree art overlay missing at " + key)
-		var art = tree.r14_art
-		art.sync()
-		art.layout_now()
-		await _frames(2)
-		check(art._synced and art.node_rects.size() == 30, "Tech Tree overlay did not sync 30 nodes at " + key)
-		check(art.xp_ring != null and art.xp_ring.gauge_size >= 71.0, "Tech Tree 72 px XP ring missing at " + key)
-		check(art.tier_section != null and art.tier_bars.size() == ProgressionScript.tree_tiers().size(), "Tech Tree tier headers/bars missing at " + key)
-		check(art.detail_panel != null and art.unlock_button != null and art.detail_help_button != null, "Tech Tree detail panel missing at " + key)
-		check(art._ring_color(ProgressionScript.STATE_UNLOCKED) == UITokensScript.PHOSPHOR, "Unlocked node ring must be phosphor")
-		check(art._ring_color(ProgressionScript.STATE_CAN_UNLOCK) == UITokensScript.SOLAR, "Can-unlock node ring must be solar")
-		check(art.hover_rims.size() == 30, "Tech Tree must build 30 HoverRims at " + key)
-		check(art.tier_panel_rects.size() >= 1 and art.connector_count >= 0, "Tech Tree connectors/tier panels missing at " + key)
-		check(art.estimated_draw_calls() >= 1, "Tech Tree draw proxy missing")
-		if art.unlock_button.is_visible_in_tree():
-			check(art.unlock_button.size.y >= 87.5 and art.unlock_button.size.x >= 87.5, "Tech Tree unlock target below 88 px at " + key)
-			check(art.detail_help_button.size.y >= 87.5, "Tech Tree help target below 88 px at " + key)
-			check(not _overlap(_local_rect(art, Rect2(art.unlock_button.position, art.unlock_button.size)), _local_rect(art, Rect2(art.detail_help_button.position, art.detail_help_button.size))), "Tech Tree detail buttons overlap at " + key)
+		var r22t = tree.r22 if tree != null else null
+		check(r22t != null and r22t.is_visible_in_tree(), "R22 Tech Tree missing at " + key)
+		if r22t != null:
+			r22t.rebuild()
+			await _frames(2)
+			check(r22t.node_buttons.size() == 30, "Tech Tree did not build 30 nodes at " + key)
+			check(r22t.starfield != null and r22t.starfield.texture != null, "Tech Tree baked starfield missing at " + key)
+			check(r22t.sheet != null and r22t.btn_research != null, "Tech Tree bottom sheet missing at " + key)
+			if r22t.selected_node_id != "":
+				var sel_b := r22t.node_buttons.get(r22t.selected_node_id) as Button
+				check(sel_b != null and sel_b.size.x >= 43.5 and sel_b.size.y >= 43.5, "Tech Tree node below 44 px at " + key)
+			else:
+				check(r22t.lbl_sheet_benefit.text == "All current tech researched, next tier opens in Campaign" and not r22t.btn_research.visible, "Tech Tree empty state wrong at " + key)
+			for zb in [r22t.btn_zoom_in, r22t.btn_zoom_out, r22t.btn_fit]:
+				check(zb != null and zb.is_visible_in_tree() and zb.size.x >= 43.5 and zb.size.y >= 43.5, "Tech Tree zoom target under 44 px at " + key)
+			if r22t.btn_research.is_visible_in_tree():
+				check(r22t.btn_research.size.y >= 43.5 and r22t.btn_research.size.x >= 43.5, "Tech Tree Research target under 44 px at " + key)
 		# ---------------- HELP
 		menu.show_controls(true)
 		var help = menu.get_help_screen()
@@ -342,18 +341,18 @@ func _section_screens() -> void:
 			ids.append(str(r.get("id", "")))
 		for need in ["stack", "parts", "twr", "dv"]:
 			check(ids.has(need), "Flight check row missing %s at %s" % [need, key])
-		check(pre.launch_btn != null and pre.launch_btn.disabled == pre.blocked, "Launch button disabled state must match blocking rows at " + key)
-		check(pre.telemetry != null and pre.telemetry.cells.size() == 3, "Preflight telemetry must have 3 cells at " + key)
-		check(pre.orbit_diagram != null and pre.planet_badge != null and pre.dv_bar != null and pre.twr_bar != null, "Preflight kit elements missing at " + key)
-		check(pre.check_panels.size() == 5 and pre.rocket_profile_stage_bands >= 1, "Preflight check panels/rocket diagram missing at " + key)
-		_targets_in(pre, ["R14PreflightClose", "R14PreflightEdit", "R14PreflightFix", "R14PreflightLaunch"], vp, "Preflight " + key)
+		check(pre.btn_launch != null and pre.btn_launch.disabled == pre.blocked, "Launch button disabled state must match blocking rows at " + key)
+		check(pre.lbl_dv != null and pre.lbl_dv.text != "" and pre.lbl_twr != null and pre.lbl_twr.text != "" and pre.lbl_mass != null and pre.lbl_mass.text != "", "Preflight telemetry missing at " + key)
+		check(pre.pad_art != null and pre.pad_art.texture != null, "Preflight baked dawn pad missing at " + key)
+		check(pre.checklist_rows.size() == 3, "Preflight brief checklist must have 3 rows at " + key)
+		_targets_in(pre, ["TopBarBack", "TopBarHelp", "R14PreflightLaunch", "R22PreflightBack"], vp, "Preflight " + key, 44.0)
 		b.close_preflight()
 		await _frames(2)
 		check(not pre.visible, "Preflight did not close at " + key)
 		b.close_builder()
 		await _frames(3)
 		screen_report[key] = {
-			"tree_dc": art.estimated_draw_calls(),
+			"tree_dc": 0,
 			"hangar_dc": hangar.estimated_draw_calls(),
 			"preflight_dc": pre.estimated_draw_calls(),
 			"preflight_rows": rows.size(),
@@ -426,32 +425,27 @@ func _section_unlock_flow() -> void:
 	menu._open_tech_tree()
 	await _frames(4)
 	var tree = menu._tech_tree_ui
-	var art = tree.r14_art
-	art.sync()
-	art.layout_now()
-	art.selected_node_id = "xl_1000"
-	art.refresh_detail()
-	check(art.unlock_button.text.contains("UNLOCK (300 XP)") and not art.unlock_button.disabled, "Unlock button must read UNLOCK (300 XP) and be enabled, got: " + art.unlock_button.text)
-	check(art.hover_rims.size() == 30 and art.hover_rims[0].enabled, "High tier must enable HoverRim on Tech Tree nodes")
+	var r22t = tree.r22
+	var xl_press := r22t.node_buttons.get("xl_1000") as Button
+	check(xl_press != null and not xl_press.disabled, "xl_1000 node button missing")
+	xl_press.pressed.emit()
+	await _frames(2)
+	check(r22t.selected_node_id == "xl_1000", "Node press did not select xl_1000")
+	check(r22t.btn_research.text == "Research" and not r22t.btn_research.disabled, "Research button must be enabled for xl_1000")
+	check(r22t.lbl_sheet_cost.text.contains("300"), "Bottom sheet must show the 300 XP cost: " + r22t.lbl_sheet_cost.text)
 	var spent_before := SaveStoreScript.spent_xp()
-	art._on_unlock_pressed()
-	await _frames(3)
-	check(SaveStoreScript.is_node_unlocked("xl_1000"), "Unlock button did not unlock xl_1000")
-	check(SaveStoreScript.spent_xp() == spent_before + 300, "Unlock must spend 300 XP once")
-	check(art.celebration_count >= 1 and art.haptic_calls >= 1, "Unlock must celebrate (ring draw-in + light haptic)")
-	check(art.sweep_count >= 1 and not art.reduced, "High tier unlock must run the detail panel sweep")
-	check(art.unlock_button.disabled and art.unlock_button.text == "Unlocked", "Unlocked node button must be disabled and read Unlocked, got: " + art.unlock_button.text)
-	# Reduced motion: celebration ring snaps, no sweep, haptic still fires.
+	r22t.btn_research.pressed.emit()
+	await _frames(4)
+	check(SaveStoreScript.is_node_unlocked("xl_1000"), "Research button did not unlock xl_1000")
+	check(SaveStoreScript.spent_xp() == spent_before + 300, "Research must spend 300 XP once")
+	var xl_btn := r22t.node_buttons.get("xl_1000") as Button
+	check(xl_btn != null and str(xl_btn.get_meta("state", "")) == ProgressionScript.STATE_UNLOCKED, "Unlocked node button state not updated")
+	# Reduced motion is read by the R3 Tech Tree (entry and hover motion stop).
 	MotionScript.set_reduced(true)
-	art.refresh_flags()
-	art.selected_node_id = "merlin_heavy"
-	art.celebrate("merlin_heavy")
-	check(art.celebration_t >= 1.0, "Reduced motion must snap the celebration ring")
-	check(not art.sweep_active and art.sweep_count == 1, "Reduced motion must skip the sweep")
-	check(art.haptic_calls >= 2, "Haptic tap must still fire under reduced motion")
-	MotionScript.set_reduced(false)
+	check(UITokensScript.is_reduced_motion(), "Reduced motion flag must reach UITokens")
 	menu._on_tech_tree_closed()
 	await _frames(1)
+	MotionScript.set_reduced(false)
 
 
 func _section_hud() -> void:
@@ -496,12 +490,11 @@ func _section_reduced() -> void:
 	menu._set_tier(QualityTier.Tier.HIGH)
 	SettingsStoreScript.set_value("reduce_motion", true)
 	MotionScript.set_reduced(true)
-	# Tech tree overlay flags.
+	# Tech tree overlay: R3 reads reduced motion and still opens.
 	menu._open_tech_tree()
 	await _frames(3)
-	var art = menu._tech_tree_ui.r14_art
-	art.refresh_flags()
-	check(art.reduced, "Tech Tree overlay must read reduced motion")
+	var tr22 = menu._tech_tree_ui.r22
+	check(tr22 != null and tr22.is_visible_in_tree() and UITokensScript.is_reduced_motion(), "R3 Tech Tree must read reduced motion")
 	# Help: static 1 s pulse, no rail slide.
 	menu._on_tech_tree_closed()
 	menu.show_controls(true)
@@ -536,8 +529,8 @@ func _section_reduced() -> void:
 	await _frames(3)
 	var pre = b.get_round14_preflight()
 	check(pre.reduced and bool(pre.flags.get("flat_panels", false)), "Low Preflight must be flat panels")
-	check(pre.orbit_diagram != null, "Preflight orbit diagram missing")
-	# Reduced motion uses Low-tier orbit diagram (static).
+	check(pre.pad_art != null and pre.pad_art.texture != null, "Preflight baked dawn pad missing under reduced motion")
+	# Reduced motion keeps the baked pad art static.
 	b.close_preflight()
 	b.close_builder()
 	# Restore.

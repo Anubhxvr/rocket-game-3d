@@ -264,27 +264,16 @@ func _section_campaign(vp: Vector2, label: String) -> void:
 	await _frames(8)
 	var cv := _menu.get_campaign_view() as Control
 	check(cv != null and cv.is_visible_in_tree(), label + "/campaign: not visible")
-	_check_buttons(cv, ["BtnStepIndex", "BtnCampaignHelp", "BtnCampaignBack"], vp, label + "/campaign")
-	var dim := cv.find_child("CampaignDim", true, false) as ColorRect
-	check(dim != null and dim.color.a >= 0.95, "%s/campaign: dim alpha %.2f < 0.95" % [label, dim.color.a if dim != null else -1.0])
+	var r22 = _menu._r22_campaign
+	check(r22 != null and r22.is_visible_in_tree(), label + "/campaign: R22 Campaign not visible")
 	var mc_margin := _menu.get_node("MissionControl").get_node_or_null("Margin") as Control
 	check(mc_margin != null and not mc_margin.visible, label + "/campaign: MissionControl body still visible under Campaign")
-	var prog := cv.find_child("R13CampaignProgress", true, false) as Control
-	var scroll := cv.find_child("CampaignScroll", true, false) as ScrollContainer
-	check(prog != null and scroll != null and _in_view(prog, vp) and _in_view(scroll, vp), label + "/campaign: progress/scroll outside viewport")
-	if prog != null and scroll != null:
-		check(prog.get_global_rect().end.y <= scroll.get_global_rect().position.y + 1.0, "%s/campaign: progress overlaps scroll (%s vs %s)" % [label, str(prog.get_global_rect()), str(scroll.get_global_rect())])
-		var list := cv.find_child("CampaignList", true, false) as Control
-		if list != null:
-			var top_y := float(scroll.scroll_vertical)
-			var top_child: Control = null
-			for ch in list.get_children():
-				var c := ch as Control
-				if c != null and c.position.y <= top_y + 1.0 and c.position.y + c.size.y > top_y + 1.0:
-					top_child = c
-					break
-			check(top_child != null and str(top_child.name).begins_with("CampaignWorldRow_"), "%s/campaign: scroll top is not a world heading (top=%s scroll=%d)" % [label, str(top_child.name) if top_child != null else "<none>", scroll.scroll_vertical])
-	_check_labels(cv, vp, label + "/campaign")
+	check(cv.find_child("CampaignMargin", true, false) != null and not (cv.find_child("CampaignMargin", true, false) as Control).is_visible_in_tree(), label + "/campaign: legacy cards visible under R3")
+	if r22 != null:
+		_check_r21_buttons(r22, vp, label + "/campaign", 44.0)
+		check(r22.rows.size() == 5 and r22.btn_primary.is_visible_in_tree(), label + "/campaign: ladder window or primary missing")
+		check(r22.earth_limb != null and absf(r22.earth_limb.size.x - vp.x * 0.25) <= 1.0 and r22.earth_limb.position.x <= 1.0 and r22.earth_limb.position.y > vp.y * 0.5, label + "/campaign: Earth limb must be lower-left 25% width")
+		_check_labels(r22, vp, label + "/campaign")
 	_menu._close_campaign_view()
 	await _frames(3)
 	check(_menu._r21_mc != null and _menu._r21_mc.visible and not mc_margin.visible, label + "/campaign: R21 Mission Control hub not restored after close")
@@ -295,30 +284,21 @@ func _section_campaign(vp: Vector2, label: String) -> void:
 func _section_results(vp: Vector2, label: String, compact: bool) -> void:
 	_menu.show_title(true)
 	await _frames(2)
-	_menu.set_result_context({"mission_id": "I04", "mission_name": "Orbital Coast / 04", "planet_name": "Earth", "flight_profile": "orbit", "ship_state": "STABLE_ORBIT", "xp_gained": 250, "xp_after": 1450, "rank": "Pilot", "record": {"completed": true}})
+	_menu.set_result_context({"mission_id": "earth_coastal_01", "mission_name": "Coastal Flight / 01", "planet_name": "Earth", "flight_profile": "orbit", "ship_state": "STABLE_ORBIT", "xp_gained": 250, "xp_after": 1450, "rank": "Pilot", "record": {"completed": true}})
 	_menu.show_results(true, 132.0, 1200.0, 900.0, true, true)
-	# Wait for the staged reveal (bounded) like the capture tool now does.
-	var waited := 0
-	while _menu.is_results_sequence_active() and waited < 360:
-		await _frames(1)
-		waited += 1
-	await _frames(12)
-	check(not _menu.is_results_sequence_active(), label + "/results: reveal did not finish")
+	await _frames(36)
 	var rs := _menu.get_node("ResultsScreen") as Control
 	check(rs.is_visible_in_tree(), label + "/results: not visible")
-	var panel := rs.get_node_or_null("Panel") as Control
-	check(panel != null and _in_view(panel, vp), label + "/results: panel outside viewport")
-	_check_buttons(rs, ["BtnNextStep", "BtnRestart", "BtnMissionControl", "BtnTitle", "BtnResultBrief", "BtnResultShare"], vp, label + "/results")
-	for nm in ["R13VerdictBanner", "R13Headline", "R13Telemetry", "R13SparkRow", "R13XpRow"]:
-		var c := rs.find_child(nm, true, false) as Control
-		check(c != null and c.is_visible_in_tree() and _in_view(c, vp), "%s/results: %s missing/outside viewport" % [label, nm])
-		if c != null:
-			check(c.modulate.a >= 0.99, "%s/results: %s still fading alpha=%.2f" % [label, nm, c.modulate.a])
-	if not compact:
-		var oc := _menu.outcome_card as Control
-		check(oc != null and oc.is_visible_in_tree() and oc.modulate.a >= 0.99, label + "/results: outcome card not settled")
-	_check_labels(rs, vp, label + "/results")
+	var r22 = _menu._r22_results
+	check(r22 != null and r22.is_visible_in_tree(), label + "/results: R22 Results not visible")
+	check(not (rs.get_node("Panel") as Control).is_visible_in_tree(), label + "/results: legacy panel still visible")
+	if r22 != null:
+		_check_r21_buttons(r22, vp, label + "/results", 44.0)
+		check(r22.patch_control.is_visible_in_tree() and _in_view(r22.patch_control, vp), label + "/results: patch outside viewport")
+		check(r22.btn_primary.is_visible_in_tree() and _in_view(r22.btn_primary, vp), label + "/results: primary outside viewport")
+		_check_labels(r22, vp, label + "/results")
 	rs.visible = false
+	await _frames(2)
 
 
 func _section_tech(vp: Vector2, label: String, compact: bool) -> void:
@@ -328,40 +308,26 @@ func _section_tech(vp: Vector2, label: String, compact: bool) -> void:
 	await _frames(10)
 	var tree := _menu.get_tech_tree_ui() as Control
 	check(tree != null and tree.is_visible_in_tree(), label + "/tech: not visible")
-	_check_buttons(tree, ["BtnTechHelp", "BtnTechBack", "R14TreeUnlock", "R14TreeDetailHelp"], vp, label + "/tech")
-	var art = tree.r14_art
-	var ring := tree.find_child("R14TreeXPRing", true, false) as Control
-	check(ring != null and _in_view(ring, vp), label + "/tech: XP ring outside viewport")
-	if ring != null:
-		check(ring.position.x >= 24.0, "%s/tech: XP ring clipped at left x=%.1f" % [label, ring.position.x])
-	var scroll := tree.find_child("TechScroll", true, false) as ScrollContainer
-	check(scroll != null and _in_view(scroll, vp), label + "/tech: scroll outside viewport")
-	var first_btn: Button = null
-	var first_panel: Control = null
-	for raw in tree.find_children("TechNode_*", "Button", true, false):
-		var b := raw as Button
-		if b != null and b.is_visible_in_tree():
-			first_btn = b
-			break
-	if first_btn != null and scroll != null:
-		var br := first_btn.get_global_rect()
-		var sr := scroll.get_global_rect()
-		check(br.position.y >= sr.position.y - 1.0 and br.end.y <= sr.end.y + 1.0, "%s/tech: first node not fully visible at scroll top: node=%s scroll=%s" % [label, str(br), str(sr)])
-		var tp := first_btn.get_parent().get_parent().get_parent() as Control
-		if tp != null:
-			first_panel = tp
-			check(br.position.y >= tp.get_global_rect().position.y + 44.0, "%s/tech: tier header too short, node starts at +%.1f" % [label, br.position.y - tp.get_global_rect().position.y])
-	if art != null:
-		var dr: Rect2 = art.detail_rect
-		check(_rect_in_view(dr, vp), "%s/tech: detail sheet outside viewport: %s" % [label, str(dr)])
-		if compact:
-			check(dr.size.y <= 132.0, "%s/tech: compact detail sheet too tall: %.1f" % [label, dr.size.y])
-			if scroll != null:
-				check(dr.position.y >= scroll.get_global_rect().end.y - 1.0, "%s/tech: compact detail sheet overlaps scroll (%s vs %s)" % [label, str(dr), str(scroll.get_global_rect())])
+	var r22 = tree.r22
+	check(r22 != null and r22.is_visible_in_tree(), label + "/tech: R22 Tech Tree not visible")
+	if r22 != null:
+		_check_r21_buttons(r22.top_bar, vp, label + "/tech", 44.0)
+		_check_r21_buttons(r22.sheet, vp, label + "/tech", 44.0)
+		check(r22.node_buttons.size() == 30, label + "/tech: expected 30 nodes, got %d" % r22.node_buttons.size())
+		var cv_rect: Rect2 = r22.canvas_view.get_global_rect()
+		check(_in_view(r22.canvas_view, vp), label + "/tech: canvas outside viewport")
+		check(_in_view(r22.sheet, vp) and absf(r22.sheet.get_global_rect().size.y - (92.0 if compact else 116.0)) <= 1.0, label + "/tech: bottom sheet size/position wrong")
+		check(absf(cv_rect.end.y - r22.sheet.get_global_rect().position.y) <= 1.5, label + "/tech: canvas overlaps bottom sheet")
+		check(_in_view(r22.top_bar, vp), label + "/tech: top bar outside viewport")
+		for zb in [r22.btn_zoom_in, r22.btn_zoom_out, r22.btn_fit]:
+			check(zb != null and _in_view(zb, vp) and zb.size.x >= 43.5 and zb.size.y >= 43.5, label + "/tech: zoom control missing or small")
+		if r22.selected_node_id != "":
+			var sel := r22.node_buttons.get(r22.selected_node_id) as Button
+			check(sel != null and _inside(sel.get_global_rect(), cv_rect, 2.0), label + "/tech: selected node not visible in canvas")
 		else:
-			if scroll != null:
-				check(scroll.get_global_rect().end.x <= dr.position.x - 8.0, "%s/tech: scroll overlaps desktop detail sheet" % label)
-	_check_labels(tree, vp, label + "/tech")
+			check(r22.lbl_sheet_benefit.text == "All current tech researched, next tier opens in Campaign" and not r22.btn_research.is_visible_in_tree(), label + "/tech: empty-state text wrong")
+		_check_labels(r22.top_bar, vp, label + "/tech")
+		_check_labels(r22.sheet, vp, label + "/tech")
 	_menu._on_tech_tree_closed()
 	await _frames(3)
 
@@ -400,29 +366,24 @@ func _section_preflight(vp: Vector2, label: String, compact: bool) -> void:
 	await _frames(8)
 	var pre = _menu._builder.r14_preflight
 	check(pre != null and pre.is_visible_in_tree(), label + "/preflight: not visible")
-	var pre_btns := ["R14PreflightClose", "R14PreflightEdit", "R14PreflightLaunch"]
-	if pre.launch_disabled:
-		pre_btns.append("R14PreflightFix")
-	_check_buttons(pre, pre_btns, vp, label + "/preflight")
-	var tel := pre.telemetry as Control
-	check(tel != null and _in_view(tel, vp), label + "/preflight: telemetry outside viewport")
-	if compact and tel != null:
-		check(tel.position.x >= 230.0, "%s/preflight: compact telemetry starts at x=%.1f (overlaps rocket name)" % [label, tel.position.x])
-		var design = _menu._builder.get_current_design()
-		var dname := str(design.design_name) if design != null and str(design.design_name) != "" else "Custom Rocket"
-		var name_x: float = pre.rocket_rect.position.x + 12.0 + UITokensScript.text_width("ROCKET", "micro", 0.04) + 10.0
-		var name_w: float = UITokensScript.text_width(dname, "label")
-		check(name_x + name_w <= tel.position.x - 4.0, "%s/preflight: rocket name spills under telemetry (%.1f > %.1f)" % [label, name_x + name_w, tel.position.x - 4.0])
-		for i in pre.check_panels.size():
-			var p := pre.check_panels[i] as Control
-			if p != null and p.visible:
-				check(p.position.x >= 230.0, "%s/preflight: check row %d starts at x=%.1f" % [label, i, p.position.x])
-				check(not _overlap(p.get_global_rect(), pre.launch_btn.get_global_rect()), "%s/preflight: check row %d overlaps Launch" % [label, i])
-	var diag = pre.orbit_diagram
-	_orbit_inside(diag, label + "/preflight")
-	if diag != null:
-		check(_rect_in_view(diag.get_global_rect(), vp), label + "/preflight: orbit diagram outside viewport")
-		check(diag.get_global_rect().position.x >= pre.mission_rect.position.x - 1.0 and diag.get_global_rect().end.x <= pre.mission_rect.end.x + 1.0, label + "/preflight: orbit diagram outside mission card")
+	if pre == null:
+		return
+	pre.sync()
+	await _frames(2)
+	pre.reflow()
+	await _frames(2)
+	_check_r21_buttons(pre, vp, label + "/preflight", 44.0)
+	for nm in ["TopBarBack", "TopBarHelp", "R14PreflightLaunch", "R22PreflightBack"]:
+		var pb := pre.find_child(nm, true, false) as Button
+		check(pb != null and pb.is_visible_in_tree() and _in_view(pb, vp), "%s/preflight: button %s missing" % [label, nm])
+	for nm2 in ["R22BriefCheck_rocket", "R22BriefCheck_pad", "R22BriefCheck_flight"]:
+		var rc := pre.find_child(nm2, true, false) as Control
+		check(rc != null and rc.is_visible_in_tree() and _in_view(rc, vp), "%s/preflight: brief row %s missing" % [label, nm2])
+	check(pre.pad_art != null and pre.pad_art.is_visible_in_tree() and _in_view(pre.pad_art, vp), label + "/preflight: dawn pad art outside viewport")
+	check(pre.pad_art != null and absf(pre.pad_art.position.x - (300.0 if compact else 460.0)) <= 1.0, label + "/preflight: dawn pad not in right column")
+	for pair in [[pre.lbl_dv, "Dv"], [pre.lbl_twr, "TWR"], [pre.lbl_mass, "Mass"]]:
+		var vl := pair[0] as Label
+		check(vl != null and vl.is_visible_in_tree() and _in_view(vl, vp), "%s/preflight: %s outside viewport" % [label, str(pair[1])])
 	_check_labels(pre, vp, label + "/preflight")
 	_menu._builder.close_preflight()
 	_menu._builder.close_builder()

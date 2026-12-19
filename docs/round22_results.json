@@ -1,0 +1,86 @@
+{
+  "round": "22 / R3",
+  "date": "2026-12-18",
+  "base": "f72221012937c8dc164e7308e2b056c4cfe38908",
+  "scope": "Menu look R3: Campaign, Tech Tree, Preflight and full-screen Results rebuilt on shared kit and tokens; motion presets; legacy R14/R20 sheets hidden and inert; flight physics, save format, HUD and R19/R21 screens unchanged except shared-kit fixes.",
+  "art": "tools/make_round22_art.py (offline, deterministic, pure Python) -> assets/ui/r22_dawn_pad.png, assets/ui/r22_orbital_sunrise.png",
+  "new_components": [
+    "scripts/ui_kit/aether_campaign.gd",
+    "scripts/ui_kit/aether_tech_tree.gd",
+    "scripts/ui_kit/aether_preflight.gd",
+    "scripts/ui_kit/aether_results.gd",
+    "scripts/ui_kit/aether_motion.gd",
+    "scripts/tech_tree_ui.gd (thin wrapper over aether_tech_tree.gd; signals and API preserved)"
+  ],
+  "new_test": "tests/round22_menu_look_checks.gd",
+  "new_test_result": {"checks": 2573, "failures": 0, "exit_code": 0},
+  "focused_results": {
+    "round22_menu_look_checks": "PASS checks=2573 failures=0 (844x390, 1280x720, 1565x720; assets, Campaign, Tech Tree, Preflight, Results, motion, reduced motion, 5 s checks)",
+    "round21_menu_look_checks": "PASS checks=1227 failures=0",
+    "round11b_content_checks": "PASS checks=1268",
+    "round12_flight_safety_checks": "PASS checks=1193 (R22 Results layout assertions)",
+    "round13_ui_kit_checks": "PASS checks=822",
+    "round14_ui_screens_checks": "PASS checks=357",
+    "round14b_ui_layout_checks": "PASS",
+    "round14f_real_layout_checks": "PASS checks=3501 failures=0",
+    "round20_hud_checks": "PASS checks=3497 failures=0",
+    "settings_checks": "PASS",
+    "touch_checks": "PASS",
+    "round16b_planet_checks": "PASS checks=901",
+    "round17_contact_checks": "PASS checks=756"
+  },
+  "settings_at_844x390": {
+    "simple_default_and_saved": "PASS (shared settings path unchanged; settings_checks and round20_hud_checks pass)",
+    "simple_advanced_toggle_pause_and_settings": "PASS",
+    "video_quality_rows": "reachable on Video tab",
+    "reduced_motion": "reachable on Accessibility tab"
+  },
+  "suite": {
+    "scripts_run": 54,
+    "scripts_pass": 51,
+    "notes": "53 tests/*.gd scripts plus test_inertia.gd; helpers native_mission.gd, test_mission_simulation.gd, test_runner.gd and visual_capture.gd are not suite scripts.",
+    "environment_or_base_only": {
+      "round3_checks": "macOS export zip missing (build artifact absent in clean VM)",
+      "orbit_checks": "PASS 105/106; only contact-hold wall-clock timing under --fixed-fps 60, same as base",
+      "orbit_return_checks": "PASS 40/41; only contact-hold wall-clock timing under --fixed-fps 60, same as base"
+    },
+    "residual_unrelated_script_errors": [
+      "tests/audio.gd:525 reads removed HUDController.last_caption_text (R19/R20 HUD; test still passes)",
+      "tests/round14d_ui_depth_checks.gd:206,280 read removed HUDController.pro_period (R19/R20 HUD; test still passes)"
+    ]
+  },
+  "unverified_headless": [
+    "Real pixels and legibility of Campaign, Tech Tree, Preflight and Results at 844x390, 1280x720 and 1565x720",
+    "Real font metrics and Metal renderer",
+    "Touch thumb feel and hit comfort on device",
+    "Safe-area cutout on iPhone",
+    "Frame timing on device"
+  ],
+  "mac_look_checks": {
+    "844x390": [
+      "Campaign: top bar and ladder inside viewport, 5-row window shifts with selection, right group label matches world run, amber primary is Launch/Continue, controls >=44 px, body >=14 px, no label overlap, full screen and Settings fit",
+      "Campaign: no active legacy Progression or R14/R20 panel ghost; UI defaults to Simple and Advanced stays saved",
+      "Tech Tree: pan reaches fifth tier and all 30 nodes, pan hint visible, empty state text 'All current tech researched, next tier opens in Campaign' has no name/benefit overlap and hides Research, one amber primary, controls >=44 px",
+      "Preflight: ready and blocked states fit with no overlap, requirement rows readable, amber primary present, legacy R14 Preflight hidden",
+      "Results success: full-screen, amber Next Mission, secondary and campaign actions inside viewport, XP and rank labels do not overlap, no scroll",
+      "Results failure: FLIGHT ENDED, amber retry/debrief primary is the existing Retry/Build action, no XP payout line, actions >=44 px",
+      "Results campaign complete: amber Next Mission and campaign action readable; legacy Results panel not visible",
+      "Motion: 180 ms / 8 px rise, 20 ms stagger (max 6), 100 ms hover/press feel smooth; Reduce motion removes slides and keeps fades",
+      "No blur or frost behind any sheet or bar"
+    ],
+    "1280x720": [
+      "Campaign: wider ladder and side panel align, objective label/value no overlap, 5-row window readable, no empty band or clipped text",
+      "Tech Tree: sheet, benefit text and Research action inside viewport, fifth tier reachable by pan, node labels legible, one amber primary",
+      "Preflight: two-column balance, requirement rows and actions inside viewport without overlap, blocked state readable",
+      "Results success, failure and campaign complete: bands fill screen without oversized empty gaps, buttons and labels aligned, no label collisions",
+      "Title, Mission Control, Hangar, Builder, HUD and Settings regression look unchanged except shared-kit fixes"
+    ],
+    "1565x720": [
+      "Campaign: wide layout keeps ladder, side panel and top bar aligned; no stretched tokens",
+      "Tech Tree: pan and sheet remain usable at wide aspect; empty state and benefit text readable",
+      "Preflight: content stays centered, requirement rows and action buttons inside viewport",
+      "Results: bands and actions stay aligned at wide aspect; no text or button collisions",
+      "Motion and reduced motion unchanged across sizes"
+    ]
+  }
+}

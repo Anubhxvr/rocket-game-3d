@@ -815,81 +815,98 @@ func _node_label_blob(btn: Button) -> String:
 
 
 func _check_tree_layout(ui, sz: Vector2, tag: String) -> Dictionary:
+	var r = ui.r22
+	check(r != null and r.is_visible_in_tree(), "R22 Tech Tree missing: " + tag)
+	if r == null:
+		return {}
 	var bad_btn: Array = []
-	var visible_btns := 0
 	var min_seen := 9999.0
 	var node_buttons := 0
 	var all_have_motion := true
-	for b in ui.find_children("*", "Button", true, false):
-		var btn := b as Button
-		if btn == null or not btn.is_visible_in_tree():
+	var state_icons := 0
+	var want_w: float = 104.0 if (sz.x <= 900.0 or sz.y <= 480.0) else 150.0
+	var want_h: float = 56.0 if (sz.x <= 900.0 or sz.y <= 480.0) else 76.0
+	for nid in TechTree.node_ids():
+		var nb: Button = r.node_buttons.get(str(nid)) as Button
+		if nb == null:
+			bad_btn.append("missing " + str(nid))
 			continue
-		visible_btns += 1
-		if str(btn.name).begins_with("TechNode_"):
-			node_buttons += 1
-		min_seen = minf(min_seen, minf(btn.size.x, btn.size.y))
-		if btn.custom_minimum_size.x < 88.0 - 0.01 or btn.custom_minimum_size.y < 88.0 - 0.01:
-			bad_btn.append(str(btn.name) + " min " + str(btn.custom_minimum_size))
-		if btn.size.x < 88.0 - 0.01 or btn.size.y < 88.0 - 0.01:
-			bad_btn.append(str(btn.name) + " size " + str(btn.size))
-		if not btn.has_meta("motion"):
+		node_buttons += 1
+		min_seen = minf(min_seen, minf(nb.size.x, nb.size.y))
+		if absf(nb.size.x - want_w) > 0.6 or absf(nb.size.y - want_h) > 0.6:
+			bad_btn.append(str(nb.name) + " size " + str(nb.size))
+		if nb.size.x < 43.5 or nb.size.y < 43.5:
+			bad_btn.append(str(nb.name) + " under 44")
+		if not nb.has_meta("motion"):
 			all_have_motion = false
-		check(not btn.text.contains("!"), "Exclamation mark in tree button copy: " + str(btn.name))
-	check(bad_btn.is_empty(), "Tech tree buttons under 88 px at %s (%s): %s" % [str(sz), tag, str(bad_btn.slice(0, 8))])
+		check(not nb.text.contains("!"), "Exclamation mark in tree button copy: " + str(nb.name))
+		if nb.find_child("NodeStateIcon", true, false) != null or nb.find_child("NodeStateDot", true, false) != null:
+			state_icons += 1
+		for ln in ["NodeName", "NodeCost"]:
+			var ll := nb.find_child(ln, true, false) as Label
+			if ll != null:
+				var lf: Font = ll.get_theme_font("font")
+				if lf != null:
+					var tw: float = lf.get_string_size(ll.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ll.get_theme_font_size("font_size")).x
+					if tw > ll.size.x + 2.0:
+						bad_btn.append(str(ln) + " overflow " + str(nid))
+	check(bad_btn.is_empty(), "Tech tree node cards wrong at %s (%s): %s" % [str(sz), tag, str(bad_btn.slice(0, 8))])
 	check(all_have_motion, "Every Tech tree button needs the shared Motion helper: " + tag)
-	check(node_buttons == 30 and visible_btns == 32, "Tech tree must show 30 node buttons + 2 header buttons at %s (%s): nodes=%d total=%d" % [str(sz), tag, node_buttons, visible_btns])
+	check(node_buttons == 30 and state_icons == 30, "Tech tree must build 30 nodes with state icon at %s (%s): nodes=%d icons=%d" % [str(sz), tag, node_buttons, state_icons])
+	# Floating chrome stays in view and keeps 44 px targets; nodes pan under it.
+	var view := Rect2(0.0, 0.0, sz.x, sz.y)
+	var chrome: Array = [r.top_bar.btn_back, r.top_bar.btn_help, r.btn_zoom_in, r.btn_zoom_out, r.btn_fit]
+	if r.btn_research != null and r.btn_research.is_visible_in_tree():
+		chrome.append(r.btn_research)
+	var chrome_rects: Array = []
+	for raw_c in chrome:
+		var cb := raw_c as Button
+		if cb == null or not cb.is_visible_in_tree():
+			continue
+		var cr := cb.get_global_rect()
+		check(cr.size.x >= 43.5 and cr.size.y >= 43.5, "Tech tree target under 44 px at %s (%s): %s" % [str(sz), tag, str(cb.name)])
+		check(cr.position.x >= -1.0 and cr.position.y >= -1.0 and cr.end.x <= sz.x + 1.0 and cr.end.y <= sz.y + 1.0, "Tech tree control outside view at %s (%s): %s" % [str(sz), tag, str(cb.name)])
+		check(cb.has_meta("motion"), "Tech tree control missing Motion meta: " + str(cb.name))
+		check(not cb.text.contains("!"), "Exclamation mark in tree control copy: " + str(cb.name))
+		chrome_rects.append(cr)
+	for i in chrome_rects.size():
+		for j in range(i + 1, chrome_rects.size()):
+			check(not _overlap(chrome_rects[i], chrome_rects[j]), "Tech tree chrome controls overlap at %s (%s)" % [str(sz), tag])
 	var bad_lbl: Array = []
 	var labels_checked := 0
-	for n in ui.find_children("*", "Label", true, false):
-		var l := n as Label
-		if l == null or not l.is_visible_in_tree() or l.text == "":
-			continue
-		labels_checked += 1
-		check(not l.text.contains("!"), "Exclamation mark in tree label copy: " + str(l.name))
-		var gr := l.get_global_rect()
-		if gr.position.x < -1.0 or gr.end.x > sz.x + 1.0:
-			bad_lbl.append(str(l.name) + " x-overflow " + str(gr))
-		if l.get_combined_minimum_size().x > l.size.x + 2.0:
-			bad_lbl.append(str(l.name) + " minw " + str(l.get_combined_minimum_size().x) + " > " + str(l.size.x))
+	for root_l in [r.top_bar, r.sheet]:
+		for n in (root_l as Node).find_children("*", "Label", true, false):
+			var l := n as Label
+			if l == null or not l.is_visible_in_tree() or l.text == "":
+				continue
+			labels_checked += 1
+			check(not l.text.contains("!"), "Exclamation mark in tree label copy: " + str(l.name))
+			var gr := l.get_global_rect()
+			if gr.position.x < -1.0 or gr.end.x > sz.x + 1.0:
+				bad_lbl.append(str(l.name) + " x-overflow " + str(gr))
+			var lf2: Font = l.get_theme_font("font")
+			if lf2 != null and l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				for ln in l.text.split("\n"):
+					if lf2.get_string_size(str(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x > l.size.x + 2.0:
+						bad_lbl.append(str(l.name) + " overflow")
 	check(bad_lbl.is_empty(), "Tech tree label overflow at %s (%s): %s" % [str(sz), tag, str(bad_lbl.slice(0, 8))])
-	var view := Rect2(0.0, 0.0, sz.x, sz.y)
-	var panel_rect: Rect2 = ui._panel.get_global_rect()
-	check(panel_rect.size.x > 0.0 and panel_rect.size.y > 0.0 and view.grow(1.0).encloses(panel_rect), "Tech tree panel outside view at %s (%s): %s" % [str(sz), tag, str(panel_rect)])
-	var tier_panels: Array = ui.find_children("TechTierPanel_*", "PanelContainer", true, false)
-	check(tier_panels.size() == 5, "Tech tree must build 5 tier panels at %s (%s)" % [str(sz), tag])
-	for tp in tier_panels:
-		var r := (tp as Control).get_global_rect()
-		check(r.size.x > 0.0 and r.size.y > 0.0, "Tier panel empty: " + str((tp as Control).name))
-		check(r.position.x >= -2.0 and r.end.x <= sz.x + 2.0, "Tier panel x overflow at %s: %s %s" % [tag, str((tp as Control).name), str(r)])
-	var grid := ui.find_child("TierGrid_1", true, false) as GridContainer
-	var expected_cols := 2 if (sz.x <= 900.0 or sz.y <= 480.0) else 3
-	check(grid != null and grid.columns == expected_cols, "Tier grid columns wrong at %s (%s): want %d" % [str(sz), tag, expected_cols])
-	# Overlapping sibling buttons inside containers.
-	for parent in ui.find_children("*", "Container", true, false):
-		var kids: Array = []
-		for ch in parent.get_children():
-			if ch is Button and (ch as Button).is_visible_in_tree():
-				kids.append(ch)
-		for i in kids.size():
-			for j in range(i + 1, kids.size()):
-				if _overlap((kids[i] as Control).get_global_rect(), (kids[j] as Control).get_global_rect()):
-					check(false, "Tree sibling buttons overlap at %s: %s/%s" % [tag, str((kids[i] as Control).name), str((kids[j] as Control).name)])
-	# Thumbnails come from existing part art, not placeholders.
-	var thumbs_ok := true
-	var thumb_count := 0
-	for nid in TechTree.node_ids():
-		var nb: Button = ui.get_node_button(str(nid))
-		if nb == null:
-			thumbs_ok = false
-			continue
-		var tr := nb.find_child("NodeThumb", true, false) as TextureRect
-		var png_path := "res://assets/ui/parts/%s.png" % str(nid)
-		if tr == null or tr.texture == null or tr.texture.get_width() < 200 or tr.texture.get_height() < 200 or not FileAccess.file_exists(png_path):
-			thumbs_ok = false
-		else:
-			thumb_count += 1
-	check(thumbs_ok and thumb_count == 30, "All 30 tree nodes must use existing part thumbnails, got %d" % thumb_count)
-	return {"buttons": visible_btns, "node_buttons": node_buttons, "min_target_px": snappedf(min_seen, 0.1), "labels": labels_checked, "tiers": tier_panels.size(), "columns": expected_cols, "thumbs": thumb_count, "panel": str(panel_rect)}
+	var panel_rect: Rect2 = r.canvas_view.get_global_rect()
+	check(panel_rect.size.x > 0.0 and panel_rect.size.y > 0.0 and view.grow(1.0).encloses(panel_rect), "Tech tree canvas outside view at %s (%s): %s" % [str(sz), tag, str(panel_rect)])
+	check(r.tier_labels.size() == 5, "Tech tree must build 5 tier labels at %s (%s): %d" % [str(sz), tag, r.tier_labels.size()])
+	check(r.sheet.get_global_rect().end.y <= sz.y + 1.0 and absf(r.sheet.get_global_rect().position.y - (sz.y - (92.0 if (sz.x <= 900.0 or sz.y <= 480.0) else 116.0))) <= 1.0, "Tech tree sheet geometry wrong at %s (%s)" % [str(sz), tag])
+	check(panel_rect.end.y <= r.sheet.get_global_rect().position.y + 1.5, "Tech tree canvas overlaps sheet at %s (%s)" % [str(sz), tag])
+	# Node cards never overlap each other on the canvas.
+	var node_rects: Array = []
+	for nid2 in TechTree.node_ids():
+		var nb2: Button = r.node_buttons.get(str(nid2)) as Button
+		if nb2 != null:
+			node_rects.append([str(nid2), r.node_rect(str(nid2))])
+	for i in node_rects.size():
+		for j in range(i + 1, node_rects.size()):
+			if _overlap(node_rects[i][1], node_rects[j][1]):
+				check(false, "Tree node cards overlap at %s: %s/%s" % [tag, str(node_rects[i][0]), str(node_rects[j][0])])
+	check(r.starfield != null and r.starfield.texture != null, "Tech tree must use a baked starfield backdrop: " + tag)
+	return {"buttons": chrome_rects.size(), "node_buttons": node_buttons, "min_target_px": snappedf(min_seen, 0.1), "labels": labels_checked, "tiers": r.tier_labels.size(), "columns": "pan", "thumbs": state_icons, "panel": str(panel_rect)}
 
 
 func _section_tech_tree_ui() -> void:
@@ -902,7 +919,8 @@ func _section_tech_tree_ui() -> void:
 	trial_ui.open()
 	await _frames(2)
 	check(trial_ui.visible, "Trial Tech tree must open")
-	check(trial_ui.find_child("LblTitle", true, false) != null and (trial_ui.find_child("LblTitle", true, false) as Label).text == "TECH TREE", "Tech tree title missing")
+	check(trial_ui.r22 != null and trial_ui.r22.top_bar.lbl_title.text == "Tech Tree", "Tech tree title missing")
+	check(trial_ui.r22.top_bar.lbl_chip.text.contains("SCIENCE"), "Tech tree science chip missing: " + trial_ui.r22.top_bar.lbl_chip.text)
 	check(trial_ui.get_xp_text().contains("XP 300 total") and trial_ui.get_xp_text().contains("0 spent") and trial_ui.get_xp_text().contains("300 available"), "Tech tree XP summary wrong: " + trial_ui.get_xp_text())
 	for nid in TechTree.free_node_ids():
 		var nb: Button = trial_ui.get_node_button(str(nid))
@@ -910,18 +928,17 @@ func _section_tech_tree_ui() -> void:
 	for nid in TechTree.paid_node_ids():
 		var nb2: Button = trial_ui.get_node_button(str(nid))
 		check(nb2 != null and str(nb2.get_meta("state", "")) == "full_game_locked", "Trial paid node must be full_game_locked in tree: " + str(nid))
-		check(nb2.disabled, "Trial paid node button must be disabled: " + str(nid))
+		check(absf(nb2.modulate.a - 0.45) <= 0.03, "Trial paid node must be 45%% opacity (calm locked look): " + str(nid))
+		var lock2 := nb2.find_child("NodeStateIcon", true, false) as TextureRect
+		check(lock2 != null and lock2.visible and lock2.texture != null, "Trial paid node must show a lock icon: " + str(nid))
 		var blob := _node_label_blob(nb2)
-		check(blob.contains("Full game locked"), "Trial paid node must show Full game locked: " + str(nid) + " blob=" + blob)
-		check(not blob.contains("!"), "Trial paid node copy must not have exclamation marks")
-	for tier_num in [3, 4, 5]:
-		var prog_lbl := trial_ui.find_child("LblTechTierProgress_%d" % tier_num, true, false) as Label
-		check(prog_lbl != null and prog_lbl.text.contains("Locked in full game"), "Trial paid tier header must show Locked in full game: tier %d" % tier_num)
+		check(blob.contains("Cost: ") and not blob.contains("!"), "Trial paid node copy must be calm and show cost: " + str(nid) + " blob=" + blob)
+	check(trial_ui.r22.tier_labels.size() == 5, "Trial tree must show 5 tier headers")
 	trial_ui.press_node("xl_1000")
 	check(trial_ui.get_status_text().contains("Locked in full game"), "Pressing trial paid node must show calm full-game lock status: " + trial_ui.get_status_text())
 	check(SaveStoreScript.xp_total() == 300 and SaveStoreScript.spent_xp() == 0, "Trial tree press must not spend XP")
 	check(trial_ui.get_node_button("xl_1000").get_meta("state", "") == "full_game_locked", "Trial paid node must remain full_game_locked")
-	check(trial_ui.find_child("Backdrop", true, false) != null, "Tech tree must use a backdrop")
+	check(trial_ui.r22.starfield != null and trial_ui.r22.starfield.texture != null, "Tech tree must use a baked starfield backdrop")
 	var paid_blob := _node_label_blob(trial_ui.get_node_button("xl_1000"))
 	check(paid_blob.contains("Cost: 300 XP"), "Tree node must show cost: " + paid_blob)
 	check(_node_label_blob(trial_ui.get_node_button("raptor_cluster")).contains("Cost: Start"), "Free tree node must show Cost: Start")
@@ -953,12 +970,18 @@ func _section_tech_tree_ui() -> void:
 		check(str(ui.get_node_button("merlin_heavy").get_meta("state", "")) == "can_unlock", "Tree merlin_heavy (300 XP) should be can_unlock at 300 available")
 		check(str(ui.get_node_button("titan_ship").get_meta("state", "")) == "not_enough_xp", "Tree titan_ship (400 XP) should be not_enough_xp at 300 available")
 		check(str(ui.get_node_button("midnight").get_meta("state", "")) == "not_enough_xp", "Tree midnight (500 XP) should be not_enough_xp at 300 available")
-		var b_xl := _node_label_blob(ui.get_node_button("xl_1000"))
-		var b_merlin := _node_label_blob(ui.get_node_button("merlin_heavy"))
-		var b_titan := _node_label_blob(ui.get_node_button("titan_ship"))
-		check(b_xl.contains("Unlocked"), "Unlocked node label missing: " + b_xl)
-		check(b_merlin.contains("Can unlock · 300 XP"), "Can-unlock node label missing: " + b_merlin)
-		check(b_titan.contains("Not enough XP · 400 XP"), "Not-enough-XP node label missing: " + b_titan)
+		var xl_btn := ui.get_node_button("xl_1000")
+		var xl_chk := xl_btn.find_child("NodeStateIcon", true, false) as TextureRect
+		check(xl_chk != null and xl_chk.visible and xl_chk.modulate.is_equal_approx(Color(1.0, 0.690196, 0.227451, 1.0)), "Unlocked node needs amber check icon")
+		var merlin_btn := ui.get_node_button("merlin_heavy")
+		var merlin_dot := merlin_btn.find_child("NodeStateDot", true, false) as ColorRect
+		check(merlin_dot != null and merlin_dot.visible and merlin_dot.color.is_equal_approx(Color(1.0, 0.690196, 0.227451, 1.0)), "Can-unlock node needs amber dot")
+		var merlin_cost := merlin_btn.find_child("NodeCost", true, false) as Label
+		check(merlin_cost != null and merlin_cost.text.contains("300 XP"), "Can-unlock node must show 300 XP cost")
+		var titan_btn := ui.get_node_button("titan_ship")
+		check(absf(titan_btn.modulate.a - 0.45) <= 0.03, "Not-enough-XP node must be 45% opacity")
+		var titan_cost := titan_btn.find_child("NodeCost", true, false) as Label
+		check(titan_cost != null and titan_cost.text.contains("400 XP"), "Not-enough-XP node must show 400 XP cost")
 		var metrics: Dictionary = _check_tree_layout(ui, sz, "mixed")
 		tree_layouts[str(sz)] = metrics
 		holder.queue_free()
@@ -978,7 +1001,11 @@ func _section_tech_tree_ui() -> void:
 	check(SaveStoreScript.spent_xp() == 0, "Node must not unlock before explicit press")
 	btn_xl.pressed.emit()
 	await _frames(2)
-	check(SaveStoreScript.is_node_unlocked("xl_1000") and SaveStoreScript.spent_xp() == 300 and SaveStoreScript.available_xp() == 800, "Pressing node must unlock and spend XP once")
+	check(press_ui.r22.selected_node_id == "xl_1000", "Pressing node must select it")
+	check(SaveStoreScript.spent_xp() == 0, "Selecting a node must not spend XP before Research")
+	press_ui.r22.btn_research.pressed.emit()
+	await _frames(2)
+	check(SaveStoreScript.is_node_unlocked("xl_1000") and SaveStoreScript.spent_xp() == 300 and SaveStoreScript.available_xp() == 800, "Pressing Research must unlock and spend XP once")
 	check(str(press_ui.get_node_button("xl_1000").get_meta("state", "")) == "unlocked", "Node state must update after unlock press")
 	check(press_ui.get_status_text().contains("Unlocked"), "Unlock status must be calm and clear: " + press_ui.get_status_text())
 	check(not press_ui.get_status_text().contains("!"), "Unlock status must not contain exclamation mark")
@@ -1066,10 +1093,10 @@ func _section_menu_ui() -> void:
 	await _frames(3)
 	var tree_ui = menu.get_tech_tree_ui()
 	check(tree_ui != null and tree_ui.visible, "Tech Tree must open from Mission Control")
-	check(tree_ui._node_buttons.size() == 30, "Tech Tree opened from Mission Control must show 30 nodes")
+	check(tree_ui.r22 != null and tree_ui.r22.node_buttons.size() == 30, "Tech Tree opened from Mission Control must show 30 nodes")
 	check(str(tree_ui.get_node_button("xl_1000").get_meta("state", "")) == "full_game_locked", "Trial Tech Tree from MC must show paid node full-game locked")
-	var tree_help := tree_ui.find_child("BtnTechHelp", true, false) as Button
-	check(tree_help != null and tree_help.text == "?", "Tech Tree Help button must be '?'")
+	var tree_help := tree_ui.r22.top_bar.btn_help as Button
+	check(tree_help != null and tree_help.is_visible_in_tree() and tree_help.text == "Help", "Tech Tree Help button must read Help")
 	tree_help.pressed.emit()
 	await _frames(2)
 	check(menu.get_node("ControlsPanel").visible and help.get_current_article_id() == "tech_tree", "Tree '?' must open tech_tree Help")
@@ -1136,7 +1163,7 @@ func _section_menu_ui() -> void:
 	main = await _spawn_main()
 	menu = main.get_node("UI/Menu")
 	gm = main.get_node("GameManager")
-	(menu.get_node("TitleScreen/Panel/VBox/SecondaryRow/BtnCampaign") as Button).pressed.emit()
+	(menu.get_node("TitleScreen").find_child("BtnCampaign", true, false) as Button).pressed.emit()
 	await _frames(3)
 	card1 = _campaign_card(menu, 1)
 	card2 = _campaign_card(menu, 2)
@@ -1205,7 +1232,7 @@ func _section_menu_ui() -> void:
 	main = await _spawn_main()
 	menu = main.get_node("UI/Menu")
 	gm = main.get_node("GameManager")
-	(menu.get_node("TitleScreen/Panel/VBox/SecondaryRow/BtnCampaign") as Button).pressed.emit()
+	(menu.get_node("TitleScreen").find_child("BtnCampaign", true, false) as Button).pressed.emit()
 	await _frames(3)
 	for s in [1, 2, 3]:
 		var cd := _campaign_card(menu, s)
