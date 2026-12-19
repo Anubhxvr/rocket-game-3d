@@ -484,6 +484,9 @@ func simple_auto_land_action() -> String:
 	var info: Dictionary = auto_land_info()
 	if not bool(info.get("available", false)):
 		return ""
+	# Round 31: auto-land is already engaged, so there is no second action.
+	if bool(info.get("autopilot", false)):
+		return ""
 	return "Land Booster"
 
 func simple_status_text() -> String:
@@ -495,21 +498,39 @@ func simple_status_text() -> String:
 	var info: Dictionary = auto_land_info()
 	if not bool(info.get("available", false)):
 		return str(info.get("reason", ""))
-	if not bool(info.get("autopilot", false)):
+	if not bool(info.get("autopilot", false)) and _auto_land_message != "":
 		return _auto_land_message
 	return AutoLandScript.status_text(float(info.get("distance_m", 0.0)))
+
+func _stop_booster_auto_land(b) -> void:
+	if b == null:
+		return
+	# A refused or finished auto-land must never leave the booster guidance
+	# burning; guidance returns early when the vehicle is not on autopilot.
+	if "is_autopilot" in b:
+		b.is_autopilot = false
+	if b.has_method("set_engine"):
+		b.set_engine(false)
 
 func land_booster() -> bool:
 	var info: Dictionary = auto_land_info()
 	var b = info.get("vehicle", null)
+	if b != null and (bool(b.is_touchdown) or str(b.recovery_result) != ""):
+		_stop_booster_auto_land(b)
+		return false
 	if b == null or not bool(info.get("available", false)):
-		_auto_land_message = str(info.get("reason", "Cannot auto-land right now."))
+		_auto_land_message = str(info.get("reason", "Cannot auto-land right now.")) if str(info.get("reason", "")) != "" else "Cannot auto-land right now."
+		_stop_booster_auto_land(b)
 		show_toast("AUTO-LAND UNAVAILABLE", _auto_land_message, "warning", 3.0)
+		return false
+	if bool(info.get("autopilot", false)):
+		# Duplicate press while engaged: no state change and no second toast.
 		return false
 	if not is_instance_valid(guidance_booster) and is_instance_valid(game_manager) and game_manager.staging_manager != null:
 		guidance_booster = game_manager.staging_manager.guidance_booster
 	if not is_instance_valid(guidance_booster):
 		_auto_land_message = "Cannot auto-land: booster guidance is not available."
+		_stop_booster_auto_land(b)
 		show_toast("AUTO-LAND UNAVAILABLE", _auto_land_message, "warning", 3.0)
 		return false
 	b.is_autopilot = true

@@ -44,20 +44,30 @@ static func assess(booster, gravity: float, design) -> Dictionary:
 	var wet: float = dry + prop
 	var thrust: float = maxf(0.0, float(booster.max_thrust))
 	var isp: float = maxf(1.0, float(booster.specific_impulse))
-	var g: float = maxf(0.01, gravity)
 	out["dry_mass_kg"] = dry
 	out["propellant_kg"] = prop
 	out["wet_mass_kg"] = wet
 	out["thrust_n"] = thrust
 	out["isp_s"] = isp
+	# Round 31: zero or invalid gravity is not a landing case; do not clamp it
+	# to a small positive number and pretend the booster can land.
+	if not is_finite(gravity) or gravity <= 0.0:
+		out["reason"] = "Cannot auto-land: there is no gravity to land against."
+		return out
+	var g: float = gravity
+	var clearance: float = float(booster.ground_clearance)
+	var alt_asl: float = float(booster.altitude_asl)
+	if not is_finite(clearance) or not is_finite(alt_asl) or clearance < 0.0 or alt_asl < 0.0:
+		out["reason"] = "Cannot auto-land: booster is below the landing surface."
+		return out
 	var twr: float = thrust / maxf(1.0, wet * g)
 	out["twr"] = twr
 	var dv_avail: float = 0.0
 	if prop > 0.0:
 		dv_avail = isp * G0 * log(wet / dry)
-	var height: float = maxf(0.0, float(booster.ground_clearance))
+	var height: float = clearance
 	if height <= 0.0:
-		height = maxf(0.0, float(booster.altitude_asl))
+		height = alt_asl
 	var v_down: float = maxf(0.0, -float(booster.vertical_speed))
 	# Ideal braking delta-v from the current height and downward speed, with a
 	# 5% control margin. Drag is ignored, so this is conservative in air.

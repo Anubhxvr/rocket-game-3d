@@ -36,6 +36,9 @@ class FakeBooster extends Node3D:
 	var is_autopilot := false
 	var recovery_target := Vector3.ZERO
 	var touchdown_velocity := Vector3.ZERO
+	var engine_on := false
+	func set_engine(ignite: bool, _throttle_level: float = 1.0) -> void:
+		engine_on = ignite
 
 class FakeGuidance extends RefCounted:
 	var vehicle = null
@@ -463,7 +466,7 @@ func _test_hud_auto_land() -> void:
 	main.add_child(fake)
 	fake.global_position = Vector3(2400.0, 0.0, 0.0)
 	hud.booster_vehicle = fake
-	fake.is_autopilot = true
+	fake.is_autopilot = false
 	hud.guidance_booster = null
 	hud._auto_land_message = ""
 	await _frames(1)
@@ -477,6 +480,14 @@ func _test_hud_auto_land() -> void:
 	check(hud.land_booster(), "Land Booster engages guidance")
 	check(fake.is_autopilot and fg.vehicle == fake, "auto-land sets booster autopilot and guidance vehicle")
 	check(hud.simple_status_text().begins_with("Autopilot: landing,"), "status updates after engaging auto-land")
+	# Round 31: engaged autopilot hides the action; duplicate press is a silent no-op.
+	check(hud.simple_auto_land_action() == "", "engaged autopilot hides Land Booster button")
+	check(hud.next_action_text() != "Land Booster", "engaged autopilot removes Land Booster next action")
+	var toast_total_before: int = hud._toast_queue.size() + (0 if hud._toast_current.is_empty() else 1)
+	check(not hud.land_booster(), "duplicate Land Booster press is a no-op")
+	var toast_total_after: int = hud._toast_queue.size() + (0 if hud._toast_current.is_empty() else 1)
+	check(toast_total_after == toast_total_before, "duplicate press adds no second toast")
+	check(fake.is_autopilot and fg.vehicle == fake, "duplicate press leaves auto-land engaged")
 	# No landing system: plain message, no button, no pretend landing.
 	var no_gear = RocketDesignScript.default_design()
 	no_gear.fins_id = ""
@@ -495,14 +506,55 @@ func _test_hud_auto_land() -> void:
 	gm.set_rocket_design(design)
 	await _frames(2)
 	hud.booster_vehicle = fake
-	# Too little fuel: plain message and no action.
+	# Too little fuel: HUD and AutoLand.assess agree, and refusal stops the burn.
 	fake.propellant_mass = 15.0
-	fake.is_autopilot = false
+	fake.is_autopilot = true
+	fake.engine_on = true
+	fg.vehicle = fake
 	hud._auto_land_message = ""
+	hud._toast_queue.clear()
+	hud._toast_current = {}
 	await _frames(1)
+	var low_fuel_assess: Dictionary = AutoLandScript.assess(fake, 9.80665, design)
+	info = hud.auto_land_info()
+	check(not bool(low_fuel_assess.get("available", true)) and str(low_fuel_assess.get("reason", "")).contains("too little fuel"), "AutoLand.assess refuses very low fuel")
+	check(not bool(info.get("available", true)) and str(info.get("reason", "")) == str(low_fuel_assess.get("reason", "")), "HUD agrees with AutoLand.assess on very low fuel")
 	check(hud.simple_auto_land_action() == "", "too little fuel hides Land Booster button")
-	check(hud.simple_status_text().contains("too little fuel"), "too little fuel shows plain message")
+	check(hud.simple_status_text() == str(low_fuel_assess.get("reason", "")), "too little fuel status equals the refusal reason")
+	check(not hud.land_booster(), "very low fuel does not engage auto-land")
+	check(not fake.is_autopilot and not fake.engine_on, "low fuel refusal stops autopilot and engine burn")
 	fake.propellant_mass = 15000.0
+	# Very low thrust: same single source; refusal stops guidance from burning.
+	fake.max_thrust = 1000.0
+	fake.is_autopilot = true
+	fake.engine_on = true
+	fg.vehicle = fake
+	hud._auto_land_message = ""
+	info = hud.auto_land_info()
+	var low_thrust_assess: Dictionary = AutoLandScript.assess(fake, 9.80665, design)
+	check(not bool(low_thrust_assess.get("available", true)) and str(low_thrust_assess.get("reason", "")).contains("thrust is too low"), "AutoLand.assess refuses very low thrust")
+	check(not bool(info.get("available", true)) and str(info.get("reason", "")) == str(low_thrust_assess.get("reason", "")), "HUD agrees with AutoLand.assess on very low thrust")
+	check(hud.simple_auto_land_action() == "", "very low thrust hides Land Booster button")
+	check(hud.simple_status_text() == str(low_thrust_assess.get("reason", "")), "very low thrust status equals the refusal reason")
+	check(not hud.land_booster(), "very low thrust does not engage auto-land")
+	check(not fake.is_autopilot and not fake.engine_on, "low thrust refusal stops autopilot and engine burn")
+	fake.max_thrust = 600000.0
+	# Round 31: zero gravity and negative height are refusals, not silent passes.
+	var zero_g_assess: Dictionary = AutoLandScript.assess(fake, 0.0, design)
+	check(not bool(zero_g_assess.get("available", true)), "AutoLand.assess refuses zero gravity")
+	check(str(zero_g_assess.get("reason", "")).to_lower().contains("gravity"), "zero gravity reason names gravity")
+	fake.ground_clearance = -2.0
+	var below_assess: Dictionary = AutoLandScript.assess(fake, 9.80665, design)
+	check(not bool(below_assess.get("available", true)) and str(below_assess.get("reason", "")).contains("below the landing surface"), "AutoLand.assess refuses negative height")
+	fake.is_autopilot = true
+	fake.engine_on = true
+	fg.vehicle = fake
+	info = hud.auto_land_info()
+	check(not bool(info.get("available", true)) and hud.simple_auto_land_action() == "", "negative height hides Land Booster via assess")
+	check(hud.simple_status_text() == str(below_assess.get("reason", "")), "negative height status matches assess")
+	check(not hud.land_booster() and not fake.is_autopilot and not fake.engine_on, "negative height refusal stops autopilot and burn")
+	fake.ground_clearance = 500.0
+	fake.is_autopilot = false
 	# Advanced keeps manual sticks, no landing action, no chute copy anywhere.
 	hud.set_hud_mode("pro")
 	await _frames(1)
@@ -512,6 +564,23 @@ func _test_hud_auto_land() -> void:
 		var f := FileAccess.open(path, FileAccess.READ)
 		var src := f.get_as_text() if f != null else ""
 		check(not src.contains("DEPLOY CHUTE") and not src.contains("deploy_chute"), "no chute control in " + path)
+	# Round 31: landing then time warp never revives auto-land or leaves a burn on.
+	fake.is_touchdown = true
+	fake.touchdown_velocity = Vector3(2.0, -4.5, 0.0)
+	fake.recovery_result = "SAFE_TOUCHDOWN"
+	fake.is_autopilot = true
+	fake.engine_on = true
+	fg.vehicle = fake
+	gm.cycle_time_warp()
+	await _frames(2)
+	check(hud.simple_auto_land_action() == "", "landed booster after warp hides Land Booster")
+	check(hud.simple_status_text() == "", "landed booster after warp clears auto-land status")
+	hud._toast_queue.clear()
+	hud._toast_current = {}
+	check(not hud.land_booster(), "landed booster ignores Land Booster press")
+	check(hud._toast_queue.is_empty() and hud._toast_current.is_empty(), "landed booster press adds no toast")
+	check(not fake.is_autopilot and not fake.engine_on, "landed booster after warp stays off with no burn")
+	gm.set_time_warp_index(0)
 	# Touchdown speed logged for the Advanced data drawer.
 	fake.is_touchdown = true
 	fake.touchdown_velocity = Vector3(2.0, -4.5, 0.0)
