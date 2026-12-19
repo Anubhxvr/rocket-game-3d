@@ -1146,23 +1146,47 @@ func stage_free_rect() -> Rect2:
 		bottom = minf(bottom, advanced_panel.position.y - 4.0)
 	return Rect2(Vector2(left, top), Vector2(maxf(0.0, right - left), maxf(0.0, bottom - top)))
 
+func _hotspot_free(rect: Rect2, placed: Array) -> bool:
+	for r in placed:
+		if rect.intersects(r as Rect2):
+			return false
+	return true
+
 func _refresh_hotspot_positions() -> void:
 	if scene == null or hotspot_buttons.is_empty():
 		return
 	var poses: Dictionary = scene.slot_screen_positions()
 	var free: Rect2 = stage_free_rect()
-	var half: float = ModelScript.TARGET_MIN_PX * 0.5
-	var min_x := free.position.x
-	var max_x := maxf(min_x, free.end.x - ModelScript.TARGET_MIN_PX)
-	var min_y := free.position.y
-	var max_y := maxf(min_y, free.end.y - ModelScript.TARGET_MIN_PX)
-	for slot in hotspot_buttons.keys():
+	var size: float = ModelScript.TARGET_MIN_PX
+	var half: float = size * 0.5
+	var step: float = size + 4.0
+	var placed: Array = []
+	# Deterministic socket order (1..6). Each target is clamped into the free
+	# stage, then nudged to the nearest spot that overlaps no other target.
+	for slot in ModelScript.SOCKET_ORDER:
+		if not hotspot_buttons.has(slot):
+			continue
 		var b := hotspot_buttons[slot] as Button
 		var uv: Vector2 = poses.get(slot, Vector2(0.5, 0.5))
-		b.position = Vector2(
-			clampf(uv.x * _vp.x - half, min_x, max_x),
-			clampf(uv.y * _vp.y - half, min_y, max_y))
-		b.size = Vector2(ModelScript.TARGET_MIN_PX, ModelScript.TARGET_MIN_PX)
+		var want := Vector2(uv.x * _vp.x - half, uv.y * _vp.y - half)
+		var chosen := Rect2()
+		var found := false
+		for off in [Vector2.ZERO, Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1), Vector2(0, 2), Vector2(1, 1), Vector2(-1, 1), Vector2(0, -2), Vector2(2, 0), Vector2(-2, 0), Vector2(1, 2), Vector2(-1, 2), Vector2(0, 3)]:
+			var p := Vector2(
+				clampf(want.x + (off as Vector2).x * step, free.position.x, maxf(free.position.x, free.end.x - size)),
+				clampf(want.y + (off as Vector2).y * step, free.position.y, maxf(free.position.y, free.end.y - size)))
+			var rect := Rect2(p, Vector2(size, size))
+			if _hotspot_free(rect, placed):
+				chosen = rect
+				found = true
+				break
+		if not found:
+			chosen = Rect2(Vector2(
+				clampf(want.x, free.position.x, maxf(free.position.x, free.end.x - size)),
+				clampf(want.y, free.position.y, maxf(free.position.y, free.end.y - size))), Vector2(size, size))
+		b.position = chosen.position
+		b.size = Vector2(size, size)
+		placed.append(chosen)
 
 # ------------------------------------------------------------------ actions
 
