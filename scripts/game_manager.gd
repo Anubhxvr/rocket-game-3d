@@ -34,6 +34,9 @@ const FailureCauseScript = preload("res://scripts/failure_cause.gd")
 const CloudOverlayScript = preload("res://scripts/cloud_overlay.gd")
 const PlanetVisualScript = preload("res://scripts/planet_visual.gd")
 const PlanetDBScript = preload("res://scripts/planet_db.gd")
+const CraftFleetScript = preload("res://scripts/craft_fleet.gd")
+const CraftContactProxyScript = preload("res://scripts/craft_contact_proxy.gd")
+const CraftRailsScript = preload("res://scripts/craft_rails.gd")
 ## Synthetic Jolt handoff point for a deorbit return: the ship enters the 3D
 ## world 10 km uprange of Platform B at 30 km altitude, belly-flop attitude,
 ## with the entry speed from the orbital drag model.
@@ -84,6 +87,11 @@ var _planet_visual_radius: float = 0.0
 var _planet_visual_time: float = 0.0
 
 var manual_throttle_target: float = 0.0
+# Round 24 craft fleet session (save v4 JSON beside save.cfg v3).
+var craft_fleet = null
+var craft_contact_proxy = null
+var _fleet_soi_key: String = ""
+var _fleet_sync_accum: float = 0.0
 
 # Selected mission and rocket. Defaults are the Earth baseline; the menu calls
 # restore_saved_selection() to load the pilot profile on the title screen.
@@ -141,6 +149,7 @@ func _ready() -> void:
 	SettingsStore.apply_audio()
 	QualityTier.log_renderer_once()
 	SaveStoreScript.load_data()
+	_ensure_craft_fleet()
 	if DisplayServer.get_name() != "headless":
 		get_window().title = str(ProjectSettings.get_setting("application/config/name", "Aether Space Program"))
 	selected_mission_id = MissionCatalogScript.get_default_id()
@@ -168,6 +177,7 @@ func boot_prepare() -> void:
 	SettingsStore.apply_audio()
 	QualityTier.log_renderer_once()
 	SaveStoreScript.load_data()
+	_ensure_craft_fleet()
 	if DisplayServer.get_name() != "headless":
 		get_window().title = str(ProjectSettings.get_setting("application/config/name", "Aether Space Program"))
 	selected_mission_id = MissionCatalogScript.get_default_id()
@@ -219,6 +229,131 @@ func _current_mission() -> Dictionary:
 	if id == "":
 		id = MissionCatalogScript.get_default_id()
 	return MissionCatalogScript.get_mission(id)
+
+func _ensure_craft_fleet():
+	if craft_fleet == null:
+		craft_fleet = CraftFleetScript.new(true)
+	return craft_fleet
+
+
+func get_craft_fleet():
+	return _ensure_craft_fleet()
+
+
+func get_fleet_launch_block_reason() -> String:
+	return _ensure_craft_fleet().fleet_full_reason()
+
+
+func _fleet_context() -> Dictionary:
+	var throttle := 0.0
+	var alt := 0.0
+	var speed := 0.0
+	if selected_vehicle != null and is_instance_valid(selected_vehicle):
+		throttle = maxf(float(selected_vehicle.current_throttle), float(selected_vehicle.target_throttle))
+		alt = maxf(0.0, float(selected_vehicle.altitude_asl))
+		speed = float(selected_vehicle.total_speed)
+	var planet := get_selected_planet()
+	var atm_top := 0.0
+	if float(planet.get("surface_density", 0.0)) > 0.0:
+		atm_top = float(planet.get("atmosphere_top", 0.0))
+	var in_atm := atm_top > 0.0 and alt < atm_top and is_game_active
+	var os = get_orbit_session()
+	var safe := false
+	if os != null and str(os.phase) == "STABLE_ORBIT":
+		safe = true
+	return {"throttle": throttle, "in_atmosphere": in_atm, "safe_orbit": safe, "speed": speed}
+
+
+func switch_active_craft(craft_id: String) -> bool:
+	if craft_fleet == null:
+		return false
+	var ctx := _fleet_context()
+	var reason: String = craft_fleet.fly_block_reason(craft_id, ctx)
+	if reason != "":
+		if hud_controller and hud_controller.has_method("show_notification"):
+			hud_controller.show_notification(reason, 2.4)
+		return false
+	var ok: bool = craft_fleet.switch_to(craft_id, ctx)
+	if ok and hud_controller and hud_controller.has_method("show_notification"):
+		hud_controller.show_notification("Switched to %s" % craft_fleet.craft_display_name(craft_id), 2.0)
+	return ok
+
+
+func request_new_rocket() -> bool:
+	if craft_fleet != null:
+		craft_fleet.autosave("new_rocket")
+	return_to_menu()
+	return true
+
+
+func accept_auto_land_offer(booster_id: String = "") -> bool:
+	if craft_fleet == null:
+		return false
+	var ok: bool = craft_fleet.accept_auto_land(booster_id)
+	if ok and hud_controller and hud_controller.has_method("show_notification"):
+		hud_controller.show_notification("Booster landed automatically", 2.2)
+	return ok
+
+
+func sync_craft_contact_proxy(active_pos: Vector3, target_pos: Vector3, target_id: String = "", local_offset: Vector3 = Vector3.ZERO) -> bool:
+	if not CraftContactProxyScript.within_range(active_pos, target_pos, 250.0):
+		if craft_contact_proxy != null and is_instance_valid(craft_contact_proxy):
+			craft_contact_proxy.detach_proxy()
+		return false
+	if selected_vehicle == null or not is_instance_valid(selected_vehicle):
+		return false
+	if craft_contact_proxy == null or not is_instance_valid(craft_contact_proxy):
+		craft_contact_proxy = CraftContactProxyScript.new()
+		craft_contact_proxy.name = "CraftContactProxy"
+		var host: Node = world_node if world_node != null else get_parent()
+		if host != null:
+			host.add_child(craft_contact_proxy)
+	return bool(craft_contact_proxy.attach_to(selected_vehicle, target_id, local_offset))
+
+
+func _sync_fleet_orbit() -> void:
+	if craft_fleet == null:
+		return
+	var active: Dictionary = craft_fleet.active_craft()
+	if active.is_empty():
+		return
+	var os = get_orbit_session()
+	if os == null or not (os.state is Dictionary):
+		return
+	var body := str(os.frame).to_lower()
+	if body == "":
+		body = str(get_selected_planet().get("id", "earth"))
+	var mu: float = CraftRailsScript.body_mu(body)
+	if mu <= 0.0:
+		return
+	var el: Dictionary = CraftRailsScript.elements_from_state(os.state, mu)
+	if not bool(el.get("valid", false)):
+		return
+	active["mode"] = "orbit"
+	active["body"] = body
+	active["epoch"] = float(os.time)
+	active["orbit"] = el.get("orbit", {})
+
+
+func _on_craft_launch() -> void:
+	if craft_fleet == null:
+		return
+	var design := _current_design()
+	var mission := _current_mission()
+	craft_fleet.record_launch(design, mission, {}, str(mission.get("planet_id", get_selected_planet().get("id", "earth"))))
+
+
+func _on_craft_separation() -> void:
+	if craft_fleet == null:
+		return
+	var ship_state := {}
+	var os = get_orbit_session()
+	if os != null and os.state is Dictionary:
+		ship_state = (os.state as Dictionary).duplicate(true)
+	var offer: Dictionary = craft_fleet.split_for_separation(ship_state, ship_state)
+	if bool(offer.get("offer", false)) and hud_controller and hud_controller.has_method("show_notification"):
+		hud_controller.show_notification("Land booster automatically? Accept in Fleet on Map.", 5.0)
+
 
 func _current_design() -> RocketDesign:
 	if rocket_design == null:
@@ -366,6 +501,8 @@ func restore_saved_selection(spawn_stack: bool = true) -> void:
 
 ## End the current flight and show the title screen with a fresh stack on the pad.
 func return_to_menu() -> void:
+	if craft_fleet != null and not craft_fleet.craft_list().is_empty():
+		craft_fleet.autosave("leave")
 	StoreServiceScript.set_in_flight(false)
 	get_tree().paused = false
 	is_paused = false
@@ -945,6 +1082,9 @@ func start_mission_activate() -> void:
 	if staging_manager:
 		staging_manager.start_mission_countdown()
 	_reset_flight_tracking()
+	_fleet_soi_key = ""
+	_fleet_sync_accum = 0.0
+	_on_craft_launch()
 	_capture_phase_checkpoint(FlightSnapshotScript.first_phase(get_selected_mission_id(), _current_mission()), true)
 
 func start_mission() -> bool:
@@ -1153,6 +1293,15 @@ func _physics_process(delta: float) -> void:
 	# Update HUD timers
 	# Orbital mission hooks: stable-orbit callout and automatic warp to entry.
 	var orbit_session_now = get_orbit_session()
+	if orbit_session_now != null:
+		var soi_key: String = str(orbit_session_now.frame) + "|" + str(orbit_session_now.target_id)
+		if _fleet_soi_key == "":
+			_fleet_soi_key = soi_key
+		elif _fleet_soi_key != soi_key:
+			_fleet_soi_key = soi_key
+			_sync_fleet_orbit()
+			if craft_fleet != null:
+				craft_fleet.autosave("soi_change")
 	if orbit_session_now != null and staging_manager != null:
 		if not _orbit_stable_voice_done and str(orbit_session_now.phase) == "STABLE_ORBIT":
 			_orbit_stable_voice_done = true
@@ -1350,6 +1499,7 @@ func _on_staging_occurred(booster_node: Node3D, ship_node: Node3D) -> void:
 		hud_controller.ship_vehicle = current_ship
 		hud_controller.guidance_booster = staging_manager.guidance_booster
 		hud_controller.guidance_ship = staging_manager.guidance_ship
+	_on_craft_separation()
 	if _mission_has_phase("staging"):
 		_capture_phase_checkpoint("staging", true)
 	else:
@@ -2023,6 +2173,12 @@ func _maybe_start_photo_mode() -> void:
 	print("PHOTO_MODE alt=%.1f tier=%s renderer=%s" % [alt, QualityTier.tier_label(QualityTier.current_tier), QualityTier.renderer_label()])
 
 func _process(delta: float) -> void:
+	if craft_fleet != null:
+		_fleet_sync_accum += delta
+		if _fleet_sync_accum >= 1.0:
+			_fleet_sync_accum = 0.0
+			_sync_fleet_orbit()
+		craft_fleet.tick(delta)
 	_observe_contacts()
 	_flush_sky_altitude(delta)
 	QualityTier.tick_adaptive(delta, get_parent())
@@ -2048,9 +2204,13 @@ func _notification(what: int) -> void:
 		_release_flight_inputs()
 		if is_game_active or not _pending_result.is_empty():
 			_autosave_flight("focus_loss")
+		if craft_fleet != null:
+			craft_fleet.autosave("background")
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if is_game_active or not _pending_result.is_empty():
 			_autosave_flight("close")
+		if craft_fleet != null:
+			craft_fleet.autosave("background")
 
 # ---------------------------------------------------------------- Round 12 flight safety
 
@@ -2165,6 +2325,7 @@ func autosave_phase(phase_name: String, mission_id_override: String = "") -> boo
 
 
 func _autosave_flight(_reason: String = "") -> bool:
+	_sync_fleet_orbit()
 	if photo_mode_active or not is_inside_tree():
 		return false
 	var mid := get_selected_mission_id()
@@ -2182,7 +2343,10 @@ func _autosave_flight(_reason: String = "") -> bool:
 		"checkpoints": _phase_checkpoints.duplicate(true),
 		"saved_at": int(Time.get_unix_time_from_system()),
 	}
-	return SaveStoreScript.save_flight_slot(slot)
+	var ok := SaveStoreScript.save_flight_slot(slot)
+	if craft_fleet != null and not craft_fleet.craft_list().is_empty():
+		craft_fleet.autosave(_reason if _reason != "" else "autosave")
+	return ok
 
 
 func _phase_for_failure(mission_id: String, mission: Dictionary, results: Dictionary, b_ok: bool, s_ok: bool) -> String:

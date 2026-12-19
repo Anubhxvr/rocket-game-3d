@@ -49,6 +49,20 @@ var _tag_cache_sig: String = ""
 var _tag_accum: float = 0.0
 var last_frame_cost_ms: float = 0.0
 var draw_count: int = 0
+# Round 24 fleet overlay state.
+var _fleet = null
+var _fleet_open: bool = false
+var _fleet_page: int = 0
+var _fleet_selected_id: String = ""
+var _fleet_show_craft: bool = true
+var _fleet_show_debris: bool = true
+var _fleet_show_orbits: bool = true
+var _fleet_debris_orbits: bool = true
+var _fleet_defaults_done: bool = false
+var _fleet_confirm_clean: bool = false
+var _fleet_rename_id: String = ""
+var _fleet_rename_edit: LineEdit = null
+var _fleet_feedback: String = ""
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -70,6 +84,49 @@ func set_session(s) -> void:
 	session = s
 	_geom_sig = ""
 	queue_redraw()
+
+func set_craft_fleet(f) -> void:
+	_fleet = f
+	_fleet_defaults_done = false
+	_geom_sig = ""
+	queue_redraw()
+
+func _get_fleet():
+	if _fleet != null:
+		return _fleet
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("get_craft_fleet"):
+		_fleet = game_manager.get_craft_fleet()
+	return _fleet
+
+func _init_fleet_defaults() -> void:
+	if _fleet_defaults_done:
+		return
+	_fleet_defaults_done = true
+	var f = _get_fleet()
+	if f != null:
+		# Debris orbits are off by default when there are more than 4 craft.
+		_fleet_debris_orbits = f.count() <= 4
+		if _fleet_selected_id == "" or f.get_craft(_fleet_selected_id).is_empty():
+			_fleet_selected_id = f.active_id()
+
+func open_fleet_sheet() -> void:
+	_init_fleet_defaults()
+	_fleet_open = true
+	_fleet_page = 0
+	_fleet_confirm_clean = false
+	_fleet_feedback = ""
+	_build_controls()
+	queue_redraw()
+
+func close_fleet_sheet() -> void:
+	_fleet_open = false
+	_fleet_confirm_clean = false
+	_cancel_rename()
+	_build_controls()
+	queue_redraw()
+
+func fleet_sheet_open() -> bool:
+	return _fleet_open
 
 func open_map() -> void:
 	_open = true
@@ -127,20 +184,33 @@ func _build_stars() -> void:
 
 # ---------------------------------------------------------------- layout helpers
 
+func _fleet_exists() -> bool:
+	return _get_fleet() != null
+
 func _top_rects() -> Dictionary:
 	if phone:
-		return {
+		var chips_x: float = 476.0 if _fleet_exists() else 556.0
+		var out := {
 			"back": Rect2(44, 10, 44, 44),
 			"title": Vector2(100, 37),
-			"chips": Rect2(556, 10, 220, 44),
+			"chips": Rect2(chips_x, 10, 220, 44),
 			"help": Rect2(784, 10, 44, 44),
 		}
-	return {
+		if _fleet_exists():
+			out["fleet"] = Rect2(700, 10, 76, 44)
+		return out
+	var help_x: float = vp.x - 100.0
+	var out2 := {
 		"back": Rect2(56, 20, 44, 44),
 		"title": Vector2(112, 49),
 		"chips": Rect2((vp.x - 220.0) * 0.5, 20, 220, 44),
-		"help": Rect2(vp.x - 100.0, 20, 44, 44),
+		"help": Rect2(help_x, 20, 44, 44),
 	}
+	if _fleet_exists():
+		var fr := Rect2(help_x - 84.0, 20, 76, 44)
+		out2["fleet"] = fr
+		out2["chips"] = Rect2(fr.position.x - 224.0, 20, 220, 44)
+	return out2
 
 func _chip_rect(i: int) -> Rect2:
 	var tr: Dictionary = _top_rects()
@@ -207,16 +277,22 @@ func _has_plan() -> bool:
 	return false
 
 func _build_controls() -> void:
+	_init_fleet_defaults()
 	_controls.clear()
 	var tr: Dictionary = _top_rects()
 	_controls.append({"id": "back", "rect": tr["back"]})
 	_controls.append({"id": "help", "rect": tr["help"]})
+	if tr.has("fleet"):
+		_controls.append({"id": "fleet_toggle", "rect": tr["fleet"]})
 	for i in 5:
 		_controls.append({"id": "warp_%d" % i, "rect": _chip_rect(i), "visual": _chip_visual(i)})
 	var rb: Dictionary = _rail_bottom_rects()
 	_controls.append({"id": "primary", "rect": rb["primary"]})
 	if _has_plan():
 		_controls.append({"id": "clear_plan", "rect": rb["clear"]})
+	if _fleet_open and _get_fleet() != null:
+		for c in _fleet_sheet_controls():
+			_controls.append(c)
 	if _advanced():
 		for s in _stepper_rects():
 			_controls.append({"id": s["id"], "rect": s["rect"], "label": s["label"]})
@@ -564,6 +640,503 @@ func _txt(text: String, x: float, baseline: float, px: int, color: Color, strong
 		rx = x - w if width < 0.0 else x
 	_text_items.append({"text": text, "px": px, "color": color, "rect": Rect2(rx, baseline - float(px), w, float(px) * 1.2)})
 
+
+# ---------------------------------------------------------------- Round 24 fleet
+
+func _fleet_visible(craft: Dictionary) -> bool:
+	var f = _get_fleet()
+	if f == null:
+		return false
+	var debris: bool = f.is_debris(craft)
+	if debris and not _fleet_show_debris:
+		return false
+	if not debris and not _fleet_show_craft:
+		return false
+	return true
+
+func _fleet_world_pos(craft: Dictionary) -> Vector2:
+	var f = _get_fleet()
+	var mode := str(craft.get("mode", "pad"))
+	if f != null and str(craft.get("id", "")) == f.active_id() and session != null:
+		var st: Dictionary = session.state
+		return Vector2(float(st.get("x", 0.0)), float(st.get("y", 0.0)))
+	if mode == "orbit":
+		var t := float(session.time) if session != null else float(f.data.get("ut", 0.0))
+		var st2: Dictionary = preload("res://scripts/craft_rails.gd").state_for_craft(craft, t)
+		return Vector2(float(st2.get("x", 0.0)), float(st2.get("y", 0.0)))
+	var body := str(craft.get("body", "earth"))
+	var r: float = float(preload("res://scripts/craft_rails.gd").body_radius(body)) + float((craft.get("landed", {}) as Dictionary).get("alt", 0.0))
+	var lon: float = deg_to_rad(float((craft.get("landed", {}) as Dictionary).get("lon", 0.0)))
+	return Vector2(cos(lon), sin(lon)) * r
+
+func _fleet_orbit_points(craft: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var orbit: Dictionary = craft.get("orbit", {}) if craft.get("orbit", {}) is Dictionary else {}
+	if float(orbit.get("a", 0.0)) <= 0.0 or float(orbit.get("e", 0.0)) >= 1.0:
+		return out
+	var el := {
+		"valid": true, "a": float(orbit.get("a", 0.0)), "e": float(orbit.get("e", 0.0)),
+		"i": float(orbit.get("i", 0.0)), "raan": float(orbit.get("raan", 0.0)),
+		"argp": float(orbit.get("argp", 0.0)), "p": float(orbit.get("a", 0.0)) * (1.0 - float(orbit.get("e", 0.0)) * float(orbit.get("e", 0.0))),
+	}
+	for p in _ellipse_points(el, 120):
+		var sp: Vector2 = _to_screen(p)
+		if orbit_rect.grow(8.0).has_point(sp):
+			out.append(sp)
+	return out
+
+func _fleet_groups() -> Array:
+	var f = _get_fleet()
+	if f == null:
+		return []
+	# Markers use screen positions, so make sure the view/geometry is current.
+	_compute_geometry()
+	var pts: Array = []
+	for c in f.craft_list():
+		if str((c as Dictionary).get("mode", "")) == "destroyed":
+			continue
+		if not _fleet_visible(c):
+			continue
+		pts.append({"craft": c, "id": str((c as Dictionary).get("id", "")), "pos": _to_screen(_fleet_world_pos(c))})
+	var parent: Array = []
+	for i in pts.size():
+		parent.append(i)
+	var find_root := func(x: int) -> int:
+		var r := x
+		while int(parent[r]) != r:
+			r = int(parent[r])
+		return r
+	for i in pts.size():
+		for j in range(i + 1, pts.size()):
+			if ((pts[i] as Dictionary)["pos"] as Vector2).distance_to((pts[j] as Dictionary)["pos"] as Vector2) <= 32.0:
+				var ri = find_root.call(i)
+				var rj = find_root.call(j)
+				if ri != rj:
+					parent[int(rj)] = int(ri)
+	var grouped: Dictionary = {}
+	for i in pts.size():
+		var r2 = find_root.call(i)
+		if not grouped.has(int(r2)):
+			grouped[int(r2)] = []
+		(grouped[int(r2)] as Array).append(pts[i])
+	var active_id: String = f.active_id()
+	var target_id: String = str(f.target().get("id", ""))
+	var out: Array = []
+	for r3 in grouped.keys():
+		var members: Array = grouped[r3]
+		var center := Vector2.ZERO
+		var ids: Array = []
+		var has_selected := false
+		var first_craft: Dictionary = (members[0] as Dictionary)["craft"]
+		var first_id: String = str((members[0] as Dictionary)["id"])
+		for m in members:
+			center += (m as Dictionary)["pos"] as Vector2
+			ids.append(str((m as Dictionary)["id"]))
+			if str((m as Dictionary)["id"]) == _fleet_selected_id:
+				has_selected = true
+		center /= float(members.size())
+		var is_cluster: bool = members.size() > 1
+		var selected: bool = has_selected or (not is_cluster and first_id == _fleet_selected_id)
+		var radius: float = (9.0 if is_cluster else 8.0)
+		if selected:
+			radius = 13.0
+		out.append({
+			"id": ("cluster_" + first_id) if is_cluster else first_id,
+			"craft_id": first_id, "ids": ids, "craft": first_craft,
+			"pos": center, "radius": radius, "selected": selected, "cluster": is_cluster,
+			"cluster_count": members.size(),
+			"is_active": first_id == active_id, "is_target": first_id == target_id,
+			"debris": f.is_debris(first_craft),
+			"tap_rect": Rect2(center.x - 22.0, center.y - 22.0, 44.0, 44.0),
+		})
+	return out
+
+func _fleet_sheet_rect() -> Rect2:
+	if phone:
+		return Rect2(120, 24, 604, 344)
+	return Rect2((vp.x - 620.0) * 0.5, maxf(70.0, (vp.y - 380.0) * 0.5), 620, 380)
+
+func _fleet_total_pages() -> int:
+	var f = _get_fleet()
+	if f == null:
+		return 1
+	var shown := 0
+	for c in f.craft_list():
+		if _fleet_visible(c):
+			shown += 1
+	return maxi(1, int(ceil(float(shown) / 4.0)))
+
+func _fleet_shown_records() -> Array:
+	var f = _get_fleet()
+	var out: Array = []
+	if f == null:
+		return out
+	for c in f.craft_list():
+		if _fleet_visible(c):
+			out.append(c)
+	return out
+
+func _fleet_sheet_controls() -> Array:
+	var out: Array = []
+	var f = _get_fleet()
+	if f == null:
+		return out
+	var r := _fleet_sheet_rect()
+	var x0: float = r.position.x + 12.0
+	var y0: float = r.position.y + 8.0
+	out.append({"id": "fleet_close", "rect": Rect2(r.end.x - 52.0, y0, 44, 44)})
+	out.append({"id": "fleet_page_prev", "rect": Rect2(x0, y0, 44, 44)})
+	out.append({"id": "fleet_page_next", "rect": Rect2(x0 + 48.0, y0, 44, 44)})
+	var chip_y: float = y0 + 44.0
+	for i in 3:
+		out.append({"id": "fleet_chip_" + ["craft", "debris", "orbits"][i], "rect": Rect2(x0 + float(i) * 86.0, chip_y, 80, 44)})
+	out.append({"id": "fleet_clean_debris", "rect": Rect2(r.end.x - 148.0, chip_y, 136, 44)})
+	var row_y0: float = chip_y + 44.0
+	var shown: Array = _fleet_shown_records()
+	var pages: int = maxi(1, int(ceil(float(shown.size()) / 4.0)))
+	_fleet_page = clampi(_fleet_page, 0, pages - 1)
+	for i in 4:
+		var idx: int = _fleet_page * 4 + i
+		if idx >= shown.size():
+			break
+		var c: Dictionary = shown[idx]
+		out.append({"id": "fleet_row_" + str(c.get("id", "")), "rect": Rect2(x0, row_y0 + float(i) * 44.0, r.size.x - 24.0, 44.0), "craft_id": str(c.get("id", ""))})
+	var act_y: float = row_y0 + 4.0 * 44.0
+	if _fleet_confirm_clean:
+		var half: float = (r.size.x - 32.0) * 0.5
+		out.append({"id": "fleet_clean_cancel", "rect": Rect2(x0, act_y + 18.0, half, 44)})
+		out.append({"id": "fleet_clean_confirm", "rect": Rect2(x0 + half + 8.0, act_y + 18.0, half, 44)})
+	elif _fleet_rename_id != "":
+		out.append({"id": "fleet_rename_cancel", "rect": Rect2(r.end.x - 196.0, act_y, 88, 44)})
+		out.append({"id": "fleet_rename_save", "rect": Rect2(r.end.x - 100.0, act_y, 88, 44)})
+	else:
+		var gap: float = 4.0
+		var bw: float = (r.size.x - 24.0 - gap * 3.0) / 4.0
+		for i in 4:
+			out.append({"id": "fleet_action_" + ["fly", "target", "rename", "delete"][i], "rect": Rect2(x0 + float(i) * (bw + gap), act_y, bw, 44)})
+	return out
+
+func _fleet_draw_orbit(pts: PackedVector2Array, color: Color, width: float, dashed: bool, body_s: Vector2, br: float) -> void:
+	if pts.size() < 2:
+		return
+	var dash: float = 7.0
+	var gap: float = 5.0
+	var period: float = dash + gap
+	var carry: float = 0.0
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var seg: float = a.distance_to(b)
+		if seg <= 0.001:
+			continue
+		var mid: Vector2 = (a + b) * 0.5
+		var col := color
+		if mid.distance_to(body_s) < br:
+			col.a *= 0.45
+		if not dashed:
+			draw_line(a, b, col, width, true)
+		else:
+			var dir: Vector2 = (b - a) / seg
+			var t: float = 0.0
+			while t < seg:
+				var phase: float = fposmod(carry + t, period)
+				if phase < dash:
+					var run: float = minf(seg - t, dash - phase)
+					draw_line(a + dir * t, a + dir * (t + run), col, width, true)
+					t += run
+				else:
+					t += minf(seg - t, period - phase)
+			carry = fposmod(carry + seg, period)
+
+func _draw_fleet_orbits(g: Dictionary) -> void:
+	var f = _get_fleet()
+	if f == null or not _fleet_show_orbits or session == null:
+		return
+	var body_s: Vector2 = g.get("body_screen", Vector2.ZERO)
+	var br: float = 11.0 if phone else 12.0
+	var target_id: String = str(f.target().get("id", ""))
+	var active_id: String = f.active_id()
+	for c in f.craft_list():
+		if not _fleet_visible(c):
+			continue
+		var debris: bool = f.is_debris(c)
+		if debris and not _fleet_debris_orbits:
+			continue
+		var cid: String = str((c as Dictionary).get("id", ""))
+		var pts: PackedVector2Array = _fleet_orbit_points(c)
+		if pts.is_empty():
+			continue
+		var col: Color = Color(0.35, 0.72, 1.0, 1.0)
+		var width: float = 2.0
+		var dashed: bool = false
+		if cid == active_id:
+			col = T.A_HUD_TEXT
+			width = 3.0
+		elif cid == target_id:
+			col = T.A_HUD_ORANGE
+			width = 3.0
+		elif debris:
+			col = Color(0.60, 0.63, 0.68, 0.85)
+			width = 1.5
+			dashed = true
+		_fleet_draw_orbit(pts, col, width, dashed, body_s, br)
+
+func _draw_fleet_markers(_g: Dictionary) -> void:
+	var f = _get_fleet()
+	if f == null:
+		return
+	for m in _fleet_groups():
+		var pos: Vector2 = m["pos"]
+		var radius: float = float(m["radius"])
+		var color: Color = Color(0.35, 0.72, 1.0, 1.0)
+		if bool(m["debris"]):
+			color = Color(0.62, 0.65, 0.70, 1.0)
+		elif bool(m["is_active"]):
+			color = T.A_HUD_TEXT
+		elif bool(m["is_target"]):
+			color = T.A_HUD_ORANGE
+		if bool(m["cluster"]):
+			draw_circle(pos, radius, Color(0.05, 0.07, 0.10, 0.92))
+			draw_arc(pos, radius, 0.0, TAU, 28, T.A_HUD_ORANGE if bool(m["selected"]) else T.A_HUD_BORDER, 2.0, true)
+			_txt(str(int(m["cluster_count"])), pos.x, pos.y + 4.0, 12, T.A_HUD_TEXT, true, true, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			draw_circle(pos, radius, color)
+			draw_circle(pos, maxf(2.0, radius - 4.0), Color(T.A_HUD_MAP_BG.r, T.A_HUD_MAP_BG.g, T.A_HUD_MAP_BG.b, 0.75))
+		if bool(m["selected"]):
+			draw_arc(pos, radius + 3.0, 0.0, TAU, 28, T.A_HUD_ORANGE, 2.0, true)
+
+func _draw_fleet_sheet() -> void:
+	if not _fleet_open:
+		return
+	var f = _get_fleet()
+	if f == null:
+		return
+	var r := _fleet_sheet_rect()
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.30), true)
+	_box(r, T.A_HUD_RAIL, T.A_HUD_BORDER, 14)
+	var x0: float = r.position.x + 12.0
+	var y0: float = r.position.y + 8.0
+	var pages: int = maxi(1, int(ceil(float(_fleet_shown_records().size()) / 4.0)))
+	_txt("FLEET (%d)" % f.count(), x0 + 100.0, y0 + 28.0, 15, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
+	_txt("%d/%d" % [_fleet_page + 1, pages], x0 + 48.0, y0 + 47.0, 10, T.A_HUD_TEXT2, true, true)
+	# Close X.
+	var cr := Rect2(r.end.x - 52.0, y0, 44, 44)
+	var cc := cr.get_center()
+	draw_line(cc + Vector2(-6, -6), cc + Vector2(6, 6), T.A_HUD_TEXT, 2.0, true)
+	draw_line(cc + Vector2(6, -6), cc + Vector2(-6, 6), T.A_HUD_TEXT, 2.0, true)
+	# Chips.
+	var chip_y: float = y0 + 44.0
+	var chips: Array = [["fleet_chip_craft", "Craft", _fleet_show_craft], ["fleet_chip_debris", "Debris", _fleet_show_debris], ["fleet_chip_orbits", "Orbits", _fleet_show_orbits]]
+	for i in chips.size():
+		var ch: Array = chips[i]
+		var bg: Color = Color(T.A_HUD_ORANGE.r, T.A_HUD_ORANGE.g, T.A_HUD_ORANGE.b, 0.18) if bool(ch[2]) else T.A_HUD_SURFACE
+		_box(Rect2(x0 + float(i) * 86.0, chip_y, 80, 44), bg, T.A_HUD_ORANGE if bool(ch[2]) else T.A_HUD_BORDER, 10, 2 if bool(ch[2]) else 1)
+		_txt(str(ch[1]), x0 + float(i) * 86.0 + 40.0, chip_y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var clean_r := Rect2(r.end.x - 148.0, chip_y, 136, 44)
+	_box(clean_r, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
+	_txt("Clean Debris", clean_r.position.x + clean_r.size.x * 0.5, clean_r.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	# Rows.
+	var row_y0: float = chip_y + 44.0
+	var shown: Array = _fleet_shown_records()
+	for i in 4:
+		var idx: int = _fleet_page * 4 + i
+		if idx >= shown.size():
+			break
+		var c: Dictionary = shown[idx]
+		var cid: String = str(c.get("id", ""))
+		var rr := Rect2(x0, row_y0 + float(i) * 44.0, r.size.x - 24.0, 44.0)
+		var sel: bool = cid == _fleet_selected_id
+		_box(rr, T.A_HUD_SURFACE, T.A_HUD_ORANGE if sel else T.A_HUD_BORDER, 10, 2 if sel else 1)
+		var nm: String = str(c.get("name", cid))
+		if nm.length() > 18:
+			nm = nm.left(17) + "..."
+		_txt(nm, rr.position.x + 10.0, rr.position.y + 27.0, 12, T.A_HUD_TEXT, true)
+		_txt(str(c.get("body", "")).to_upper(), rr.position.x + 210.0, rr.position.y + 27.0, 10, T.A_HUD_TEXT2, true)
+		_txt("%d%%" % int(round(f.fuel_percent(c))), rr.position.x + 292.0, rr.position.y + 27.0, 11, T.A_HUD_TEXT, true, true)
+		_txt(f.status_text(c), rr.position.x + rr.size.x - 10.0, rr.position.y + 27.0, 10, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Action row or confirm.
+	var act_y: float = row_y0 + 4.0 * 44.0
+	if _fleet_confirm_clean:
+		_txt(f.debris_confirm_text(), x0, act_y + 14.0, 11, T.A_HUD_TEXT, false, false, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0)
+		var half: float = (r.size.x - 32.0) * 0.5
+		var c0 := Rect2(x0, act_y + 18.0, half, 44)
+		var c1 := Rect2(x0 + half + 8.0, act_y + 18.0, half, 44)
+		_box(c0, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
+		_txt("Stay", c0.position.x + c0.size.x * 0.5, c0.position.y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+		_box(c1, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 10, 0)
+		_txt("Remove Debris", c1.position.x + c1.size.x * 0.5, c1.position.y + 27.0, 12, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	elif _fleet_rename_id != "":
+		var c0r := Rect2(r.end.x - 196.0, act_y, 88, 44)
+		var c1r := Rect2(r.end.x - 100.0, act_y, 88, 44)
+		_box(c0r, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
+		_txt("Cancel", c0r.position.x + c0r.size.x * 0.5, c0r.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+		_box(c1r, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 10, 0)
+		_txt("Save", c1r.position.x + c1r.size.x * 0.5, c1r.position.y + 27.0, 11, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		var gap: float = 4.0
+		var bw: float = (r.size.x - 24.0 - gap * 3.0) / 4.0
+		var labels: Array = ["Fly", "Target", "Rename", "Delete"]
+		for i in 4:
+			var br2 := Rect2(x0 + float(i) * (bw + gap), act_y, bw, 44)
+			var primary: bool = i == 0
+			_box(br2, T.A_HUD_ORANGE if primary else T.A_HUD_SURFACE, T.A_HUD_ORANGE if primary else T.A_HUD_BORDER, 10, 0 if primary else 1)
+			_txt(str(labels[i]), br2.position.x + br2.size.x * 0.5, br2.position.y + 27.0, 11, T.A_HUD_ON_ORANGE if primary else T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	if _fleet_feedback != "" and not _fleet_confirm_clean and _fleet_rename_id == "":
+		_txt(_fleet_feedback, x0, r.end.y - 6.0, 10, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0)
+
+func _fleet_select(craft_id: String) -> void:
+	_fleet_selected_id = craft_id
+	_fleet_feedback = ""
+	_build_controls()
+	queue_redraw()
+
+func _cancel_rename() -> void:
+	_fleet_rename_id = ""
+	if _fleet_rename_edit != null and is_instance_valid(_fleet_rename_edit):
+		_fleet_rename_edit.visible = false
+
+func _start_rename() -> void:
+	if _fleet_selected_id == "":
+		return
+	if _fleet_rename_edit == null or not is_instance_valid(_fleet_rename_edit):
+		_fleet_rename_edit = LineEdit.new()
+		_fleet_rename_edit.name = "FleetRenameEdit"
+		_fleet_rename_edit.max_length = 32
+		_fleet_rename_edit.text_submitted.connect(func(_t: String) -> void: _commit_rename())
+		add_child(_fleet_rename_edit)
+	_fleet_rename_id = _fleet_selected_id
+	var r := _fleet_sheet_rect()
+	var act_y: float = r.position.y + 8.0 + 44.0 + 44.0 + 4.0 * 44.0
+	_fleet_rename_edit.position = Vector2(r.position.x + 12.0, act_y)
+	_fleet_rename_edit.size = Vector2(r.size.x - 24.0 - 192.0, 44.0)
+	_fleet_rename_edit.text = _get_fleet().craft_display_name(_fleet_rename_id)
+	_fleet_rename_edit.visible = true
+	_fleet_rename_edit.grab_focus()
+	_build_controls()
+	queue_redraw()
+
+func _commit_rename() -> void:
+	if _fleet_rename_id == "" or _fleet_rename_edit == null or not is_instance_valid(_fleet_rename_edit):
+		return
+	var ok: bool = _get_fleet().rename_craft(_fleet_rename_id, _fleet_rename_edit.text)
+	_fleet_feedback = "" if ok else "Rename failed"
+	_cancel_rename()
+	_build_controls()
+	queue_redraw()
+
+func _fleet_do_action(action: String, arg: String = "") -> bool:
+	var f = _get_fleet()
+	if f == null:
+		return false
+	var cid: String = arg if arg != "" else _fleet_selected_id
+	if cid == "" and not f.craft_list().is_empty():
+		cid = str((f.craft_list()[0] as Dictionary).get("id", ""))
+	match action:
+		"target":
+			if f.select_target(cid):
+				_fleet_feedback = "Target set: " + f.craft_display_name(cid)
+				return true
+		"rename":
+			if cid != "":
+				_fleet_selected_id = cid
+				_start_rename()
+				return true
+		"delete":
+			if cid == f.active_id() and f.count() > 1:
+				_fleet_feedback = "Can't delete the active craft."
+				queue_redraw()
+				return false
+			var okd: bool = f.delete_craft(cid)
+			if okd:
+				_fleet_feedback = "Craft deleted"
+				_fleet_selected_id = f.active_id()
+				_build_controls()
+				queue_redraw()
+			return okd
+		"clean":
+			_fleet_confirm_clean = true
+			_fleet_feedback = ""
+			_build_controls()
+			queue_redraw()
+			return true
+		"fly":
+			if cid == "":
+				return false
+			if cid == f.active_id():
+				_fleet_feedback = "Already flying this craft."
+				queue_redraw()
+				return false
+			var ctx: Dictionary = game_manager._fleet_context() if game_manager != null and game_manager.has_method("_fleet_context") else {}
+			var reason: String = f.fly_block_reason(cid, ctx)
+			if reason != "":
+				_fleet_feedback = reason
+				queue_redraw()
+				return false
+			var ok: bool = false
+			if game_manager != null and game_manager.has_method("switch_active_craft"):
+				ok = bool(game_manager.switch_active_craft(cid))
+			else:
+				ok = f.switch_to(cid, ctx)
+			if ok:
+				_fleet_selected_id = cid
+				_fleet_feedback = "Flying " + f.craft_display_name(cid)
+			else:
+				_fleet_feedback = f.fly_block_reason(cid, ctx)
+			_build_controls()
+			queue_redraw()
+			return ok
+	return false
+
+func fleet_action(action: String, arg: String = "") -> bool:
+	if action == "open":
+		open_fleet_sheet()
+		return true
+	if action == "close":
+		close_fleet_sheet()
+		return true
+	if action == "rename_submit":
+		_commit_rename()
+		return true
+	return _fleet_do_action(action, arg)
+
+func fleet_markers_for_test() -> Array:
+	return _fleet_groups()
+
+func fleet_sheet_controls_for_test() -> Array:
+	return _fleet_sheet_controls()
+
+func fleet_feedback() -> String:
+	return _fleet_feedback
+
+func fleet_set_rename_text_for_test(text: String) -> void:
+	if _fleet_rename_edit != null:
+		_fleet_rename_edit.text = text
+
+func fleet_sheet_rect_for_test() -> Rect2:
+	return _fleet_sheet_rect()
+
+func planet_marker_diameter_for_test() -> float:
+	return 22.0 if phone else 24.0
+
+func fleet_debris_orbits_enabled_for_test() -> bool:
+	_init_fleet_defaults()
+	return _fleet_debris_orbits
+
+func fleet_orbit_style_for_test(craft_id: String) -> Dictionary:
+	var f = _get_fleet()
+	if f == null:
+		return {}
+	var c: Dictionary = f.get_craft(craft_id)
+	if c.is_empty():
+		return {}
+	if craft_id == f.active_id():
+		return {"color": T.A_HUD_TEXT, "width": 3.0, "dashed": false, "alpha": 1.0}
+	if craft_id == str(f.target().get("id", "")):
+		return {"color": T.A_HUD_ORANGE, "width": 3.0, "dashed": false, "alpha": 1.0}
+	if f.is_debris(c):
+		return {"color": Color(0.60, 0.63, 0.68, 0.85), "width": 1.5, "dashed": true, "alpha": 0.45}
+	return {"color": Color(0.35, 0.72, 1.0, 1.0), "width": 2.0, "dashed": false, "alpha": 1.0}
+
 func _process(delta: float) -> void:
 	if not _open:
 		return
@@ -588,7 +1161,9 @@ func _draw() -> void:
 	for s in _stars:
 		draw_circle(Vector2(float(s["x"]) * vp.x, float(s["y"]) * vp.y), 1.0, Color(1, 1, 1, float(s["a"])))
 	var g: Dictionary = _compute_geometry()
+	_draw_fleet_orbits(g)
 	_draw_plot(g)
+	_draw_fleet_markers(g)
 	_draw_top()
 	_draw_rail(g)
 	_draw_strip(g)
@@ -600,6 +1175,7 @@ func _draw() -> void:
 		var fr := Rect2(plot_rect.position.x + (plot_rect.size.x - fw) * 0.5, plot_rect.end.y - 58.0, fw, 28)
 		_box(fr, Color(T.A_HUD_RAIL.r, T.A_HUD_RAIL.g, T.A_HUD_RAIL.b, 0.94), T.A_HUD_BORDER, 12)
 		_txt(_feedback, fr.position.x + fr.size.x * 0.5, fr.position.y + 19.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_fleet_sheet()
 
 func _draw_plot(g: Dictionary) -> void:
 	# Plot clip: tags and markers stay inside the plot.
@@ -616,8 +1192,8 @@ func _draw_plot(g: Dictionary) -> void:
 		draw_polyline(g["orbit"], T.A_HUD_CYAN, 2.5, true)
 	if _advanced() and not (g.get("planned", PackedVector2Array()) as PackedVector2Array).is_empty():
 		_draw_dashed(g["planned"], T.A_HUD_TEXT, 2.0, 6.0, 4.0)
-	# Body disc fixed 36/48 px.
-	var br: float = 18.0 if phone else 24.0
+	# Planet marker 22/24 px (Round 24 map marker rule).
+	var br: float = 11.0 if phone else 12.0
 	draw_circle(body_s, br, Color(0.16, 0.36, 0.56, 1.0))
 	draw_arc(body_s, br, 0.0, TAU, 32, T.A_HUD_CYAN, 1.5, true)
 	draw_arc(body_s, br * 0.62, -0.8, 0.8, 16, Color(0.43, 0.89, 0.60, 0.55), 1.5, true)
@@ -700,6 +1276,11 @@ func _draw_top() -> void:
 	var help: Rect2 = tr["help"]
 	_box(help, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
 	_txt("?", help.position.x + help.size.x * 0.5, help.position.y + help.size.y * 0.5 + 5.0, 16, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	if tr.has("fleet"):
+		var fr: Rect2 = tr["fleet"]
+		_box(fr, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
+		var f = _get_fleet()
+		_txt("Fleet (%d)" % int(f.count()) if f != null else "Fleet", fr.position.x + fr.size.x * 0.5, fr.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _active_warp_index() -> int:
 	var mult: float = 1.0
@@ -988,9 +1569,66 @@ func _zoom_at(pos: Vector2, factor: float) -> void:
 	_geom_sig = ""
 	queue_redraw()
 
+func _fleet_tap(pos: Vector2) -> bool:
+	var f = _get_fleet()
+	if f == null or not _fleet_open and not _fleet_show_orbits:
+		pass
+	if f == null:
+		return false
+	var groups: Array = _fleet_groups()
+	var best: Dictionary = {}
+	var best_d: float = 44.0
+	for m in groups:
+		var d: float = pos.distance_to((m as Dictionary)["pos"] as Vector2)
+		if d <= best_d:
+			best_d = d
+			best = m
+	if not best.is_empty():
+		if bool(best.get("cluster", false)):
+			open_fleet_sheet()
+		else:
+			_fleet_select(str(best.get("craft_id", "")))
+			if _fleet_open:
+				_build_controls()
+				queue_redraw()
+		return true
+# Orbit-line tap priority is below planet markers.
+	return false
+
+func _fleet_orbit_tap(pos: Vector2) -> bool:
+	var f = _get_fleet()
+	if f == null or not _fleet_show_orbits:
+		return false
+	var active_id: String = f.active_id()
+	var best_id: String = ""
+	var best_d: float = 8.0
+	for c in f.craft_list():
+		if not _fleet_visible(c):
+			continue
+		if f.is_debris(c) and not _fleet_debris_orbits:
+			continue
+		var pts: PackedVector2Array = _fleet_orbit_points(c)
+		for i in range(pts.size() - 1):
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[i + 1]
+			var ab: Vector2 = b - a
+			var t: float = clampf((pos - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
+			var d: float = pos.distance_to(a + ab * t)
+			if d <= best_d:
+				best_d = d
+				best_id = str((c as Dictionary).get("id", ""))
+	if best_id != "" or (active_id == "" and best_id == ""):
+		if best_id != "":
+			_fleet_select(best_id)
+			return true
+	return false
+
 func _tap_plot(pos: Vector2) -> void:
 	var now: int = Time.get_ticks_msec()
 	var g: Dictionary = _compute_geometry()
+	# Tap priority: fleet craft marker > planet > orbit line.
+	if _fleet_tap(pos):
+		return
 	# Double tap centres the ship.
 	if now - _last_tap_ms < 300 and pos.distance_to(_last_tap_pos) < 24.0:
 		_center_world = g.get("craft_world", Vector2.ZERO)
@@ -1018,10 +1656,73 @@ func _tap_plot(pos: Vector2) -> void:
 			_geom_sig = ""
 		queue_redraw()
 		return
+	if _fleet_orbit_tap(pos):
+		return
 	_selected_marker = ""
 	queue_redraw()
 
 func _activate(id: String) -> void:
+	if id == "fleet_toggle":
+		if _fleet_open:
+			close_fleet_sheet()
+		else:
+			open_fleet_sheet()
+		return
+	if id == "fleet_close":
+		close_fleet_sheet()
+		return
+	if id == "fleet_page_prev":
+		_fleet_page = maxi(0, _fleet_page - 1)
+		_build_controls()
+		queue_redraw()
+		return
+	if id == "fleet_page_next":
+		_fleet_page = mini(_fleet_total_pages() - 1, _fleet_page + 1)
+		_build_controls()
+		queue_redraw()
+		return
+	if id.begins_with("fleet_chip_"):
+		match id.substr(11):
+			"craft":
+				_fleet_show_craft = not _fleet_show_craft
+			"debris":
+				_fleet_show_debris = not _fleet_show_debris
+			"orbits":
+				_fleet_show_orbits = not _fleet_show_orbits
+		_fleet_page = 0
+		_build_controls()
+		queue_redraw()
+		return
+	if id.begins_with("fleet_row_"):
+		_fleet_select(id.substr(10))
+		return
+	if id.begins_with("fleet_action_"):
+		_fleet_do_action(id.substr(13))
+		return
+	if id == "fleet_clean_debris":
+		_fleet_do_action("clean")
+		return
+	if id == "fleet_clean_cancel":
+		_fleet_confirm_clean = false
+		_build_controls()
+		queue_redraw()
+		return
+	if id == "fleet_clean_confirm":
+		var removed: int = _get_fleet().clean_debris() if _get_fleet() != null else 0
+		_fleet_confirm_clean = false
+		_fleet_feedback = "Removed %d debris" % removed
+		_fleet_selected_id = _get_fleet().active_id() if _get_fleet() != null else ""
+		_build_controls()
+		queue_redraw()
+		return
+	if id == "fleet_rename_save":
+		_commit_rename()
+		return
+	if id == "fleet_rename_cancel":
+		_cancel_rename()
+		_build_controls()
+		queue_redraw()
+		return
 	if id == "back":
 		if game_manager != null and game_manager.has_method("toggle_orbit_map"):
 			game_manager.toggle_orbit_map()

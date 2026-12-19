@@ -15,6 +15,7 @@ var _showing: bool = false
 var draw_count: int = 0
 var slide_px: float = 0.0
 var transition_mode: String = "fade"
+var _confirm_new: bool = false
 
 func refresh_flags() -> void:
 	queue_redraw()
@@ -58,9 +59,16 @@ func _build_controls() -> void:
 	controls.append({"id": "save_exit", "rect": Rect2(x0, row_y, 140, 44)})
 	controls.append({"id": "settings", "rect": Rect2(x0 + 148.0, row_y, 140, 44)})
 	var help_y: float = row_y + 52.0
-	controls.append({"id": "help", "rect": Rect2(x0, help_y, inner, 44)})
+	var half: float = (inner - 8.0) * 0.5
+	controls.append({"id": "help", "rect": Rect2(x0, help_y, half, 44)})
+	controls.append({"id": "new_rocket", "rect": Rect2(x0 + half + 8.0, help_y, half, 44)})
 	var retry_y: float = help_y + 52.0
 	controls.append({"id": "retry", "rect": Rect2(x0, retry_y, inner, 44), "visual": Rect2(x0, retry_y + 6.0, inner, 32)})
+	if _confirm_new:
+		var d := _confirm_rect()
+		var bw: float = (d.size.x - 32.0 - 8.0) * 0.5
+		controls.append({"id": "confirm_stay", "rect": Rect2(d.position.x + 16.0, d.end.y - 56.0, bw, 44)})
+		controls.append({"id": "confirm_launch_new", "rect": Rect2(d.position.x + 16.0 + bw + 8.0, d.end.y - 56.0, bw, 44)})
 
 func _box(r: Rect2, bg: Color, border: Color, radius: int = 12, bw: int = 1) -> void:
 	var sb := StyleBoxFlat.new()
@@ -135,14 +143,70 @@ func _draw() -> void:
 		var br := Rect2(float(item[2]), row_y, 140, 44)
 		_box(br, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
 		_txt(str(item[1]), br.position.x + br.size.x * 0.5, br.position.y + 28.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
-	# Help 44 full width.
+	# Help + New Rocket, each 44 px tall.
 	var help_y: float = row_y + 52.0
-	var hr := Rect2(x0, help_y, inner, 44)
+	var half: float = (inner - 8.0) * 0.5
+	var hr := Rect2(x0, help_y, half, 44)
 	_box(hr, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
 	_txt("Help", hr.position.x + hr.size.x * 0.5, hr.position.y + 28.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var nr := Rect2(x0 + half + 8.0, help_y, half, 44)
+	_box(nr, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
+	_txt("New Rocket", nr.position.x + nr.size.x * 0.5, nr.position.y + 19.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("Keep this fleet flying", nr.position.x + nr.size.x * 0.5, nr.position.y + 33.0, 9, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_CENTER)
 	# Retry from pad: 32 px visual, 44 px hit.
 	var retry_y: float = help_y + 52.0
 	_txt("Retry from pad", x0 + inner * 0.5, retry_y + 26.0, 13, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	if _confirm_new:
+		_draw_confirm_new()
+
+func _confirm_rect() -> Rect2:
+	var w: float = 320.0 if phone else 360.0
+	var h: float = 190.0
+	return Rect2((vp.x - w) * 0.5, (vp.y - h) * 0.5, w, h)
+
+
+func _fleet_count() -> int:
+	if menu == null:
+		return 0
+	var gm = menu.get("game_manager")
+	if gm != null:
+		if gm.get("craft_fleet") != null:
+			return int(gm.craft_fleet.count())
+		if gm.has_method("get_craft_fleet"):
+			var f = gm.get_craft_fleet()
+			if f != null:
+				return int(f.count())
+	return 0
+
+
+func new_rocket_helper_text() -> String:
+	return "Keep this fleet flying"
+
+
+func confirm_new_rocket_text() -> String:
+	return "Launch a new rocket? Your %d craft in flight stay safe." % _fleet_count()
+
+
+func _draw_confirm_new() -> void:
+	var d := _confirm_rect()
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.45), true)
+	_box(d, Color(T.A_HUD_RAIL.r, T.A_HUD_RAIL.g, T.A_HUD_RAIL.b, 0.98), T.A_HUD_BORDER, 16)
+	var x0: float = d.position.x + 16.0
+	_txt("Launch a new rocket?", x0, d.position.y + 34.0, 16, T.A_HUD_TEXT, true)
+	_txt(confirm_new_rocket_text(), x0, d.position.y + 62.0, 12, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_LEFT, d.size.x - 32.0)
+	_txt("The current fleet stays saved.", x0, d.position.y + 82.0, 11, T.A_HUD_TEXT2)
+	var bw: float = (d.size.x - 32.0 - 8.0) * 0.5
+	var stay := Rect2(d.position.x + 16.0, d.end.y - 56.0, bw, 44)
+	var launch := Rect2(d.position.x + 16.0 + bw + 8.0, d.end.y - 56.0, bw, 44)
+	_box(stay, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
+	_txt("Stay Here", stay.position.x + stay.size.x * 0.5, stay.position.y + 28.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	_box(launch, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 12, 0)
+	_txt("Launch New", launch.position.x + launch.size.x * 0.5, launch.position.y + 28.0, 13, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func text_items_for_test() -> Array:
+	return text_items
+
 
 func _gui_input(event: InputEvent) -> void:
 	if menu == null or _settings_open():
@@ -160,6 +224,16 @@ func _gui_input(event: InputEvent) -> void:
 			pos = st.position
 			pressed = true
 	if not pressed:
+		return
+	if _confirm_new:
+		for c in controls:
+			var cid := str(c.get("id", ""))
+			if not cid.begins_with("confirm_"):
+				continue
+			if (c["rect"] as Rect2).has_point(pos):
+				_activate(cid)
+				accept_event()
+				return
 		return
 	for c in controls:
 		if (c["rect"] as Rect2).has_point(pos):
@@ -187,6 +261,23 @@ func _activate(id: String) -> void:
 		"help":
 			if menu.has_method("_on_controls_pressed"):
 				menu._on_controls_pressed()
+		"new_rocket":
+			_confirm_new = true
+			_build_controls()
+			queue_redraw()
+		"confirm_stay":
+			_confirm_new = false
+			_build_controls()
+			queue_redraw()
+		"confirm_launch_new":
+			_confirm_new = false
+			_build_controls()
+			var gm = menu.get("game_manager")
+			if gm != null and gm.has_method("request_new_rocket"):
+				gm.request_new_rocket()
+			elif menu.has_method("_on_new_pressed"):
+				menu._on_new_pressed()
+			queue_redraw()
 		"retry":
 			if menu.has_method("_on_restart_pressed"):
 				menu._on_restart_pressed()

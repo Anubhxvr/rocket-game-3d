@@ -845,6 +845,10 @@ static func save_data(data: Dictionary) -> bool:
 
 
 static func delete_file() -> void:
+	# Round 24: a full save reset also clears the v4 craft session files.
+	var craft_store = load("res://scripts/craft_store.gd")
+	if craft_store != null and craft_store.has_method("delete_all"):
+		craft_store.delete_all()
 	_loaded = false
 	_data = default_data()
 	_last_corrupt_backup = ""

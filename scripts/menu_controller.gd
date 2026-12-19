@@ -1320,6 +1320,15 @@ func _on_launch_pressed() -> void:
 	if not is_instance_valid(game_manager) or not game_manager.has_method("start_mission"):
 		_hide_overlays_for_flight()
 		return
+	# Round 24: fleet full blocks the player launch, not building.
+	if game_manager.has_method("get_fleet_launch_block_reason"):
+		var fleet_block: String = str(game_manager.get_fleet_launch_block_reason())
+		if fleet_block != "":
+			show_launch_blocked(fleet_block)
+			var hud_b := _hud_node()
+			if hud_b != null and hud_b.has_method("play_beat"):
+				hud_b.play_beat("blocked")
+			return
 	# Base launch guard (entitlement, incomplete stack, locked parts, TWR) first:
 	# start_mission shows that calm reason and beat itself.
 	if game_manager.has_method("get_launch_block_reason") and str(game_manager.get_launch_block_reason()) != "":

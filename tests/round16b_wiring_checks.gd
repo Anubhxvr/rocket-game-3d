@@ -24,7 +24,7 @@ const PROTECTED_HASHES := {
 	"scripts/rocket_design.gd": "17b7723eaba3bf5f0d7b40c639bcbdd4f6da29ad52a3e5e43331ce8762871ca9",
 	"scripts/mission_defs.gd": "7a6398a5b75ef663fb959a9446eb891e5dad3836bcbe47d5e1e16912c98654c9",
 	"scripts/campaign_ladder.gd": "491323f38ffefbce02d071cfa2e510a64b6082c2dbfb34808d35ac4b07ad37e1",
-	"scripts/save_store.gd": "baa8fcb86d25a62277708afc6ad89bf74230d0f28997a181852bcff4ed2796dc",
+	"scripts/save_store.gd": "9f428abb78a09f0fda7817d4c72ed71723835c33a725995f6fecc57d05980930",
 	"scripts/cloud_system.gd": "8b9e3a2e39865f8b3044821410dd4ecc92a9312bc271889c8654611361668b40",
 	"scripts/cloud_db.gd": "186426572e55ebe5a9f9c86b42874f1630bcc4d320fc331039c1835878a61062",
 	"scripts/cloud_decks.gd": "b3118e0773c3abf938ee4da946272829f2fec00fd390f1abb09d983f2b819860",

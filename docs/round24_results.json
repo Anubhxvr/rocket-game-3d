@@ -1,0 +1,118 @@
+{
+  "round": "24",
+  "date": "2026-12-19",
+  "base": "f65b1c2092ed850e51b997037ae7f4e8d321eae6",
+  "scope": "Persistent physical craft fleet with a new JSON save v4 session store (save.cfg v3, settings.cfg v1, rockets.cfg and the R10 campaign fleet stay unchanged), on-rails Kepler/patched-conic helpers, exact switch rules and reasons, passive contact proxy within 250 m, separation auto-land offer, fleet-full launch-only gate, Map fleet UI and Pause New Rocket wording. Active flight physics, R19/R21/R22 menus and R23 performance work are unchanged. Docking, time skip and fuel transfer are not built.",
+  "save_split": {
+    "v4_store": "user://craft_manual.json plus rotating user://craft_auto0.json, craft_auto1.json, craft_auto2.json. Root {version:4, ut, next_id, active, target:{kind,id}, craft:[]}. v4 is only for the physical craft fleet; save.cfg stays v3.",
+    "naming": "Physical craft use craft naming (c_0001 ids, craft_* modules) so they never collide with the R10 campaign fleet.",
+    "migration": "A v3 slot wraps the single craft as c_0001, sets active c_0001 and next_id 2, keeps sections/parts and orbit elements, copies the old save to user://save.v3.bak, and rejects newer versions with a clear newer-version reason.",
+    "limits": "8 craft, 96 parts per craft, 640 parts total, 512 KB file cap. Ids are never reused after delete. Tanks keep palette and [cur,max] fuel per tank; engines never keep palette; heat is 0 on non-orbit craft.",
+    "debris": "Debris has no command part, no open docking port and is not docked. Probe, pod and docking-capable tanks are craft, never debris.",
+    "write_path": "Write temp file, close, verify JSON parse and version, then replace the target. Manual save plus three rotating autosaves; corrupt manual falls back to the newest valid autosave."
+  },
+  "plan_vs_built": {
+    "rails": "Built. elements_from_state/state_at with 64-bit a,e,i,raan,argp,M0; circular/near-circular accuracy versus OrbitMath.propagate; safe_orbit requires an elliptic orbit with periapsis above body radius plus atmosphere/terrain; landed_at_rest requires speed < 0.1 m/s, throttle 0 and rest >= 1 s with no contact transition or ground motion; SOI crossing predictor included.",
+    "switch_rules": "Built. Exact reasons include Can't switch: engines are on., craft is in atmosphere., docking in progress., contact in progress., orbit is not stable., target craft is not on rails., craft is moving., craft is not at rest yet. and craft is on the pad.",
+    "contact_proxy": "Built. Kinematic passive proxy collider within 250 m, follows the active craft frame, gravity 0, no engines, aero or flight controller.",
+    "auto_land": "Built. Separation splits the booster into its own record and offers Land booster automatically when the booster has a landing system and controller; accept writes a landed record and clears the offer.",
+    "fleet_full": "Built. Fleet full (8/8). Clean debris to launch. blocks the player launch from the menu, not building; direct GameManager.start_mission callers/tests keep their old behavior.",
+    "map_ui": "Built. Fleet (N) button, sheet list with name/body/fuel %/status, Craft/Debris/Orbits chips, Clean Debris bulk confirm, 4 action buttons Fly/Target/Rename/Delete, craft markers 16 px (selected 26 px with ring), planet marker 22/24 px, 44 px tap targets, 32 px clustering, active white solid 3 px, target amber solid 3 px, other craft sky blue solid 2 px, debris grey dashed 1.5 px, 45% fade behind the globe, debris orbits off by default with more than 4 craft, layouts at 844x390 / 1280x720 / 1565x720.",
+    "pause": "Built. Help and New Rocket share a split 44 px row; helper text Keep this fleet flying; confirm dialog Launch a new rocket? Your N craft in flight stay safe. with Stay Here / Launch New; sheet size stays 320x318 phone and 360x360 desktop.",
+    "autosave": "Built. Saves on launch, separation, SOI change, switch, target, rename, delete, auto-land, leaving to menu, 30 s real time and app background; flight autosave also refreshes the active saved orbit.",
+    "not_built": "Docking, time skip and fuel transfer are intentionally omitted. Physical station/docking parts are not added; capabilities derive from part type/variant metadata."
+  },
+  "files": {
+    "new": [
+      "scripts/craft_parts.gd",
+      "scripts/craft_store.gd",
+      "scripts/craft_rails.gd",
+      "scripts/craft_contact_proxy.gd",
+      "scripts/craft_fleet.gd",
+      "tests/round24_craft_save_checks.gd",
+      "tests/round24_craft_rails_fleet_checks.gd",
+      "tests/round24_craft_ui_checks.gd",
+      "docs/round24_results.json"
+    ],
+    "edited": [
+      "scripts/save_store.gd",
+      "scripts/game_manager.gd",
+      "scripts/menu_controller.gd",
+      "scripts/flight_pause.gd",
+      "scripts/orbit_map.gd",
+      "tests/round16b_wiring_checks.gd",
+      "tests/round16b_planet_checks.gd",
+      "tests/round16_cloud_flight_checks.gd",
+      "tests/round14d_ui_depth_checks.gd",
+      "tests/round14e_startup_checks.gd",
+      "docs/AGENT_BOARD.md",
+      "README.md"
+    ],
+    "test_updates": [
+      "tests/round16b_wiring_checks.gd: protected scripts/save_store.gd hash updated to 9f428abb78a09f0fda7817d4c72ed71723835c33a725995f6fecc57d05980930 because delete_file now also clears v4 craft saves.",
+      "tests/round16b_planet_checks.gd: same save_store.gd protected hash update.",
+      "tests/round16_cloud_flight_checks.gd: same save_store.gd protected hash update.",
+      "tests/round14d_ui_depth_checks.gd: same save_store.gd protected hash update.",
+      "tests/round14e_startup_checks.gd: same save_store.gd protected hash update."
+    ]
+  },
+  "verification": {
+    "new_tests": {
+      "tests/round24_craft_save_checks.gd": "ROUND24_CRAFT_SAVE_CHECKS PASS checks=61 failures=[] exit 0",
+      "tests/round24_craft_rails_fleet_checks.gd": "ROUND24_CRAFT_RAILS_FLEET_CHECKS PASS checks=58 failures=[] exit 0",
+      "tests/round24_craft_ui_checks.gd": "ROUND24_CRAFT_UI_CHECKS PASS checks=141 failures=[] exit 0"
+    },
+    "focused": {
+      "round20_hud_checks": "PASS checks=3506",
+      "round12_flight_safety_checks": "PASS checks=1193",
+      "round8_checks": "PASS checks=970",
+      "round13_ui_kit_checks": "PASS checks=822 after Godot asset import",
+      "round11b_content_checks": "PASS checks=1268",
+      "round16b_wiring_checks": "PASS checks=195",
+      "round16b_planet_checks": "PASS checks=901",
+      "round17_contact_checks": "PASS checks=756",
+      "round16_cloud_flight_checks": "PASS checks=703",
+      "round22_menu_look_checks": "PASS checks=2573",
+      "round23_perf_lod_checks": "PASS checks=104"
+    },
+    "suite": {
+      "scripts_run": 58,
+      "scripts_pass": 55,
+      "scripts_fail": 3,
+      "failures": {
+        "round3_checks": "macOS export zip missing (untracked build artifact absent in clean VM, same as base)",
+        "orbit_checks": "105/106; only 2.5 s + 0.9 s contact-hold wall-clock timing under --fixed-fps 60, same as base",
+        "orbit_return_checks": "40/41; only 2.5 s + 0.9 s contact-hold wall-clock timing under --fixed-fps 60, same as base"
+      },
+      "environment_note": "Godot --headless --import was run once to create missing .import files for tracked assets (including assets/ui/planets.png) in this fresh VM. Python numpy/Pillow were installed in a temporary venv for the round16b_planet_checks and round17_contact_checks offline generators. regression and scenario_sweep ran with --disable-render-loop; test_inertia ran from the repo root. Generated .import/.uid cache files and test-written docs JSON side effects were not committed.",
+      "unrelated_known_errors": [
+        "tests/audio.gd:525 and tests/round14d_ui_depth_checks.gd:206,280 print removed-HUD-field errors while the tests pass, same as R22/R23."
+      ]
+    }
+  },
+  "unchanged": {
+    "flight_physics": "No changes to FlightController, StagingManager physics, guidance, recovery or mission outcomes.",
+    "menus": "R19/R21/R22 menu screens and look are unchanged; only the Pause New Rocket confirm and the Map fleet overlay were added.",
+    "performance": "No R23 quality tier, LOD, cloud, ground, plume or probe changes. Fleet orbit sync runs at 1 Hz only while a fleet exists; autosave runs every 30 s real time.",
+    "saves": "save.cfg stays v3; settings.cfg stays v1; rockets.cfg and R10 campaign fleet are untouched."
+  },
+  "unverified_headless": [
+    "Real pixels, typography and touch feel at 844x390, 1280x720 and 1565x720: headless Linux has no real renderer, so Map fleet sheet, markers, clusters, chip states, orbit fade and Pause confirm layout are code/test verified but not visually reviewed.",
+    "Real GPU/device performance and memory of the Map fleet overlay on the Intel Mac and iPhone 17.",
+    "Full 3D active-vehicle swap for an arbitrary saved map craft is not built: Fly switches the fleet active record and saves, while the existing active 3D flight stack stays in place.",
+    "Boot-time restore of a v4 fleet into a live 3D flight is not wired; the loaded-session paused/1x/throttle-0 state is implemented and tested at the fleet API, while existing flight resume still uses save.cfg v3.",
+    "Physical station/docking parts do not exist yet; debris/craft and auto-land capabilities use part type/variant metadata and generated ship command, landing and controller parts.",
+    "Contact proxy real collision response against a second 3D craft is not exercised on device; only collider creation, 250 m range and active-frame following are tested."
+  ],
+  "mac_look_checks": [
+    "Open Map on a phone-size 844x390 window and a desktop 1280x720 / 1565x720 window: confirm Fleet (N) sits top right without overlapping chips or Help, and the sheet fits with no clipped text or controls.",
+    "With 6+ craft, open Fleet: check name, body, fuel % and status rows, page arrows, Craft/Debris/Orbits chip states, Clean Debris confirm wording Remove 4 debris? Craft with a command part or docking port stay., and Stay / Remove Debris buttons.",
+    "On the map plot, confirm craft markers are 14-18 px, the planet marker is 20-24 px, a selected marker is 26 px with an amber ring, and overlapping craft within 32 px show a numbered stack badge that opens the list when tapped.",
+    "Tap priority: tap a craft marker, then the planet, then an orbit line; confirm craft wins over planet, planet wins over orbit, and each tap target feels at least 44 px.",
+    "With active, target, other craft and debris: confirm active orbit is white solid 3 px, target amber solid 3 px, other craft sky blue solid 2 px, debris grey dashed 1.5 px, orbits fade to about 45% behind the globe, and debris orbits start hidden with more than 4 craft.",
+    "Exercise Fly, Target, Rename, Delete on the sheet; rename with the on-screen keyboard; delete non-active craft; confirm a blocked Fly shows the exact reason (for example Can't switch: engines are on.) and no switch happens.",
+    "Pause in flight: confirm the split Help / New Rocket row shows Keep this fleet flying, New Rocket opens the overlay Launch a new rocket? Your N craft in flight stay safe. with Stay Here / Launch New. Stay Here returns to flight and Launch New leaves to the new-rocket flow.",
+    "At separation with a finned booster and controller, confirm the auto-land notification appears and accepting Land booster automatically in Fleet writes a landed booster record.",
+    "Launch with 8 craft saved: confirm Launch shows Fleet full (8/8). Clean debris to launch. while the Builder still opens and edits; clean debris to free a slot and launch again."
+  ]
+}
