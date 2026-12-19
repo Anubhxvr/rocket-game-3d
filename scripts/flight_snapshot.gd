@@ -238,10 +238,14 @@ static func staging_state_for_phase(phase: String, has_separated_vehicles: bool,
 		return "MISSION_COMPLETE"
 	if p == "pad":
 		return "PRELAUNCH"
-	if p in ["ascent", "max_q", "staging"]:
+	if p in ["ascent", "max_q"]:
 		return "ASCENT"
+	# A staging snapshot with real Booster and Ship vehicles is already past
+	# separation; restoring it as ASCENT with no stack fails the mission.
 	if has_separated_vehicles:
 		return "SEPARATED_FLIGHT"
+	if p == "staging":
+		return "ASCENT"
 	return "ASCENT"
 
 
@@ -487,6 +491,7 @@ static func _capture_vehicle(node, role: String, extra_flags: Dictionary = {}) -
 		"has_flown": true if _prop(node, "has_flown", false) else false,
 		"legs_deployed": true if _prop(node, "legs_deployed", false) else false,
 		"is_touchdown": true if _prop(node, "is_touchdown", false) else false,
+		"touchdown_velocity": _plain(_prop(node, "touchdown_velocity", Vector3.ZERO)),
 		"frozen": true if _prop(node, "freeze", false) else false,
 		"lights_enabled": true if _prop(node, "lights_enabled", true) else false,
 	}
@@ -579,6 +584,8 @@ static func capture_from_game(game) -> Dictionary:
 	var ship_node = _prop(game, "current_ship", null)
 	var stack_node = _prop(game, "current_stack", null)
 	flags["staged"] = (booster_node != null and is_instance_valid(booster_node)) or (ship_node != null and is_instance_valid(ship_node))
+	if sm != null and is_instance_valid(sm):
+		flags["last_staging_time"] = maxf(0.0, _f(_prop(sm, "last_staging_time", 0.0)))
 	flags["max_q"] = true if _prop(game, "_maxq_triggered", false) else false
 	flags["orbit_reached"] = true if _prop(game, "_orbit_reached", false) or _prop(orbit_state, "orbit_reached", false) else false
 	flags["liftoff"] = elapsed > 0.0
@@ -726,6 +733,12 @@ static func _apply_vehicle_state(node, v: Dictionary) -> bool:
 		node.set("has_flown", true if flagd.get("has_flown", false) else false)
 	if node.get("legs_deployed") != null:
 		node.set("legs_deployed", true if flagd.get("legs_deployed", false) else false)
+	if node.get("is_touchdown") != null:
+		node.set("is_touchdown", true if flagd.get("is_touchdown", false) else false)
+	if node.get("touchdown_velocity") != null and flagd.has("touchdown_velocity"):
+		var tdv_raw = flagd.get("touchdown_velocity", null)
+		if tdv_raw is Array and (tdv_raw as Array).size() >= 3:
+			node.set("touchdown_velocity", Vector3(_f(tdv_raw[0]), _f(tdv_raw[1]), _f(tdv_raw[2])))
 	if node.has_method("set_engine"):
 		var ignited := true if v.get("engine_ignited", false) else false
 		var throttle := _f(v.get("target_throttle", v.get("throttle", 0.0)))
@@ -802,6 +815,9 @@ static func restore_into_game(game, snap) -> bool:
 			"MISSION_COMPLETE":
 				sm.current_state = 4
 		sm.mission_elapsed_time = maxf(0.0, _f(clean.get("time_s", 0.0)))
+		sm.last_staging_time = maxf(0.0, _f(flags.get("last_staging_time", 0.0), 0.0))
+	if game.get("_mission_flags") != null:
+		game.set("_mission_flags", flags.duplicate(true))
 	var orbit_state: Dictionary = clean.get("orbit_state", {}) if clean.get("orbit_state", {}) is Dictionary else {}
 	var orbit_session = null
 	if game.has_method("get_orbit_session"):

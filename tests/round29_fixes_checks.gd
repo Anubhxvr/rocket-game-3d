@@ -305,6 +305,115 @@ func _test_scene_flow() -> void:
 	check(not SaveStoreScript.has_flight(), "Discard flight clears the saved flight")
 	check(bool(menu.get_node("TitleScreen").visible), "Discard flight returns to title")
 	check(menu.btn_launch.visible and not menu._resume_btn_title.visible, "Continue is visible after Discard flight")
+	# Round 31 Step 8: real staging and landing snapshots restore phase, vehicles,
+	# guidance and HUD, not only game_active.
+	SaveStoreScript.clear_flight_slot()
+	gm.select_mission("earth_coastal_01")
+	gm.set_rocket_design(RocketDesignScript.default_design())
+	var fresh_started: bool = gm.start_mission()
+	await _frames(4)
+	check(fresh_started and bool(gm.is_game_active), "real mission starts for staging snapshot")
+	var sm = gm.staging_manager
+	var stack_before = sm.rocket_stack
+	check(is_instance_valid(stack_before), "real mission stack exists before forced staging")
+	if is_instance_valid(stack_before):
+		stack_before.global_position = Vector3(stack_before.global_position.x, 45000.0, stack_before.global_position.z)
+		stack_before.linear_velocity = Vector3(500.0, 180.0, 0.0)
+		stack_before.propellant_mass = maxf(stack_before.propellant_mass, maxf(stack_before.max_propellant, 120000.0))
+		sm.current_state = 2
+		sm._ignition_called = true
+		sm.mission_elapsed_time = 65.0
+		sm.perform_stage_separation()
+	var stage_booster = gm.current_booster
+	var stage_ship = gm.current_ship
+	check(is_instance_valid(stage_booster) and is_instance_valid(stage_ship), "real staging spawns booster and ship")
+	check(is_instance_valid(sm.guidance_booster) and sm.guidance_booster.vehicle == stage_booster, "real staging attaches booster guidance")
+	check(is_instance_valid(sm.guidance_ship) and sm.guidance_ship.vehicle == stage_ship, "real staging attaches ship guidance")
+	check(bool(hud.visible) and hud.booster_vehicle == stage_booster and hud.guidance_booster == sm.guidance_booster, "real staging HUD is synced to booster and guidance")
+	gm._active_phase_name = "staging"
+	check(gm.autosave_phase("staging"), "real staging snapshot autosaves")
+	var stage_slot: Dictionary = SaveStoreScript.get_flight_slot()
+	var stage_snap: Dictionary = stage_slot.get("snapshot", {}) if stage_slot.get("snapshot", {}) is Dictionary else {}
+	var stage_roles: Array = []
+	for sv in (stage_snap.get("vehicles", []) as Array):
+		if sv is Dictionary:
+			stage_roles.append(str((sv as Dictionary).get("role", "")))
+	check(str(stage_snap.get("active_phase", "")) == "staging", "real staging snapshot records staging phase")
+	check(stage_roles.has("booster") and stage_roles.has("ship"), "real staging snapshot contains booster and ship: " + str(stage_roles))
+	check((stage_snap.get("pending_result", {}) as Dictionary).is_empty(), "real staging snapshot has no pending result")
+	gm.save_and_exit()
+	await _frames(4)
+	menu._refresh_resume_cards()
+	var stage_saved_again: Dictionary = SaveStoreScript.get_flight_slot()
+	var stage_snap2: Dictionary = stage_saved_again.get("snapshot", {}) if stage_saved_again.get("snapshot", {}) is Dictionary else {}
+	check((stage_snap2.get("pending_result", {}) as Dictionary).is_empty(), "saved staging slot still has no pending result")
+	check(menu._resume_btn_title != null and menu._resume_btn_title.visible and menu._resume_btn_title.text.contains(", staging,"), "real staging snapshot shows staging Resume card: " + (menu._resume_btn_title.text if menu._resume_btn_title != null else "null"))
+	if menu._resume_btn_title != null:
+		menu._resume_btn_title.pressed.emit()
+	check(bool(gm.is_game_active), "real staging snapshot resumes: active=%s paused=%s results=%s title=%s" % [str(gm.is_game_active), str(gm.is_paused), str(gm.results_active), str(menu.get_node("TitleScreen").visible)])
+	check(gm.get_active_phase_name() == "staging", "resumed staging phase matches snapshot: " + str(gm.get_active_phase_name()))
+	await _frames(8)
+	check(bool(gm.is_game_active), "real staging snapshot stays active after resume: results=%s" % str(gm.results_active))
+	check(gm.get_active_phase_name() in ["staging", "coast"], "resumed staging follows live phase without skipping to arrival: " + str(gm.get_active_phase_name()))
+	var rs_booster = gm.current_booster
+	var rs_ship = gm.current_ship
+	check(is_instance_valid(rs_booster) and rs_booster.vehicle_name == "Booster", "resumed staging has Booster vehicle")
+	check(is_instance_valid(rs_ship) and rs_ship.vehicle_name == "Ship", "resumed staging has Ship vehicle")
+	check(is_instance_valid(sm.guidance_booster) and sm.guidance_booster.vehicle == rs_booster, "resumed staging keeps booster guidance on Booster")
+	check(is_instance_valid(sm.guidance_ship) and sm.guidance_ship.vehicle == rs_ship, "resumed staging keeps ship guidance on Ship")
+	check(bool(hud.visible), "resumed staging HUD is visible")
+	check(hud.booster_vehicle == rs_booster and hud.ship_vehicle == rs_ship and hud.guidance_booster == sm.guidance_booster, "resumed staging HUD is synced: booster=%s ship=%s guidance=%s" % [str(hud.booster_vehicle == rs_booster), str(hud.ship_vehicle == rs_ship), str(hud.guidance_booster == sm.guidance_booster)])
+	check(hud.phase_badge() != "", "resumed staging HUD shows a phase badge: " + str(hud.phase_badge()))
+	# Real landing snapshot from the resumed staging vehicles.
+	if is_instance_valid(rs_booster) and is_instance_valid(rs_ship):
+		rs_booster.freeze = true
+		rs_ship.freeze = true
+		rs_booster.set_engine(false)
+		rs_ship.set_engine(false)
+		rs_booster.legs_deployed = true
+		rs_booster.is_touchdown = true
+		rs_booster.recovery_result = "SAFE_TOUCHDOWN"
+		rs_booster.touchdown_velocity = Vector3(2.0, -4.5, 0.0)
+		rs_ship.global_position = rs_booster.global_position + Vector3(35.0, 0.0, 0.0)
+		rs_ship.is_touchdown = true
+		rs_ship.recovery_result = "SAFE_TOUCHDOWN"
+		sm.mission_elapsed_time = 210.0
+		gm._active_phase_name = "landing"
+		check(gm.autosave_phase("landing"), "real landing snapshot autosaves")
+		var land_slot: Dictionary = SaveStoreScript.get_flight_slot()
+		var land_snap: Dictionary = land_slot.get("snapshot", {}) if land_slot.get("snapshot", {}) is Dictionary else {}
+		check(str(land_snap.get("active_phase", "")) == "landing", "real landing snapshot records landing phase")
+		check((land_snap.get("vehicles", []) as Array).size() >= 2, "real landing snapshot contains both vehicles")
+		gm.save_and_exit()
+		await _frames(4)
+		sm.conclusion_clock_ms_override = 0
+		menu._refresh_resume_cards()
+		check(menu._resume_btn_title != null and menu._resume_btn_title.visible and menu._resume_btn_title.text.contains(", landing,"), "real landing snapshot shows landing Resume card: " + (menu._resume_btn_title.text if menu._resume_btn_title != null else "null"))
+		if menu._resume_btn_title != null:
+			menu._resume_btn_title.pressed.emit()
+		check(bool(gm.is_game_active), "real landing snapshot resumes: active=%s paused=%s results=%s title=%s" % [str(gm.is_game_active), str(gm.is_paused), str(gm.results_active), str(menu.get_node("TitleScreen").visible)])
+		check(gm.get_active_phase_name() == "landing", "resumed landing phase matches snapshot immediately: " + str(gm.get_active_phase_name()))
+		await _frames(8)
+		check(bool(gm.is_game_active), "real landing snapshot stays active after resume: results=%s" % str(gm.results_active))
+		check(gm.get_active_phase_name() == "landing", "resumed landing phase matches snapshot: " + str(gm.get_active_phase_name()))
+		var rl_booster = gm.current_booster
+		var rl_ship = gm.current_ship
+		check(is_instance_valid(rl_booster) and rl_booster.vehicle_name == "Booster", "resumed landing has Booster vehicle")
+		check(is_instance_valid(rl_ship) and rl_ship.vehicle_name == "Ship", "resumed landing has Ship vehicle")
+		check(is_instance_valid(rl_booster) and str(rl_booster.recovery_result) == "SAFE_TOUCHDOWN", "resumed landing keeps Booster recovery result")
+		check(is_instance_valid(rl_booster) and bool(rl_booster.is_touchdown), "resumed landing keeps Booster touchdown state")
+		check(is_instance_valid(sm.guidance_booster) and sm.guidance_booster.vehicle == rl_booster, "resumed landing keeps booster guidance on Booster")
+		check(is_instance_valid(sm.guidance_ship) and sm.guidance_ship.vehicle == rl_ship, "resumed landing keeps ship guidance on Ship")
+		check(bool(hud.visible), "resumed landing HUD is visible")
+		check(hud.booster_vehicle == rl_booster and hud.ship_vehicle == rl_ship and hud.guidance_booster == sm.guidance_booster, "resumed landing HUD is synced: booster=%s ship=%s guidance=%s" % [str(hud.booster_vehicle == rl_booster), str(hud.ship_vehicle == rl_ship), str(hud.guidance_booster == sm.guidance_booster)])
+		check(hud.phase_badge() != "", "resumed landing HUD shows a phase badge: " + str(hud.phase_badge()))
+		await _frames(2)
+		check(absf(hud.booster_touchdown_speed_mps - Vector3(2.0, -4.5, 0.0).length()) <= 0.01, "resumed landing HUD logs booster touchdown speed: " + str(hud.booster_touchdown_speed_mps))
+		sm.conclusion_clock_ms_override = -1
+	gm.return_to_menu()
+	await _frames(4)
+	SaveStoreScript.clear_flight_slot()
+	menu._refresh_resume_cards()
 	# Shared top lane over Mission Control + builder button.
 	menu.show_title(false)
 	menu._open_mission_control()
