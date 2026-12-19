@@ -938,14 +938,18 @@ func _layout_specs(w: float, h: float) -> void:
 		if lab == null or val == null:
 			continue
 		if key == "hint":
+			# Round 31: measure the hint row, then place finishes below it so the
+			# grid never paints over the hint text at 844x390 or wider.
 			lab.position = Vector2(10, y)
 			lab.size = Vector2(w - 20, 12)
 			y += 12.0
+			var hint_val_h := 28.0
 			val.position = Vector2(10, y)
-			val.size = Vector2(w - 20, maxf(24.0, h - y - 6.0))
+			val.size = Vector2(w - 20, hint_val_h)
 			val.add_theme_font_size_override("font_size", 10)
 			val.add_theme_color_override("font_color", TEXT2)
 			val.clip_text = true
+			y += hint_val_h
 			continue
 		lab.position = Vector2(10, y)
 		lab.size = Vector2(70, 15)
@@ -959,6 +963,8 @@ func _layout_specs(w: float, h: float) -> void:
 		y += 17.0
 	if specs_finish_panel != null:
 		var fy: float = minf(y + 2.0, maxf(44.0, h - 102.0))
+		if fy < y + 2.0:
+			fy = y + 2.0
 		specs_finish_panel.position = Vector2(8.0, fy)
 		specs_finish_panel.size = Vector2(w - 16.0, 98.0)
 		specs_finish_panel.add_theme_constant_override("separation", 4)

@@ -47,6 +47,9 @@ func _rect_in(rect: Rect2, vp: Vector2, label: String) -> void:
 	check(rect.position.x >= -1.0 and rect.position.y >= -1.0, label + " starts outside viewport: " + str(rect))
 	check(rect.position.x + rect.size.x <= vp.x + 1.5 and rect.position.y + rect.size.y <= vp.y + 1.5, label + " ends outside viewport: " + str(rect))
 
+func _overlaps(a: Rect2, b: Rect2) -> bool:
+	return a.position.x < b.end.x - 0.5 and a.end.x > b.position.x + 0.5 and a.position.y < b.end.y - 0.5 and a.end.y > b.position.y + 0.5
+
 func run() -> void:
 	_test_model()
 	_test_save_v4()
@@ -310,6 +313,19 @@ func _test_ui() -> void:
 		_rect_in(rects["specs"], sz, "specs card " + str(sz))
 		check(ed.specs_finish_panel.visible and not ed.options_sheet.visible, "one panel at a time at " + str(sz))
 		check((rects["specs"] as Rect2).encloses(rects["finish"]), "finish block inside specs at " + str(sz))
+		# Round 31: the HINT row must stay clear of the finish grid.
+		var hint_entry: Dictionary = ed.specs_labels.get("hint", {})
+		var specs_hint_lab := hint_entry.get("label") as Label
+		var specs_hint_val := hint_entry.get("value") as Label
+		check(specs_hint_lab != null and specs_hint_val != null, "specs hint labels exist at " + str(sz))
+		if specs_hint_lab != null and specs_hint_val != null:
+			var hl_rect := specs_hint_lab.get_global_rect()
+			var hv_rect := specs_hint_val.get_global_rect()
+			var finish_rect: Rect2 = rects["finish"]
+			check(hl_rect.size.y >= 10.0 and hv_rect.size.y >= 24.0, "specs hint row has readable height at " + str(sz) + ": " + str([hl_rect, hv_rect]))
+			check(not _overlaps(hl_rect, finish_rect), "specs HINT label overlaps finish grid at " + str(sz) + ": " + str(hl_rect) + " vs " + str(finish_rect))
+			check(not _overlaps(hv_rect, finish_rect), "specs HINT text overlaps finish grid at " + str(sz) + ": " + str(hv_rect) + " vs " + str(finish_rect))
+			check((rects["specs"] as Rect2).encloses(hv_rect), "specs HINT text stays inside specs card at " + str(sz) + ": " + str(hv_rect))
 		for b in ed.visible_action_buttons():
 			var btn := b as Button
 			if btn == ed.btn_sheet_close or btn == ed.btn_specs_close or btn == ed.btn_colour_close or btn == ed.btn_drag_grip or btn in [ed.btn_options, ed.btn_specs, ed.btn_back, ed.btn_undo, ed.btn_remove, ed.btn_save, ed.btn_use]:
