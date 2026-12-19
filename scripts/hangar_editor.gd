@@ -44,6 +44,9 @@ var specs_finish_panel: Control = null
 var specs_finish_grid: GridContainer = null
 var hint_bar: Control = null
 var advanced_panel: Control = null
+var adv_camera_label: Label = null
+var adv_sockets_label: Label = null
+var adv_undo_label: Label = null
 var search_edit: LineEdit = null
 var lbl_title: Label = null
 var lbl_design: Label = null
@@ -163,6 +166,7 @@ func _build() -> void:
 	_build_part_panel()
 	_build_right_zone()
 	_build_hint_bar()
+	_build_advanced_rows()
 	_build_hotspots()
 	_vp = Vector2(1280, 720)
 	apply_layout(_vp)
@@ -423,6 +427,26 @@ func _build_hint_bar() -> void:
 	btn_specs.pressed.connect(_on_selected_specs)
 	hint_bar.add_child(btn_specs)
 
+func _build_advanced_rows() -> void:
+	# Round 32: Advanced only. Exact gesture map, socket numbers and undo history.
+	advanced_panel = Panel.new()
+	advanced_panel.name = "HangarAdvancedRows"
+	advanced_panel.add_theme_stylebox_override("panel", _panel_box(false))
+	advanced_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	advanced_panel.visible = false
+	ui.add_child(advanced_panel)
+	adv_camera_label = _new_label("AdvCameraMap", "", 9, TEXT2)
+	adv_camera_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	adv_camera_label.clip_text = true
+	advanced_panel.add_child(adv_camera_label)
+	adv_sockets_label = _new_label("AdvSockets", "", 9, TEXT2)
+	adv_sockets_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	adv_sockets_label.clip_text = true
+	advanced_panel.add_child(adv_sockets_label)
+	adv_undo_label = _new_label("AdvUndoHistory", "", 9, TEXT2)
+	adv_undo_label.clip_text = true
+	advanced_panel.add_child(adv_undo_label)
+
 func _build_hotspots() -> void:
 	for slot in ["booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins"]:
 		var b := Button.new()
@@ -524,11 +548,14 @@ func _refresh_all() -> void:
 	apply_layout(_vp)
 	_refresh_stats()
 	_refresh_hint()
+	_refresh_advanced_rows()
 	_refresh_hotspots()
 	if scene != null and model != null:
 		scene.update_design(model.design)
 
 func _sync_advanced_visibility() -> void:
+	if advanced_panel != null:
+		advanced_panel.visible = _advanced
 	if search_edit != null:
 		search_edit.visible = _advanced
 	var sl := part_panel.get_node_or_null("AdvancedSearchLabel") as Control
@@ -758,12 +785,28 @@ func _refresh_stats() -> void:
 func _refresh_hint() -> void:
 	if lbl_hint == null:
 		return
-	if model.options_family != "":
-		lbl_hint.text = "Pick a variant to swap it in one click. Drag the grip out to place it. Tap the part again for specs."
+	# Round 32: Simple uses plain words only. Advanced adds the exact rows in
+	# _refresh_advanced_rows (camera map, socket numbers, undo history).
+	if _drag_active:
+		if _advanced:
+			lbl_hint.text = "Let go on a ring to place the part. Let go on empty space or the panel to cancel."
+		else:
+			lbl_hint.text = "Let go on a ring to place it. Let go away to cancel."
+	elif model.options_family != "":
+		if _advanced:
+			lbl_hint.text = "Tap a variant to swap it in one step. Drag the grip out to place the part on the rocket."
+		else:
+			lbl_hint.text = "Tap a part name to swap it. Drag the grip to move the part."
 	elif model.selected_slot != "":
-		lbl_hint.text = "Part selected. Tap the part again for options, or right-click for specs."
+		if _advanced:
+			lbl_hint.text = "Tap the part for Options. Tap it again or hold 450 ms for Specs."
+		else:
+			lbl_hint.text = "Tap the part again for Specs."
 	else:
-		lbl_hint.text = "Drag a part from the left to the rocket. Click a placed part for options."
+		if _advanced:
+			lbl_hint.text = "Drag a part onto the rocket. Drag empty space to turn the view. Pinch to zoom."
+		else:
+			lbl_hint.text = "Drag a part onto the rocket. Drag empty space to turn. Pinch to zoom."
 	if btn_undo != null:
 		btn_undo.disabled = not model.can_undo()
 	if btn_remove != null:
@@ -773,13 +816,24 @@ func _refresh_hint() -> void:
 	if btn_options != null:
 		btn_options.disabled = model.selected_slot == ""
 
+func _refresh_advanced_rows() -> void:
+	if advanced_panel == null:
+		return
+	if adv_camera_label != null:
+		adv_camera_label.text = "CAMERA  1 finger part = drag · 1 finger empty = orbit · 2 fingers = zoom · tap = Options · tap again or hold 450 ms = Specs · 2nd finger in a drag = ignored"
+	if adv_sockets_label != null:
+		adv_sockets_label.text = "SOCKETS  " + ModelScript.socket_numbers_text()
+	if adv_undo_label != null:
+		adv_undo_label.text = "UNDO  " + (model.undo_summary() if model != null else "No undo steps")
+
 func _refresh_hotspots() -> void:
 	var positions: Dictionary = scene.slot_screen_positions() if scene != null else {}
 	for slot in hotspot_buttons.keys():
 		var b := hotspot_buttons[slot] as Button
 		var has_part := str(model.design.get_slot_id(str(slot))) != ""
 		b.visible = has_part
-		b.text = "≡"
+		# Advanced shows the socket number that matches the SOCKETS row.
+		b.text = str(ModelScript.socket_number(str(slot))) if _advanced else "≡"
 		var active: bool = str(model.selected_slot) == str(slot)
 		b.add_theme_color_override("font_color", AMBER if active else TEXT1)
 
@@ -939,6 +993,25 @@ func apply_layout(vp: Vector2) -> void:
 	for hb in [btn_options, btn_specs]:
 		if hb != null:
 			(hb as Button).add_theme_font_size_override("font_size", 9 if _compact else 11)
+	# Advanced help rows above the hint bar (Advanced only, never in Simple).
+	if advanced_panel != null:
+		var adv_h := 88.0 if _compact else 92.0
+		advanced_panel.position = Vector2(hx, hint_bar.position.y - adv_h - 6.0)
+		advanced_panel.size = Vector2(hw, adv_h)
+		advanced_panel.visible = _advanced
+		var adv_font: int = 8 if _compact else 9
+		if adv_camera_label != null:
+			adv_camera_label.position = Vector2(8, 4)
+			adv_camera_label.size = Vector2(hw - 16.0, 34.0)
+			adv_camera_label.add_theme_font_size_override("font_size", adv_font)
+		if adv_sockets_label != null:
+			adv_sockets_label.position = Vector2(8, 38)
+			adv_sockets_label.size = Vector2(hw - 16.0, 26.0)
+			adv_sockets_label.add_theme_font_size_override("font_size", adv_font)
+		if adv_undo_label != null:
+			adv_undo_label.position = Vector2(8, adv_h - 20.0)
+			adv_undo_label.size = Vector2(hw - 16.0, 18.0)
+			adv_undo_label.add_theme_font_size_override("font_size", adv_font)
 	# Hotspots follow projected coaxial slot positions.
 	_refresh_hotspot_positions()
 
@@ -1694,6 +1767,7 @@ func get_layout_rects() -> Dictionary:
 		"finish": specs_finish_panel.get_global_rect() if specs_finish_panel != null else Rect2(),
 		"hint": hint_bar.get_global_rect(),
 		"stats": stats_panel.get_global_rect(),
+		"advanced": advanced_panel.get_global_rect() if advanced_panel != null else Rect2(),
 	}
 
 func visible_action_buttons() -> Array:
