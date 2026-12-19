@@ -76,6 +76,10 @@ static func sanitize_part(raw, index: int = 0) -> Dictionary:
 	var res_name := _s(src.get("resource", "")).to_lower().left(24)
 	if res_name != "":
 		part["resource"] = res_name
+	# Round 28: optional tank finish id; engines never keep one.
+	var fin := _s(src.get("finish", "")).to_lower().left(24)
+	if fin != "" and CraftPartsScript.is_tank(part) and not CraftPartsScript.is_engine(part):
+		part["finish"] = fin
 	var pal = src.get("palette", [])
 	if CraftPartsScript.is_tank(part) and pal is Array and not CraftPartsScript.is_engine(part):
 		for item in (pal as Array):
@@ -157,7 +161,7 @@ static func sanitize_craft(raw) -> Dictionary:
 	if src.get("design", null) is Dictionary and not (src.get("design", {}) as Dictionary).is_empty():
 		var dsrc: Dictionary = src.get("design", {})
 		var dclean := {}
-		for key in ["design_name", "booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id", "nose_id", "fins_id", "livery_id"]:
+		for key in ["design_name", "booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id", "nose_id", "fins_id", "livery_id", "booster_finish", "ship_finish"]:
 			if dsrc.has(key):
 				dclean[key] = _s(dsrc.get(key, "")).left(64)
 		if not dclean.is_empty():

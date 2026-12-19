@@ -14,6 +14,7 @@ const DESIGN_ID_FIELDS := [
 	"booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id",
 	"nose_id", "fins_id", "livery_id",
 ]
+const DESIGN_FINISH_IDS := ["polar_white", "flight_grey", "carbon_black", "roll_pattern", "insulation_orange", "brushed_steel", "bare_aluminium", "gunmetal", "gold_foil", "checker_band"]
 
 const PATH := "user://save.cfg"
 const TMP_PATH := "user://save.cfg.tmp"
@@ -167,6 +168,10 @@ static func sanitize_design(raw, fallback_name: String = "") -> Dictionary:
 	out["design_name"] = dname
 	for field in DESIGN_ID_FIELDS:
 		out[str(field)] = str(src.get(str(field), "")).strip_edges()
+	for field in ["booster_finish", "ship_finish"]:
+		var fin := str(src.get(field, "")).strip_edges().to_lower()
+		if DESIGN_FINISH_IDS.has(fin):
+			out[field] = fin
 	return out
 
 

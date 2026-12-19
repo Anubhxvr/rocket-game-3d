@@ -337,6 +337,9 @@ static func build(body: RigidBody3D, design = null) -> void:
 	ship_metal.set_shader_parameter("secondary_color", Vector3(secondary.r, secondary.g, secondary.b))
 	ship_metal.set_meta("primary_color", primary)
 	ship_metal.set_meta("secondary_color", secondary)
+	# Round 28: per-tank finishes. Empty finish keeps the legacy livery appearance.
+	_apply_tank_finish(metal, str(design.get("booster_finish")) if design != null else "")
+	_apply_tank_finish(ship_metal, str(design.get("ship_finish")) if design != null else "")
 	var trim_mat := _mat(secondary, 0.7, 0.42)
 	var fins_mat := _mat(fins_color, 0.7, 0.45)
 	var bell_mat := _mat(BELL_METAL, 0.9, 0.35)
@@ -436,6 +439,34 @@ static func build(body: RigidBody3D, design = null) -> void:
 	body.set_meta("bell_material", bell_mat)
 	body.set_meta("engine_spec", spec)
 	body.set_meta("engine_id", engine_id)
+
+static func _apply_tank_finish(mat: ShaderMaterial, finish_id: String) -> void:
+	var clean := finish_id.strip_edges().to_lower()
+	if clean == "" or mat == null:
+		return
+	var table := {
+		"polar_white": ["ECEDEF", "ECEDEF", 0, 0.15, 0.42],
+		"flight_grey": ["B9BEC4", "B9BEC4", 0, 0.35, 0.38],
+		"carbon_black": ["23262B", "23262B", 0, 0.25, 0.34],
+		"roll_pattern": ["ECEDEF", "1B1D21", 1, 0.2, 0.4],
+		"insulation_orange": ["D9621F", "D9621F", 0, 0.08, 0.58],
+		"brushed_steel": ["8D949C", "8D949C", 0, 0.8, 0.3],
+		"bare_aluminium": ["C9CDD2", "C9CDD2", 0, 0.9, 0.22],
+		"gunmetal": ["4A4F57", "4A4F57", 0, 0.72, 0.3],
+		"gold_foil": ["C9972E", "C9972E", 0, 0.86, 0.24],
+		"checker_band": ["ECEDEF", "1B1D21", 2, 0.2, 0.4],
+	}
+	if not table.has(clean):
+		return
+	var row: Array = table[clean]
+	var base := Color(str(row[0]))
+	var band := Color(str(row[1]))
+	mat.set_shader_parameter("finish_active", true)
+	mat.set_shader_parameter("finish_base", Vector3(base.r, base.g, base.b))
+	mat.set_shader_parameter("finish_band", Vector3(band.r, band.g, band.b))
+	mat.set_shader_parameter("finish_mode", int(row[2]))
+	mat.set_shader_parameter("finish_metallic", float(row[3]))
+	mat.set_shader_parameter("finish_roughness", float(row[4]))
 
 static func _build_hull_details(body: RigidBody3D, visuals: Node3D, design, nose_length: float, trim_mat: Material) -> void:
 	if visuals == null:

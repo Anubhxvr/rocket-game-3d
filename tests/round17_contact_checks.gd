@@ -22,7 +22,7 @@ const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 
 const BASELINE_HASHES := {
 	"res://scripts/mission_defs.gd": "7a6398a5b75ef663fb959a9446eb891e5dad3836bcbe47d5e1e16912c98654c9",
-	"res://scripts/rocket_design.gd": "17b7723eaba3bf5f0d7b40c639bcbdd4f6da29ad52a3e5e43331ce8762871ca9",
+	"res://scripts/rocket_design.gd": "e10d82c6f4c611fda4ca4892077941f17df2cffede85c93541170e2210d1e5f3",
 	"res://scripts/campaign_ladder.gd": "491323f38ffefbce02d071cfa2e510a64b6082c2dbfb34808d35ac4b07ad37e1",
 	"res://scripts/mission_catalog.gd": "43c377954c5d0970abcc0b97af6c06255aa661645e6ec6507d732d0a329ca5a4",
 }

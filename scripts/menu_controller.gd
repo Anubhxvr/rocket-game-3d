@@ -16,6 +16,7 @@ const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
+const HangarEditorScript = preload("res://scripts/hangar_editor.gd")
 const InterplanetaryUIScript = preload("res://scripts/interplanetary_ui.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
@@ -150,6 +151,7 @@ var _lbl_rocket_compat: Label = null
 
 # Builder overlay state
 var _builder: RocketBuilder = null
+var _hangar_editor: Control = null
 var _builder_return_screen: String = "title"
 # Round 10 interplanetary fleet overlay (hidden until opened from Mission Control).
 var _interplanetary_ui: Control = null
@@ -1155,7 +1157,7 @@ func _on_next_step_pressed() -> void:
 			$ResultsScreen.visible = false
 			if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
 				game_manager.return_to_menu()
-			_open_builder("title")
+			_open_editor("title")
 		_:
 			if is_instance_valid(game_manager) and _b(game_manager.get("results_active")):
 				_on_restart_pressed()
@@ -1178,7 +1180,7 @@ func _connect_signals() -> void:
 	if btn_mission_control_title:
 		btn_mission_control_title.pressed.connect(_open_mission_control)
 	if btn_rocket_builder_title:
-		btn_rocket_builder_title.pressed.connect(func() -> void: _open_builder("title"))
+		btn_rocket_builder_title.pressed.connect(func() -> void: _open_editor("title"))
 	if btn_resume:
 		btn_resume.pressed.connect(_on_resume_pressed)
 	if btn_restart_pause:
@@ -1757,6 +1759,8 @@ func _on_offer_assist_pressed() -> void:
 # ---------------------------------------------------------------- builder
 
 func _open_builder(return_screen: String) -> void:
+	# Legacy 2D Builder and Hangar stay available from a test flag and from
+	# the Advanced OLD BUILDER button in the 3D editor.
 	_builder_return_screen = return_screen
 	_ensure_builder()
 	if _builder == null:
@@ -1764,6 +1768,42 @@ func _open_builder(return_screen: String) -> void:
 	if _builder.get_parent() == self:
 		move_child(_builder, get_child_count() - 1)
 	_builder.open_builder()
+
+func _legacy_builder_flag() -> bool:
+	var args := OS.get_cmdline_args()
+	args.append_array(OS.get_cmdline_user_args())
+	for a in args:
+		if str(a) == "--legacy-builder=1" or str(a) == "--legacy-builder":
+			return true
+	return false
+
+func _ensure_hangar_editor() -> void:
+	if _hangar_editor != null and is_instance_valid(_hangar_editor):
+		return
+	_hangar_editor = HangarEditorScript.new()
+	_hangar_editor.name = "HangarEditorRoot"
+	add_child(_hangar_editor)
+	_hangar_editor.setup(game_manager if is_instance_valid(game_manager) else null)
+	_hangar_editor.closed.connect(_on_builder_closed)
+	_hangar_editor.legacy_builder_requested.connect(func() -> void:
+		if _hangar_editor != null:
+			_hangar_editor.visible = false
+		_open_builder(_builder_return_screen))
+
+func _open_editor(return_screen: String) -> void:
+	if _legacy_builder_flag():
+		_open_builder(return_screen)
+		return
+	_builder_return_screen = return_screen
+	_ensure_hangar_editor()
+	if _hangar_editor == null:
+		return
+	if _hangar_editor.get_parent() == self:
+		move_child(_hangar_editor, get_child_count() - 1)
+	_hangar_editor.open_editor()
+
+func open_legacy_builder(return_screen: String = "title") -> void:
+	_open_builder(return_screen)
 
 func _ensure_interplanetary() -> void:
 	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
@@ -2104,7 +2144,7 @@ func _build_mission_control() -> void:
 	var btn_build := _make_button("BtnBuildRocket", "BUILDER", 88.0, 48.0)
 	btn_build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_build.add_theme_font_size_override("font_size", 11)
-	btn_build.pressed.connect(func() -> void: _open_builder("mission_control"))
+	btn_build.pressed.connect(func() -> void: _open_editor("mission_control"))
 	_style_muted_button(btn_build)
 	actions.add_child(btn_build)
 	var btn_launch := _make_button("BtnLaunchSelected", "FLY", 88.0, 48.0)
@@ -3209,7 +3249,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_mission_control()
 		get_viewport().set_input_as_handled()
 	elif code == KEY_B:
-		_open_builder("title")
+		_open_editor("title")
 		get_viewport().set_input_as_handled()
 
 # ---------------------------------------------------------------- style & options

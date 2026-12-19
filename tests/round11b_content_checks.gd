@@ -1108,7 +1108,10 @@ func _section_menu_ui() -> void:
 	check(not tree_ui.visible and menu._mission_control.visible, "Tech Tree Escape must return to Mission Control")
 	# Tech tree from the Builder via its small TREE button; closes above builder.
 	var build_btn := menu.find_child("BtnBuildRocket", true, false) as Button
-	build_btn.pressed.emit()
+	check(build_btn != null, "Mission Control Build button exists")
+	# Round 28: Build now opens the 3D editor; this check covers Tech Tree from
+	# the legacy Builder, which stays reachable through the menu API.
+	menu.open_legacy_builder("mission_control")
 	await _frames(3)
 	var builder = menu._builder
 	check(builder != null and builder.visible, "Builder must open from Mission Control")

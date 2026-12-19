@@ -433,16 +433,27 @@ func run() -> void:
 	if btn_builder_title != null:
 		btn_builder_title.pressed.emit()
 	await process_frame
-	var builder: Control = menu.find_child("RocketBuilder", true, false) as Control
-	check(builder != null and builder.visible, "RocketBuilder did not open from title")
-	if builder != null:
-		var close_btn := _find_button(builder, "BtnClose")
-		check(close_btn != null, "Builder close button missing")
+	var editor: Control = menu.find_child("HangarEditorRoot", true, false) as Control
+	check(editor != null and editor.visible, "Hangar editor did not open from title")
+	if editor != null:
+		var close_btn := _find_button(editor, "BtnHangarBack")
+		check(close_btn != null, "Hangar editor back button missing")
 		if close_btn != null:
 			close_btn.pressed.emit()
 			await process_frame
-		check(not builder.visible, "RocketBuilder still visible after close")
+		check(not editor.visible, "Hangar editor still visible after close")
 	check(title_screen.visible, "Title screen not visible after closing builder")
+	# Round 28: the old 2D Builder/Hangar path still opens from the menu API.
+	menu.open_legacy_builder("title")
+	await process_frame
+	var builder: Control = menu.find_child("RocketBuilder", true, false) as Control
+	check(builder != null and builder.visible, "Legacy RocketBuilder did not open")
+	if builder != null:
+		var close_legacy := _find_button(builder, "BtnClose")
+		if close_legacy != null:
+			close_legacy.pressed.emit()
+			await process_frame
+		check(not builder.visible, "Legacy RocketBuilder still visible after close")
 	btn_mc_title = _find_button(menu, "BtnMissionControl")
 	if btn_mc_title != null:
 		btn_mc_title.pressed.emit()
@@ -452,14 +463,14 @@ func run() -> void:
 	if build_btn != null:
 		build_btn.pressed.emit()
 		await process_frame
-		if builder != null:
-			check(builder.visible, "RocketBuilder not visible from Mission Control")
-			var close_top := _find_button(builder, "BtnCloseTop")
-			check(close_top != null, "Builder top close button missing")
-			if close_top != null:
-				close_top.pressed.emit()
+		if editor != null:
+			check(editor.visible, "Hangar editor not visible from Mission Control")
+			var close_h := _find_button(editor, "BtnHangarBack")
+			check(close_h != null, "Hangar editor back button missing from Mission Control")
+			if close_h != null:
+				close_h.pressed.emit()
 				await process_frame
-			check(not builder.visible, "RocketBuilder still visible after closing from Mission Control")
+			check(not editor.visible, "Hangar editor still visible after closing from Mission Control")
 	check(mc.visible, "MissionControl should remain open after closing the builder")
 
 	# --- 5. Select Earth baseline and launch from Mission Control ---
@@ -546,8 +557,8 @@ func run() -> void:
 	if btn_next != null:
 		btn_next.pressed.emit()
 		await process_frame
-		check(not results.visible and builder != null and builder.visible, "BUILD ROCKET next step did not open the Rocket Builder")
-		var close_b := _find_button(builder, "BtnCloseTop")
+		check(not results.visible and editor != null and editor.visible, "BUILD ROCKET next step did not open the Hangar editor")
+		var close_b := _find_button(editor, "BtnHangarBack")
 		if close_b != null:
 			close_b.pressed.emit()
 			await process_frame

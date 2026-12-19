@@ -21,6 +21,9 @@ extends Resource
 @export var nose_id: String = "starship_nose"
 @export var fins_id: String = "grid_fins"
 @export var livery_id: String = "stainless"
+# Round 28: optional per-tank hangar finishes. Empty keeps the legacy livery look.
+@export var booster_finish: String = ""
+@export var ship_finish: String = ""
 
 const SAVE_PATH := "user://rockets.cfg"
 const STANDARD_GRAVITY := 9.80665
@@ -205,6 +208,8 @@ func to_dict() -> Dictionary:
 		"nose_id": nose_id,
 		"fins_id": fins_id,
 		"livery_id": livery_id,
+		"booster_finish": booster_finish,
+		"ship_finish": ship_finish,
 	}
 
 
@@ -219,6 +224,8 @@ static func from_dict(d: Dictionary) -> RocketDesign:
 	design.nose_id = _id_or_default(d, "nose_id", design.nose_id)
 	design.fins_id = _id_or_default(d, "fins_id", design.fins_id)
 	design.livery_id = _id_or_default(d, "livery_id", design.livery_id)
+	design.booster_finish = str(d.get("booster_finish", design.booster_finish)).strip_edges()
+	design.ship_finish = str(d.get("ship_finish", design.ship_finish)).strip_edges()
 	return design
 
 

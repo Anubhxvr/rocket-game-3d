@@ -1,0 +1,84 @@
+{
+  "round": "28",
+  "date": "2026-12-19",
+  "base": "fd11f0c5cf1730cb48d1e285e707f7d46d041258",
+  "scope": "Round 28: mouse/desktop 3D hangar editor. The Build buttons open a real 3D hangar with build pad below and detailed launch pad/tower ahead. Left two-column part panel with rendered icons, category chips, role colours, 3-line options; drag ghost with green snap outline, magnet hysteresis and coaxial placement; options sheet with variants and Drag out grip; tank-only colour strip; specs card; visible controls for removal, undo, save, use and menu; Simple default and Advanced extras; tank finishes persist in the design and save v4 path. save.cfg stays v3. Touch, more parts and Space Agency are later.",
+  "plan_vs_built": {
+    "hangar_scene": "Built in scripts/hangar_scene.gd: build pad (14 m disc, 1.2 m high, hazard ring, six hold-down clamps), launch apron, flame trench, mount table on six legs with sideways deflector, six-section tower with mast, chopsticks at 68%, QD arms at 45% and 75%, white crew arm, tank farm right-rear, water tower left, crawlerway lanes, two lightning towers at High only. One warm sun, ambient #6C8EBF, ACES + bloom on High, fog, no SSAO/SSR. Geometry builds once; no per-frame rebuild.",
+    "part_panel": "Built in scripts/hangar_editor.gd: 152 px left panel, four chips (Engines, Tanks, Boosters, Utility), two tiles per chip row (68x64, 8 px gap), scroll, procedural 44x44 rendered-once icons, role text and 4 px role bar, 32x40 3-line button per tile. Families group existing PartCatalog rows only; no new parts or changed stats.",
+    "drag_snap": "Built in scripts/hangar_editor_model.gd + hangar_editor.gd: real 3D ghost mesh sized from the part, attach rings open during drag, valid snap uses #3BE07A outline and magnet placement on the coaxial attach point. 80 px attract, 136 px release, 3-frame switch when another node is 25% closer; world radius helper capped at 0.75 rocket diameter. Free drag has no outline; invalid drop is a no-op and tweens the ghost back in 150 ms.",
+    "placement_model": "Parts place by snapped slot into the existing RocketDesign seven slots (booster/ship engine and tank, nose, fins). Stage, mass, thrust, fuel, presets and flight use the same RocketMath/ComboTree path and numbers.",
+    "options_variants": "3-line button opens the right-zone sheet with all catalog variants for that family, stats delta rows and a 44 px DRAG OUT grip. Clicking a variant swaps the slot with one undo step. Advanced adds exact variant values.",
+    "specs_colour": "Right-click or 450 ms hold on a placed-part hot-spot opens specs; visible OPTIONS and SPECS buttons do the same without a hidden-only gesture. Specs use PartCatalog + RocketDesign: dry/wet mass, thrust, Isp, propellant, stack mass and one computed hint (engine TWR or tank stack fuel). Colour strip shows only when a tank is selected: 10 finishes (Polar White, Flight Grey, Carbon Black, Roll Pattern, Insulation Orange, Brushed Steel, Bare Aluminium, Gunmetal, Gold Foil, Checker Band). Engines never show or save a finish.",
+    "remove_undo_menu": "Visible top-bar UNDO and REMOVE, MENU back, SAVE and amber USE. Undo restores the last design snapshot. Old Builder/Hangar stays reachable from Advanced OLD BUILDER or menu.open_legacy_builder() or --legacy-builder=1.",
+    "simple_advanced": "Simple is the default through UiDepth. Advanced shows the search box, exact variant numbers, exact delta-v/thrust in stats, stack rows in specs, and the OLD BUILDER button. Layout is tested at 844x390, 1280x720 and 1565x720; top/zone/spec/colour controls are 44 px.",
+    "saving": "Tank finish IDs booster_finish/ship_finish live on RocketDesign, pass SaveStore.sanitize_design and SaveStore.save_design (save.cfg designs + rockets.cfg mirror), and pass CraftStore.sanitize_craft save-v4 design whitelist and tank part finish. Engine parts drop finish. save.cfg VERSION stays 3; settings.cfg stays v1.",
+    "not_built": "No touch input, no part-library expansion, no Space Agency, no new flight physics, no save.cfg schema change, no new third-party service, no deploy or store pages."
+  },
+  "files": {
+    "new": [
+      "scripts/hangar_editor_model.gd",
+      "scripts/hangar_scene.gd",
+      "scripts/hangar_editor.gd",
+      "tests/round28_hangar_editor_checks.gd",
+      "docs/round28_results.json"
+    ],
+    "edited": [
+      "scripts/menu_controller.gd",
+      "scripts/rocket_design.gd",
+      "scripts/save_store.gd",
+      "scripts/craft_store.gd",
+      "scripts/vehicle_visuals.gd",
+      "assets/vehicle_surface.gdshader",
+      "tests/menu_checks.gd",
+      "tests/round11b_content_checks.gd",
+      "tests/round14d_ui_depth_checks.gd",
+      "tests/round14e_startup_checks.gd",
+      "tests/round16_cloud_flight_checks.gd",
+      "tests/round16b_planet_checks.gd",
+      "tests/round16b_wiring_checks.gd",
+      "tests/round17_contact_checks.gd",
+      "docs/AGENT_BOARD.md",
+      "README.md"
+    ],
+    "test_updates": [
+      "tests/menu_checks.gd: Build buttons now expect HangarEditorRoot and close via BtnHangarBack; added a menu.open_legacy_builder check so the old Builder path stays covered.",
+      "tests/round11b_content_checks.gd: Tech Tree from Builder now opens the legacy Builder via menu.open_legacy_builder('mission_control'); Build button existence is still checked.",
+      "tests/round14d_ui_depth_checks.gd, round14e_startup_checks.gd, round16b_planet_checks.gd, round16b_wiring_checks.gd, round17_contact_checks.gd, round16_cloud_flight_checks.gd: protected hashes for scripts/rocket_design.gd and scripts/save_store.gd updated for the added tank finish fields and whitelist only."
+    ]
+  },
+  "verification": {
+    "new_tests": {
+      "tests/round28_hangar_editor_checks.gd": "ROUND28_HANGAR_EDITOR_CHECKS: 183 checks, 0 failures, exit 0 (includes 844x390 Simple-mode no-instruction mouse path: place engine, open tank 3-line menu, swap variant, Drag out tank, change finish, open specs)"
+    },
+    "suite": {
+      "scripts_run": 62,
+      "scripts_pass": 59,
+      "scripts_fail": 3,
+      "failures": {
+        "round3_checks": "macOS export zip missing (untracked build artifact absent in clean VM, same as base)",
+        "orbit_checks": "wall-clock contact-hold timing, same as base",
+        "orbit_return_checks": "wall-clock contact-hold timing, same as base"
+      },
+      "notes": "Heavy parallel pass used isolated XDG data per test; the 600 s timeout cases (planet_missions_checks, round16_cloud_flight_checks) and affected reruns were run alone with the existing Python venv for numpy/Pillow. Test-written docs/*_results.json side effects were reverted; .import/.uid caches are not committed."
+    }
+  },
+  "unverified_headless": [
+    "Real renderer pixels, materials and lighting of the 3D hangar, tower, pad, finish shader, ghost outline and attach rings. Linux headless has no renderer; nodes, colours, geometry choices, rects and wiring are code/test verified but not viewed.",
+    "Actual mouse drag feel: magnet pull, 80/136 px hysteresis, 3-frame switch, 150 ms fly-back, 450 ms long-press timing under real frame pacing and pointer motion.",
+    "Intel Mac FPS and frame cost of the new 3D hangar scene; geometry is built once and uses one shadowed sun plus tier gates, but no GPU timing was measured here.",
+    "Text clipping/legibility by eye at 844x390, especially chip labels, tile role text and the hint bar. Bounds and 44 px controls are test checked; visual fit is not.",
+    "A fresh boot -> title -> Build click on a real Mac window (headless tests call the same menu routing and editor open path, but no rendered first frame was seen).",
+    "Exported macOS build shader compilation for the new finish uniforms in vehicle_surface.gdshader."
+  ],
+  "mac_look_checks": [
+    "Fresh run: Title -> Rocket Builder and Mission Control -> Builder open the 3D hangar on a new launch. Confirm a short first frame, the rocket on the build pad, and the launch tower/mount/chopsticks/QD/crew arms/tank farm/water tower ahead at all three sizes.",
+    "At 844x390 in Simple mode with no instructions: (1) drag an engine tile from Engines onto the lower engine ring; (2) open the 3-line menu on a tank tile, pick a variant, press and drag DRAG OUT onto the ring above the engine; (3) see the tank colour strip appear on the right and click a finish; (4) click SPECS and read dry/wet mass, thrust, Isp and propellant. Check every step is findable without help text.",
+    "During drag: confirm the 3D ghost replaces the tile image, compatible rings open, snapping shows the green #3BE07A outline and pulls to the attach point, pulling beyond the release radius frees it, and dropping away from the rocket flies the ghost back with no design change.",
+    "Right-click and hold 450 ms on a placed-part hot-spot: confirm specs open; also confirm the visible OPTIONS and SPECS buttons do the same and the colour strip never appears for an engine.",
+    "Tank finishes: try all 10 swatches on both tanks and check the hull changes, still looks like a tank, and persists after Save, close, reopen and in flight.",
+    "Advanced: enable Advanced UI detail in Settings, reopen the hangar, confirm search, exact variant/spec numbers and OLD BUILDER are present; OLD BUILDER and --legacy-builder=1 still open the old 2D Builder/Hangar.",
+    "Check clipping and hit size at 844x390, 1280x720 and 1565x720 on the top bar, options sheet, specs card, colour strip and bottom hint bar.",
+    "On the Intel Mac, check FPS while idle and while dragging, and confirm High look is not reduced (shadow, bloom, sky, tower detail, tank finishes)."
+  ]
+}
