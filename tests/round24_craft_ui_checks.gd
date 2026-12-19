@@ -47,10 +47,14 @@ class FakeGM extends RefCounted:
 	var fleet = null
 	var craft_fleet = null
 	var ctx: Dictionary = {}
+	var discarded: int = 0
 	func get_craft_fleet(): return fleet
 	func _fleet_context() -> Dictionary: return ctx
 	func switch_active_craft(cid: String) -> bool:
 		return fleet.switch_to(cid, ctx)
+	func discard_flight() -> bool:
+		discarded += 1
+		return true
 
 class FakeMenu extends Control:
 	var game_manager = null
@@ -340,7 +344,7 @@ func run() -> void:
 	check(is_equal_approx(pause.sheet_rect.size.x, 320.0) and is_equal_approx(pause.sheet_rect.size.y, 318.0), "pause sheet phone size must stay 320x318")
 	pause._activate("new_rocket")
 	check(pause._confirm_new, "New Rocket must open confirm dialog, not launch directly")
-	check(pause.confirm_new_rocket_text() == "Launch a new rocket? Your 3 craft in flight stay safe.", "confirm wording wrong: " + pause.confirm_new_rocket_text())
+	check(pause.confirm_new_rocket_text() == "Launch a new rocket? This flight is discarded; your 3 fleet craft stay saved.", "confirm wording wrong: " + pause.confirm_new_rocket_text())
 	var stay := _control(pause.controls, "confirm_stay")
 	var launch := _control(pause.controls, "confirm_launch_new")
 	check(not stay.is_empty() and not launch.is_empty() and (stay["rect"] as Rect2).size.y >= 44.0 and (launch["rect"] as Rect2).size.y >= 44.0, "confirm Stay Here / Launch New controls missing or under 44 px")
@@ -349,6 +353,19 @@ func run() -> void:
 	pause._activate("new_rocket")
 	pause._activate("confirm_launch_new")
 	check(not pause._confirm_new and menu.new_pressed == 1, "Launch New must request New Rocket flow: %d" % menu.new_pressed)
+	# Round 31: Discard flight control and confirm path.
+	var p_discard := _control(pause.controls, "discard_flight")
+	check(not p_discard.is_empty() and (p_discard["rect"] as Rect2).size.y >= 44.0, "Discard flight control missing or under 44 px")
+	pause._activate("discard_flight")
+	check(pause._confirm_discard and not pause._confirm_new, "Discard flight must open its own confirm")
+	var d_stay := _control(pause.controls, "discard_stay")
+	var d_confirm := _control(pause.controls, "discard_confirm")
+	check(not d_stay.is_empty() and not d_confirm.is_empty() and (d_stay["rect"] as Rect2).size.y >= 44.0 and (d_confirm["rect"] as Rect2).size.y >= 44.0, "discard confirm buttons missing or under 44 px")
+	pause._activate("discard_stay")
+	check(not pause._confirm_discard and gm3.discarded == 0, "Stay Here must close discard confirm")
+	pause._activate("discard_flight")
+	pause._activate("discard_confirm")
+	check(not pause._confirm_discard and gm3.discarded == 1, "Discard confirm must call discard_flight")
 	pause.apply_layout(Vector2(1280, 720))
 	check(is_equal_approx(pause.sheet_rect.size.x, 360.0) and is_equal_approx(pause.sheet_rect.size.y, 360.0), "pause sheet desktop size must stay 360x360")
 	pause.queue_free()

@@ -628,6 +628,18 @@ func switch_active_craft(craft_id: String) -> bool:
 func request_new_rocket() -> bool:
 	if craft_fleet != null:
 		craft_fleet.autosave("new_rocket")
+	# Round 31: the current flight ends here; do not keep a Resume trap.
+	SaveStoreScript.clear_flight_slot()
+	_pending_result = {}
+	_phase_checkpoints = {}
+	return_to_menu()
+	return true
+
+func discard_flight() -> bool:
+	# Round 31: real discard path from Pause. Fleet craft stay saved.
+	SaveStoreScript.clear_flight_slot()
+	_pending_result = {}
+	_phase_checkpoints = {}
 	return_to_menu()
 	return true
 

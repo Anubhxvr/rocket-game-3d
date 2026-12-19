@@ -1535,6 +1535,21 @@ func _on_save_exit_pressed() -> void:
 		$ResultsScreen.visible = false
 	_refresh_resume_cards()
 
+func _on_discard_flight_pressed() -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("discard_flight"):
+		game_manager.discard_flight()
+	else:
+		SaveStoreScript.clear_flight_slot()
+		if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
+			game_manager.return_to_menu()
+		else:
+			show_title(true)
+	if has_node("PauseMenu"):
+		$PauseMenu.visible = false
+	if has_node("ResultsScreen"):
+		$ResultsScreen.visible = false
+	_refresh_resume_cards()
+
 func _on_retry_phase_pressed() -> void:
 	var phase := ""
 	if is_instance_valid(game_manager):
