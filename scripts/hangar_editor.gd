@@ -99,6 +99,21 @@ var _hold_fired: bool = false
 var _hold_down: bool = false
 var _sheet_right_x: float = 0.0
 var last_ui_event: String = ""
+# Round 32 touch state. One primary finger drives one gesture; any extra finger
+# is ignored during a part drag and only joins a pinch in camera mode.
+var _touch_primary: int = -1
+var _touch_mode: String = ""
+var _touch_family: String = ""
+var _touch_part_id: String = ""
+var _touch_slot: String = ""
+var _touch_start: Vector2 = Vector2.ZERO
+var _touch_last: Vector2 = Vector2.ZERO
+var _touch_drag_started: bool = false
+var _touch_fingers: Dictionary = {}
+var _touch_order: Array = []
+var _pinch_active: bool = false
+var _pinch_dist: float = 0.0
+var _camera_locked_all: bool = false
 
 func _init() -> void:
 	name = "HangarEditor"
@@ -425,8 +440,8 @@ func _build_hotspots() -> void:
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		ui.add_child(b)
 		var slot_name: String = slot
-		b.button_down.connect(_on_hotspot_down.bind(slot_name))
-		b.button_up.connect(_on_hotspot_up.bind(slot_name))
+		# Round 32: left click and touch press are split in _on_hotspot_gui so a
+		# finger tap/hold is owned by the touch handler and never handled twice.
 		b.gui_input.connect(_on_hotspot_gui.bind(slot_name))
 		hotspot_buttons[slot] = b
 
@@ -1038,7 +1053,10 @@ func _on_tile_pressed(family: String) -> void:
 	if _suppress_family == family:
 		_suppress_family = ""
 		return
-	# Short click on the tile opens its options sheet (visible path to variants).
+	_apply_tile_tap(family)
+
+func _apply_tile_tap(family: String) -> void:
+	# Short tap on the tile opens its options sheet (visible path to variants).
 	model.options_family = family
 	model.selected_slot = family
 	last_ui_event = "tile:" + family
@@ -1067,16 +1085,20 @@ func _on_variant_pressed(family: String, part_id: String) -> void:
 	_refresh_all()
 
 func _on_grip_down() -> void:
+	if _drag_active:
+		return
 	if model.options_family == "":
 		return
-	var family := model.options_family
+	_start_grip_drag(model.options_family, get_viewport().get_mouse_position())
+
+func _start_grip_drag(family: String, pos: Vector2) -> void:
 	var category := str((ModelScript.FAMILIES.get(family, {}) as Dictionary).get("category", ""))
 	var pid := model.design.get_slot_id(family)
 	if pid == "":
 		pid = str(Catalog.get_default_id(category))
 	_press_family = family
 	_drag_part_id = pid
-	_press_pos = get_viewport().get_mouse_position()
+	_press_pos = pos
 	_drag_active = false
 	# The grip always drags, even for a tiny movement.
 	_begin_drag(family, pid)
@@ -1113,11 +1135,23 @@ func _on_hotspot_up(slot: String) -> void:
 func _on_hotspot_gui(event: InputEvent, slot: String) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
-			_select_slot(slot)
-			model.options_family = ""
-			last_ui_event = "right_click:" + slot
-			_refresh_all()
+		if mb.device == InputEvent.DEVICE_ID_EMULATION:
+			# Round 32: the mouse emulated from a finger is ignored here; the
+			# touch handler owns tap, second tap and the 450 ms hold.
+			return
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			if mb.pressed:
+				_select_slot(slot)
+				model.options_family = ""
+				last_ui_event = "right_click:" + slot
+				_refresh_all()
+				accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_on_hotspot_down(slot)
+			else:
+				_on_hotspot_up(slot)
 			accept_event()
 
 func _process(delta: float) -> void:
@@ -1205,6 +1239,7 @@ func _close_editor() -> void:
 	visible = false
 	_drag_active = false
 	_press_family = ""
+	_reset_touch_state()
 	if scene != null and scene.ghost != null:
 		scene.ghost.visible = false
 		if scene.has_method("set_attach_rings_visible"):
@@ -1216,7 +1251,16 @@ func _close_editor() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible or not _built:
 		return
+	if event is InputEventScreenTouch:
+		_handle_touch(event as InputEventScreenTouch)
+		return
+	if event is InputEventScreenDrag:
+		_handle_touch_drag(event as InputEventScreenDrag)
+		return
 	if event is InputEventMouseMotion:
+		if (event as InputEventMouseMotion).device == InputEvent.DEVICE_ID_EMULATION:
+			# Round 32: mouse emulated from a finger is handled by the touch layer.
+			return
 		_drag_pointer = (event as InputEventMouseMotion).position
 		if _press_family != "" and not _drag_active:
 			if _drag_pointer.distance_to(_press_pos) > 10.0:
@@ -1232,11 +1276,259 @@ func _input(event: InputEvent) -> void:
 			_update_drag(_drag_pointer)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		if mb.device == InputEvent.DEVICE_ID_EMULATION:
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
 			if _press_family != "":
 				_press_family = ""
 			if _drag_active:
 				_finish_drag(mb.position)
+
+# ------------------------------------------------------------------ touch (Round 32)
+
+func _reset_touch_state() -> void:
+	_touch_primary = -1
+	_touch_mode = ""
+	_touch_family = ""
+	_touch_part_id = ""
+	_touch_slot = ""
+	_touch_drag_started = false
+	_touch_fingers.clear()
+	_touch_order.clear()
+	_pinch_active = false
+	_pinch_dist = 0.0
+	_camera_locked_all = false
+	_hold_down = false
+	_hold_slot = ""
+	_hold_fired = false
+
+func _touch_handled_mode() -> bool:
+	return _touch_mode in ["tile", "menu", "grip", "hotspot", "camera"]
+
+func _vprect() -> Rect2:
+	return Rect2(Vector2.ZERO, _vp)
+
+func _pos_in_ui(pos: Vector2) -> bool:
+	var rects: Array = []
+	if top_bar != null:
+		rects.append(top_bar)
+	if part_panel != null:
+		rects.append(part_panel)
+	if hint_bar != null:
+		rects.append(hint_bar)
+	if options_sheet != null and options_sheet.visible:
+		rects.append(options_sheet)
+	if specs_card != null and specs_card.visible:
+		rects.append(specs_card)
+	if stats_panel != null and stats_panel.visible:
+		rects.append(stats_panel)
+	for c in rects:
+		var ctrl := c as Control
+		if ctrl != null and ctrl.get_global_rect().has_point(pos):
+			return true
+	return false
+
+func _touch_hit(pos: Vector2) -> Dictionary:
+	var out := {"mode": "camera", "family": "", "part_id": "", "slot": ""}
+	if not _vprect().has_point(pos):
+		out["mode"] = "ignore"
+		return out
+	# Placed-part hot-spots sit on the 3D stage and own tap, second tap and hold.
+	for slot in hotspot_buttons.keys():
+		var hb := hotspot_buttons[slot] as Button
+		if hb != null and hb.visible and hb.get_global_rect().has_point(pos):
+			out["mode"] = "hotspot"
+			out["slot"] = str(slot)
+			return out
+	if part_panel != null and part_panel.get_global_rect().has_point(pos):
+		for fam in tile_buttons.keys():
+			var tile := tile_buttons[fam] as Button
+			if tile == null or not is_instance_valid(tile) or not tile.is_visible_in_tree():
+				continue
+			if not tile.get_global_rect().has_point(pos):
+				continue
+			var menu := tile.get_node_or_null("BtnTileMenu") as Button
+			if menu != null and menu.get_global_rect().has_point(pos):
+				# The 3-line button is a normal Button tap (mouse or finger).
+				out["mode"] = "menu"
+				out["family"] = str(fam)
+				return out
+			out["mode"] = "tile"
+			out["family"] = str(fam)
+			var category := str((ModelScript.FAMILIES.get(out["family"], {}) as Dictionary).get("category", ""))
+			var pid := model.design.get_slot_id(str(out["family"]))
+			if pid == "":
+				pid = str(Catalog.get_default_id(category))
+			out["part_id"] = pid
+			return out
+		# Empty panel area: leave the touch alone so panel scrolling still works.
+		out["mode"] = "ignore"
+		return out
+	if options_sheet != null and options_sheet.visible and btn_drag_grip != null and btn_drag_grip.is_visible_in_tree() and btn_drag_grip.get_global_rect().has_point(pos):
+		out["mode"] = "grip"
+		out["family"] = model.options_family
+		return out
+	if _pos_in_ui(pos):
+		out["mode"] = "ignore"
+	return out
+
+func _touch_distance() -> float:
+	if _touch_order.size() < 2:
+		return 0.0
+	var a: Vector2 = _touch_fingers.get(int(_touch_order[0]), Vector2.ZERO)
+	var b: Vector2 = _touch_fingers.get(int(_touch_order[1]), Vector2.ZERO)
+	return a.distance_to(b)
+
+func _handle_touch(t: InputEventScreenTouch) -> void:
+	var pos := t.position
+	if t.pressed:
+		_touch_fingers[t.index] = pos
+		_touch_order.append(t.index)
+		if _touch_mode == "" and _touch_primary < 0 and _touch_order.size() == 1:
+			_begin_touch_primary(t.index, pos)
+		elif _touch_mode == "camera" and not _drag_active and not _camera_locked_all and _touch_order.size() == 2 and ModelScript.camera_allowed(_drag_active):
+			# Second finger on empty space starts a pinch.
+			_pinch_active = true
+			_pinch_dist = _touch_distance()
+		# Any other extra finger is ignored: it never cancels a part drag or orbits.
+		if _touch_handled_mode():
+			get_viewport().set_input_as_handled()
+		return
+	# Release or cancel.
+	var was_primary: bool = t.index == _touch_primary
+	_touch_fingers.erase(t.index)
+	_touch_order.erase(t.index)
+	if _touch_order.size() < 2:
+		_pinch_active = false
+		_pinch_dist = 0.0
+	if was_primary and _touch_mode != "":
+		_end_touch_primary(pos, t.canceled)
+	if _touch_handled_mode():
+		get_viewport().set_input_as_handled()
+
+func _begin_touch_primary(index: int, pos: Vector2) -> void:
+	_touch_primary = index
+	_touch_start = pos
+	_touch_last = pos
+	_touch_drag_started = false
+	_camera_locked_all = false
+	var hit: Dictionary = _touch_hit(pos)
+	_touch_mode = str(hit.get("mode", "ignore"))
+	_touch_family = str(hit.get("family", ""))
+	_touch_part_id = str(hit.get("part_id", ""))
+	_touch_slot = str(hit.get("slot", ""))
+	match _touch_mode:
+		"tile":
+			# Block the mouse-emulated Button pressed; the touch release applies the tap,
+			# or the drag begins after the slop and the release drops the part.
+			_suppress_family = _touch_family
+			_press_family = _touch_family
+			_press_pos = pos
+			_drag_part_id = _touch_part_id
+		"grip":
+			if _touch_family != "" and not _drag_active:
+				_start_grip_drag(_touch_family, pos)
+		"hotspot":
+			_on_hotspot_down(_touch_slot)
+		_:
+			pass
+
+func _handle_touch_drag(d: InputEventScreenDrag) -> void:
+	var pos := d.position
+	_touch_fingers[d.index] = pos
+	if d.index != _touch_primary:
+		# Extra finger: it can only pinch in camera mode, never during a part drag.
+		if _touch_mode == "camera" and not _camera_locked_all and not _drag_active and _touch_fingers.size() >= 2 and scene != null and ModelScript.camera_allowed(_drag_active):
+			var dist := _touch_distance()
+			if _pinch_active and _pinch_dist > 0.001:
+				scene.zoom_by(1.0 / ModelScript.pinch_zoom_factor(_pinch_dist, dist))
+			_pinch_dist = dist
+			_pinch_active = true
+			get_viewport().set_input_as_handled()
+		return
+	if _touch_mode == "" or _camera_locked_all:
+		return
+	match _touch_mode:
+		"tile":
+			if not _touch_drag_started:
+				if not ModelScript.touch_past_slop(_touch_start, pos):
+					return
+				_touch_drag_started = true
+				_pinch_active = false
+				_suppress_family = _touch_family
+				_begin_drag(_touch_family, _touch_part_id)
+			_update_drag(pos)
+			get_viewport().set_input_as_handled()
+		"grip":
+			_touch_drag_started = true
+			if _drag_active:
+				_update_drag(pos)
+			get_viewport().set_input_as_handled()
+		"hotspot":
+			# The hold keeps counting; release decides tap versus no tap.
+			pass
+		"camera":
+			if _touch_fingers.size() >= 2:
+				# Pinch only: two fingers never orbit.
+				var dist2 := _touch_distance()
+				if _pinch_active and _pinch_dist > 0.001 and scene != null:
+					scene.zoom_by(1.0 / ModelScript.pinch_zoom_factor(_pinch_dist, dist2))
+				_pinch_dist = dist2
+			elif not _drag_active and scene != null and ModelScript.camera_allowed(_drag_active):
+				scene.orbit_by(pos - _touch_last)
+			_touch_last = pos
+			get_viewport().set_input_as_handled()
+		_:
+			pass
+
+func _end_touch_primary(pos: Vector2, canceled: bool) -> void:
+	var mode := _touch_mode
+	var started := _touch_drag_started
+	var family := _touch_family
+	var slot := _touch_slot
+	_touch_mode = ""
+	_touch_primary = -1
+	_touch_drag_started = false
+	match mode:
+		"tile", "grip":
+			if _drag_active:
+				# Drop on empty space, on any panel, or off screen always cancels.
+				if canceled or not _vprect().has_point(pos) or _pos_in_ui(pos):
+					_cancel_drag()
+				else:
+					_finish_drag(pos)
+			if mode == "tile" and not started and not canceled:
+				_apply_tile_tap(family)
+			if _suppress_family == family:
+				_suppress_family = ""
+			_touch_family = ""
+			_touch_part_id = ""
+		"hotspot":
+			if _hold_slot == slot:
+				_hold_down = false
+				if canceled or ModelScript.touch_past_slop(_touch_start, pos):
+					# Finger moved off the part or the gesture was cancelled: no tap.
+					_hold_slot = ""
+					_hold_fired = false
+				else:
+					_on_hotspot_up(slot)
+			_touch_slot = ""
+		"camera":
+			_pinch_active = false
+			_pinch_dist = 0.0
+			if not _touch_order.is_empty():
+				# A finger is still down: no orbit or pinch until every finger lifts.
+				_camera_locked_all = true
+		_:
+			pass
+
+func _cancel_drag() -> void:
+	if not _drag_active:
+		return
+	# Same cancel path as an invalid drop: no state change, ghost flies back.
+	var far := Vector2(-10000.0, -10000.0)
+	_drag_snap = -1
+	_finish_drag(far)
 
 func _begin_drag(family: String, part_id: String) -> void:
 	_drag_family = family
