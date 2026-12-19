@@ -425,11 +425,27 @@ func _update_launch_blocked_labels() -> void:
 		if _lbl_top_message != null:
 			_lbl_top_message.text = _launch_block_message
 			_lbl_top_message.visible = lane_now
-	var wants_builder: bool = lane_now and (_launch_block_message.to_lower().contains("builder") or _launch_block_message.to_lower().contains("rocket"))
+	var wants_builder: bool = lane_now and _launch_block_is_builder_fixable(_launch_block_message)
 	if _btn_top_message_builder != null:
 		_btn_top_message_builder.visible = wants_builder
 	if lane_now:
 		_layout_top_message_lane()
+
+## Round 31: any launch block a rocket change can fix offers the Builder
+## button, not only messages that happen to contain "rocket" or "builder".
+func _launch_block_is_builder_fixable(reason: String) -> bool:
+	var r := reason.strip_edges().to_lower()
+	if r == "":
+		return false
+	if r.begins_with("fleet full"):
+		return false
+	if r.begins_with("campaign step"):
+		return false
+	# Mission and entitlement locks use "<name> is locked."; locked rocket
+	# parts say "locked parts" and can be fixed in the Builder.
+	if r.begins_with("launch blocked:") and r.contains(" is locked.") and not r.contains("locked parts"):
+		return false
+	return true
 
 func _layout_top_message_lane() -> void:
 	if _top_message_lane == null or not _top_message_lane.visible:

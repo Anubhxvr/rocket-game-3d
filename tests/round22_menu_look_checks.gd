@@ -228,7 +228,9 @@ func _section_campaign(vp: Vector2, key: String) -> void:
 	# Primary amber action and quiet Previous.
 	var bprim := r22.btn_primary as Button
 	var pnrm := bprim.get_theme_stylebox("normal") as StyleBoxFlat
-	check(bprim.is_visible_in_tree() and not bprim.disabled and bprim.text == "FLY", key + "/campaign: primary Fly missing")
+	# Round 31: step 4 is I01, so the press opens the fleet plan and says so.
+	check(bprim.is_visible_in_tree() and not bprim.disabled and bprim.text == "OPEN PLAN", key + "/campaign: primary Open plan missing: " + bprim.text)
+	check(r22.lbl_lock.visible and r22.lbl_lock.text.contains("fleet plan"), key + "/campaign: card must say the press opens the fleet plan")
 	check(pnrm != null and pnrm.bg_color.is_equal_approx(T.A_AMBER) and bprim.size.y >= 44.0, key + "/campaign: primary must be amber and >=44 px")
 	check(r22.btn_prev.is_visible_in_tree() and r22.btn_prev.text == "Previous" and not r22.btn_prev.disabled, key + "/campaign: Previous missing")
 	check(str(r22.btn_prev.get_meta("aether_style", "")) == "text", key + "/campaign: Previous must be a text button")

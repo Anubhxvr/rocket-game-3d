@@ -322,6 +322,27 @@ func _test_scene_flow() -> void:
 	if menu._hangar_editor != null and is_instance_valid(menu._hangar_editor):
 		menu._hangar_editor._close_editor()
 		await _frames(3)
+	# Round 31: real mission block for Earth Orbit with Coastal Standard has no
+	# "rocket"/"builder" words but a rocket change fixes it, so Builder shows.
+	menu.show_title(false)
+	gm.select_mission("earth_orbit_01")
+	gm.set_rocket_design(RocketDesignScript.default_design())
+	menu._open_mission_control()
+	await _frames(4)
+	var real_reason: String = str(gm.get_mission_block_reason())
+	check(real_reason != "" and real_reason.contains("Coastal Standard"), "real Earth Orbit Coastal Standard mission block exists: " + real_reason)
+	check(not real_reason.to_lower().contains("rocket") and not real_reason.to_lower().contains("builder"), "real mission block has no rocket/builder keyword: " + real_reason)
+	menu.show_launch_blocked(real_reason)
+	await _frames(2)
+	check(menu._top_message_lane != null and menu._top_message_lane.visible, "real mission block shows the top lane")
+	check(lane_btn != null and lane_btn.visible and lane_btn.size.y >= 43.5, "real rocket-fixable mission block shows the Builder button")
+	# A fleet-full block is not fixed by a rocket change, so Builder stays hidden.
+	menu.show_launch_blocked("Fleet full (8/8). Clean debris to launch.")
+	await _frames(2)
+	check(lane_btn != null and not lane_btn.visible, "fleet-full block hides the Builder button")
+	menu.clear_launch_blocked()
+	gm.select_mission("earth_coastal_01")
+	gm.set_rocket_design(RocketDesignScript.default_design())
 	# All 9 worlds selectable and reachable in the scroll strip.
 	menu.show_title(false)
 	menu._open_mission_control()
@@ -370,6 +391,30 @@ func _test_scene_flow() -> void:
 	if lane_lbl != null:
 		check(lane_lbl.text.contains("locked") or lane_lbl.text.contains("Locked"), "blocked campaign reason text visible")
 		check(not lane_lbl.text.to_lower().contains("locked in full game"), "blocked campaign reason never shows old phrase")
+	EntitlementsScript.clear_dev_full_game_unlocked()
+	menu._refresh_all()
+	# Round 31: step 4 action label matches its press, and the card says which.
+	EntitlementsScript.set_dev_full_game_unlocked(true)
+	menu.show_title(false)
+	menu._open_mission_control()
+	menu._open_campaign("earth_coastal_01")
+	await _frames(5)
+	var r22c = menu._r22_campaign
+	check(r22c != null and r22c.is_inside_tree(), "campaign opens for step 4 action check")
+	if r22c != null:
+		r22c.rows[3].pressed.emit()
+		await _frames(3)
+		r22c = menu._r22_campaign
+		check(int(r22c.selected_step) == 4, "campaign step 4 selected")
+		check(r22c.btn_primary != null and r22c.btn_primary.text == "OPEN PLAN" and not r22c.btn_primary.disabled, "campaign step 4 button says OPEN PLAN: " + (r22c.btn_primary.text if r22c.btn_primary != null else "null"))
+		check(r22c.lbl_lock != null and r22c.lbl_lock.visible and r22c.lbl_lock.text.contains("fleet plan"), "campaign step 4 card says the press opens the fleet plan: " + (r22c.lbl_lock.text if r22c.lbl_lock != null else "null"))
+		r22c.btn_primary.pressed.emit()
+		await _frames(4)
+		check(menu._interplanetary_ui != null and menu._interplanetary_ui.visible and str(menu._interplanetary_ui.selected_mission_id) == "I01", "campaign step 4 OPEN PLAN press opens I01 fleet plan")
+		check(not bool(gm.is_game_active), "campaign step 4 OPEN PLAN press does not launch a flight")
+		if menu._interplanetary_ui != null and menu._interplanetary_ui.has_method("close"):
+			menu._interplanetary_ui.close()
+			await _frames(3)
 	EntitlementsScript.clear_dev_full_game_unlocked()
 	menu._refresh_all()
 	# Settings dev row is the only switch and toggles locks.

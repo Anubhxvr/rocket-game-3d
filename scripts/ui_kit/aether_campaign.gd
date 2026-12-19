@@ -471,15 +471,25 @@ func refresh() -> void:
 		(e["value"] as Label).text = str(vals[i])
 		(e["value"] as Label).tooltip_text = str(vals[i])
 	var playable: bool = bool(view.get("playable", false))
+	var is_plan: bool = bool(view.get("interplanetary", false))
 	btn_primary.disabled = not playable
 	if playable:
-		btn_primary.text = "REPLAY" if state == ProgressionScript.STEP_DONE else "FLY"
+		if is_plan:
+			btn_primary.text = "OPEN PLAN"
+		else:
+			btn_primary.text = "REPLAY" if state == ProgressionScript.STEP_DONE else "FLY"
 	else:
 		btn_primary.text = "LOCKED"
 	btn_prev.disabled = selected_step <= 1
 	var why := str(view.get("lock_reason", "")).strip_edges()
-	lbl_lock.text = why if not playable else ""
-	lbl_lock.visible = not playable and why != ""
+	var note := ""
+	if not playable:
+		note = why
+	elif is_plan:
+		# Round 31: the card states that the press opens the fleet plan, not flight.
+		note = "Opens the fleet plan for this step."
+	lbl_lock.text = note
+	lbl_lock.visible = note != ""
 	if btn_primary.disabled and why != "" and menu != null and menu.has_method("show_launch_blocked"):
 		menu.show_launch_blocked("Campaign step %d is locked: %s" % [selected_step, why])
 	if top_bar != null:
