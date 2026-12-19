@@ -1,0 +1,324 @@
+{
+	"alts_m": [
+		240.0,
+		5000.0,
+		34000.0
+	],
+	"gpu": {
+		"adapter": "Intel(R) UHD Graphics 617",
+		"msaa_3d": 0,
+		"path": "intel",
+		"renderer": "Mobile",
+		"scale": 0.850000023841858,
+		"screen_space_aa": 1,
+		"tier": "High",
+		"vendor": "Intel"
+	},
+	"layers": [
+		"sky",
+		"ground",
+		"shells",
+		"decks",
+		"plume",
+		"ui",
+		"globe",
+		"msaa_off",
+		"scale_0.8",
+		"scale_0.7",
+		"freeze"
+	],
+	"note": "Mean FPS over the measured window after 1 s warm-up. Real look is not captured.",
+	"probe": true,
+	"results": [
+		{
+			"alt_m": 240.0,
+			"frames": 209,
+			"layer": "baseline",
+			"mean_fps": 20.87,
+			"seconds": 10.01271,
+			"toggle": ""
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 223,
+			"layer": "sky",
+			"mean_fps": 22.34,
+			"seconds": 9.981311,
+			"toggle": "sky"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 232,
+			"layer": "ground",
+			"mean_fps": 23.09,
+			"seconds": 10.048245,
+			"toggle": "ground"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 243,
+			"layer": "shells",
+			"mean_fps": 24.28,
+			"seconds": 10.008301,
+			"toggle": "shells"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 214,
+			"layer": "decks",
+			"mean_fps": 21.36,
+			"seconds": 10.017081,
+			"toggle": "decks"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 248,
+			"layer": "plume",
+			"mean_fps": 24.78,
+			"seconds": 10.006916,
+			"toggle": "plume"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 253,
+			"layer": "ui",
+			"mean_fps": 25.04,
+			"seconds": 10.103775,
+			"toggle": "ui"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 239,
+			"layer": "globe",
+			"mean_fps": 23.85,
+			"seconds": 10.021066,
+			"toggle": "globe"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 247,
+			"layer": "msaa_off",
+			"mean_fps": 24.69,
+			"seconds": 10.005358,
+			"toggle": "msaa_off"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 245,
+			"layer": "scale_0.8",
+			"mean_fps": 24.14,
+			"seconds": 10.147874,
+			"toggle": "scale_0.8"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 235,
+			"layer": "scale_0.7",
+			"mean_fps": 23.41,
+			"seconds": 10.040085,
+			"toggle": "scale_0.7"
+		},
+		{
+			"alt_m": 240.0,
+			"frames": 257,
+			"layer": "freeze",
+			"mean_fps": 25.66,
+			"seconds": 10.01463,
+			"toggle": "freeze"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 114,
+			"layer": "baseline",
+			"mean_fps": 11.29,
+			"seconds": 10.101132,
+			"toggle": ""
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 93,
+			"layer": "sky",
+			"mean_fps": 9.25,
+			"seconds": 10.057408,
+			"toggle": "sky"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 89,
+			"layer": "ground",
+			"mean_fps": 8.84,
+			"seconds": 10.068099,
+			"toggle": "ground"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 69,
+			"layer": "shells",
+			"mean_fps": 6.77,
+			"seconds": 10.195241,
+			"toggle": "shells"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 231,
+			"layer": "decks",
+			"mean_fps": 23.0,
+			"seconds": 10.043328,
+			"toggle": "decks"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 196,
+			"layer": "plume",
+			"mean_fps": 19.5,
+			"seconds": 10.053408,
+			"toggle": "plume"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 310,
+			"layer": "ui",
+			"mean_fps": 31.0,
+			"seconds": 9.99911,
+			"toggle": "ui"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 195,
+			"layer": "globe",
+			"mean_fps": 19.39,
+			"seconds": 10.058367,
+			"toggle": "globe"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 185,
+			"layer": "msaa_off",
+			"mean_fps": 18.56,
+			"seconds": 9.967985,
+			"toggle": "msaa_off"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 187,
+			"layer": "scale_0.8",
+			"mean_fps": 18.65,
+			"seconds": 10.027522,
+			"toggle": "scale_0.8"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 176,
+			"layer": "scale_0.7",
+			"mean_fps": 17.45,
+			"seconds": 10.086313,
+			"toggle": "scale_0.7"
+		},
+		{
+			"alt_m": 5000.0,
+			"frames": 186,
+			"layer": "freeze",
+			"mean_fps": 18.54,
+			"seconds": 10.034762,
+			"toggle": "freeze"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 183,
+			"layer": "baseline",
+			"mean_fps": 18.25,
+			"seconds": 10.029804,
+			"toggle": ""
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 151,
+			"layer": "sky",
+			"mean_fps": 15.07,
+			"seconds": 10.016951,
+			"toggle": "sky"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 171,
+			"layer": "ground",
+			"mean_fps": 17.1,
+			"seconds": 10.002565,
+			"toggle": "ground"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 172,
+			"layer": "shells",
+			"mean_fps": 17.16,
+			"seconds": 10.021925,
+			"toggle": "shells"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 161,
+			"layer": "decks",
+			"mean_fps": 16.07,
+			"seconds": 10.01597,
+			"toggle": "decks"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 144,
+			"layer": "plume",
+			"mean_fps": 14.43,
+			"seconds": 9.980876,
+			"toggle": "plume"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 477,
+			"layer": "ui",
+			"mean_fps": 46.46,
+			"seconds": 10.266984,
+			"toggle": "ui"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 181,
+			"layer": "globe",
+			"mean_fps": 17.82,
+			"seconds": 10.15721,
+			"toggle": "globe"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 123,
+			"layer": "msaa_off",
+			"mean_fps": 12.06,
+			"seconds": 10.198089,
+			"toggle": "msaa_off"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 140,
+			"layer": "scale_0.8",
+			"mean_fps": 14.05,
+			"seconds": 9.96438,
+			"toggle": "scale_0.8"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 161,
+			"layer": "scale_0.7",
+			"mean_fps": 16.06,
+			"seconds": 10.022255,
+			"toggle": "scale_0.7"
+		},
+		{
+			"alt_m": 34000.0,
+			"frames": 167,
+			"layer": "freeze",
+			"mean_fps": 16.7,
+			"seconds": 9.99963,
+			"toggle": "freeze"
+		}
+	],
+	"round": 23,
+	"seconds_per_sample": 10.0
+}

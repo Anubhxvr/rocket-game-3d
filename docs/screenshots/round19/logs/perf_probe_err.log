@@ -1,0 +1,20 @@
+SCRIPT ERROR: Cannot call method 'find_children' on a previously freed instance.
+          at: _apply_layer (res://scripts/perf_probe.gd:234)
+          GDScript backtrace (most recent call first):
+              [0] _apply_layer (res://scripts/perf_probe.gd:234)
+              [1] _run_all (res://scripts/perf_probe.gd:119)
+              [2] _measure (res://scripts/perf_probe.gd:167)
+SCRIPT ERROR: Cannot call method 'find_children' on a previously freed instance.
+          at: _apply_layer (res://scripts/perf_probe.gd:234)
+          GDScript backtrace (most recent call first):
+              [0] _apply_layer (res://scripts/perf_probe.gd:234)
+              [1] _run_all (res://scripts/perf_probe.gd:119)
+              [2] _measure (res://scripts/perf_probe.gd:167)
+WARNING: 1 RID of type "CanvasItem" was leaked.
+   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)
+WARNING: 8 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)
+WARNING: 53 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 1 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
