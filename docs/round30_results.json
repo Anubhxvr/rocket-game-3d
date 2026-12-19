@@ -1,0 +1,43 @@
+{
+  "round": "30",
+  "date": "2026-12-19",
+  "base": "7a72f31029ae145ce5eaf03161560ca91477f559",
+  "scope": "Test-suite repair only: make orbit contact-hold timing deterministic (no gameplay change) and run a real headless macOS export so round3_checks tests a real zip. No game scripts changed.",
+  "changes": {
+    "tests/orbit_checks.gd": "Before each physics_frame in the outcome-wait loop, set sm.conclusion_clock_ms_override = int(frames_wait * 1000 / 60). The hold now counts fixed 60 Hz physics steps through the existing test clock override (staging_manager.gd already provides conclusion_clock_ms_override) instead of real wall-clock Time.get_ticks_msec(). Reset the override to -1 after the loop. All original assertions are kept, including 2.5 s + 0.9 s = 3.4 s +/- 0.12 s and 'never opens early'.",
+    "tests/orbit_return_checks.gd": "Same injected step clock in the full-return wait loop (sm.conclusion_clock_ms_override = int(frames * 1000 / 60)) and reset to -1 after results open. All original assertions are kept, including hold 3.4 s +/- 0.12 s, 'never opens early', phases, handoff and outcome card checks.",
+    "tests/round3_checks.gd": "Not changed. The real check stays: it still requires build/macos/AetherSpaceProgram.zip (> 10 MB).",
+    "gameplay": "No gameplay or game script changes. staging_manager.gd conclusion_clock_ms_override already existed for deterministic tests."
+  },
+  "round3_zip": {
+    "cause": "build/macos/AetherSpaceProgram.zip is an untracked gitignored-style build artifact and was absent from the clean VM. The macOS export template was also not installed (export_templates/4.7.2.stable was empty).",
+    "template": "Downloaded official Godot_v4.7.2-stable_export_templates.tpz (free, public GitHub release, 1,281,349,702 bytes), extracted templates/macos.zip (123,597,580 bytes) and version.txt (4.7.2.stable), installed to ~/.local/share/godot/export_templates/4.7.2.stable/.",
+    "command": "Godot_v4.7.2-stable_linux.x86_64 --headless --path . --export-release \"macOS\" build/macos/AetherSpaceProgram.zip",
+    "result": "Exit 0. Created build/macos/AetherSpaceProgram.zip, 72,155,666 bytes. round3_checks then passed with ROUND3_MACOS zip_bytes=72155666. The zip is a build artifact and is not committed.",
+    "skip": "Not needed: templates were available free and the real export ran. No SKIP line was added and the real zip check was not loosened."
+  },
+  "verification": {
+    "orbit_checks": [
+      "ORBIT_CHECKS PASS passed=106 failures=0 runs=3 (--fixed-fps 60, run 1)",
+      "ORBIT_CHECKS PASS passed=106 failures=0 runs=3 (--fixed-fps 60, run 2)",
+      "ORBIT_CHECKS PASS passed=106 failures=0 runs=3 (--fixed-fps 30)"
+    ],
+    "orbit_return_checks": [
+      "ORBIT_RETURN_CHECKS PASS passed=41 failures=0 (--fixed-fps 60, run 1)",
+      "ORBIT_RETURN_CHECKS PASS passed=41 failures=0 (--fixed-fps 60, run 2)",
+      "ORBIT_RETURN_CHECKS PASS passed=41 failures=0 (--fixed-fps 30)"
+    ],
+    "round3_checks": "ROUND3_CHECKS PASS failures=[] (after real macOS export, zip_bytes=72155666)",
+    "full_suite": {
+      "scripts_run": 62,
+      "scripts_pass": 62,
+      "scripts_fail": 0,
+      "excluded_non_standalone_helpers": ["tests/audio.gd", "tests/native_mission.gd", "tests/visual_capture.gd", "tests/test_runner.gd"],
+      "notes": "Suite ran headless with --fixed-fps 60, isolated XDG_DATA_HOME per script, --disable-render-loop for regression and scenario_sweep, natively 4 workers plus orbit scripts sequential. Under parallel load two environment-sensitive perf checks failed once: flight_numbers_checks (207 ms build vs < 3 ms per 100 rows threshold, 211.83 total / 3.31 per 100) and round9_builder_checks (RocketMath.evaluate best 0.2080 ms vs < 0.1 ms). Each passed alone with no code change: flight_numbers_checks 208 checks 0 failures (build_ms=76.986); round9_builder_checks 2963 checks 0 failures (sections 9/9). python3 for round16b_planet_checks and round17_contact_checks came from /tmp/r24venv."
+    }
+  },
+  "not_runnable_in_cloud": [
+    "No changes to device-only checks. Mac/iPhone Metal rendering, real FPS, look, startup timing and the exported Mac app launch still need Mac hardware.",
+    "The export zip is an untracked build artifact; a fresh clone without the installed templates must install templates and rerun the headless export before round3_checks can pass."
+  ]
+}

@@ -344,7 +344,11 @@ func run() -> void:
 	var hold_started := false
 	var opened_early := false
 	var both_final_frame := -1
+	# Drive the contact-hold clock from the physics step count, not wall-clock time.
+	# At the fixed 60 Hz step each frame is 1000/60 ms, so the hold counts steps
+	# and the result is the same on a fast or slow machine.
 	while not gm.results_active and frames_wait < 40000:
+		sm.conclusion_clock_ms_override = int(frames_wait * 1000.0 / 60.0)
 		await physics_frame
 		frames_wait += 1
 		var b = gm.current_booster
@@ -357,6 +361,7 @@ func run() -> void:
 			hold_frames += 1
 		if gm.results_active and float(hold_frames) / 60.0 < 3.3:
 			opened_early = true
+	sm.conclusion_clock_ms_override = -1
 	check(gm.results_active, "End: outcome opens after booster lands (both final)", "waited %d frames" % frames_wait)
 	check(str(gm.current_booster.recovery_result) == "SAFE_TOUCHDOWN", "Booster landed SAFE_TOUCHDOWN", str(gm.current_booster.recovery_result))
 	var hold_time := float(hold_frames) / 60.0

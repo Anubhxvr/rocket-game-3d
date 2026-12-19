@@ -131,7 +131,11 @@ func run() -> void:
 	var entry_event_at_stop := -1.0
 	var warp_at_entry := -1.0
 	var deorbit_burn_warp := 1.0
+	# Drive the contact-hold clock from the physics step count, not wall-clock time.
+	# At the fixed 60 Hz step each frame is 1000/60 ms, so the hold counts steps
+	# and the result is the same on a fast or slow machine.
 	while not gm.results_active and frames < 70000:
+		sm.conclusion_clock_ms_override = int(frames * 1000.0 / 60.0)
 		await physics_frame
 		frames += 1
 		if str(s.phase) == "DEORBIT_BURN":
@@ -181,6 +185,7 @@ func run() -> void:
 	check(not handoff_engine_on, "Entry: engine off at handoff")
 	check(handoff_phase == "BELLY FLOP ENTRY", "Entry: belly-flop entry phase at handoff", handoff_phase)
 	check(handoff_prop > 0.0 and handoff_prop < prop_in_orbit, "Entry: real propellant after deorbit burn", "%.0f -> %.0f kg" % [prop_in_orbit, handoff_prop])
+	sm.conclusion_clock_ms_override = -1
 	check(gm.results_active, "Return: mission concludes after ship lands", "frames=%d" % frames)
 	var ship = gm.current_ship
 	var booster = gm.current_booster
