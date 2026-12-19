@@ -32,17 +32,19 @@ func apply_layout(p: Vector2) -> void:
 	var stage_x: float = 586.0 if phone else rail_x - 340.0
 	var clear: Rect2
 	if phone:
-		clear = Rect2(244, 118, 540, 182)
+		# Round 31: keep every HUD card clear of the phone touch controls.
+		# Top-left card sits between the phase pill and the Pause/More row.
+		clear = Rect2(340, 167, 142, 103)
 	else:
 		clear = Rect2(320, 154, maxf(320.0, rail_x - 36.0 - 320.0), 406)
 	zones = {
 		"safe": Rect2(44, 10, 784, 360) if phone else Rect2(24, 20, vp.x - 48.0, vp.y - 40.0),
 		"top": Rect2(44, 10, 784, 32) if phone else Rect2(24, 20, vp.x - 48.0, 48),
 		"clear": clear,
-		"telemetry": Rect2(44, 282, 200, 88) if phone else Rect2(24, 590, 264, 110),
-		"advanced": Rect2(44, 232, 216, 138) if phone else Rect2(24, 500, 276, 200),
-		"throttle": Rect2(276, 322, 284, 48) if phone else Rect2(stage_x - 436.0, 628, 400, 72),
-		"stage": Rect2(586, 306, 64, 64) if phone else Rect2(stage_x, 612, 72, 72),
+		"telemetry": Rect2(44, 56, 200, 88) if phone else Rect2(24, 590, 264, 110),
+		"advanced": Rect2(44, 56, 200, 112) if phone else Rect2(24, 500, 276, 200),
+		"throttle": Rect2(248, 118, 224, 48) if phone else Rect2(stage_x - 436.0, 628, 400, 72),
+		"stage": Rect2(704, 236, 64, 64) if phone else Rect2(stage_x, 612, 72, 72),
 		"rail": Rect2(784, 126, 44, 104) if phone else Rect2(rail_x, 220, 60, 120),
 	}
 	_build_controls()
@@ -328,26 +330,40 @@ func _draw_telemetry(ts: Array) -> void:
 		var ar: Rect2 = zones["advanced"]
 		_box(ar, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
 		var x0: float = ar.position.x + 10.0
-		var y0: float = ar.position.y + 10.0
+		var y0: float = ar.position.y + 8.0
 		var alt_txt: String = str(d.get("alt_text", "0 m"))
 		var spd_txt: String = str(d.get("speed_text", "0 m/s"))
-		_txt("ALTITUDE", x0, y0 + 12.0, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
-		_txt("SPEED", x0 + 112.0, y0 + 12.0, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
-		_txt(alt_txt, x0, y0 + 36.0, large_px, T.A_HUD_TEXT, true, true)
-		_txt(spd_txt, x0 + 112.0, y0 + 34.0, value_px, T.A_HUD_TEXT, true, true)
 		var rows: Array = [
 			["V/S", str(d.get("vs_text", "0 m/s")), "TWR", str(d.get("twr_text", "1.00"))],
 			["AP", str(d.get("ap_text", "--")), "PE", str(d.get("pe_text", "--"))],
 			["Q", str(d.get("q_text", "0 kPa")), "MASS", str(d.get("mass_text", "0 t"))],
 			["STAGE", "%d/%d" % [int(d.get("stage_index", 1)), int(d.get("stage_total", 2))], "STACK", str(d.get("stage_name", "STACK"))],
 		]
+		if phone:
+			# Round 31 compact phone card: fits above the touch Pause/More row.
+			_txt("ALTITUDE", x0, y0 + 10.0, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
+			_txt("SPEED", x0 + 98.0, y0 + 10.0, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
+			_txt(alt_txt, x0, y0 + 27.0, body_px, T.A_HUD_TEXT, true, true)
+			_txt(spd_txt, x0 + 98.0, y0 + 27.0, body_px, T.A_HUD_TEXT, true, true)
+			var ry: float = y0 + 44.0
+			for row in rows:
+				_txt(str(row[0]), x0, ry, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+				_txt(str(row[1]), x0 + 28.0, ry, small_px, T.A_HUD_TEXT, true, true)
+				_txt(str(row[2]), x0 + 96.0, ry, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+				_txt(str(row[3]), x0 + 132.0, ry, small_px, T.A_HUD_TEXT, true, true)
+				ry += 16.0
+			return
+		_txt("ALTITUDE", x0, y0 + 12.0, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
+		_txt("SPEED", x0 + 112.0, y0 + 12.0, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
+		_txt(alt_txt, x0, y0 + 36.0, large_px, T.A_HUD_TEXT, true, true)
+		_txt(spd_txt, x0 + 112.0, y0 + 34.0, value_px, T.A_HUD_TEXT, true, true)
 		var ry: float = y0 + 56.0
 		for row in rows:
 			_txt(str(row[0]), x0, ry, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
 			_txt(str(row[1]), x0 + 48.0, ry, small_px, T.A_HUD_TEXT, true, true)
 			_txt(str(row[2]), x0 + 112.0, ry, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
 			_txt(str(row[3]), x0 + 152.0, ry, small_px, T.A_HUD_TEXT, true, true)
-			ry += 18.0 if phone else 28.0
+			ry += 28.0
 		return
 	var r: Rect2 = zones["telemetry"]
 	_box(r, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)

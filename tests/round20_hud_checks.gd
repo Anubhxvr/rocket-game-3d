@@ -74,6 +74,7 @@ func run() -> void:
 	check(_hud.get_node_or_null("HudLayer") != null and _hud.get_node_or_null("MapLayer") != null, "HUD root layers missing")
 	check(_hud.get_node_or_null("PauseLayer") != null and _hud.get_node_or_null("ToastLayer") != null, "Pause/Toast layers missing")
 	check(_hud.hud_layer.z_index == 10 and _hud.map_layer.z_index == 20 and _hud.pause_layer.z_index == 30 and _hud.toast_layer.z_index == 40, "Layer order must be HUD 10, Map 20, Pause 30, Toast 40")
+	check(_hud.touch_controls != null and _hud.touch_controls.z_index > _hud.hud_layer.z_index and _hud.touch_controls.z_index < _hud.map_layer.z_index, "Touch controls must draw above HUD and below Map")
 	for legacy in ["TopBar", "SimpleCluster", "TelemetryPanel", "RecoveryPanel", "MapContainer", "RadarMap", "NavballContainer", "R14HudOverlay"]:
 		check(_hud.find_child(legacy, true, false) == null, "Legacy HUD node still present: " + legacy)
 	check(_hud.get_node_or_null("TouchControls") != null, "TouchControls must stay under HUD root")
@@ -90,10 +91,31 @@ func run() -> void:
 	await _set_size(Vector2(844, 390))
 	check(SettingsStoreScript.hud_mode() == "simple", "Default HUD mode must be simple")
 	check(_hud.get_hud_mode() == "simple" and not _hud.is_advanced(), "HUD must start Simple")
-	check(_hud.flight_hud.zones["clear"].is_equal_approx(Rect2(244, 118, 540, 182)), "844 clear view zone wrong: " + str(_hud.flight_hud.zones["clear"]))
-	check(_hud.flight_hud.zones["telemetry"].is_equal_approx(Rect2(44, 282, 200, 88)), "844 telemetry zone wrong")
-	check(_hud.flight_hud.zones["throttle"].is_equal_approx(Rect2(276, 322, 284, 48)), "844 throttle zone wrong")
-	check(_hud.flight_hud.zones["stage"].is_equal_approx(Rect2(586, 306, 64, 64)), "844 stage zone wrong")
+	check(_hud.flight_hud.zones["clear"].is_equal_approx(Rect2(340, 167, 142, 103)), "844 clear view zone wrong: " + str(_hud.flight_hud.zones["clear"]))
+	check(_hud.flight_hud.zones["telemetry"].is_equal_approx(Rect2(44, 56, 200, 88)), "844 telemetry zone wrong")
+	check(_hud.flight_hud.zones["advanced"].is_equal_approx(Rect2(44, 56, 200, 112)), "844 advanced zone wrong")
+	check(_hud.flight_hud.zones["throttle"].is_equal_approx(Rect2(248, 118, 224, 48)), "844 throttle zone wrong")
+	check(_hud.flight_hud.zones["stage"].is_equal_approx(Rect2(704, 236, 64, 64)), "844 stage zone wrong")
+	# Round 31: every main touch button is clear of HUD zones and hit controls.
+	var tc = _hud.touch_controls
+	tc.force_visible = true
+	await _frames(2)
+	tc._layout()
+	var touch_rects: Array = tc.get_main_button_rects()
+	check(touch_rects.size() == 7, "844 touch layout must return 7 main buttons")
+	var thr_bar: Rect2 = _hud.flight_hud.zones["throttle"]
+	for tr in touch_rects:
+		var t_rect: Rect2 = tr
+		check(not _overlap(thr_bar.grow(1.0), t_rect, 0.0), "844 throttle bar touches touch button: %s vs %s" % [str(thr_bar), str(t_rect)])
+		for zk in _hud.flight_hud.zones.keys():
+			if str(zk) == "safe":
+				continue
+			var zv = _hud.flight_hud.zones[zk]
+			if zv is Rect2:
+				check(not _overlap(zv, t_rect, 0.0), "844 HUD zone %s overlaps touch button: %s vs %s" % [str(zk), str(zv), str(t_rect)])
+		for hc in _hud.flight_hud.hit_controls():
+			check(not _overlap(hc["rect"], t_rect, 0.0), "844 HUD control %s overlaps touch button: %s vs %s" % [str(hc["id"]), str(hc["rect"]), str(t_rect)])
+	tc.force_visible = false
 	# Pause sheet at 844: 320x318, segmented toggle, no old chips.
 	_gm.toggle_pause()
 	await _frames(2)
@@ -145,7 +167,7 @@ func run() -> void:
 		var label := "%dx%d" % [int(vp.x), int(vp.y)]
 		var clear: Rect2 = fh.zones["clear"]
 		if int(vp.x) == 844:
-			check(clear.is_equal_approx(Rect2(244, 118, 540, 182)), label + ": clear view wrong")
+			check(clear.is_equal_approx(Rect2(340, 167, 142, 103)), label + ": clear view wrong")
 		elif int(vp.x) == 1280:
 			check(clear.is_equal_approx(Rect2(320, 154, 840, 406)), label + ": clear view wrong: " + str(clear))
 		# Zero static controls in clear view.

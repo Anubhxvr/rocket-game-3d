@@ -159,7 +159,8 @@ func _build_layers() -> void:
 func _add_touch_controls() -> void:
 	touch_controls = TouchControlsScript.new()
 	touch_controls.name = "TouchControls"
-	touch_controls.z_index = 5
+	# Round 31: touch buttons draw above the HUD layer and below Map/Pause/Toast.
+	touch_controls.z_index = 15
 	add_child(touch_controls)
 	if touch_controls.has_method("setup"):
 		touch_controls.setup(game_manager)
