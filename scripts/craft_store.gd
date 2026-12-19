@@ -105,6 +105,7 @@ static func sanitize_craft(raw) -> Dictionary:
 				sections.append({
 					"name": _s((sec as Dictionary).get("name", "Section")),
 					"fuel_owner": true if (sec as Dictionary).get("fuel_owner", true) else false,
+					"source_id": _s((sec as Dictionary).get("source_id", "")),
 				})
 	if sections.is_empty():
 		sections.append({"name": "Section", "fuel_owner": true})
@@ -149,6 +150,14 @@ static func sanitize_craft(raw) -> Dictionary:
 		"parts": parts,
 		"docked": true if src.get("docked", false) else false,
 	}
+	if src.get("design", null) is Dictionary and not (src.get("design", {}) as Dictionary).is_empty():
+		var dsrc: Dictionary = src.get("design", {})
+		var dclean := {}
+		for key in ["design_name", "booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id", "nose_id", "fins_id", "livery_id"]:
+			if dsrc.has(key):
+				dclean[key] = _s(dsrc.get(key, "")).left(64)
+		if not dclean.is_empty():
+			out["design"] = dclean
 	# Kind is derived from parts/sections: ships, probes, pods and docking tanks
 	# are never debris.
 	out["kind"] = "debris" if CraftPartsScript.is_debris_craft(out) else "ship"

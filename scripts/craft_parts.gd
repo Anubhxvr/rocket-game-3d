@@ -109,6 +109,76 @@ static func craft_has_open_port(craft: Dictionary) -> bool:
 	return false
 
 
+## Round 26: open docking ports derived from part metadata.
+static func open_ports(craft: Dictionary) -> Array:
+	var out: Array = []
+	var parts = craft.get("parts", [])
+	if not (parts is Array):
+		return out
+	var idx := 0
+	for part in (parts as Array):
+		if part is Dictionary and has_open_port(part):
+			var p: Dictionary = part
+			var pos = p.get("pos", [0.0, 0.0, 0.0])
+			var lp := Vector3.ZERO
+			if pos is Array and (pos as Array).size() >= 3:
+				lp = Vector3(float((pos as Array)[0]), float((pos as Array)[1]), float((pos as Array)[2]))
+			var axis := Vector3(0.0, 1.0, 0.0)
+			var raw_axis = p.get("port_axis", null)
+			if raw_axis is Array and (raw_axis as Array).size() >= 3 and Vector3(float((raw_axis as Array)[0]), float((raw_axis as Array)[1]), float((raw_axis as Array)[2])).length() > 0.001:
+				axis = Vector3(float((raw_axis as Array)[0]), float((raw_axis as Array)[1]), float((raw_axis as Array)[2])).normalized()
+			out.append({"part_index": idx, "section": int(p.get("section", 0)), "local_pos": lp, "local_axis": axis, "name": str(p.get("variant", p.get("type", "Port")))})
+		idx += 1
+	return out
+
+
+static func nearest_open_port(craft: Dictionary, toward_local: Vector3 = Vector3.ZERO) -> Dictionary:
+	var ports: Array = open_ports(craft)
+	if ports.is_empty():
+		return {}
+	var best: Dictionary = ports[0]
+	var best_d := INF
+	for raw in ports:
+		var port: Dictionary = raw
+		var p: Vector3 = port.get("local_pos", Vector3.ZERO)
+		var d: float = p.distance_squared_to(toward_local)
+		if d < best_d:
+			best_d = d
+			best = port
+	return best
+
+
+## RCS capability metadata. Ships with a command part have the integrated
+## reaction control system; debris needs an explicit RCS part.
+static func craft_has_rcs(craft: Dictionary) -> bool:
+	var parts = craft.get("parts", [])
+	if parts is Array:
+		for part in (parts as Array):
+			if not (part is Dictionary):
+				continue
+			var t := _s(part, ["type", "category"])
+			var v := _s(part, ["variant", "id"])
+			if bool((part as Dictionary).get("rcs", false)) or t.contains("rcs") or v.contains("rcs"):
+				return true
+	return craft_has_command(craft)
+
+
+static func craft_has_rcs_fuel(craft: Dictionary) -> bool:
+	var parts = craft.get("parts", [])
+	if parts is Array:
+		for part in (parts as Array):
+			if not (part is Dictionary):
+				continue
+			if float((part as Dictionary).get("rcs_fuel", 0.0)) > 0.0:
+				return true
+			var fuel = (part as Dictionary).get("fuel", [])
+			if fuel is Array:
+				for item in (fuel as Array):
+					if item is Array and (item as Array).size() >= 1 and float((item as Array)[0]) > 0.0:
+						return true
+	return false
+
+
 static func craft_has_landing_system(craft: Dictionary) -> bool:
 	var parts = craft.get("parts", [])
 	if not (parts is Array):

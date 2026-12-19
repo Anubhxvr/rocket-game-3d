@@ -1,0 +1,78 @@
+{
+  "round": "26",
+  "date": "2026-12-19",
+  "base": "c6a6651b9474dc580664801029be73283593ed52",
+  "scope": "Round 26 Docking autopilot: target selection, nearest compatible open port, planner, Auto/Manual autopilot, terminal RCS, capture/abort, docked assembly and manual undock in save v4, Map target card UI, passive live target proxy and new round 26 checks. Save.cfg v3, settings.cfg, rockets.cfg, R10 campaign fleet, HUD layout, R19/R21/R22 menus, R23 perf paths and High look are unchanged. Fuel Transfer sheet is left for the next round; only its docked entry point and per-section fuel ownership are built.",
+  "plan_vs_built": {
+    "target_selection_and_ports": "Built. CraftParts derives open ports and RCS capability from existing part metadata without changing part stats. Nearest open port is picked toward the other craft; every refusal is plain words: different SOI, target landed, suborbital/atmosphere target, e > 0.10, inclination difference > 5 deg, phasing > 6 orbits or wait > 24 h, no RCS or RCS fuel, no compatible open port, target spin > 2 deg/s, not enough dv with 20% reserve, another undocked craft within 250 m.",
+    "planner": "Built in pure scripts/docking.gd (class_name Docking). Plane match dv = 2 v sin(di/2) only for di <= 5 deg; Hohmann for different radii and phasing for same orbit with k 1..6 and clear periapsis, lowest total dv with shorter-time tie break. Burn time = dv / acceleration, burn starts node - half burn - 1 s; burn over 10% of period refuses with Engine too weak for an automatic burn. Coast verification uses the Round 25 TimeSkip rules/advance engine, never thrusts, and stops outside the 250 m pair minimum. A miss triggers a small replan; failures refund as a clear refusal without fleet mutation. Read-outs follow the requested wording (Your change left N m/s (reserve 20%), Total, Trip, Wait, Catch up, Burn, Target ahead, Plane match, Closest pass, Speed vs target, Distance, Closing, Offset, Align).",
+    "autopilot_terminal": "Built. Auto terminal RCS profile: 1.0 m/s at 100 m, 0.3 m/s below 10 m, 0.2 m/s at contact. Capture requires relative speed <= 0.2 m/s, lateral offset <= 0.15 m and axis error <= 5 deg. Abort conditions: alignment > 15 deg, closing speed over the limit by more than 20%, predicted collision, dry RCS, manual input during Auto, or Stop. Abort marks the session aborted, sets craft_intact, detaches the proxy and never mutates fleet records. Manual mode uses the same plan and read-outs; manual input is control in Manual and an abort only in Auto.",
+    "docking_and_undock": "Built. Dock keeps the active craft id, combines the name, preserves each original section name, fuel_owner and source_id, remaps target part section indexes, removes the target record, clears the target and autosaves with reason docking. Undock splits each section into new ids, keeps section names/fuel ownership/source_id, gives a small ±0.5 m/s separation offset, sets the first new craft active and autosaves with reason undocking; refuses when the fleet is full without mutation. Save v4 round trip preserves section source_id and the compact saved design dict.",
+    "map_ui": "Built. Map target card shows while a fleet target craft is selected or the active craft is docked: [Plan Dock] -> [Auto Dock] [Manual] -> [Stop], then [Fuel Transfer] and [Undock] after docking. One amber action per state, every control >= 44 px, card and controls fitted at 844x390, 1280x720 and 1565x720. Simple default / Advanced saved uses the existing detail helper. Fuel Transfer tap only shows a placeholder note; no transfer sheet or fuel move is built.",
+    "proxy_honest_partial": "Partial by design. Inside 250 m the target proxy is a real passive node built from the saved design when the target record has one; if there is no saved design it falls back to the existing simple passive contact box proxy. There is no proxy beyond 250 m. The autopilot coasts first on the analytic TimeSkip path, so only the final 250 m needs the live proxy. The saved-design proxy is frozen/non-physics and is not a full simulated second vessel.",
+    "manual_mode_partial": "Partial by design. Manual starts from the same plan and shows the same read-outs, and manual RCS input steps the same terminal engine (input is control, not an abort). The Map card provides Stop and plan/start; it does not add new 3D hand-flying RCS buttons or a full 6-DOF manual docking controller. Auto mode is the complete path.",
+    "not_built": "Fuel transfer sheet and fuel move (next round). No changes to save.cfg v3, settings.cfg, rockets.cfg, campaign fleet, HUD layout, R19/R21/R22 menus, R23 perf paths, High look, part stats or flight physics."
+  },
+  "files": {
+    "new": [
+      "scripts/docking.gd",
+      "tests/round26_docking_checks.gd",
+      "docs/round26_results.json"
+    ],
+    "edited": [
+      "scripts/craft_parts.gd",
+      "scripts/craft_store.gd",
+      "scripts/craft_fleet.gd",
+      "scripts/game_manager.gd",
+      "scripts/orbit_map.gd",
+      "docs/AGENT_BOARD.md",
+      "README.md"
+    ],
+    "test_updates": "New tests/round26_docking_checks.gd only; no existing test file edited."
+  },
+  "verification": {
+    "new_tests": {
+      "tests/round26_docking_checks.gd": "ROUND26_DOCKING_CHECKS: 183 checks, 0 failures, exit 0"
+    },
+    "focused": {
+      "round25_time_skip_checks": "PASS checks=309",
+      "round24_craft_ui_checks": "PASS checks=145",
+      "round24_craft_save_checks": "PASS checks=61",
+      "round14f_real_layout_checks": "PASS 3537/0"
+    },
+    "suite": {
+      "scripts_run": 60,
+      "scripts_pass": 57,
+      "scripts_fail": 3,
+      "failures": {
+        "round3_checks": "macOS export zip missing (untracked build artifact absent in clean VM, same as base)",
+        "orbit_checks": "wall-clock contact-hold timing under --fixed-fps 60, same as base",
+        "orbit_return_checks": "wall-clock contact-hold timing under --fixed-fps 60, same as base"
+      },
+      "notes": "Tests were run headless with the existing temporary venv for generator-based tests. Any test-written docs/*_results.json side effects were reverted; .import/.uid caches are not committed."
+    }
+  },
+  "unchanged": {
+    "saves": "save.cfg stays v3; settings.cfg stays v1; rockets.cfg and R10 campaign fleet untouched. Fleet store remains save v4 with added section source_id and optional compact design.",
+    "flight_and_physics": "No changes to FlightController, StagingManager physics, guidance, recovery, time_warp.gd, missions or outcomes.",
+    "menus_and_look": "R19/R21/R22 menus, HUD layout, R24 fleet sheet look, R25 skip picker and earlier-round looks unchanged; only the Map docking target card is added.",
+    "performance": "No R23 quality tier, LOD, cloud, ground, plume or probe changes."
+  },
+  "unverified_headless": [
+    "Real pixels, typography, touch feel and target card layout at 844x390, 1280x720 and 1565x720: headless Linux has no renderer, so card rectangles, 44 px targets, one amber action and read-out text are code/test verified but not visually reviewed.",
+    "Live 3D saved-design proxy appearance and attachment seam inside 250 m: the spawn path uses the saved design with stack scene/RocketDesign conversion and falls back to the passive box, but the 3D look and transform continuity were not viewed on device.",
+    "Full Auto Dock flight from burn through coast to terminal and dock in the real 3D scene on a Mac/iPhone, including time-skip continuity and proxy spawn timing.",
+    "Manual mode 3D hand-flying feel: same-plan/read-out session and input stepping are tested headless; no visual or touch controller review."
+  ],
+  "mac_look_checks": [
+    "Open Map with a target craft selected on 844x390, 1280x720 and 1565x720; confirm the target card sits inside the plot without covering the map controls or bottom strip and all text fits without clipping.",
+    "Confirm the card flow is [Plan Dock], then [Auto Dock] and [Manual], then [Stop] while docking, and that exactly one action is amber in each state with >=44 px targets.",
+    "Plan a docking with a valid pair: confirm the read-outs show Target ahead, Wait, Catch up, Burn, Total, Trip, Your change left N m/s (reserve 20%), Closest pass and Speed vs target, and that Advanced adds the plane/closest row without overlap.",
+    "Trigger refusals (landed target, suborbital/atmosphere, different world, no port, no RCS fuel, target spin, nearby craft, low dv) and confirm the plain reason appears and no fleet change occurs.",
+    "Start Auto Dock inside 250 m with a saved-design target: confirm the passive proxy uses the target's saved design look, does not move under physics, and is used only within 250 m; check a target without a saved design shows the simple box proxy.",
+    "Start Auto Dock on a far target and confirm the autopilot coasts first (no target proxy until within 250 m), then the terminal card shows Distance, Closing, Offset and Align live and Stop aborts cleanly.",
+    "Press Stop or let an abort fire: confirm both craft remain intact, the proxy disappears and the card returns to planning; confirm Manual starts from the same plan and read-outs and manual input does not auto-abort in Manual.",
+    "Dock successfully: confirm the card shows the docked assembly names, Fuel Transfer placeholder feedback does not open a transfer sheet, sections keep their fuel ownership, and Undock splits into two craft with new ids and a small separation.",
+    "Save, quit and reload: confirm the docked assembly keeps its sections/names/design and can undock again; verify the active craft and live orbit agree after coast skip/dock/undock."
+  ]
+}

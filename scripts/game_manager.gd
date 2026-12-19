@@ -37,6 +37,8 @@ const PlanetDBScript = preload("res://scripts/planet_db.gd")
 const CraftFleetScript = preload("res://scripts/craft_fleet.gd")
 const CraftContactProxyScript = preload("res://scripts/craft_contact_proxy.gd")
 const CraftRailsScript = preload("res://scripts/craft_rails.gd")
+const DockingScript = preload("res://scripts/docking.gd")
+const CraftPartsScript = preload("res://scripts/craft_parts.gd")
 ## Synthetic Jolt handoff point for a deorbit return: the ship enters the 3D
 ## world 10 km uprange of Platform B at 30 km altitude, belly-flop attitude,
 ## with the entry speed from the orbital drag model.
@@ -90,6 +92,10 @@ var manual_throttle_target: float = 0.0
 # Round 24 craft fleet session (save v4 JSON beside save.cfg v3).
 var craft_fleet = null
 var craft_contact_proxy = null
+var docking_session: Dictionary = {}
+var docking_proxy_vehicle: Node3D = null
+var docking_proxy_kind: String = "none"
+var docking_manual_input: Dictionary = {}
 var _fleet_soi_key: String = ""
 var _fleet_sync_accum: float = 0.0
 
@@ -342,6 +348,244 @@ func _apply_time_skip_to_flight(result: Dictionary) -> void:
 	_warp_index = 0
 	Engine.time_scale = 1.0
 	_fleet_soi_key = str(os.frame) + "|" + str(os.target_id)
+
+
+## Round 26 docking context and autopilot helpers.
+func docking_context() -> Dictionary:
+	var fleet = _ensure_craft_fleet()
+	_sync_fleet_orbit()
+	var base := _fleet_context().duplicate(true)
+	var ut := current_fleet_time()
+	var v = selected_vehicle if selected_vehicle != null and is_instance_valid(selected_vehicle) else null
+	var active: Dictionary = fleet.active_craft()
+	var target_id := str(fleet.target().get("id", ""))
+	var target: Dictionary = fleet.get_craft(target_id)
+	base["ut"] = ut
+	base["throttle"] = 0.0
+	base["engines_on"] = false
+	base["rcs"] = false
+	base["autopilot_burn"] = false
+	base["has_rcs"] = v != null or CraftPartsScript.craft_has_rcs(active)
+	base["rcs_fuel"] = (float(v.get("propellant_mass")) > 0.0) if v != null else CraftPartsScript.craft_has_rcs_fuel(active)
+	base["target_has_rcs"] = CraftPartsScript.craft_has_rcs(target)
+	base["target_rcs_fuel"] = CraftPartsScript.craft_has_rcs_fuel(target)
+	base["target_spin_dps"] = float(base.get("target_spin_dps", 0.0))
+	var dv_avail := 0.0
+	if v != null:
+		var m0: float = maxf(1.0, float(v.dry_mass) + float(v.propellant_mass))
+		var mf: float = maxf(1.0, float(v.dry_mass) + 0.05 * float(v.propellant_mass))
+		var isp: float = maxf(1.0, float(v.specific_impulse))
+		dv_avail = isp * 9.80665 * log(maxf(1.000001, m0 / mf))
+		base["engine_accel_mps2"] = float(v.max_thrust) / maxf(1.0, m0)
+	else:
+		dv_avail = float(base.get("dv_available_mps", 6000.0))
+		base["engine_accel_mps2"] = float(base.get("engine_accel_mps2", 10.0))
+	base["dv_available_mps"] = dv_avail
+	base["target_id"] = target_id
+	base["active_id"] = fleet.active_id()
+	return base
+
+
+func plan_docking(request: Dictionary = {}) -> Dictionary:
+	var fleet = _ensure_craft_fleet()
+	var req: Dictionary = request.duplicate(true)
+	if not req.has("active_id"):
+		req["active_id"] = fleet.active_id()
+	if not req.has("target_id"):
+		req["target_id"] = str(fleet.target().get("id", ""))
+	var ctx := docking_context()
+	if not req.has("ut"):
+		req["ut"] = float(ctx.get("ut", 0.0))
+	return fleet.plan_docking(req, ctx)
+
+
+func start_docking(plan: Dictionary, mode: String = "auto") -> Dictionary:
+	var fleet = _ensure_craft_fleet()
+	var m := "manual" if mode == "manual" else "auto"
+	docking_session = DockingScript.start_session(plan, m)
+	docking_manual_input = {}
+	if not bool(docking_session.get("ok", false)):
+		return docking_session
+	var ut := current_fleet_time()
+	if m == "auto":
+		var stop_ut := float(plan.get("coast_stop_ut", ut))
+		if stop_ut > ut + 1.0 and fleet != null:
+			var delta_days: float = (stop_ut - ut) / 86400.0
+			var skip: Dictionary = fleet.run_time_skip({"target": "custom", "ut": ut, "days": maxf(1.0 / 86400.0, delta_days)}, time_skip_context())
+			if bool(skip.get("ok", false)):
+				_apply_time_skip_to_flight(skip)
+				docking_session["coast_skip"] = skip.duplicate(false)
+			else:
+				docking_session["coast_skip_blocked"] = str(skip.get("reason", "Coast auto-warp blocked"))
+	_spawn_proxy_if_near(plan, fleet)
+	hud_notify("Docking: %s" % ("Manual" if m == "manual" else "Auto Dock"), 2.0)
+	return docking_session
+
+
+func _spawn_proxy_if_near(plan: Dictionary, fleet = null) -> void:
+	if fleet == null:
+		fleet = _ensure_craft_fleet()
+	var target_id := str(plan.get("target_id", ""))
+	var rec: Dictionary = fleet.get_craft(target_id)
+	if rec.is_empty():
+		_detach_docking_proxy()
+		return
+	var sa: Dictionary = (plan.get("coast_stop_state", {}) as Dictionary) if plan.get("coast_stop_state", {}) is Dictionary else {}
+	var sb: Dictionary = {}
+	var ut := current_fleet_time()
+	if sa.is_empty():
+		sa = _active_orbit_state()
+	if not sa.is_empty():
+		sb = CraftRailsScript.state_for_craft(rec, ut)
+	else:
+		sb = CraftRailsScript.state_for_craft(rec, ut)
+	var dist := 1e9
+	if not sa.is_empty() and not sb.is_empty():
+		dist = DockingScript._distance(sa, sb)
+	if dist > DockingScript.PAIR_MIN_M:
+		_detach_docking_proxy()
+		return
+	var offset := Vector3(
+		float(sb.get("x", 0.0)) - float(sa.get("x", 0.0)),
+		float(sb.get("z", 0.0)) - float(sa.get("z", 0.0)),
+		float(sb.get("y", 0.0)) - float(sa.get("y", 0.0)))
+	_spawn_docking_target_proxy(rec, offset)
+
+
+func _active_orbit_state() -> Dictionary:
+	var os = get_orbit_session()
+	if os != null and os.state is Dictionary and not (os.state as Dictionary).is_empty():
+		return (os.state as Dictionary).duplicate(true)
+	var fleet = _ensure_craft_fleet()
+	var active: Dictionary = fleet.active_craft()
+	if active.is_empty():
+		return {}
+	return CraftRailsScript.state_for_craft(active, current_fleet_time())
+
+
+## Small passive proxy inside 250 m: use the saved design when it exists,
+## otherwise a simple passive collider box. Far targets get no proxy.
+func _spawn_docking_target_proxy(record: Dictionary, local_offset: Vector3 = Vector3.ZERO) -> bool:
+	_detach_docking_proxy()
+	if selected_vehicle == null or not is_instance_valid(selected_vehicle):
+		docking_proxy_kind = "none"
+		return false
+	var design_data = record.get("design", null)
+	if design_data is Dictionary and not (design_data as Dictionary).is_empty() and stack_scene != null:
+		var proxy = stack_scene.instantiate()
+		if proxy != null and proxy is Node3D:
+			var saved_design = rocket_design
+			rocket_design = RocketDesignScript.from_dict(design_data)
+			_configure_stack_design(proxy)
+			rocket_design = saved_design
+			proxy.name = "DockingTargetProxy"
+			if "freeze" in proxy:
+				proxy.freeze = true
+			if proxy.has_method("set_physics_process"):
+				proxy.set_physics_process(false)
+			if "is_autopilot" in proxy:
+				proxy.is_autopilot = false
+			if "vehicle_name" in proxy:
+				proxy.vehicle_name = str(record.get("name", "Target"))
+			var host: Node = world_node if world_node != null else get_parent()
+			if host != null:
+				host.add_child(proxy)
+				proxy.global_transform = selected_vehicle.global_transform * Transform3D(Basis.IDENTITY, local_offset)
+				docking_proxy_vehicle = proxy
+				docking_proxy_kind = "saved_design"
+				return true
+	if craft_contact_proxy == null or not is_instance_valid(craft_contact_proxy):
+		craft_contact_proxy = CraftContactProxyScript.new()
+		craft_contact_proxy.name = "CraftContactProxy"
+		var host2: Node = world_node if world_node != null else get_parent()
+		if host2 != null:
+			host2.add_child(craft_contact_proxy)
+	if craft_contact_proxy != null and craft_contact_proxy.attach_to(selected_vehicle, str(record.get("id", "")), local_offset):
+		docking_proxy_kind = "passive_box"
+		return true
+	docking_proxy_kind = "none"
+	return false
+
+
+func _detach_docking_proxy() -> void:
+	if docking_proxy_vehicle != null and is_instance_valid(docking_proxy_vehicle):
+		docking_proxy_vehicle.queue_free()
+	docking_proxy_vehicle = null
+	if craft_contact_proxy != null and is_instance_valid(craft_contact_proxy) and craft_contact_proxy.has_method("detach_proxy"):
+		craft_contact_proxy.detach_proxy()
+	docking_proxy_kind = "none"
+
+
+func step_docking(dt: float, input: Dictionary = {}) -> Dictionary:
+	if docking_session.is_empty() or not bool(docking_session.get("ok", false)):
+		return docking_session
+	var inp: Dictionary = input if not input.is_empty() else docking_manual_input
+	var out: Dictionary = DockingScript.session_step(docking_session, dt, inp)
+	docking_session = out
+	if bool(out.get("captured", false)):
+		var fleet = _ensure_craft_fleet()
+		var plan: Dictionary = out.get("plan", {}) if out.get("plan", {}) is Dictionary else {}
+		var docked: Dictionary = fleet.dock_to_target(plan, {"ut": float(plan.get("intercept_ut", current_fleet_time()))})
+		if bool(docked.get("ok", false)):
+			_apply_docking_to_live(docked, fleet)
+			docking_session["dock_result"] = docked
+			docking_session["phase"] = "docked"
+			docking_session["ok"] = true
+			hud_notify("Docked: two sections", 2.5)
+		else:
+			docking_session["phase"] = "dock_refused"
+			docking_session["dock_refused_reason"] = str(docked.get("reason", "Can't dock."))
+		_detach_docking_proxy()
+	elif bool(out.get("aborted", false)):
+		_detach_docking_proxy()
+		hud_notify(str(out.get("abort_reason", "Docking aborted")), 2.5)
+	return docking_session
+
+
+func abort_docking(reason: String = "pilot pressed Stop") -> Dictionary:
+	if docking_session.is_empty():
+		return {}
+	DockingScript.abort_session(docking_session, reason)
+	_detach_docking_proxy()
+	return docking_session
+
+
+func _apply_docking_to_live(docked: Dictionary, fleet) -> void:
+	var stop_ut := float(docked.get("ut", current_fleet_time()))
+	fleet.data["ut"] = stop_ut
+	var active: Dictionary = fleet.active_craft()
+	if active.is_empty():
+		return
+	var os = get_orbit_session()
+	if os != null and str(active.get("body", "")) == str(os.frame):
+		var mu: float = CraftRailsScript.body_mu(str(os.frame))
+		var st: Dictionary = CraftRailsScript.state_for_craft(active, stop_ut)
+		if OrbitMathScript.state_finite(st):
+			os.state = st
+			os.time = stop_ut
+			os.warp_multiplier = 1.0
+			if os.has_method("_refresh_events"):
+				os._refresh_events()
+		_warp_index = 0
+		Engine.time_scale = 1.0
+
+
+func undock_active_assembly(separation_mps: float = DockingScript.SEPARATION_MPS) -> Dictionary:
+	var fleet = _ensure_craft_fleet()
+	var out: Dictionary = fleet.undock_assembly(fleet.active_id(), separation_mps, {"ut": current_fleet_time()})
+	if bool(out.get("ok", false)):
+		_apply_docking_to_live(out, fleet)
+		hud_notify("Undocked: %d craft" % (out.get("craft_ids", []) as Array).size(), 2.5)
+	return out
+
+
+func docking_proxy_kind_for_test() -> String:
+	return docking_proxy_kind
+
+
+func hud_notify(msg: String, secs: float = 2.0) -> void:
+	if hud_controller != null and hud_controller.has_method("show_notification"):
+		hud_controller.show_notification(msg, secs)
 
 
 func _fleet_context() -> Dictionary:
@@ -1389,6 +1633,10 @@ func _physics_process(delta: float) -> void:
 	# Process manual steering input when autopilot is OFF
 	if selected_vehicle and is_instance_valid(selected_vehicle) and not selected_vehicle.is_autopilot:
 		_process_manual_flight_inputs(delta)
+
+	# Round 26 docking terminal step (Auto Dock and Manual share one session engine).
+	if not docking_session.is_empty() and str(docking_session.get("phase", "")) in ["coast", "terminal"]:
+		step_docking(delta)
 
 	# Update HUD timers
 	# Orbital mission hooks: stable-orbit callout and automatic warp to entry.

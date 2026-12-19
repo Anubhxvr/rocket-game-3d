@@ -12,6 +12,7 @@ const PartScript = preload("res://scripts/craft_parts.gd")
 const RailsScript = preload("res://scripts/craft_rails.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const TimeSkipScript = preload("res://scripts/time_skip.gd")
+const DockingScript = preload("res://scripts/docking.gd")
 
 const AUTOSAVE_REAL_S := 30.0
 const REST_SPEED_MPS := 0.1
@@ -24,6 +25,9 @@ var save_events: Array = []
 var pending_auto_land_id: String = ""
 var last_skip: Dictionary = {}
 var skip_log: Array = []
+var last_dock: Dictionary = {}
+var last_undock: Dictionary = {}
+var docking_log: Array = []
 var _last_tick_ms: int = 0
 var _autosave_accum_s: float = 0.0
 var _rest_accum_s: float = 0.0
@@ -170,6 +174,8 @@ func fuel_percent(craft: Dictionary) -> float:
 func status_text(craft: Dictionary) -> String:
 	var mode := str(craft.get("mode", "pad"))
 	if mode == "orbit":
+		if bool(craft.get("docked", false)):
+			return "DOCKED"
 		return "ORBIT" if RailsScript.safe_orbit(craft) else "SUBORBIT"
 	if mode == "landed":
 		return "LANDED"
@@ -230,7 +236,27 @@ func make_craft_record(id: String, name: String, design, body: String, mode: Str
 		"docked": false,
 	}
 	craft["kind"] = "debris" if PartScript.is_debris_craft(craft) else "ship"
+	var dmeta := _design_meta(design)
+	if not dmeta.is_empty():
+		craft["design"] = dmeta
 	return craft
+
+
+func _design_meta(design) -> Dictionary:
+	if design == null:
+		return {}
+	var d: Dictionary = {}
+	if design is Dictionary:
+		d = design
+	elif design.has_method("to_dict"):
+		d = design.to_dict()
+	if d.is_empty():
+		return {}
+	var out := {}
+	for key in ["design_name", "booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id", "nose_id", "fins_id", "livery_id"]:
+		if d.has(key):
+			out[key] = str(d.get(key, "")).left(64)
+	return out
 
 
 func record_launch(design, mission: Dictionary, state: Dictionary = {}, planet_id: String = "") -> String:
@@ -243,6 +269,9 @@ func record_launch(design, mission: Dictionary, state: Dictionary = {}, planet_i
 		var built := PartScript.parts_from_design(design)
 		active["sections"] = built.get("sections", [])
 		active["parts"] = built.get("parts", [])
+		var dmeta := _design_meta(design)
+		if not dmeta.is_empty():
+			active["design"] = dmeta
 		active["name"] = create_craft_name(design) if str(active.get("name", "")) == "" else str(active.get("name", ""))
 		active["kind"] = "debris" if PartScript.is_debris_craft(active) else "ship"
 		_emit()
@@ -381,6 +410,10 @@ func switch_to(craft_id: String, ctx: Dictionary = {}) -> bool:
 	var reason := fly_block_reason(craft_id, ctx)
 	if reason != "":
 		return false
+	# Docked assemblies stay one craft; switching away from an assembly is fine
+	# only after undock, so the active id is the assembly record.
+	if str(get_craft(craft_id).get("docked", false)) and bool(ctx.get("docking_transition", false)):
+		return false
 	data["active"] = craft_id
 	var tgt := target()
 	if str(tgt.get("id", "")) == craft_id:
@@ -460,6 +493,27 @@ func run_time_skip(request: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 	if not bool(planned.get("ok", false)):
 		return planned
 	return TimeSkipScript.apply(self, planned)
+
+
+## Round 26 docking wrappers. Planning never changes records.
+func plan_docking(request: Dictionary = {}, ctx: Dictionary = {}) -> Dictionary:
+	return DockingScript.plan(self, request, ctx)
+
+
+func dock_to_target(planned: Dictionary = {}, ctx: Dictionary = {}) -> Dictionary:
+	var req_active := str(planned.get("active_id", active_id()))
+	var req_target := str(planned.get("target_id", target().get("id", "")))
+	var out: Dictionary = DockingScript.dock(self, req_active, req_target, planned, ctx)
+	if bool(out.get("ok", false)):
+		last_dock = out.duplicate(true)
+	return out
+
+
+func undock_assembly(assembly_id: String = "", separation_mps: float = DockingScript.SEPARATION_MPS, ctx: Dictionary = {}) -> Dictionary:
+	var out: Dictionary = DockingScript.undock(self, assembly_id, separation_mps, ctx)
+	if bool(out.get("ok", false)):
+		last_undock = out.duplicate(true)
+	return out
 
 
 func on_rails(craft_id: String, ctx: Dictionary = {}) -> bool:

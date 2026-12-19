@@ -6,6 +6,7 @@ extends Control
 const T = preload("res://scripts/ui_tokens.gd")
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const DockingScript = preload("res://scripts/docking.gd")
 
 const WARP_VALUES := [1.0, 10.0, 100.0, 1000.0, 10000.0]
 const WARP_LABELS := ["1x", "10x", "100x", "1kx", "10kx"]
@@ -71,6 +72,11 @@ var _skip_feedback: String = ""
 var _skip_preview: Dictionary = {}
 var _skip_summary: String = ""
 var _skip_summary_detail: String = ""
+# Round 26 docking target card state.
+var _dock_plan: Dictionary = {}
+var _dock_session: Dictionary = {}
+var _dock_feedback: String = ""
+var _dock_tracked_target: String = "__unset__"
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -307,6 +313,7 @@ func _has_plan() -> bool:
 
 func _build_controls() -> void:
 	_init_fleet_defaults()
+	_dock_sync_state()
 	_controls.clear()
 	var tr: Dictionary = _top_rects()
 	_controls.append({"id": "back", "rect": tr["back"]})
@@ -324,6 +331,9 @@ func _build_controls() -> void:
 			_controls.append(c)
 	if _skip_open and _get_fleet() != null:
 		for c in _skip_sheet_controls():
+			_controls.append(c)
+	if _dock_card_visible():
+		for c in _dock_card_controls():
 			_controls.append(c)
 	if _advanced():
 		for s in _stepper_rects():
@@ -1241,6 +1251,259 @@ func skip_feedback() -> String:
 func skip_sheet_rect_for_test() -> Rect2:
 	return _skip_rect()
 
+## Round 26 docking target card: [Plan Dock] -> [Auto Dock] [Manual], [Stop],
+## then [Fuel Transfer] and [Undock] on a docked assembly.
+func _dock_target_craft() -> Dictionary:
+	var f = _get_fleet()
+	if f == null:
+		return {}
+	var tgt: Dictionary = f.target()
+	if str(tgt.get("kind", "")) != "craft":
+		return {}
+	var cid := str(tgt.get("id", ""))
+	if cid == "" or cid == f.active_id():
+		return {}
+	return f.get_craft(cid)
+
+
+func _dock_active_assembly() -> Dictionary:
+	var f = _get_fleet()
+	if f == null:
+		return {}
+	var c: Dictionary = f.active_craft()
+	return c if bool(c.get("docked", false)) else {}
+
+
+func _dock_sync_state() -> void:
+	if _dock_tracked_target == "__unset__":
+		_dock_tracked_target = str(_get_fleet().target().get("id", "")) if _get_fleet() != null else ""
+		return
+	var cur := str(_get_fleet().target().get("id", "")) if _get_fleet() != null else ""
+	if cur != _dock_tracked_target:
+		_dock_tracked_target = cur
+		_dock_plan = {}
+		_dock_feedback = ""
+		_dock_session = {}
+
+
+func _dock_card_visible() -> bool:
+	if _fleet_open or _skip_open:
+		return false
+	return not _dock_target_craft().is_empty() or not _dock_active_assembly().is_empty()
+
+
+func _dock_card_rect() -> Rect2:
+	if phone:
+		return Rect2(plot_rect.position.x + 8.0, plot_rect.position.y + 14.0, plot_rect.size.x - 16.0, 168.0)
+	return Rect2(plot_rect.position.x + 16.0, plot_rect.position.y + 16.0, 400.0, 172.0)
+
+
+func _dock_now() -> float:
+	if session != null and "time" in session:
+		return float(session.time)
+	return _skip_now()
+
+
+func _dock_context() -> Dictionary:
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("docking_context"):
+		return game_manager.docking_context()
+	var f = _get_fleet()
+	var active: Dictionary = f.active_craft() if f != null else {}
+	return {
+		"ut": _dock_now(), "throttle": 0.0, "engines_on": false, "rcs": false,
+		"autopilot_burn": false, "has_rcs": true, "rcs_fuel": true,
+		"target_has_rcs": true, "target_rcs_fuel": true, "target_spin_dps": 0.0,
+		"dv_available_mps": 3000.0, "engine_accel_mps2": 10.0,
+		"active_id": str(active.get("id", "")),
+	}
+
+
+func _dock_card_controls() -> Array:
+	var out: Array = []
+	var r := _dock_card_rect()
+	var x0: float = r.position.x + 12.0
+	var w: float = r.size.x - 24.0
+	var by: float = r.end.y - 52.0
+	if not _dock_active_assembly().is_empty():
+		var gap := 8.0
+		var bw := (w - gap) * 0.5
+		out.append({"id": "dock_fuel_entry", "label": "Fuel Transfer", "rect": Rect2(x0, by, bw, 44.0), "amber": true})
+		out.append({"id": "dock_undock", "label": "Undock", "rect": Rect2(x0 + bw + gap, by, bw, 44.0), "amber": false})
+		return out
+	var phase := str(_dock_session.get("phase", ""))
+	var session_live: bool = not _dock_session.is_empty() and bool(_dock_session.get("ok", true)) and phase in ["coast", "terminal", "captured"]
+	if session_live:
+		out.append({"id": "dock_stop", "label": "Stop", "rect": Rect2(x0, by, w, 44.0), "amber": true})
+		return out
+	if bool(_dock_plan.get("ok", false)):
+		var gap2 := 8.0
+		var bw2 := (w - gap2) * 0.5
+		out.append({"id": "dock_auto", "label": "Auto Dock", "rect": Rect2(x0, by, bw2, 44.0), "amber": true})
+		out.append({"id": "dock_manual", "label": "Manual", "rect": Rect2(x0 + bw2 + gap2, by, bw2, 44.0), "amber": false})
+		return out
+	out.append({"id": "dock_plan", "label": "Plan Dock", "rect": Rect2(x0, by, w, 44.0), "amber": true})
+	return out
+
+
+func _dock_plan_now() -> void:
+	var f = _get_fleet()
+	if f == null:
+		return
+	var target: Dictionary = _dock_target_craft()
+	if target.is_empty():
+		_dock_feedback = "Choose a target craft first."
+		_build_controls()
+		queue_redraw()
+		return
+	var result: Dictionary = {}
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("plan_docking"):
+		result = game_manager.plan_docking({"ut": _dock_now(), "target_id": str(target.get("id", "")), "active_id": f.active_id()})
+	else:
+		var ctx := _dock_context()
+		ctx["active_id"] = f.active_id()
+		ctx["target_id"] = str(target.get("id", ""))
+		result = f.plan_docking({"ut": _dock_now(), "target_id": str(target.get("id", "")), "active_id": f.active_id()}, ctx)
+	_dock_plan = result
+	_dock_session = {}
+	_dock_feedback = "Dock plan ready" if bool(result.get("ok", false)) else str(result.get("reason", "Can't dock now."))
+	_build_controls()
+	queue_redraw()
+
+
+func _dock_start(mode: String) -> void:
+	if not bool(_dock_plan.get("ok", false)):
+		_dock_plan_now()
+		if not bool(_dock_plan.get("ok", false)):
+			return
+	var res: Dictionary = {}
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("start_docking"):
+		res = game_manager.start_docking(_dock_plan, mode)
+	else:
+		res = DockingScript.start_session(_dock_plan, mode)
+	_dock_session = res
+	if bool(res.get("ok", false)):
+		_dock_feedback = "Manual docking started" if mode == "manual" else "Auto Dock started"
+	else:
+		_dock_feedback = str(res.get("reason", "Can't start docking."))
+	_build_controls()
+	queue_redraw()
+
+
+func _dock_stop() -> void:
+	if _dock_session.is_empty():
+		return
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("abort_docking"):
+		_dock_session = game_manager.abort_docking("pilot pressed Stop")
+	else:
+		DockingScript.abort_session(_dock_session, "pilot pressed Stop")
+	_dock_feedback = str(_dock_session.get("abort_reason", "Docking aborted: pilot pressed Stop"))
+	_build_controls()
+	queue_redraw()
+
+
+func _dock_undock() -> void:
+	var f = _get_fleet()
+	if f == null:
+		return
+	var out: Dictionary = {}
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("undock_active_assembly"):
+		out = game_manager.undock_active_assembly(0.5)
+	else:
+		out = f.undock_assembly(f.active_id(), 0.5, {"ut": _dock_now()})
+	if bool(out.get("ok", false)):
+		_dock_feedback = "Undocked into %d craft" % (out.get("craft_ids", []) as Array).size()
+		_dock_plan = {}
+		_dock_session = {}
+	else:
+		_dock_feedback = str(out.get("reason", "Can't undock."))
+	_build_controls()
+	queue_redraw()
+
+
+func _dock_fuel_entry() -> void:
+	# Round 27 owns the transfer sheet; keep the entry point ready.
+	_dock_feedback = "Fuel transfer is next round."
+	_build_controls()
+	queue_redraw()
+
+
+func _draw_docking_card() -> void:
+	if not _dock_card_visible():
+		return
+	var r := _dock_card_rect()
+	_box(r, T.A_HUD_RAIL, T.A_HUD_BORDER, 12)
+	var x0: float = r.position.x + 12.0
+	var w: float = r.size.x - 24.0
+	var y: float = r.position.y + 20.0
+	var asm: Dictionary = _dock_active_assembly()
+	var f = _get_fleet()
+	if not asm.is_empty():
+		_txt("DOCKED ASSEMBLY", x0, y, 12, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
+		var names: Array = []
+		for sec in (asm.get("sections", []) as Array):
+			names.append(str((sec as Dictionary).get("name", "Section")))
+		var line := ", ".join(PackedStringArray(names))
+		_txt(line, x0, y + 20.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		_txt("Each section keeps its own fuel. Fuel Transfer comes next round.", x0, y + 38.0, 10, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		if _dock_feedback != "":
+			_txt(_dock_feedback, x0, y + 58.0, 11, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	else:
+		var target: Dictionary = _dock_target_craft()
+		var tn := str(target.get("name", target.get("id", "Target")))
+		var phase := str(_dock_session.get("phase", ""))
+		var session_live: bool = not _dock_session.is_empty() and phase in ["coast", "terminal", "captured"]
+		if session_live:
+			var mode_lbl := "Manual" if str(_dock_session.get("mode", "auto")) == "manual" else "Auto Dock"
+			_txt("DOCKING: %s (%s)" % [tn, mode_lbl], x0, y, 12, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+			var ro: Dictionary = DockingScript.session_readouts(_dock_session)
+			_txt("%s  ·  %s" % [str(ro.get("closest_pass_text", "")), str(ro.get("speed_vs_target_text", ""))], x0, y + 22.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+			_txt("%s  ·  %s  ·  %s  ·  %s" % [str(ro.get("distance_text", "")), str(ro.get("closing_text", "")), str(ro.get("offset_text", "")), str(ro.get("align_text", ""))], x0, y + 42.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+			if _dock_feedback != "":
+				_txt(_dock_feedback, x0, y + 66.0, 11, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		elif bool(_dock_plan.get("ok", false)):
+			var ro2: Dictionary = _dock_plan.get("readouts", {}) if _dock_plan.get("readouts", {}) is Dictionary else {}
+			_txt("DOCK: %s" % tn, x0, y, 12, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+			_txt("%s  ·  %s  ·  %s" % [str(ro2.get("target_ahead_text", "")), str(ro2.get("wait_text", "")), str(ro2.get("catch_up_text", ""))], x0, y + 20.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+			_txt("%s  ·  %s  ·  %s" % [str(ro2.get("burn_text", "")), str(ro2.get("total_text", "")), str(ro2.get("trip_text", ""))], x0, y + 40.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+			_txt(str(ro2.get("dv_left_text", "")), x0, y + 60.0, 10, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+			if _advanced():
+				_txt("%s  ·  %s" % [str(ro2.get("plane_text", "")), str(ro2.get("closest_pass_text", ""))], x0, y + 78.0, 10, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+			if _dock_feedback != "":
+				_txt(_dock_feedback, x0, y + (94.0 if _advanced() else 82.0), 10, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		else:
+			_txt("TARGET: %s" % tn, x0, y, 12, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+			var msg: String = _dock_feedback if _dock_feedback != "" else "Plan a dock to see speed change, wait and trip."
+			_txt(msg, x0, y + 22.0, 11, T.A_HUD_ORANGE if _dock_feedback != "" else T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	var labels := {"dock_plan": "Plan Dock", "dock_auto": "Auto Dock", "dock_manual": "Manual", "dock_stop": "Stop", "dock_fuel_entry": "Fuel Transfer", "dock_undock": "Undock"}
+	for raw in _dock_card_controls():
+		var c: Dictionary = raw
+		var br: Rect2 = c.get("rect", Rect2())
+		var amber: bool = bool(c.get("amber", false))
+		_box(br, T.A_HUD_ORANGE if amber else T.A_HUD_SURFACE, T.A_HUD_ORANGE if amber else T.A_HUD_BORDER, 10, 0 if amber else 1)
+		_txt(str(labels.get(str(c.get("id", "")), str(c.get("label", "")))), br.position.x + br.size.x * 0.5, br.position.y + 27.0, 12, T.A_HUD_ON_ORANGE if amber else T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func docking_controls_for_test() -> Array:
+	_build_controls()
+	return _dock_card_controls()
+
+
+func docking_card_rect_for_test() -> Rect2:
+	return _dock_card_rect()
+
+
+func docking_plan_for_test() -> Dictionary:
+	return _dock_plan
+
+
+func docking_session_for_test() -> Dictionary:
+	return _dock_session
+
+
+func docking_feedback_text() -> String:
+	return _dock_feedback
+
+
 func _fleet_select(craft_id: String) -> void:
 	_fleet_selected_id = craft_id
 	_fleet_feedback = ""
@@ -1292,6 +1555,12 @@ func _fleet_do_action(action: String, arg: String = "") -> bool:
 		"target":
 			if f.select_target(cid):
 				_fleet_feedback = "Target set: " + f.craft_display_name(cid)
+				_dock_plan = {}
+				_dock_session = {}
+				_dock_feedback = ""
+				_dock_tracked_target = "__unset__"
+				_build_controls()
+				queue_redraw()
 				return true
 		"rename":
 			if cid != "":
@@ -1434,6 +1703,7 @@ func _draw() -> void:
 		_txt(_feedback, fr.position.x + fr.size.x * 0.5, fr.position.y + 19.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_fleet_sheet()
 	_draw_skip_sheet()
+	_draw_docking_card()
 	_draw_skip_summary()
 
 func _draw_plot(g: Dictionary) -> void:
@@ -1935,6 +2205,24 @@ func _activate(id: String) -> void:
 		return
 	if id == "fleet_skip":
 		open_skip_sheet()
+		return
+	if id == "dock_plan":
+		_dock_plan_now()
+		return
+	if id == "dock_auto":
+		_dock_start("auto")
+		return
+	if id == "dock_manual":
+		_dock_start("manual")
+		return
+	if id == "dock_stop":
+		_dock_stop()
+		return
+	if id == "dock_fuel_entry":
+		_dock_fuel_entry()
+		return
+	if id == "dock_undock":
+		_dock_undock()
 		return
 	if id == "skip_close" or id == "skip_cancel":
 		close_skip_sheet()
