@@ -28,6 +28,8 @@ var skip_log: Array = []
 var last_dock: Dictionary = {}
 var last_undock: Dictionary = {}
 var docking_log: Array = []
+var last_transfer: Dictionary = {}
+var transfer_log: Array = []
 var _last_tick_ms: int = 0
 var _autosave_accum_s: float = 0.0
 var _rest_accum_s: float = 0.0
@@ -498,6 +500,15 @@ func run_time_skip(request: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 ## Round 26 docking wrappers. Planning never changes records.
 func plan_docking(request: Dictionary = {}, ctx: Dictionary = {}) -> Dictionary:
 	return DockingScript.plan(self, request, ctx)
+
+
+## Round 27 fuel transfer confirm. Only called at the end of the 2 s pump.
+func commit_transfer(planned: Dictionary, ctx: Dictionary = {}) -> Dictionary:
+	var FuelScript = load("res://scripts/fuel_transfer.gd")
+	var out: Dictionary = FuelScript.apply(self, planned, ctx)
+	if bool(out.get("ok", false)):
+		last_transfer = out.duplicate(true)
+	return out
 
 
 func dock_to_target(planned: Dictionary = {}, ctx: Dictionary = {}) -> Dictionary:

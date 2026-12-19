@@ -1,0 +1,80 @@
+{
+  "round": "27",
+  "date": "2026-12-19",
+  "base": "4a04a096708dd83793e5797c1a249e677ff78673",
+  "scope": "Round 27: docked fuel transfer sheet and Map planet target card with transfer estimates, Show Path, Skip to Window and Clear. Planet numbers come from the game PlanetCatalog mu/planet data and TimeSkip window spec; 'you have' is the active craft remaining speed change with the 20% reserve kept (same source as the docking card); fuel is committed only when the 2 s pump finishes. Save.cfg v3, settings.cfg, rockets.cfg, R10 campaign fleet, HUD layout, R19/R21/R22 menus, R23 perf paths and High look are unchanged.",
+  "plan_vs_built": {
+    "fuel_transfer_sheet": "Built. The docked Map entry is now [Fuel] and opens a sheet titled 'Docked - Fuel Transfer' with 'Who should receive fuel?', one card per section (name and fuel bar), receiver selection, Fill/Half/Custom, a live preview like 'Aether 1: 420 -> 1,240 kg; Tanker: 1,200 -> 380 kg', one amber [Transfer] action and [Later]. Advanced shows kg and tank counts. Controls are >=44 px and the sheet is fitted at 844x390, 1280x720 and 1565x720.",
+    "fuel_transfer_rules": "Built in scripts/fuel_transfer.gd. Transfers only within the same docked assembly, only matching resource (optional part.resource, default propellant), never while engines burn, undocking, docking, skipping or another pump runs, and only for sections with fuel_owner. Partial amounts respect receiver free room and donor supply and never overfill. Fill moves all possible fuel, Half moves half of the receiver free room, Custom uses the entered kg.",
+    "pump_and_commit": "Built. [Transfer] starts a 2 s pump animation driven by OrbitMap._process with a progress bar and Cancel. Nothing is written to the fleet during the pump. Fleet.commit_transfer -> FuelTransfer.apply runs only at the 2 s end, then autosaves with reason fuel_transfer and logs one transfer line. Cancel, [Later], closing the Map or leaving before 2 s cancels the pump with no fuel moved and no autosave.",
+    "planet_target_card": "Built. Tapping a planet on the Map (System view toggle shows Earth and Mars markers with >=44 px tap targets) opens a card: 'When: Next window in N d; Mars leads by N deg', 'Leave orbit: Burn N m/s from 200 km', 'Arrive: N m/s into 200 km orbit', 'Trip N d', and 'Need N m/s, you have N' or 'Short by N m/s'. Label: 'Estimate: circular, coplanar transfer.' Non-round orbit or departure below the atmosphere gives 'Make your orbit round first.'",
+    "planet_numbers_and_reserve": "Built in scripts/transfer_plan.gd. Window phase/period come from TimeSkip.default_window_spec (PlanetCatalog orbit data when present), and Earth/Mars mu and radii come from PlanetCatalog.get_mu/get_planet; no hardcoded Earth-Mars constants in new code. Formulas: phi* = 180 - 360*(t_H/T_target), t_H = pi*sqrt(a_t^3/mu_sun), a_t = (r_orbit + r_target)/2; synodic T = 2*pi/|n1-n2|; dv_leave = sqrt(v_inf^2 + 2*mu_p/r_p) - sqrt(mu_p/r_p); dv_arrive = sqrt(v_inf^2 + 2*mu_t/r_t) - sqrt(mu_t/r_t). 'You have' = docking_context().dv_available_mps * (1 - Docking.RESERVE_FRAC) with 20% kept; Docking.RESERVE_FRAC and the docking card read-outs are unchanged.",
+    "show_path_skip_clear": "Built. [Show Path] draws the Hohmann transfer ellipse as a green dotted 2.5 px path and the target arrival as a magenta closest-approach marker using the Map's existing orbit/system helpers; data is a 97-point normalized transfer ellipse with exact endpoints. [Skip to Window] calls the Round 25 TimeSkip engine with a window request (0.5 deg phase target) and follows all its refusals/autosave rules; short craft still get the card and Show Path. [Clear] removes the path and the card.",
+    "not_built": "No changes to save.cfg v3, settings.cfg, rockets.cfg, R10 campaign fleet, HUD layout, R19/R21/R22 menus, R23 perf paths, High look or flight physics. The Map only shows Earth, Moon and the new System view for Earth/Mars, matching the existing map scope."
+  },
+  "files": {
+    "new": [
+      "scripts/fuel_transfer.gd",
+      "scripts/transfer_plan.gd",
+      "tests/round27_transfer_planet_checks.gd",
+      "docs/round27_results.json"
+    ],
+    "edited": [
+      "scripts/craft_fleet.gd",
+      "scripts/craft_store.gd",
+      "scripts/game_manager.gd",
+      "scripts/orbit_map.gd",
+      "tests/round26_docking_checks.gd",
+      "docs/AGENT_BOARD.md",
+      "README.md"
+    ],
+    "test_updates": "Updated tests/round26_docking_checks.gd only: after docking, tapping Fuel now expects the transfer sheet (title, 2 receiver cards, Later closes, no fuel moved) instead of the old placeholder note. New checks total 184, down from one placeholder assertion and 183 before."
+  },
+  "verification": {
+    "new_tests": {
+      "tests/round27_transfer_planet_checks.gd": "ROUND27_TRANSFER_PLANET_CHECKS: 252 checks, 0 failures, exit 0"
+    },
+    "focused": {
+      "round26_docking_checks": "PASS 184 checks, 0 failures",
+      "round25_time_skip_checks": "PASS checks=309",
+      "round24_craft_ui_checks": "PASS checks=145",
+      "round24_craft_save_checks": "PASS checks=61",
+      "round24_craft_rails_fleet_checks": "PASS checks=58"
+    },
+    "suite": {
+      "scripts_run": 61,
+      "scripts_pass": 58,
+      "scripts_fail": 3,
+      "failures": {
+        "round3_checks": "macOS export zip missing (untracked build artifact absent in clean VM, same as base)",
+        "orbit_checks": "wall-clock contact-hold timing under --fixed-fps 60, same as base",
+        "orbit_return_checks": "wall-clock contact-hold timing under --fixed-fps 60, same as base"
+      },
+      "notes": "First headless pass had 3 extra environment failures: audio failed because a killed earlier run had left default_bus_layout.tres rewritten without ceiling_db, and round16b_planet_checks/round17_contact_checks needed the existing temporary Python venv (numpy/Pillow). On the restored bus layout and with the venv, all three passed: AUDIO_CHECKS PASS, ROUND16B_PLANET_CHECKS PASS checks=901, ROUND17_CONTACT_CHECKS PASS checks=756. Test-written docs/*_results.json side effects were reverted; .import/.uid caches are not committed."
+    }
+  },
+  "unchanged": {
+    "saves": "save.cfg stays v3; settings.cfg stays v1; rockets.cfg and R10 campaign fleet untouched. Fleet store stays save v4 with the Round 26 fuel ownership fields; craft_store.sanitize_part only adds an optional 'resource' string when a tank part carries one (existing parts without it are byte-identical).",
+    "docking": "Docking.RESERVE_FRAC stays 0.2 and docking_context().dv_available_mps is still the full remaining speed change; the planet card applies the 20% reserve itself.",
+    "menus_and_look": "R19/R21/R22 menus, HUD layout, R24 fleet sheet look, R25 skip picker, R26 target card look and earlier-round looks unchanged; additions are the transfer sheet, the System toggle and the planet card inside the Map.",
+    "performance": "No R23 quality tier, LOD, cloud, ground, plume or probe changes."
+  },
+  "unverified_headless": [
+    "Real pixels, typography, touch feel and layout of the transfer sheet, planet card and System view at 844x390, 1280x720 and 1565x720: headless Linux has no renderer, so rects, 44 px targets, one amber action, preview strings and fit are code/test verified but not visually reviewed.",
+    "The 2 s pump animation look (progress bar motion, amber state) was stepped in tests but not viewed on a display.",
+    "Real mouse/touch taps on the System toggle, Earth/Mars markers, receiver cards and Fill/Half/Custom controls in a live Map scene.",
+    "Show Path drawn on a real renderer (green dotted 2.5 px ellipse and magenta closest-approach marker) and Skip to Window continuity in the real 3D Map scene.",
+    "Fonts and text clipping in the transfer preview and planet card lines on small phone width (844x390) were checked by rectangle width/height tests, not by eye."
+  ],
+  "mac_look_checks": [
+    "Dock two craft and open Map -> [Fuel]: confirm the sheet title 'Docked - Fuel Transfer', 'Who should receive fuel?', two section cards with name and fuel bar, and [Later] closes with no fuel moved. Try all three sizes 844x390, 1280x720 and 1565x720 for clipping and >=44 px targets.",
+    "Pick the receiver, switch Fill / Half / Custom and toggle Advanced: confirm the preview reads like 'Aether 1: 420 -> 1,240 kg; Tanker: 1,200 -> 380 kg', Advanced adds kg and tank counts, and exactly one action ([Transfer]) is amber.",
+    "Press [Transfer]: confirm the 2 s pump animation runs, fuel changes only at the end, the transfer log line appears and the game autosaves. Press Cancel, [Later], or close the Map mid-pump: confirm no fuel moved and no autosave.",
+    "Try refusals (engines on, undocking, skipping, no matching resource, receiver full, donor empty, no fuel rights, overfill): confirm a plain reason appears and nothing changes.",
+    "Open Map, press System, tap Earth/Mars markers: confirm markers are easy to tap (>=44 px), the Mars card shows 'When: Next window in N d; Mars leads by N deg', 'Leave orbit: Burn N m/s from 200 km', 'Arrive: N m/s into 200 km orbit', 'Trip N d', Need/have or Short by, and 'Estimate: circular, coplanar transfer.'",
+    "Compare the planet card 'you have' value with the docking card reserve source: it must be the active craft remaining speed change minus the 20% reserve (for example 8000 available -> 6400 usable), and the need/have/short line must agree.",
+    "Press [Show Path]: confirm a green dotted 2.5 px transfer ellipse from Earth to Mars and a magenta closest-approach marker at Mars in the System view. Press [Clear]: both path and card disappear.",
+    "Press [Skip to Window]: confirm the Round 25 Time Skip runs to the next Mars window and follows its rules; with a weak/short craft confirm the refusal or 'Stopped early' behavior matches Time Skip and the card/path still work.",
+    "Put the active craft in a non-round orbit or below the atmosphere and tap Mars: confirm 'Make your orbit round first.' appears instead of estimates."
+  ]
+}

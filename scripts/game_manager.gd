@@ -276,6 +276,8 @@ func time_skip_context() -> Dictionary:
 	ctx["docking"] = false
 	ctx["undocking"] = false
 	ctx["transfer"] = false
+	var om = hud_controller.orbit_map if hud_controller != null and "orbit_map" in hud_controller else null
+	ctx["fuel_transfer"] = om != null and om.has_method("fuel_transfer_active") and bool(om.fuel_transfer_active())
 	var st := _staging_state_name()
 	ctx["launch"] = is_game_active and os == null and st in ["COUNTDOWN", "ASCENT", "SEPARATED_FLIGHT"]
 	ctx["separation"] = is_game_active and os == null and st == "SEPARATED_FLIGHT"

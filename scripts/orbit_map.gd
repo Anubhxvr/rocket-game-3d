@@ -7,10 +7,16 @@ const T = preload("res://scripts/ui_tokens.gd")
 const OrbitMathScript = preload("res://scripts/orbit_math.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const DockingScript = preload("res://scripts/docking.gd")
+const FuelTransferScript = preload("res://scripts/fuel_transfer.gd")
+const TransferPlanScript = preload("res://scripts/transfer_plan.gd")
 
 const WARP_VALUES := [1.0, 10.0, 100.0, 1000.0, 10000.0]
 const WARP_LABELS := ["1x", "10x", "100x", "1kx", "10kx"]
 const TAG_SLOTS := [Vector2(1, 0), Vector2(0.707, -0.707), Vector2(0, -1), Vector2(-0.707, -0.707), Vector2(-1, 0), Vector2(-0.707, 0.707), Vector2(0, 1), Vector2(0.707, 0.707)]
+const PLANET_PATH_WIDTH := 2.5
+const PLANET_CLOSEST_COLOR := Color(1.0, 0.35, 0.9, 1.0)
+const TRANSFER_TITLE := "Docked - Fuel Transfer"
+const TRANSFER_QUESTION := "Who should receive fuel?"
 
 var game_manager = null
 var hud = null
@@ -77,6 +83,26 @@ var _dock_plan: Dictionary = {}
 var _dock_session: Dictionary = {}
 var _dock_feedback: String = ""
 var _dock_tracked_target: String = "__unset__"
+# Round 27 fuel transfer sheet state.
+var _transfer_open: bool = false
+var _transfer_receiver: int = 0
+var _transfer_mode: String = "fill"
+var _transfer_custom_kg: float = 0.0
+var _transfer_plan: Dictionary = {}
+var _transfer_feedback: String = ""
+var _transfer_pumping: bool = false
+var _transfer_pump_t: float = 0.0
+var _transfer_pump_plan: Dictionary = {}
+var _transfer_page: int = 0
+var _transfer_edit: LineEdit = null
+# Round 27 planet target card / system view state.
+var _system_view: bool = false
+var _planet_card_body: String = ""
+var _planet_card: Dictionary = {}
+var _planet_path_visible: bool = false
+var _planet_path: Dictionary = {}
+var _planet_feedback: String = ""
+var _skip_running: bool = false
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -165,6 +191,7 @@ func skip_sheet_open() -> bool:
 
 func open_map() -> void:
 	_open = true
+	_planet_feedback = ""
 	visible = true
 	_fade = 0.0
 	modulate.a = 0.0
@@ -172,6 +199,9 @@ func open_map() -> void:
 	queue_redraw()
 
 func close_map() -> void:
+	# Closing or leaving the sheet before the pump ends cancels with no fuel moved.
+	if _transfer_open or _transfer_pumping:
+		close_transfer_sheet()
 	_open = false
 	visible = false
 	_panning = false
@@ -302,6 +332,11 @@ func _stepper_rects() -> Array:
 func _advanced() -> bool:
 	return hud != null and hud.has_method("is_advanced") and hud.is_advanced()
 
+func _system_toggle_rect() -> Rect2:
+	if phone:
+		return Rect2(244, 10, 64, 44)
+	return Rect2(244, 20, 64, 44)
+
 func _has_plan() -> bool:
 	if session == null:
 		return false
@@ -318,6 +353,7 @@ func _build_controls() -> void:
 	var tr: Dictionary = _top_rects()
 	_controls.append({"id": "back", "rect": tr["back"]})
 	_controls.append({"id": "help", "rect": tr["help"]})
+	_controls.append({"id": "system_toggle", "rect": _system_toggle_rect()})
 	if tr.has("fleet"):
 		_controls.append({"id": "fleet_toggle", "rect": tr["fleet"]})
 	for i in 5:
@@ -335,6 +371,13 @@ func _build_controls() -> void:
 	if _dock_card_visible():
 		for c in _dock_card_controls():
 			_controls.append(c)
+	if _transfer_open:
+		for c in _transfer_controls():
+			_controls.append(c)
+	if _planet_card_visible():
+		for c in _planet_card_controls():
+			_controls.append(c)
+	_layout_transfer_edit()
 	if _advanced():
 		for s in _stepper_rects():
 			_controls.append({"id": s["id"], "rect": s["rect"], "label": s["label"]})
@@ -1047,9 +1090,15 @@ func _skip_request() -> Dictionary:
 func _skip_context() -> Dictionary:
 	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("_fleet_context"):
 		if game_manager.has_method("time_skip_context"):
-			return game_manager.time_skip_context()
-		return game_manager._fleet_context()
-	return {}
+			var tc: Dictionary = game_manager.time_skip_context()
+			if fuel_transfer_active():
+				tc["fuel_transfer"] = true
+			return tc
+		var fc: Dictionary = game_manager._fleet_context()
+		if fuel_transfer_active():
+			fc["fuel_transfer"] = true
+		return fc
+	return {"fuel_transfer": fuel_transfer_active()}
 
 func _refresh_skip_preview() -> void:
 	var f = _get_fleet()
@@ -1287,7 +1336,7 @@ func _dock_sync_state() -> void:
 
 
 func _dock_card_visible() -> bool:
-	if _fleet_open or _skip_open:
+	if _fleet_open or _skip_open or _transfer_open or _planet_card_body != "":
 		return false
 	return not _dock_target_craft().is_empty() or not _dock_active_assembly().is_empty()
 
@@ -1327,7 +1376,7 @@ func _dock_card_controls() -> Array:
 	if not _dock_active_assembly().is_empty():
 		var gap := 8.0
 		var bw := (w - gap) * 0.5
-		out.append({"id": "dock_fuel_entry", "label": "Fuel Transfer", "rect": Rect2(x0, by, bw, 44.0), "amber": true})
+		out.append({"id": "dock_fuel_entry", "label": "Fuel", "rect": Rect2(x0, by, bw, 44.0), "amber": true})
 		out.append({"id": "dock_undock", "label": "Undock", "rect": Rect2(x0 + bw + gap, by, bw, 44.0), "amber": false})
 		return out
 	var phase := str(_dock_session.get("phase", ""))
@@ -1421,10 +1470,686 @@ func _dock_undock() -> void:
 
 
 func _dock_fuel_entry() -> void:
-	# Round 27 owns the transfer sheet; keep the entry point ready.
-	_dock_feedback = "Fuel transfer is next round."
+	open_transfer_sheet()
+
+
+# ------------------------------------------------------------ Round 27 fuel transfer
+
+func transfer_sheet_open() -> bool:
+	return _transfer_open
+
+
+func fuel_transfer_active() -> bool:
+	return _transfer_open and _transfer_pumping
+
+
+func _transfer_rect() -> Rect2:
+	if phone:
+		return Rect2(32, 8, 780, 374)
+	return Rect2((vp.x - 700.0) * 0.5, maxf(24.0, (vp.y - 420.0) * 0.5), 700, 420)
+
+
+func _transfer_asm() -> Dictionary:
+	return _dock_active_assembly()
+
+
+func _transfer_ctx() -> Dictionary:
+	var ctx: Dictionary = {}
+	if game_manager != null and is_instance_valid(game_manager):
+		if game_manager.has_method("time_skip_context"):
+			ctx = game_manager.time_skip_context().duplicate(true)
+		elif game_manager.has_method("docking_context"):
+			ctx = game_manager.docking_context().duplicate(true)
+		if game_manager.has_method("docking_context"):
+			var dc: Dictionary = game_manager.docking_context()
+			if not ctx.has("dv_available_mps"):
+				ctx["dv_available_mps"] = float(dc.get("dv_available_mps", 0.0))
+		else:
+			var f = _get_fleet()
+			if not ctx.has("ut"):
+				ctx["ut"] = float(f.data.get("ut", 0.0)) if f != null else 0.0
+	else:
+		ctx["ut"] = _dock_now()
+	if bool(ctx.get("fuel_transfer", false)) and not _transfer_pumping:
+		# A non-pumping sheet is not an active transfer for its own preview.
+		ctx["fuel_transfer"] = false
+	return ctx
+
+
+func _transfer_cards() -> Array:
+	return FuelTransferScript.sections_info(_transfer_asm())
+
+
+func _transfer_page_count() -> int:
+	return maxi(1, int(ceil(float(_transfer_cards().size()) / 4.0)))
+
+
+func _transfer_card_rects() -> Array:
+	var out: Array = []
+	var r := _transfer_rect()
+	var w: float = r.size.x - 24.0
+	var x0: float = r.position.x + 12.0
+	var yc: float = r.position.y + 8.0 + 56.0
+	var gap := 6.0
+	var cw: float = (w - gap) * 0.5
+	var ch := 54.0
+	var cards: Array = _transfer_cards()
+	_transfer_page = clampi(_transfer_page, 0, _transfer_page_count() - 1)
+	for slot in 4:
+		var idx: int = _transfer_page * 4 + slot
+		if idx >= cards.size():
+			break
+		var col: int = slot % 2
+		var row: int = slot / 2
+		out.append({"index": idx, "rect": Rect2(x0 + float(col) * (cw + gap), yc + float(row) * (ch + gap), cw, ch)})
+	return out
+
+
+func _transfer_mode_y() -> float:
+	return _transfer_rect().position.y + 8.0 + 56.0 + 2.0 * 54.0 + 6.0 + 6.0
+
+
+func _transfer_controls() -> Array:
+	var out: Array = []
+	if not _transfer_open:
+		return out
+	var r := _transfer_rect()
+	var x0: float = r.position.x + 12.0
+	var w: float = r.size.x - 24.0
+	for raw in _transfer_card_rects():
+		var c: Dictionary = raw
+		out.append({"id": "transfer_section_%d" % int(c["index"]), "rect": c["rect"], "section": int(c["index"])})
+	if _transfer_page_count() > 1:
+		out.append({"id": "transfer_prev", "rect": Rect2(r.end.x - 12.0 - 96.0, r.position.y + 8.0, 44, 44)})
+		out.append({"id": "transfer_next", "rect": Rect2(r.end.x - 12.0 - 46.0, r.position.y + 8.0, 44, 44)})
+	var my: float = _transfer_mode_y()
+	var gap := 8.0
+	var bw: float = (w - gap * 2.0) / 3.0
+	for i in 3:
+		var id: String = ["transfer_mode_fill", "transfer_mode_half", "transfer_mode_custom"][i]
+		out.append({"id": id, "rect": Rect2(x0 + float(i) * (bw + gap), my, bw, 44)})
+	var by: float = r.end.y - 52.0
+	var half: float = (w - 8.0) * 0.5
+	out.append({"id": "transfer_later", "rect": Rect2(x0, by, half, 44)})
+	out.append({"id": "transfer_go", "rect": Rect2(x0 + half + 8.0, by, half, 44), "amber": true})
+	return out
+
+
+func _layout_transfer_edit() -> void:
+	var want: bool = _transfer_open and _transfer_mode == "custom" and not _transfer_pumping
+	if not want:
+		if _transfer_edit != null and is_instance_valid(_transfer_edit):
+			_transfer_edit.visible = false
+		return
+	if _transfer_edit == null or not is_instance_valid(_transfer_edit):
+		_transfer_edit = LineEdit.new()
+		_transfer_edit.name = "TransferCustomEdit"
+		_transfer_edit.max_length = 9
+		_transfer_edit.placeholder_text = "Amount in kg"
+		_transfer_edit.text_changed.connect(_on_transfer_edit_changed)
+		add_child(_transfer_edit)
+	var r := _transfer_rect()
+	_transfer_edit.position = Vector2(r.position.x + 12.0, _transfer_mode_y() + 48.0)
+	_transfer_edit.size = Vector2(200.0, 44.0)
+	_transfer_edit.visible = true
+
+
+func _on_transfer_edit_changed(text: String) -> void:
+	var clean := text.strip_edges().replace(",", "")
+	_transfer_custom_kg = float(clean) if clean.is_valid_float() else 0.0
+	_transfer_mode = "custom"
+	_refresh_transfer_preview()
+	queue_redraw()
+
+
+func _refresh_transfer_preview() -> void:
+	var asm: Dictionary = _transfer_asm()
+	if asm.is_empty():
+		_transfer_plan = {"ok": false, "reason": "Can't transfer: no docked assembly."}
+		return
+	var ctx: Dictionary = _transfer_ctx()
+	ctx["pumping"] = false
+	_transfer_plan = FuelTransferScript.preview(asm, _transfer_receiver, _transfer_mode, _transfer_custom_kg, ctx)
+
+
+func open_transfer_sheet() -> void:
+	var f = _get_fleet()
+	if f == null:
+		return
+	var asm: Dictionary = _transfer_asm()
+	if asm.is_empty():
+		_dock_feedback = "Can't transfer: no docked assembly."
+		return
+	_fleet_open = false
+	_skip_open = false
+	_transfer_open = true
+	_transfer_pumping = false
+	_transfer_pump_t = 0.0
+	_transfer_pump_plan = {}
+	_transfer_feedback = ""
+	_transfer_mode = "fill"
+	_transfer_custom_kg = 0.0
+	_transfer_page = 0
+	var cards: Array = _transfer_cards()
+	_transfer_receiver = 0
+	for raw in cards:
+		var c: Dictionary = raw
+		if bool(c.get("fuel_owner", true)) and float(c.get("cur", 0.0)) < float(c.get("max", 0.0)) - 1e-6:
+			_transfer_receiver = int(c.get("index", 0))
+			break
+	_refresh_transfer_preview()
 	_build_controls()
 	queue_redraw()
+
+
+func close_transfer_sheet() -> void:
+	# Closing or leaving before the 2 s pump ends cancels with no fuel moved.
+	_transfer_open = false
+	_transfer_pumping = false
+	_transfer_pump_t = 0.0
+	_transfer_pump_plan = {}
+	_transfer_plan = {}
+	_transfer_feedback = ""
+	_layout_transfer_edit()
+	_build_controls()
+	queue_redraw()
+
+
+func _transfer_select_receiver(idx: int) -> void:
+	if _transfer_pumping:
+		return
+	_transfer_receiver = idx
+	_transfer_feedback = ""
+	_refresh_transfer_preview()
+	_build_controls()
+	queue_redraw()
+
+
+func _transfer_set_mode(mode: String) -> void:
+	if _transfer_pumping:
+		return
+	_transfer_mode = mode if mode in ["fill", "half", "custom"] else "fill"
+	_transfer_feedback = ""
+	if _transfer_mode == "custom" and _transfer_custom_kg <= 0.0:
+		# Start from half of the free room so the preview is useful at once.
+		var asm: Dictionary = _transfer_asm()
+		var ctx: Dictionary = _transfer_ctx()
+		ctx["pumping"] = false
+		var half_plan: Dictionary = FuelTransferScript.preview(asm, _transfer_receiver, "half", 0.0, ctx)
+		if bool(half_plan.get("ok", false)):
+			_transfer_custom_kg = maxf(1.0, round(float(half_plan.amount)))
+	_layout_transfer_edit()
+	if _transfer_mode == "custom" and _transfer_edit != null and is_instance_valid(_transfer_edit):
+		_transfer_edit.text = str(int(round(_transfer_custom_kg)))
+	_refresh_transfer_preview()
+	_build_controls()
+	queue_redraw()
+
+
+func _transfer_start() -> void:
+	if not _transfer_open or _transfer_pumping:
+		return
+	_refresh_transfer_preview()
+	if not bool(_transfer_plan.get("ok", false)):
+		_transfer_feedback = str(_transfer_plan.get("reason", "Can't transfer now."))
+		_build_controls()
+		queue_redraw()
+		return
+	_transfer_pumping = true
+	_transfer_pump_t = 0.0
+	_transfer_pump_plan = _transfer_plan.duplicate(true)
+	_transfer_feedback = ""
+	_layout_transfer_edit()
+	_build_controls()
+	queue_redraw()
+
+
+func _transfer_tick(dt: float) -> void:
+	if not _transfer_open or not _transfer_pumping:
+		return
+	_transfer_pump_t += maxf(0.0, dt)
+	if not FuelTransferScript.pump_complete(_transfer_pump_t):
+		queue_redraw()
+		return
+	# Commit only here, at the end of the 2 s pump.
+	_transfer_pumping = false
+	_transfer_pump_t = 0.0
+	var plan: Dictionary = _transfer_pump_plan
+	_transfer_pump_plan = {}
+	var f = _get_fleet()
+	var res: Dictionary = {}
+	if f != null:
+		res = f.commit_transfer(plan, _transfer_ctx())
+	if bool(res.get("ok", false)):
+		var moved: float = float(res.get("moved", 0.0))
+		_transfer_open = false
+		_transfer_plan = {}
+		_transfer_feedback = ""
+		_dock_feedback = "Fuel moved: %s kg" % FuelTransferScript.fmt_kg(moved)
+	else:
+		_transfer_feedback = str(res.get("reason", "Can't transfer now."))
+	_refresh_transfer_preview()
+	_layout_transfer_edit()
+	_build_controls()
+	queue_redraw()
+
+
+func _draw_transfer_sheet() -> void:
+	if not _transfer_open:
+		return
+	var r := _transfer_rect()
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.30), true)
+	_box(r, T.A_HUD_RAIL, T.A_HUD_BORDER, 14)
+	var x0: float = r.position.x + 12.0
+	var y0: float = r.position.y + 8.0
+	var w: float = r.size.x - 24.0
+	_txt(TRANSFER_TITLE, x0, y0 + 26.0, 15, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.03)
+	_txt(TRANSFER_QUESTION, x0, y0 + 48.0, 13, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	var cards: Array = _transfer_cards()
+	for raw in _transfer_card_rects():
+		var c: Dictionary = raw
+		var idx: int = int(c["index"])
+		var cr: Rect2 = c["rect"]
+		var info: Dictionary = cards[idx] if idx < cards.size() else {}
+		var sel: bool = idx == _transfer_receiver and not _transfer_pumping
+		_box(cr, Color(T.A_HUD_ORANGE.r, T.A_HUD_ORANGE.g, T.A_HUD_ORANGE.b, 0.16) if sel else T.A_HUD_SURFACE, T.A_HUD_ORANGE if sel else T.A_HUD_BORDER, 10, 2 if sel else 1)
+		var nm: String = str(info.get("name", "Section"))
+		if nm.length() > 22:
+			nm = nm.left(21) + "..."
+		_txt(nm, cr.position.x + 10.0, cr.position.y + 18.0, 12, T.A_HUD_TEXT, true)
+		if _advanced():
+			_txt("%s/%s kg  %d tanks" % [FuelTransferScript.fmt_kg(float(info.get("cur", 0.0))), FuelTransferScript.fmt_kg(float(info.get("max", 0.0))), int(info.get("tank_count", 0))], cr.position.x + cr.size.x - 10.0, cr.position.y + 17.0, 10, T.A_HUD_TEXT2, true, true, HORIZONTAL_ALIGNMENT_RIGHT)
+		var bar := Rect2(cr.position.x + 10.0, cr.position.y + 30.0, cr.size.x - 20.0, 10.0)
+		_box(bar, Color(1, 1, 1, 0.06), T.A_HUD_BORDER, 5)
+		var frac: float = clampf(float(info.get("percent", 0.0)) / 100.0, 0.0, 1.0)
+		if frac > 0.001:
+			_box(Rect2(bar.position.x, bar.position.y, maxf(4.0, bar.size.x * frac), bar.size.y), T.A_HUD_CYAN if not bool(info.get("fuel_owner", true)) else T.A_HUD_GREEN, T.A_HUD_CYAN if not bool(info.get("fuel_owner", true)) else T.A_HUD_GREEN, 5, 0)
+		if not bool(info.get("fuel_owner", true)):
+			_txt("No fuel rights", cr.position.x + 10.0, cr.position.y + 50.0, 10, T.A_HUD_TEXT2)
+	var my: float = _transfer_mode_y()
+	var gap := 8.0
+	var bw: float = (w - gap * 2.0) / 3.0
+	var labels: Array = ["Fill", "Half", "Custom"]
+	var modes: Array = ["fill", "half", "custom"]
+	for i in 3:
+		var br := Rect2(x0 + float(i) * (bw + gap), my, bw, 44)
+		var ms: bool = _transfer_mode == str(modes[i])
+		_box(br, Color(T.A_HUD_ORANGE.r, T.A_HUD_ORANGE.g, T.A_HUD_ORANGE.b, 0.16) if ms else T.A_HUD_SURFACE, T.A_HUD_ORANGE if ms else T.A_HUD_BORDER, 10, 2 if ms else 1)
+		_txt(str(labels[i]), br.position.x + br.size.x * 0.5, br.position.y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var py: float = my + 48.0 + (44.0 if _transfer_mode == "custom" else 0.0) + 18.0
+	if _transfer_pumping:
+		var frac2: float = clampf(_transfer_pump_t / FuelTransferScript.PUMP_S, 0.0, 1.0)
+		var bar2 := Rect2(x0, py - 10.0, w, 10.0)
+		_box(bar2, T.A_HUD_SURFACE, T.A_HUD_BORDER, 5)
+		if frac2 > 0.001:
+			_box(Rect2(bar2.position.x, bar2.position.y, maxf(5.0, bar2.size.x * frac2), bar2.size.y), T.A_HUD_AMBER, T.A_HUD_AMBER, 5, 0)
+		_txt("Pumping... %d%%" % int(round(frac2 * 100.0)), x0, py + 18.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	else:
+		var pv: Dictionary = _transfer_plan
+		if bool(pv.get("ok", false)):
+			var lines: Array = pv.get("lines", [])
+			if _advanced():
+				_txt("Moves %s kg  ·  %s  ·  %s" % [FuelTransferScript.fmt_kg(float(pv.get("amount", 0.0))), str(pv.get("resource", "")), str(pv.get("receiver_name", ""))], x0, py, 11, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+				for li in lines.size():
+					_txt(str(lines[li]), x0, py + 18.0 + float(li) * 16.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+			else:
+				if lines.size() <= 2:
+					for li in lines.size():
+						_txt(str(lines[li]), x0, py + float(li) * 16.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+				else:
+					_txt(str(pv.get("preview_text", "")), x0, py, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		else:
+			var msg := str(pv.get("reason", "Choose an amount to transfer.")) if not pv.is_empty() else "Choose an amount to transfer."
+			_txt(msg, x0, py, 12, T.A_HUD_ORANGE if _transfer_feedback != "" or (not pv.is_empty()) else T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	var fb := _transfer_feedback
+	if fb != "" and not _transfer_pumping:
+		_txt(fb, x0, py + 34.0, 11, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	var by: float = r.end.y - 52.0
+	var half: float = (w - 8.0) * 0.5
+	var c0 := Rect2(x0, by, half, 44)
+	var c1 := Rect2(x0 + half + 8.0, by, half, 44)
+	_box(c0, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
+	_txt("Later", c0.position.x + c0.size.x * 0.5, c0.position.y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	_box(c1, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 10, 0)
+	_txt("Pumping" if _transfer_pumping else "Transfer", c1.position.x + c1.size.x * 0.5, c1.position.y + 27.0, 13, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	if _transfer_page_count() > 1:
+		for item in [["transfer_prev", "<", r.end.x - 12.0 - 96.0], ["transfer_next", ">", r.end.x - 12.0 - 46.0]]:
+			var pr := Rect2(float(item[2]), r.position.y + 8.0, 44, 44)
+			_box(pr, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
+			_txt(str(item[1]), pr.position.x + pr.size.x * 0.5, pr.position.y + 27.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func transfer_controls_for_test() -> Array:
+	_build_controls()
+	return _transfer_controls()
+
+
+func transfer_header_texts_for_test() -> Array:
+	return [TRANSFER_TITLE, TRANSFER_QUESTION]
+
+
+func transfer_sheet_rect_for_test() -> Rect2:
+	return _transfer_rect()
+
+
+func transfer_plan_for_test() -> Dictionary:
+	return _transfer_plan
+
+
+func transfer_feedback_text() -> String:
+	return _transfer_feedback
+
+
+func transfer_custom_edit_for_test() -> LineEdit:
+	return _transfer_edit
+
+
+func transfer_set_custom_for_test(kg: float) -> void:
+	_transfer_mode = "custom"
+	_transfer_custom_kg = kg
+	_layout_transfer_edit()
+	if _transfer_edit != null and is_instance_valid(_transfer_edit):
+		_transfer_edit.text = str(int(round(kg)))
+	_refresh_transfer_preview()
+	_build_controls()
+	queue_redraw()
+
+
+func transfer_tick_for_test(dt: float) -> void:
+	_transfer_tick(dt)
+
+
+func transfer_state_for_test() -> Dictionary:
+	return {"open": _transfer_open, "pumping": _transfer_pumping, "pump_t": _transfer_pump_t, "receiver": _transfer_receiver, "mode": _transfer_mode, "custom_kg": _transfer_custom_kg}
+
+
+# ------------------------------------------------------------ Round 27 planet card
+
+func _planet_now() -> float:
+	if session != null and "time" in session:
+		return float(session.time)
+	return _dock_now()
+
+
+func _planet_dv_available() -> float:
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("docking_context"):
+		var dc: Dictionary = game_manager.docking_context()
+		return float(dc.get("dv_available_mps", 0.0))
+	return 6000.0
+
+
+func _build_planet_card() -> void:
+	var f = _get_fleet()
+	if f == null:
+		_planet_card = {"ok": false, "reason": "No fleet.", "texts": []}
+		return
+	var active: Dictionary = f.active_craft()
+	if active.is_empty():
+		_planet_card = {"ok": false, "reason": "No active craft.", "texts": []}
+		return
+	var ctx: Dictionary = {"ut": _planet_now()}
+	if session != null and session.has_method("elements"):
+		var el: Dictionary = session.elements()
+		if bool(el.get("valid", false)):
+			ctx["elements"] = el
+	_planet_card = TransferPlanScript.compute(active, _planet_card_body, _planet_now(), _planet_dv_available(), ctx)
+
+
+func open_planet_card(body: String) -> void:
+	if body == "":
+		return
+	_planet_card_body = body
+	_planet_feedback = ""
+	_planet_path_visible = false
+	_planet_path = {}
+	_planet_card = {}
+	_build_planet_card()
+	_build_controls()
+	queue_redraw()
+
+
+func clear_planet_card() -> void:
+	_planet_card_body = ""
+	_planet_card = {}
+	_planet_path = {}
+	_planet_path_visible = false
+	_planet_feedback = ""
+	_build_controls()
+	queue_redraw()
+
+
+func _planet_card_visible() -> bool:
+	if _planet_card_body == "" or _fleet_open or _skip_open or _transfer_open:
+		return false
+	return true
+
+
+func _planet_card_rect() -> Rect2:
+	if phone:
+		return Rect2(plot_rect.position.x + 8.0, plot_rect.position.y + 8.0, plot_rect.size.x - 16.0, 236.0)
+	return Rect2(plot_rect.position.x + 16.0, plot_rect.position.y + 16.0, 430.0, 244.0)
+
+
+func _planet_card_controls() -> Array:
+	var out: Array = []
+	if not _planet_card_visible():
+		return out
+	var r := _planet_card_rect()
+	var x0: float = r.position.x + 10.0
+	var w: float = r.size.x - 20.0
+	var gap := 6.0
+	var bw: float = (w - gap * 2.0) / 3.0
+	var by: float = r.end.y - 50.0
+	out.append({"id": "planet_show_path", "label": "Show Path", "rect": Rect2(x0, by, bw, 44)})
+	out.append({"id": "planet_skip_window", "label": "Skip to Window", "rect": Rect2(x0 + bw + gap, by, bw, 44), "amber": true})
+	out.append({"id": "planet_clear", "label": "Clear", "rect": Rect2(x0 + 2.0 * (bw + gap), by, bw, 44)})
+	return out
+
+
+func _planet_show_path() -> void:
+	if _planet_card_body == "":
+		return
+	_build_planet_card()
+	if not bool(_planet_card.get("ok", false)):
+		_planet_feedback = str(_planet_card.get("reason", "No path for this planet."))
+		return
+	_planet_path = (_planet_card.get("path", {}) as Dictionary).duplicate(true)
+	_planet_path_visible = true
+	_system_view = true
+	_planet_feedback = "Path shown"
+	_build_controls()
+	queue_redraw()
+
+
+func _planet_skip_window() -> void:
+	if _planet_card_body == "":
+		return
+	var f = _get_fleet()
+	if f == null:
+		_planet_feedback = "Can't skip: no fleet."
+		return
+	_build_planet_card()
+	var ut: float = _planet_now()
+	var req: Dictionary = TransferPlanScript.window_request(ut, _planet_card_body)
+	var result: Dictionary = {}
+	_skip_running = true
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("run_time_skip"):
+		result = game_manager.run_time_skip(req)
+	else:
+		result = f.run_time_skip(req, _skip_context())
+	_skip_running = false
+	if bool(result.get("ok", false)):
+		_skip_summary = str(result.get("summary", ""))
+		_skip_summary_detail = str(result.get("stop_message", ""))
+		_planet_feedback = "Skipped to window"
+		_geom_sig = ""
+		_build_planet_card()
+		# Keep the path data current for the new time.
+		if _planet_path_visible:
+			_planet_path = (_planet_card.get("path", {}) as Dictionary).duplicate(true)
+	else:
+		_planet_feedback = str(result.get("reason", "Can't skip now."))
+	_build_controls()
+	queue_redraw()
+
+
+func _system_geom() -> Dictionary:
+	var spec: Dictionary = TransferPlanScript.window_spec("mars")
+	var r1 := float(spec.get("r1", 1.0))
+	var r2 := float(spec.get("r2", 1.5))
+	var max_r: float = maxf(r1, r2) * 1.12
+	var sc: float = minf(orbit_rect.size.x, orbit_rect.size.y) * 0.44 / maxf(max_r, 1.0)
+	var center: Vector2 = orbit_rect.get_center()
+	var phase: float = deg_to_rad(TransferPlanScript.TimeSkipScript.window_phase_deg(spec, _planet_now()))
+	return {"spec": spec, "r1": r1, "r2": r2, "scale": sc, "center": center, "phase": phase}
+
+
+func _system_screen(world: Vector2) -> Vector2:
+	var sg: Dictionary = _system_geom()
+	var c: Vector2 = sg["center"]
+	var sc: float = float(sg["scale"])
+	return Vector2(c.x + world.x * sc, c.y - world.y * sc)
+
+
+func _planet_markers() -> Array:
+	var sg: Dictionary = _system_geom()
+	var r1 := float(sg["r1"])
+	var r2 := float(sg["r2"])
+	var earth_pos: Vector2 = _system_screen(Vector2(r1, 0.0))
+	var mars_pos: Vector2 = _system_screen(Vector2(r2, 0.0).rotated(float(sg["phase"])))
+	var rad: float = 11.0 if phone else 12.0
+	return [
+		{"id": "planet_earth", "body": "earth", "name": "Earth", "pos": earth_pos, "radius": rad, "tap_rect": Rect2(earth_pos.x - 22.0, earth_pos.y - 22.0, 44.0, 44.0)},
+		{"id": "planet_mars", "body": "mars", "name": "Mars", "pos": mars_pos, "radius": rad, "tap_rect": Rect2(mars_pos.x - 22.0, mars_pos.y - 22.0, 44.0, 44.0)},
+	]
+
+
+func planet_marker_for_test(body: String) -> Dictionary:
+	for raw in _planet_markers():
+		if str((raw as Dictionary).get("body", "")) == body:
+			return raw
+	return {}
+
+
+func planet_card_for_test() -> Dictionary:
+	return _planet_card
+
+
+func planet_card_controls_for_test() -> Array:
+	_build_controls()
+	return _planet_card_controls()
+
+
+func planet_card_rect_for_test() -> Rect2:
+	return _planet_card_rect()
+
+
+func planet_show_path_data_for_test() -> Dictionary:
+	return _planet_path
+
+
+func planet_card_body_for_test() -> String:
+	return _planet_card_body
+
+
+func planet_path_visible_for_test() -> bool:
+	return _planet_path_visible
+
+
+func planet_feedback_text() -> String:
+	return _planet_feedback
+
+
+func planet_path_style_for_test() -> Dictionary:
+	return {"color": T.A_HUD_GREEN, "width": PLANET_PATH_WIDTH, "dashed": true, "closest_color": PLANET_CLOSEST_COLOR}
+
+
+func system_view_for_test() -> bool:
+	return _system_view
+
+
+func _draw_planet_system() -> void:
+	var sg: Dictionary = _system_geom()
+	var c: Vector2 = sg["center"]
+	var sc: float = float(sg["scale"])
+	var r1 := float(sg["r1"])
+	var r2 := float(sg["r2"])
+	# Orbit rings and Sun.
+	for rr in [r1, r2]:
+		var ring := PackedVector2Array()
+		for k in 65:
+			var a: float = TAU * float(k) / 64.0
+			ring.append(c + Vector2(cos(a), -sin(a)) * rr * sc)
+		_draw_dashed(ring, Color(1, 1, 1, 0.16), 1.0, 3.0, 4.0)
+	draw_circle(c, 7.0, T.A_HUD_AMBER)
+	draw_arc(c, 11.0, 0.0, TAU, 24, Color(T.A_HUD_AMBER.r, T.A_HUD_AMBER.g, T.A_HUD_AMBER.b, 0.4), 1.5, true)
+	# Predicted transfer orbit: green dotted 2.5 px.
+	if _planet_path_visible and not _planet_path.is_empty():
+		var pts := PackedVector2Array()
+		var norm: float = float(_planet_path.get("normalized_by", 1.0))
+		for raw in (_planet_path.get("points", []) as Array):
+			pts.append(_system_screen((raw as Vector2) * norm))
+		if pts.size() >= 2:
+			_draw_dashed(pts, T.A_HUD_GREEN, PLANET_PATH_WIDTH, 5.0, 4.0)
+		var closest = _planet_path.get("closest", null)
+		if closest is Dictionary and bool((closest as Dictionary).get("known", false)):
+			var cp: Vector2 = _system_screen(((closest as Dictionary).get("point", Vector2.ZERO) as Vector2) * norm)
+			var mag: Color = PLANET_CLOSEST_COLOR
+			draw_circle(cp, 5.0, mag)
+			draw_arc(cp, 9.0, 0.0, TAU, 20, mag, 2.0, true)
+	# Planet markers 22/24 px with labels.
+	for raw in _planet_markers():
+		var m: Dictionary = raw
+		var pos: Vector2 = m["pos"]
+		var rad: float = float(m["radius"])
+		var body := str(m["body"])
+		var col: Color = T.A_HUD_CYAN if body == "earth" else Color(0.86, 0.42, 0.24, 1.0)
+		if body == _planet_card_body:
+			draw_arc(pos, rad + 4.0, 0.0, TAU, 28, T.A_HUD_ORANGE, 2.0, true)
+		draw_circle(pos, rad, col)
+		draw_arc(pos, rad, 0.0, TAU, 28, T.A_HUD_BORDER, 1.5, true)
+		_txt(str(m["name"]), pos.x, pos.y + rad + 14.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	if _planet_card_body == "":
+		_txt("Tap Mars for a transfer estimate.", c.x, orbit_rect.end.y - 10.0, 11, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_CENTER, orbit_rect.size.x)
+
+
+func _draw_planet_card() -> void:
+	if not _planet_card_visible():
+		return
+	var r := _planet_card_rect()
+	_box(r, T.A_HUD_RAIL, T.A_HUD_BORDER, 12)
+	var x0: float = r.position.x + 10.0
+	var w: float = r.size.x - 20.0
+	var y: float = r.position.y + 18.0
+	var card: Dictionary = _planet_card
+	if not bool(card.get("ok", false)):
+		_txt(str(card.get("reason", "No estimate for this planet.")), x0, y + 8.0, 12, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	if bool(card.get("ok", false)):
+		var tname := str(card.get("target_name", _planet_card_body.capitalize())).to_upper()
+		_txt("TARGET: %s" % tname, x0, y, 12, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
+		_txt(str(card.get("when_text", "")), x0, y + 20.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		_txt(str(card.get("leave_text", "")), x0, y + 38.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		_txt(str(card.get("arrive_text", "")), x0, y + 56.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		_txt(str(card.get("trip_text", "")), x0, y + 74.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		var fuel_col: Color = T.A_HUD_TEXT if bool(card.get("can_reach", false)) else T.A_HUD_RED
+		_txt(str(card.get("fuel_text", "")), x0, y + 92.0, 11, fuel_col, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		_txt(str(card.get("estimate_label", "")), x0, y + 110.0, 10, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		var om := str(card.get("orbit_message", ""))
+		if om != "":
+			_txt(om, x0, y + 128.0, 11, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		elif _advanced():
+			_txt("a_t %s km  ·  e %.3f  ·  T %s  ·  syn %s" % [TransferPlanScript.fmt_int(float(card.get("a_t", 0.0)) / 1000.0), float(card.get("e_t", 0.0)), TransferPlanScript.TimeSkipScript.human_time(float(card.get("t_h", 0.0))), TransferPlanScript.TimeSkipScript.human_time(float(card.get("synodic_s", 0.0)))], x0, y + 128.0, 10, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		if _planet_feedback != "":
+			_txt(_planet_feedback, x0, y + 148.0, 11, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	if not bool(card.get("ok", false)):
+		if _planet_feedback != "":
+			_txt(_planet_feedback, x0, y + 32.0, 11, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	for raw in _planet_card_controls():
+		var c: Dictionary = raw
+		var br: Rect2 = c.get("rect", Rect2())
+		var amber: bool = bool(c.get("amber", false))
+		_box(br, T.A_HUD_ORANGE if amber else T.A_HUD_SURFACE, T.A_HUD_ORANGE if amber else T.A_HUD_BORDER, 10, 0 if amber else 1)
+		_txt(str(c.get("label", "")), br.position.x + br.size.x * 0.5, br.position.y + 27.0, 11 if br.size.x < 104.0 else 12, T.A_HUD_ON_ORANGE if amber else T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_docking_card() -> void:
@@ -1444,7 +2169,7 @@ func _draw_docking_card() -> void:
 			names.append(str((sec as Dictionary).get("name", "Section")))
 		var line := ", ".join(PackedStringArray(names))
 		_txt(line, x0, y + 20.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
-		_txt("Each section keeps its own fuel. Fuel Transfer comes next round.", x0, y + 38.0, 10, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		_txt("Fuel moves only inside this docked assembly.", x0, y + 38.0, 10, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_LEFT, w)
 		if _dock_feedback != "":
 			_txt(_dock_feedback, x0, y + 58.0, 11, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
 	else:
@@ -1674,6 +2399,8 @@ func _process(delta: float) -> void:
 		_tag_accum = 0.0
 		_tag_cache_sig = ""
 		queue_redraw()
+	if _open and _transfer_open and _transfer_pumping:
+		_transfer_tick(delta)
 	if _feedback != "" and Time.get_ticks_msec() / 1000.0 > _feedback_until:
 		_feedback = ""
 		queue_redraw()
@@ -1687,9 +2414,11 @@ func _draw() -> void:
 	for s in _stars:
 		draw_circle(Vector2(float(s["x"]) * vp.x, float(s["y"]) * vp.y), 1.0, Color(1, 1, 1, float(s["a"])))
 	var g: Dictionary = _compute_geometry()
-	_draw_fleet_orbits(g)
+	if not _system_view:
+		_draw_fleet_orbits(g)
 	_draw_plot(g)
-	_draw_fleet_markers(g)
+	if not _system_view:
+		_draw_fleet_markers(g)
 	_draw_top()
 	_draw_rail(g)
 	_draw_strip(g)
@@ -1704,9 +2433,15 @@ func _draw() -> void:
 	_draw_fleet_sheet()
 	_draw_skip_sheet()
 	_draw_docking_card()
+	_draw_planet_card()
+	_draw_transfer_sheet()
 	_draw_skip_summary()
 
 func _draw_plot(g: Dictionary) -> void:
+	# System view: heliocentric planet markers and predicted transfer path.
+	if _system_view:
+		_draw_planet_system()
+		return
 	# Plot clip: tags and markers stay inside the plot.
 	var body_s: Vector2 = g.get("body_screen", Vector2.ZERO)
 	# SOI (Advanced, dotted white 25%).
@@ -1793,6 +2528,8 @@ func _draw_top() -> void:
 	var title: String = "EARTH · ORBIT"
 	if session != null:
 		title = "%s · %s" % [str(session.primary.get("name", "Earth")).to_upper(), "ORBIT" if str(session.frame) == "earth" else "MOON"]
+	if _system_view:
+		title = "SOL · PLANETS"
 	_txt(title, title_pos.x, title_pos.y, 16, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
 	# Warp chips.
 	var active_i: int = _active_warp_index()
@@ -1810,6 +2547,9 @@ func _draw_top() -> void:
 		_box(fr, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
 		var f = _get_fleet()
 		_txt("Fleet (%d)" % int(f.count()) if f != null else "Fleet", fr.position.x + fr.size.x * 0.5, fr.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var sr: Rect2 = _system_toggle_rect()
+	_box(sr, Color(T.A_HUD_ORANGE.r, T.A_HUD_ORANGE.g, T.A_HUD_ORANGE.b, 0.16) if _system_view else T.A_HUD_SURFACE, T.A_HUD_ORANGE if _system_view else T.A_HUD_BORDER, 12, 2 if _system_view else 1)
+	_txt("Orbit" if _system_view else "System", sr.position.x + sr.size.x * 0.5, sr.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _active_warp_index() -> int:
 	var mult: float = 1.0
@@ -2156,6 +2896,18 @@ func _fleet_orbit_tap(pos: Vector2) -> bool:
 
 func _tap_plot(pos: Vector2) -> void:
 	_clear_skip_summary()
+	if _transfer_open:
+		return
+	if _system_view:
+		for raw in _planet_markers():
+			var pm: Dictionary = raw
+			if pos.distance_to(pm.get("pos", Vector2.ZERO) as Vector2) <= 22.0:
+				_selected_marker = str(pm.get("id", ""))
+				if str(pm.get("body", "")) != "earth":
+					open_planet_card(str(pm.get("body", "")))
+				queue_redraw()
+				return
+		return
 	var now: int = Time.get_ticks_msec()
 	var g: Dictionary = _compute_geometry()
 	# Tap priority: fleet craft marker > planet > orbit line.
@@ -2193,7 +2945,59 @@ func _tap_plot(pos: Vector2) -> void:
 	_selected_marker = ""
 	queue_redraw()
 
+func _activate_transfer(id: String) -> void:
+	if id == "transfer_later":
+		close_transfer_sheet()
+		return
+	if id == "transfer_go":
+		_transfer_start()
+		return
+	if id.begins_with("transfer_section_"):
+		_transfer_select_receiver(int(id.substr(17)))
+		return
+	if id == "transfer_mode_fill":
+		_transfer_set_mode("fill")
+		return
+	if id == "transfer_mode_half":
+		_transfer_set_mode("half")
+		return
+	if id == "transfer_mode_custom":
+		_transfer_set_mode("custom")
+		return
+	if id == "transfer_prev":
+		_transfer_page = maxi(0, _transfer_page - 1)
+		_build_controls()
+		queue_redraw()
+		return
+	if id == "transfer_next":
+		_transfer_page = mini(_transfer_page_count() - 1, _transfer_page + 1)
+		_build_controls()
+		queue_redraw()
+		return
+
+
 func _activate(id: String) -> void:
+	if _transfer_open:
+		if id.begins_with("transfer_"):
+			_activate_transfer(id)
+			return
+		if id != "back":
+			return
+	if id == "system_toggle":
+		_system_view = not _system_view
+		_geom_sig = ""
+		_build_controls()
+		queue_redraw()
+		return
+	if id == "planet_show_path":
+		_planet_show_path()
+		return
+	if id == "planet_skip_window":
+		_planet_skip_window()
+		return
+	if id == "planet_clear":
+		clear_planet_card()
+		return
 	if id == "fleet_toggle":
 		if _fleet_open:
 			close_fleet_sheet()
@@ -2222,6 +3026,8 @@ func _activate(id: String) -> void:
 		_dock_fuel_entry()
 		return
 	if id == "dock_undock":
+		if _transfer_open:
+			close_transfer_sheet()
 		_dock_undock()
 		return
 	if id == "skip_close" or id == "skip_cancel":

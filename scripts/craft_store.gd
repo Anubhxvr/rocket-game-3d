@@ -72,6 +72,10 @@ static func sanitize_part(raw, index: int = 0) -> Dictionary:
 		"fuel": [],
 		"heat": clampf(_f(src.get("heat", 0.0), 0.0), 0.0, 1.0),
 	}
+	# Round 27: optional tank resource name for matching-resource transfers.
+	var res_name := _s(src.get("resource", "")).to_lower().left(24)
+	if res_name != "":
+		part["resource"] = res_name
 	var pal = src.get("palette", [])
 	if CraftPartsScript.is_tank(part) and pal is Array and not CraftPartsScript.is_engine(part):
 		for item in (pal as Array):

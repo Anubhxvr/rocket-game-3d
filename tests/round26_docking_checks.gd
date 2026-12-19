@@ -455,8 +455,10 @@ func _test_ui() -> void:
 			amber += 1
 	check(amber == 1, "docked card must show exactly one amber action")
 	map._activate("dock_fuel_entry")
-	check(map.docking_feedback_text().contains("next round"), "Fuel Transfer entry must stay a placeholder: " + map.docking_feedback_text())
-	check(f.active_craft().get("sections", []).size() == 2, "Fuel Transfer tapp must not open a transfer sheet or change sections")
+	check(map.transfer_sheet_open(), "Fuel Transfer entry must open the transfer sheet")
+	check(f.active_craft().get("sections", []).size() == 2, "Fuel Transfer entry must not change sections")
+	map._activate("transfer_later")
+	check(not map.transfer_sheet_open(), "Later must close the transfer sheet")
 	map._activate("dock_undock")
 	check(f.count() == 2 and not f.active_craft().is_empty() and not bool(f.active_craft().get("docked", true)), "Map Undock must split the assembly")
 	check(not f.save_events.is_empty() and str(f.save_events[-1].reason) == "undocking", "Map Undock must autosave")
