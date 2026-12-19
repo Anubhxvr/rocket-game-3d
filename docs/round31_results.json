@@ -1,0 +1,176 @@
+{
+  "round": "31",
+  "date": "2026-12-19",
+  "base": "d529451",
+  "final_commit": "0c2f82fc255215ff2aeb8eab297ce2e18b3e6325",
+  "remote_main_verified": "0c2f82fc255215ff2aeb8eab297ce2e18b3e6325",
+  "scope": "Eight-step evidence-based fix round: phone HUD/touch layering, saved-flight discard/New Rocket, campaign plan label and Builder on rocket-fixable blocks, deterministic load-bound checks, startup instrumentation and largest proven cost cut, Hangar Specs hint overlap, booster auto-land refusal/duplicate/edge behavior, and real staging/landing snapshot resume checks. No new test script names; standalone suite remains 62 scripts.",
+  "test_rules": {
+    "standalone_scripts": 62,
+    "excluded_non_standalone_helpers": ["tests/audio.gd", "tests/native_mission.gd", "tests/visual_capture.gd", "tests/test_runner.gd"],
+    "new_scripts": [],
+    "test_changes": [
+      {
+        "file": "tests/round20_hud_checks.gd",
+        "reason": "Step 1: phone HUD zones moved clear of touch controls; check touch z-order and assert every main touch button is clear of HUD zones, hit controls and the throttle bar at 844x390."
+      },
+      {
+        "file": "tests/round24_craft_ui_checks.gd",
+        "reason": "Step 2: Pause now has Discard flight and its own confirm; existing New Rocket wording updated and new checks cover Discard control, Stay Here and discard_flight."
+      },
+      {
+        "file": "tests/round22_menu_look_checks.gd",
+        "reason": "Step 3: campaign step 4 is plan-only, so the real label is OPEN PLAN and the card says the press opens the fleet plan."
+      },
+      {
+        "file": "tests/round29_fixes_checks.gd",
+        "reason": "Steps 2, 3, 7 and 8: Discard/New Rocket and campaign action checks; auto-land hide-when-engaged, duplicate no-op, low fuel/thrust agreement, refusal stops burn, zero-gravity, negative-height and landing-then-warp; real staging and landing snapshot resume asserts phase, vehicles, guidance and HUD."
+      },
+      {
+        "file": "tests/flight_numbers_checks.gd",
+        "reason": "Step 4: removed wall-clock load/build timing bounds; added cache byte size, reloaded arrays equal built arrays, and repeated RocketMath.evaluate equals ComboTable row."
+      },
+      {
+        "file": "tests/round9_builder_checks.gd",
+        "reason": "Step 4: removed wall-clock RocketMath.evaluate timing bound; added deterministic repeated-evaluate equality and row match. Timing stays in the report."
+      },
+      {
+        "file": "tests/round14e_startup_checks.gd",
+        "reason": "Step 5: added startup substep mark checks and staged-boot lazy hidden-screen checks plus first-open build checks."
+      },
+      {
+        "file": "tests/round28_hangar_editor_checks.gd",
+        "reason": "Step 6: added HINT label/value versus finish grid overlap checks at 844x390, 1280x720 and 1565x720."
+      }
+    ]
+  },
+  "steps": [
+    {
+      "step": 1,
+      "commit": "d4d37a0",
+      "finding": "Confirmed at 844x390: flight_hud telemetry sat at y282-370 under touch buttons and HUD z_index 10 painted over touch controls z_index 5.",
+      "fix": "Moved phone Simple/Advanced HUD zones clear of touch buttons, kept compact Advanced 200x112, and raised touch controls z_index to 15 (above HUD, below Map).",
+      "checks": ["round20_hud_checks 3588/0", "hud_checks 43/0", "touch_checks PASS"]
+    },
+    {
+      "step": 2,
+      "commit": "4d7288f",
+      "finding": "New Rocket returned to the menu without clearing the flight slot, so Resume stayed the only primary action and Continue stayed hidden.",
+      "fix": "Added Pause Discard flight with confirm; New Rocket confirm and Discard both clear the saved flight slot and checkpoints.",
+      "checks": ["round29 212/0 (at step)", "round24 150/0 (at step)", "round20 3588/0", "round12 1193/0"]
+    },
+    {
+      "step": 3,
+      "commit": "b495102",
+      "finding": "Interplanetary campaign steps are plan-only in this build but said FLY; rocket-fixable launch blocks such as Earth Orbit with Coastal Standard showed no Builder button because matching only looked for builder/rocket words.",
+      "fix": "Labels interplanetary primary action OPEN PLAN and adds a card note; helper _launch_block_is_builder_fixable() shows Builder for any block a rocket change can fix and hides it for fleet-full, campaign-step and mission/entitlement locks.",
+      "checks": ["round29 223/0 (at step)", "round22 2585/0", "round11b 1268/0"]
+    },
+    {
+      "step": 4,
+      "commit": "fedb574",
+      "fix": "Replaced wall-clock load-bound checks with deterministic checks: cache size 6400*408+87 = 2,611,287 bytes, reloaded cache arrays equal built arrays, repeated RocketMath.evaluate identical and matching ComboTable row. Timings remain in reports.",
+      "checks": ["flight_numbers_checks 213/0", "round9_builder_checks 2973/0 sections 9/9"]
+    },
+    {
+      "step": 5,
+      "commit": "4afa923",
+      "fix": "Added trace substep marks and frame-wait marks in boot_controller; staged boot defers hidden Mission Control, Campaign, R21 MC, R22 Campaign and Results until first open, while direct main.tscn tests keep eager build. Largest measured headless cost is assets (~3.0s), left uncut.",
+      "checks": ["round14e 107/0", "round14c 103/0"]
+    },
+    {
+      "step": 6,
+      "commit": "65be6ef",
+      "finding": "Hangar Specs HINT value and finish grid overlapped at tested sizes.",
+      "fix": "HINT row fixed at 28 px height and finish grid placed below it.",
+      "checks": ["round28 192/0", "round29 223/0 isolated"]
+    },
+    {
+      "step": 7,
+      "commit": "9472df7",
+      "finding": "Land Booster stayed visible when autopilot was already engaged and duplicate press queued a second toast; AutoLand.assess clamped zero gravity to 0.01 and clamped negative height to 0 and could report available; refusal could leave autopilot/engine burning.",
+      "fix": "AutoLand.assess refuses zero/invalid gravity and negative height below surface; Simple hides Land Booster when autopilot is engaged; duplicate press is a silent no-op; refusal and landed states stop autopilot and engine burn; status and button use the same assess result.",
+      "checks": ["round29 249/0", "round24 58/0"]
+    },
+    {
+      "step": 8,
+      "commit": "0c2f82f",
+      "finding": "Real staging snapshot resumed as ASCENT with no stack and quickly ended in Launch failed; restored staging snapshots lost staging time so tracking skipped to arrival; landing snapshots lost is_touchdown/touchdown velocity, so guidance could mark a safe touchdown as failed and HUD lost the touchdown log.",
+      "fix": "staging_state_for_phase keeps separated staging snapshots in SEPARATED_FLIGHT; capture/restore last_staging_time and mission flags; restore is_touchdown and touchdown_velocity. Round 29 checks now resume real staging and landing snapshots and assert phase, vehicles, guidance and HUD.",
+      "checks": ["round29 290/0", "round12 1193/0", "round13 1035/0"]
+    }
+  ],
+  "startup_measurements": {
+    "environment": "Linux headless VM, Godot 4.7.2, fixed 60 fps, isolated XDG_DATA_HOME; not Mac hardware.",
+    "before_step5_ms": {
+      "title_cold": 9700.0,
+      "title_warm": 9780.0,
+      "steps": {
+        "systems": 0.3,
+        "flight_data_cold_warm": [119.5, 3.7],
+        "audio_cold_warm": [14.2, 16.4],
+        "assets_cold_warm": [3074.7, 3528.2],
+        "launch_site_cold_warm": [44.3, 44.0],
+        "launch_pad_cold_warm": [68.6, 68.0],
+        "menus_cold_warm": [5459.8, 5334.2],
+        "title_view_cold_warm": [880.4, 736.5],
+        "boot_screens_substep_cold_warm": [5357.0, 5263.0]
+      }
+    },
+    "after_step5_ms": {
+      "boot_cold": 3429.52,
+      "boot_warm": 3655.56,
+      "steps_cold_warm": {
+        "assets": [3005.4, 3295.6],
+        "launch_site": [36.4, 38.5],
+        "launch_pad": [67.2, 67.9],
+        "menus": [129.4, 150.8],
+        "title_view": [38.3, 42.0]
+      },
+      "launch_click_to_first_frame_cold_warm": [44.0, 49.4]
+    },
+    "remaining_largest_cost": "assets about 3.0s headless; not cut further this round.",
+    "mac_67_percent_stall": "Still unmeasured on Mac. Linux headless trace shows the synchronous hidden-screen build and scene/asset work; the reported Mac 67% stall and Metal shader compile time are not measured here and need the Mac trace.",
+    "raw_traces": "Temporary VM traces only; not committed."
+  },
+  "verification": {
+    "focused_tests_this_round": [
+      "round20_hud_checks PASS",
+      "hud_checks PASS",
+      "touch_checks PASS",
+      "round24_craft_ui_checks PASS",
+      "round12_flight_safety_checks PASS checks=1193",
+      "round29_fixes_checks PASS 290 checks, 0 failures",
+      "round22_menu_look_checks PASS 2585",
+      "round11b_content_checks PASS 1268",
+      "flight_numbers_checks PASS 213",
+      "round9_builder_checks PASS 2973 sections 9/9",
+      "round14e_startup_checks PASS 107",
+      "round14c_loading_checks PASS 103",
+      "round28_hangar_editor_checks PASS 192",
+      "round24_craft_rails_fleet_checks PASS 58",
+      "round13_ui_kit_checks PASS 1035"
+    ],
+    "suite_note": "Standalone suite remains 62 scripts (62/62 with the four non-standalone helpers excluded). The full 62-script suite was not rerun in this round; each step ran its affected checks and each step was committed, pushed and remote-SHA verified.",
+    "remote_verified_after_each_step": [
+      "d4d37a0", "4d7288f", "b495102", "fedb574", "4afa923", "65be6ef", "9472df7", "0c2f82f"
+    ]
+  },
+  "unverified_headless": [
+    "Real rendered pixels, High look, fonts, shaders and FPS on Mac/iPhone: Linux headless has no renderer.",
+    "Mac startup timing, the reported 67% stall cause and Metal shader compile time: not measured until the Mac trace.",
+    "Real touch pressability and layering feel at 844x390 on iPhone 17 hardware.",
+    "Real mouse/keyboard feel for Pause Discard/New Rocket and Hangar Specs layout.",
+    "Full 62-script suite was not rerun in this round; only affected checks were run."
+  ],
+  "mac_recheck_checks": [
+    "Flight HUD at 844x390: confirm all touch buttons (THR+, THR-, STAGE and the other main buttons) draw above HUD, are pressable, and that telemetry does not sit under THR/STAGE and the throttle bar does not touch any button; verify High look.",
+    "Saved flight: from Pause use New Rocket confirm and Discard flight confirm separately; confirm the saved flight is cleared, Title shows Continue and not Resume, and launch starts fresh. Confirm cancel/Stay Here leaves the saved flight intact.",
+    "Campaign: select step 4 (I01) and confirm the primary says OPEN PLAN and the card says it opens the fleet plan; select Earth Orbit with Coastal Standard and confirm the shared top lane shows the Builder button and it opens Builder.",
+    "Startup: run the Mac trace on the reported 67% stall; record boot substep timings, launch click to first flight frame, and Metal shader compile time that are unmeasured in Linux headless.",
+    "Hangar Specs at 844x390, 1280x720 and 1565x720: confirm the HINT label/value stays above and clear of the finish grid with readable text and High look.",
+    "Booster auto-land: after staging confirm Land Booster is hidden while autopilot is engaged; toggle manual then press once, press again and confirm no second toast; verify low fuel and very low thrust refuse in both button/status with no burn, and landing then time warp does not revive auto-land or leave a burn.",
+    "Resume: save and exit during real staging and during real landing (booster touchdown); resume from Title and confirm phase, Booster/Ship vehicles, booster and ship guidance, HUD visibility/sync and touchdown speed log; confirm no immediate Launch failed/results screen.",
+    "One amber action per screen and High look on every changed screen at 844x390 and 1280x720."
+  ]
+}
