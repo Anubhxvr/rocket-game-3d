@@ -15,6 +15,30 @@ const SAFE_H := 390.0
 const MAX_DIAMETER_FRAC := 0.75
 const LONG_PRESS_MS := 450
 
+## Round 32 touch constants. Gesture math lives here so the editor and tests
+## share one source of truth. Sizes are in logical pixels (844x390 phone base).
+const TOUCH_SLOP_PX := 10.0
+const TARGET_MIN_PX := 44.0
+const PART_ROW_MIN_H := 88.0
+const ORBIT_RAD_PER_PX := 0.006
+const CAMERA_YAW_LIMIT := 1.22
+const CAMERA_PITCH_MIN := -0.45
+const CAMERA_PITCH_MAX := 0.80
+const CAMERA_ZOOM_MIN := 0.55
+const CAMERA_ZOOM_MAX := 1.8
+const SOCKET_ORDER := ["booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins"]
+## Exact gesture map (README and the Advanced help row use the same text).
+const GESTURE_MAP := [
+	{"input": "1 finger on a part", "action": "Drag the part onto the rocket"},
+	{"input": "1 finger on empty space", "action": "Turn the view"},
+	{"input": "2 fingers on empty space", "action": "Pinch to zoom"},
+	{"input": "Tap a placed part", "action": "Options"},
+	{"input": "Tap the same part again", "action": "Specs"},
+	{"input": "Hold a placed part 450 ms", "action": "Specs"},
+	{"input": "Second finger during a part drag", "action": "Ignored, drag keeps going"},
+	{"input": "Drop on empty space, the panel or off screen", "action": "Cancel, no change"},
+]
+
 const FINISHES := [
 	{"id": "polar_white", "name": "Polar White", "base_color": "ECEDEF", "band_color": "ECEDEF", "band_mode": 0, "metallic": 0.15, "roughness": 0.42},
 	{"id": "flight_grey", "name": "Flight Grey", "base_color": "B9BEC4", "band_color": "B9BEC4", "band_mode": 0, "metallic": 0.35, "roughness": 0.38},
@@ -52,6 +76,7 @@ const FAMILIES := {
 
 var design: RocketDesign = null
 var undo_stack: Array = []
+var undo_labels: Array = []
 var selected_slot: String = ""
 var options_family: String = ""
 var active_chip: String = "engines"
@@ -136,21 +161,81 @@ static func ray_plane_point(camera_pos: Vector3, ray_dir: Vector3, plane_z: floa
 	var t := (plane_z - camera_pos.z) / ray_dir.z
 	return camera_pos + ray_dir * t
 
+## Round 32 touch gesture helpers (pure math, no nodes).
+static func touch_past_slop(down_pos: Vector2, pos: Vector2, slop_px: float = TOUCH_SLOP_PX) -> bool:
+	return down_pos.distance_to(pos) > slop_px
+
+static func camera_allowed(drag_active: bool) -> bool:
+	return not drag_active
+
+## Orbit from one-finger drag in pixels. Returns Vector2(yaw, pitch) clamped.
+static func orbit_after(yaw: float, pitch: float, delta_px: Vector2) -> Vector2:
+	return Vector2(
+		clampf(yaw + delta_px.x * ORBIT_RAD_PER_PX, -CAMERA_YAW_LIMIT, CAMERA_YAW_LIMIT),
+		clampf(pitch + delta_px.y * ORBIT_RAD_PER_PX, CAMERA_PITCH_MIN, CAMERA_PITCH_MAX))
+
+## Two-finger pinch: distance ratio. Above 1 means fingers spread (zoom in).
+static func pinch_zoom_factor(prev_dist: float, cur_dist: float) -> float:
+	if prev_dist <= 0.001 or cur_dist <= 0.001:
+		return 1.0
+	return clampf(cur_dist / prev_dist, 0.5, 2.0)
+
+## Camera distance scale (1.0 = framed). Factor above 1 moves away.
+static func zoom_after(zoom: float, factor: float) -> float:
+	return clampf(zoom * factor, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
+
+static func gesture_map_line() -> String:
+	var parts: Array = []
+	for row in GESTURE_MAP:
+		parts.append("%s: %s" % [str((row as Dictionary).get("input", "")), str((row as Dictionary).get("action", ""))])
+	return " · ".join(parts)
+
+static func socket_number(slot: String) -> int:
+	return SOCKET_ORDER.find(slot) + 1
+
+static func socket_numbers_text() -> String:
+	var out: Array = []
+	for i in SOCKET_ORDER.size():
+		var slot := str(SOCKET_ORDER[i])
+		out.append("%d %s" % [i + 1, str((FAMILIES.get(slot, {}) as Dictionary).get("name", slot))])
+	return " · ".join(out)
+
 func snapshot() -> Dictionary:
 	return design.to_dict().duplicate(true)
 
-func push_undo() -> void:
+func push_undo(label: String = "") -> void:
 	undo_stack.append(snapshot())
+	undo_labels.append(label if label != "" else "Edit")
 	if undo_stack.size() > 40:
 		undo_stack.pop_front()
+		undo_labels.pop_front()
 
 func undo() -> bool:
 	if undo_stack.is_empty():
 		return false
 	design = DesignScript.from_dict(undo_stack.pop_back())
+	if not undo_labels.is_empty():
+		undo_labels.pop_back()
 	selected_slot = ""
 	options_family = ""
 	return true
+
+## Round 32 Advanced undo history row: newest first, plain text.
+func undo_history() -> Array:
+	var out: Array = []
+	for i in range(undo_labels.size() - 1, -1, -1):
+		out.append(str(undo_labels[i]))
+	return out
+
+func undo_summary(limit: int = 3) -> String:
+	if undo_labels.is_empty():
+		return "No undo steps"
+	var hist := undo_history()
+	var shown: Array = []
+	for i in mini(limit, hist.size()):
+		shown.append(str(hist[i]))
+	var tail := "" if hist.size() <= limit else " +%d more" % (hist.size() - limit)
+	return "%d steps: %s%s" % [hist.size(), " · ".join(shown), tail]
 
 func can_undo() -> bool:
 	return not undo_stack.is_empty()
@@ -185,7 +270,7 @@ func place(family: String, part_id: String = "") -> Dictionary:
 	if design.get_slot_id(slot) == pid:
 		last_place = {"ok": true, "slot": slot, "changed": false}
 		return last_place
-	push_undo()
+	push_undo("Placed " + str(Catalog.get_part(category, pid).get("name", "part")))
 	design.set_slot_id(slot, pid)
 	selected_slot = slot
 	last_place = {"ok": true, "slot": slot, "changed": true, "family": family, "part_id": pid}
@@ -202,7 +287,7 @@ func place_at_slot(slot: String, part_id: String) -> Dictionary:
 	if design.get_slot_id(slot) == part_id:
 		last_place = {"ok": true, "slot": slot, "changed": false}
 		return last_place
-	push_undo()
+	push_undo("Placed " + str(Catalog.get_part(category, part_id).get("name", "part")))
 	design.set_slot_id(slot, part_id)
 	selected_slot = slot
 	last_place = {"ok": true, "slot": slot, "changed": true, "part_id": part_id}
@@ -218,7 +303,7 @@ func swap_variant(family: String, part_id: String) -> Dictionary:
 	var slot := _slot_from_category(category)
 	if design.get_slot_id(slot) == part_id:
 		return {"ok": true, "slot": slot, "changed": false}
-	push_undo()
+	push_undo("Swapped " + str(Catalog.get_part(category, part_id).get("name", "part")))
 	design.set_slot_id(slot, part_id)
 	selected_slot = slot
 	return {"ok": true, "slot": slot, "changed": true, "part_id": part_id}
@@ -257,7 +342,7 @@ func set_tank_finish(slot: String, finish_id: String) -> bool:
 	var field := "booster_finish" if slot == "booster_tank" else "ship_finish"
 	if str(design.get(field)) == clean:
 		return false
-	push_undo()
+	push_undo("Finish " + str(finish_by_id(clean).get("name", clean)))
 	design.set(field, clean)
 	selected_finish = clean
 	selected_slot = slot
@@ -317,7 +402,7 @@ func remove_selected() -> bool:
 	var current := design.get_slot_id(selected_slot)
 	if current == "":
 		return false
-	push_undo()
+	push_undo("Removed " + str(selected_part_name() if selected_part_name() != "" else "part"))
 	design.set_slot_id(selected_slot, "")
 	options_family = ""
 	return true

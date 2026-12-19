@@ -126,6 +126,8 @@ func open_editor(preload_design = null) -> void:
 
 func _after_open() -> void:
 	_vp = size if size.x > 10.0 else (get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720))
+	if scene != null and scene.has_method("reset_camera"):
+		scene.reset_camera()
 	apply_layout(_vp)
 	_refresh_all()
 

@@ -42,6 +42,10 @@ var _max_h_scale: float = 100.0
 var _ghost_family: String = ""
 var _ghost_part_id: String = ""
 var _rocket_serial: int = 0
+# Round 32 touch camera: orbit yaw/pitch in radians, zoom = distance scale.
+var _cam_yaw: float = 0.0
+var _cam_pitch: float = 0.0
+var _cam_zoom: float = 1.0
 
 func build(design, tier: int = 2) -> void:
 	if _built:
@@ -227,10 +231,35 @@ func _frame_camera() -> void:
 		return
 	var H := stage_height
 	# Research framing: 1.8 H behind, 0.55 H up, aim 0.45 H, +0.15 H x offset.
-	camera.position = Vector3(H * 0.15, H * 0.55, H * 1.8)
+	# Round 32: the same frame with user orbit (yaw/pitch) and zoom on top.
+	var base_pos := Vector3(H * 0.15, H * 0.55, H * 1.8)
 	var target := Vector3(-H * 0.06, H * 0.45, 0.0)
+	var off := (base_pos - target) * _cam_zoom
+	off = off.rotated(Vector3.UP, _cam_yaw).rotated(Vector3.RIGHT, -_cam_pitch)
+	camera.position = target + off
 	if camera.position.distance_to(target) > 0.01:
 		camera.look_at(target, Vector3.UP)
+
+## One-finger drag on empty space. Delta is in logical pixels.
+func orbit_by(delta_px: Vector2) -> void:
+	var a: Vector2 = Model.orbit_after(_cam_yaw, _cam_pitch, delta_px)
+	_cam_yaw = a.x
+	_cam_pitch = a.y
+	_frame_camera()
+
+## Distance scale: factor above 1 moves the camera away.
+func zoom_by(factor: float) -> void:
+	_cam_zoom = Model.zoom_after(_cam_zoom, factor)
+	_frame_camera()
+
+func reset_camera() -> void:
+	_cam_yaw = 0.0
+	_cam_pitch = 0.0
+	_cam_zoom = 1.0
+	_frame_camera()
+
+func camera_orbit_state() -> Dictionary:
+	return {"yaw": _cam_yaw, "pitch": _cam_pitch, "zoom": _cam_zoom}
 
 func _build_rocket(design) -> void:
 	if rocket_root != null and is_instance_valid(rocket_root):
