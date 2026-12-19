@@ -43,6 +43,7 @@ var colour_strip: Control = null
 var specs_finish_panel: Control = null
 var specs_finish_grid: GridContainer = null
 var hint_bar: Control = null
+var advanced_panel: Control = null
 var search_edit: LineEdit = null
 var lbl_title: Label = null
 var lbl_design: Label = null
@@ -564,7 +565,8 @@ func _refresh_tiles() -> void:
 		tiles_grid.add_child(row)
 		var tile := Button.new()
 		tile.name = "Tile_" + str(family)
-		tile.custom_minimum_size = Vector2(160, 68)
+		# Round 32: part panel rows are at least 88 px tall for a finger.
+		tile.custom_minimum_size = Vector2(160, ModelScript.PART_ROW_MIN_H)
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.mouse_filter = Control.MOUSE_FILTER_STOP
 		tile.add_theme_stylebox_override("normal", Kit.flat_box(INK, T.A_RADIUS_CARD, true, 0.0, 0.0))
@@ -575,7 +577,7 @@ func _refresh_tiles() -> void:
 		bar.color = ModelScript.role_color(str(family))
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.position = Vector2(0, 6)
-		bar.size = Vector2(4, 56)
+		bar.size = Vector2(4, ModelScript.PART_ROW_MIN_H - 12.0)
 		tile.add_child(bar)
 		var icon := TextureRect.new()
 		icon.name = "Icon"
@@ -583,18 +585,18 @@ func _refresh_tiles() -> void:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon.position = Vector2(8, 8)
+		icon.position = Vector2(4, 22)
 		icon.size = Vector2(44, 44)
 		tile.add_child(icon)
 		var name_lbl := _new_label("Name", str(fam.get("name", family)), 10, TEXT1, T.a_body_font(true))
-		name_lbl.position = Vector2(56, 8)
-		name_lbl.size = Vector2(70, 18)
-		name_lbl.add_theme_font_size_override("font_size", 9)
+		name_lbl.position = Vector2(52, 6)
+		name_lbl.size = Vector2(70, 20)
+		name_lbl.add_theme_font_size_override("font_size", 10)
 		name_lbl.tooltip_text = str(fam.get("name", family))
 		tile.add_child(name_lbl)
 		var role_lbl := _new_label("Role", str(fam.get("role", "")), 7, TEXT2, T.a_body_font(true))
-		role_lbl.position = Vector2(56, 26)
-		role_lbl.size = Vector2(70, 12)
+		role_lbl.position = Vector2(52, 28)
+		role_lbl.size = Vector2(70, 14)
 		role_lbl.add_theme_font_size_override("font_size", 7)
 		role_lbl.tooltip_text = str(fam.get("role", ""))
 		tile.add_child(role_lbl)
@@ -602,8 +604,8 @@ func _refresh_tiles() -> void:
 		menu_btn.name = "BtnTileMenu"
 		menu_btn.text = "☰"
 		menu_btn.focus_mode = Control.FOCUS_NONE
-		menu_btn.position = Vector2(128, 4)
-		menu_btn.size = Vector2(30, 44)
+		menu_btn.position = Vector2(84, 42)
+		menu_btn.size = Vector2(44, 44)
 		menu_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		menu_btn.add_theme_font_size_override("font_size", 17)
 		menu_btn.add_theme_color_override("font_color", TEXT1)
@@ -884,7 +886,8 @@ func apply_layout(vp: Vector2) -> void:
 	for fam_id in tile_buttons.keys():
 		var tb := tile_buttons[fam_id] as Button
 		if tb != null:
-			tb.custom_minimum_size = Vector2(maxf(130.0, left_w - 14.0), 68.0)
+			_layout_tile(tb, maxf(130.0, left_w - 18.0))
+
 	# Right zone: one panel at a time, no colour strip offset.
 	var panel_open: bool = (model != null and model.options_family != "") or specs_card.visible
 	_sheet_right_x = W - right_w - 12.0
@@ -1023,15 +1026,70 @@ func _layout_stats(w: float, h: float) -> void:
 		val.size = Vector2(cw - 4.0, 20.0)
 		i += 1
 
+func _layout_tile(tile: Button, w: float) -> void:
+	tile.custom_minimum_size = Vector2(w, ModelScript.PART_ROW_MIN_H)
+	tile.size = Vector2(w, ModelScript.PART_ROW_MIN_H)
+	var bar := tile.get_node_or_null("HangarRoleBar") as ColorRect
+	var icon := tile.get_node_or_null("Icon") as Control
+	var nm := tile.get_node_or_null("Name") as Control
+	var role := tile.get_node_or_null("Role") as Control
+	var menu := tile.get_node_or_null("BtnTileMenu") as Control
+	if icon != null:
+		icon.position = Vector2(4, 22)
+		icon.size = Vector2(44, 44)
+	if nm != null:
+		nm.position = Vector2(52, 6)
+		nm.size = Vector2(maxf(30.0, w - 56.0), 20)
+	if role != null:
+		role.position = Vector2(52, 28)
+		role.size = Vector2(maxf(30.0, w - 56.0), 14)
+	if menu != null:
+		# 44x44 target at the bottom-right of the 88 px row.
+		menu.position = Vector2(w - 46.0, ModelScript.PART_ROW_MIN_H - 46.0)
+		menu.size = Vector2(44, 44)
+	if bar != null:
+		bar.size = Vector2(4, ModelScript.PART_ROW_MIN_H - 12.0)
+
+## Free 3D stage area between the panels, top bar, hint bar and open right zone.
+## Hot-spots are clamped inside it so no target sits under a panel or the top bar.
+func stage_free_rect() -> Rect2:
+	var left := 0.0
+	if part_panel != null:
+		left = part_panel.position.x + part_panel.size.x + 6.0
+	var top := 0.0
+	if top_bar != null:
+		top = top_bar.size.y + 4.0
+	var right := _vp.x - 4.0
+	if options_sheet != null and options_sheet.visible:
+		right = minf(right, options_sheet.position.x - 4.0)
+	if specs_card != null and specs_card.visible:
+		right = minf(right, specs_card.position.x - 4.0)
+	if stats_panel != null and stats_panel.visible:
+		right = minf(right, stats_panel.position.x - 4.0)
+	var bottom := _vp.y - 4.0
+	if hint_bar != null:
+		bottom = minf(bottom, hint_bar.position.y - 4.0)
+	if advanced_panel != null and advanced_panel.visible:
+		bottom = minf(bottom, advanced_panel.position.y - 4.0)
+	return Rect2(Vector2(left, top), Vector2(maxf(0.0, right - left), maxf(0.0, bottom - top)))
+
 func _refresh_hotspot_positions() -> void:
 	if scene == null or hotspot_buttons.is_empty():
 		return
 	var poses: Dictionary = scene.slot_screen_positions()
+	var free: Rect2 = stage_free_rect()
+	var half: float = ModelScript.TARGET_MIN_PX * 0.5
+	var min_x := free.position.x
+	var max_x := maxf(min_x, free.end.x - ModelScript.TARGET_MIN_PX)
+	var min_y := free.position.y
+	var max_y := maxf(min_y, free.end.y - ModelScript.TARGET_MIN_PX)
 	for slot in hotspot_buttons.keys():
 		var b := hotspot_buttons[slot] as Button
 		var uv: Vector2 = poses.get(slot, Vector2(0.5, 0.5))
-		b.position = Vector2(clampf(uv.x * _vp.x - 22.0, 160.0, _vp.x - 300.0), clampf(uv.y * _vp.y - 22.0, 52.0, _vp.y - 110.0))
-		b.size = Vector2(44, 44)
+		b.position = Vector2(
+			clampf(uv.x * _vp.x - half, min_x, max_x),
+			clampf(uv.y * _vp.y - half, min_y, max_y))
+		b.size = Vector2(ModelScript.TARGET_MIN_PX, ModelScript.TARGET_MIN_PX)
 
 # ------------------------------------------------------------------ actions
 
