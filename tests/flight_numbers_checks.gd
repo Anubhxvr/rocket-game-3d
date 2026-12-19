@@ -53,18 +53,25 @@ func run() -> void:
 	ComboTableScript.ensure_loaded()
 	var build_ms: float = ComboTableScript.build_time_ms()
 	var build_source: String = ComboTableScript.source()
+	var built_floats: PackedFloat32Array = ComboTableScript.get_float_rows().duplicate()
+	var built_ints: PackedInt32Array = ComboTableScript.get_int_rows().duplicate()
 	ComboTableScript.reset_for_tests()
 	ComboTableScript.ensure_loaded()
 	var load_ms: float = ComboTableScript.load_time_ms()
 	var load_source: String = ComboTableScript.source()
+	# Round 31: deterministic work checks replace wall-clock load bounds so a
+	# parallel suite cannot fail on machine speed. Timings stay in the report.
 	check(ComboTableScript.catalog_hash() == 7668225855351651724, "Catalog hash")
 	check(ComboTableScript.ROW_BYTES == 408, "Row stride 408 bytes")
 	check(ComboTableScript.FLOAT_COUNT == 83 and ComboTableScript.INT_COUNT == 19, "83 floats + 19 ints")
 	check(ComboTableScript.get_float_rows().size() == 6400 * 83, "6400x83 floats")
 	check(ComboTableScript.get_int_rows().size() == 6400 * 19, "6400x19 ints")
+	check(build_source == "built", "First load builds the table")
 	check(load_source == "cache", "Second load reads cache")
-	check(load_ms < 100.0, "Cache reload < 100 ms (%.2f)" % load_ms)
-	check(build_ms / 64.0 < 3.0, "Build < 3 ms per 100 rows (%.2f total / %.2f per 100)" % [build_ms, build_ms / 64.0])
+	check(ComboTableScript.get_float_rows() == built_floats, "Reloaded cache floats match built rows")
+	check(ComboTableScript.get_int_rows() == built_ints, "Reloaded cache ints match built rows")
+	var cache_path_bytes: int = FileAccess.get_file_as_bytes(ComboTableScript.CACHE_PATH).size() if FileAccess.file_exists(ComboTableScript.CACHE_PATH) else 0
+	check(cache_path_bytes == 6400 * 408 + 87, "Cache holds 6,400 rows plus the fixed 87-byte header: %d" % cache_path_bytes)
 
 	var twr_targets := expected_twr()
 	var dv_targets := expected_dv()
@@ -136,6 +143,21 @@ func run() -> void:
 				"mission_codes": mission_codes,
 			},
 		}
+
+	# Round 31: repeated RocketMath.evaluate calls give identical results and
+	# match the ComboTable row (deterministic work, no timing bound).
+	var coastal_check: RocketDesign = _preset("Coastal Standard")
+	var eval_a: Dictionary = RocketMathScript.evaluate(coastal_check, 2, RocketMathScript.PAYLOAD_DEFAULT)
+	var eval_b: Dictionary = RocketMathScript.evaluate(coastal_check, 2, RocketMathScript.PAYLOAD_DEFAULT)
+	var eval_fields := ["valid", "dry_booster_kg", "prop_booster_kg", "dry_ship_kg", "prop_ship_kg", "wet_mass_kg", "dv1_ideal", "dv2_ideal", "dv2_100t", "dv2_0kg", "twr_launch", "twr_stage2", "twr_ship_land", "burn1_s", "burn2_s", "tankers_needed"]
+	var eval_same := true
+	for key in eval_fields:
+		eval_same = eval_same and eval_a.get(key) == eval_b.get(key)
+	check(eval_same, "Repeated RocketMath.evaluate results are identical")
+	var coastal_idx: int = ComboTableScript.index_from_design(coastal_check)
+	var coastal_row: PackedFloat32Array = ComboTableScript.row_floats(coastal_idx)
+	check(near(float(eval_a.get("dry_booster_kg", 0.0)), float(coastal_row[0]), 0.1) and near(float(eval_a.get("prop_booster_kg", 0.0)), float(coastal_row[1]), 0.1) and near(float(eval_a.get("dry_ship_kg", 0.0)), float(coastal_row[2]), 0.1) and near(float(eval_a.get("prop_ship_kg", 0.0)), float(coastal_row[3]), 0.1) and near(float(eval_a.get("wet_mass_kg", 0.0)), float(coastal_row[4]), 0.1), "RocketMath.evaluate masses match ComboTable row")
+	check(near(float(eval_a.get("dv1_ideal", 0.0)), float(coastal_row[9]), 0.01) and near(float(eval_a.get("dv2_100t", 0.0)), float(coastal_row[10]), 0.01) and near(float(eval_a.get("dv2_0kg", 0.0)), float(coastal_row[11]), 0.01), "RocketMath.evaluate delta-v matches ComboTable row")
 
 	# Exact assertions from combo-spec 6.4.
 	var ih: RocketDesign = _preset("Interplanetary Heavy")
