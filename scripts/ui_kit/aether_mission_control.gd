@@ -7,12 +7,14 @@ const Kit = preload("res://scripts/aether_kit.gd")
 const TopBarScript = preload("res://scripts/ui_kit/aether_top_bar.gd")
 const PlanetPortraitScript = preload("res://scripts/planet_portrait_badge.gd")
 const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
+const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
 const HelpContentScript = preload("res://scripts/help_content.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 
-const WORLD_IDS := ["earth", "moon", "mars", "jupiter"]
+const WORLD_IDS := ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"]
+const WORLD_COLS := 5
 const STARFIELD := "res://assets/ui/r21_starfield.png"
 const EARTH_LIMB := "res://assets/ui/r21_earth_limb.png"
 
@@ -34,6 +36,8 @@ var bar_fill: ColorRect = null
 var btn_fly: Button = null
 var btn_brief: Button = null
 var worlds_panel: Panel = null
+var world_scroll: ScrollContainer = null
+var world_strip: Control = null
 var lbl_worlds: Label = null
 var world_buttons: Dictionary = {}
 var campaign_panel: Panel = null
@@ -195,6 +199,17 @@ func _build_worlds() -> void:
 	add_child(worlds_panel)
 	lbl_worlds = _new_label("R21WorldsTitle", "WORLDS", T.a_tracked(T.a_body_font(true), T.A_TYPE_LABEL_C, T.A_TRACK_LABEL_C), T.A_TYPE_LABEL_C, T.A_TEXT2)
 	worlds_panel.add_child(lbl_worlds)
+	# Round 29: all 9 worlds live in a scrollable strip; every mission is reachable.
+	world_scroll = ScrollContainer.new()
+	world_scroll.name = "R21WorldScroll"
+	world_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	world_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	world_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	worlds_panel.add_child(world_scroll)
+	world_strip = Control.new()
+	world_strip.name = "R21WorldStrip"
+	world_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world_scroll.add_child(world_strip)
 	for pid in WORLD_IDS:
 		var b := Button.new()
 		b.name = "R21WorldButton_%s" % pid
@@ -206,11 +221,12 @@ func _build_worlds() -> void:
 		b.pressed.connect(func() -> void:
 			if menu.has_method("_on_planet_pressed"):
 				menu._on_planet_pressed(pid))
-		worlds_panel.add_child(b)
+		world_strip.add_child(b)
 		var badge = PlanetPortraitScript.new(pid, 64.0, false)
 		badge.name = "R21WorldDisc_%s" % pid
 		b.add_child(badge)
-		var name_lbl := _new_label("R21WorldName_%s" % pid, str(pid).capitalize(), T.a_body_font(true), T.A_TYPE_BODY_C, T.A_TEXT1)
+		var planet := PlanetCatalogScript.get_planet(pid)
+		var name_lbl := _new_label("R21WorldName_%s" % pid, str(planet.get("name", str(pid).capitalize())), T.a_body_font(true), T.A_TYPE_BODY_C, T.A_TEXT1)
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_child(name_lbl)
 		var state_lbl := _new_label("R21WorldState_%s" % pid, "", T.a_tracked(T.a_body_font(true), T.A_TYPE_LABEL_C, T.A_TRACK_LABEL_C), T.A_TYPE_LABEL_C, T.A_TEXT2)
@@ -257,23 +273,15 @@ func style_primary(btn: Button) -> void:
 func _mission_line() -> Array:
 	var mid := str(menu.get("_mc_selected_mission_id")) if menu != null else MissionCatalogScript.get_default_id()
 	var mission: Dictionary = MissionCatalogScript.get_mission(mid)
-	var ids: Array = MissionCatalogScript.get_ids()
-	var idx: int = ids.find(str(mission.get("id", mid)))
-	if idx < 0:
-		idx = 0
+	var planet_id := str(mission.get("planet_id", "earth"))
+	# Round 29: campaign missions show their real ladder label and step number.
+	var ladder: Dictionary = CampaignLadderScript.get_step_by_mission(str(mission.get("id", mid)))
+	if not ladder.is_empty():
+		return ["%s · %s" % [str(ladder.get("label", "01")), str(ladder.get("title", ""))], planet_id, int(ladder.get("step", 1)), CampaignLadderScript.total_steps(), mission]
 	var raw_name := str(mission.get("name", "Earth Orbit / 01"))
 	var slash := raw_name.find(" / ")
 	var title := raw_name.substr(0, slash) if slash > 0 else raw_name
-	var planet_id := str(mission.get("planet_id", "earth"))
-	var same: Array = MissionCatalogScript.get_missions_for_planet(planet_id)
-	var step_idx := 0
-	for i in same.size():
-		if str((same[i] as Dictionary).get("id", "")) == str(mission.get("id", "")):
-			step_idx = i
-			break
-	var total: int = maxi(1, same.size())
-	return ["M%02d · %s" % [idx + 1, title], planet_id, step_idx + 1, total, mission]
-
+	return [title, planet_id, 1, 1, mission]
 func refresh() -> void:
 	if root == null and top_bar == null:
 		return
@@ -356,7 +364,7 @@ func refresh() -> void:
 	# Campaign count.
 	if lbl_campaign_count != null:
 		var summary: Dictionary = ProgressionScript.campaign_summary()
-		lbl_campaign_count.text = "%d / %d" % [int(summary.get("completed", 0)), int(summary.get("total", 15))]
+		lbl_campaign_count.text = "%d of %d done" % [int(summary.get("completed", 0)), int(summary.get("total", 15))]
 		lbl_campaign_count.add_theme_font_size_override("font_size", T.A_TYPE_DATA_C if compact else T.A_TYPE_DATA_W)
 	apply_layout(get_parent_rect_size())
 
@@ -451,50 +459,61 @@ func apply_layout(vp: Vector2) -> void:
 		lbl_worlds.size = Vector2(right_w - padw * 2.0, 18.0)
 		var tile_gap: float = T.A_SPACE_2 if compact else T.A_SPACE_3
 		var inner_w: float = right_w - padw * 2.0
-		var tile_w: float = maxf(70.0, (inner_w - tile_gap * 3.0) / 4.0)
-		var tile_y: float = padw + 18.0
-		var avail_h: float = worlds_h - tile_y - padw
-		var disc: float = 64.0 if compact else 80.0
-		var tile_h: float = clampf(avail_h, disc + 40.0, disc + 52.0)
+		var tile_w: float = maxf(62.0, (inner_w - tile_gap * float(WORLD_COLS - 1)) / float(WORLD_COLS))
+		var tile_y: float = 0.0
+		var avail_h: float = maxf(76.0, worlds_h - padw - 22.0)
+		var disc: float = 44.0 if compact else 56.0
+		var tile_h: float = clampf(avail_h, 76.0, disc + 44.0)
+		var rows_n: int = int(ceil(float(WORLD_IDS.size()) / float(WORLD_COLS)))
+		if world_scroll != null:
+			world_scroll.position = Vector2(padw, padw + 18.0)
+			world_scroll.size = Vector2(inner_w, avail_h)
+		if world_strip != null:
+			world_strip.custom_minimum_size = Vector2(inner_w, float(rows_n) * tile_h + float(maxi(0, rows_n - 1)) * tile_gap)
+			world_strip.size = world_strip.custom_minimum_size
 		for i in WORLD_IDS.size():
 			var pid := str(WORLD_IDS[i])
 			var entry: Dictionary = world_buttons.get(pid, {})
 			if entry.is_empty():
 				continue
 			var b := entry["button"] as Button
-			var tx: float = padw + float(i) * (tile_w + tile_gap)
-			b.position = Vector2(tx, tile_y)
+			var col: int = i % WORLD_COLS
+			var row: int = int(i / WORLD_COLS)
+			var tx: float = float(col) * (tile_w + tile_gap)
+			var ty: float = float(row) * (tile_h + tile_gap)
+			b.position = Vector2(tx, ty)
 			b.size = Vector2(tile_w, tile_h)
 			b.custom_minimum_size = Vector2(tile_w, 44.0)
 			var badge = entry["badge"]
 			badge.set_badge_size(disc)
-			badge.position = Vector2((tile_w - disc) * 0.5, (tile_h - disc - 34.0) * 0.5 if compact else 10.0)
+			badge.position = Vector2((tile_w - disc) * 0.5, 2.0)
 			badge.size = Vector2(disc, disc)
 			var name_lbl := entry["name"] as Label
-			var body_px: int = T.A_TYPE_BODY_C if compact else T.A_TYPE_BODY_W
+			var body_px: int = 10 if compact else 11
 			name_lbl.add_theme_font_size_override("font_size", body_px)
-			name_lbl.position = Vector2(4.0, badge.position.y + disc + 4.0)
-			name_lbl.size = Vector2(tile_w - 8.0, body_px + 8.0)
+			name_lbl.position = Vector2(2.0, badge.position.y + disc + 1.0)
+			name_lbl.size = Vector2(tile_w - 4.0, body_px + 7.0)
 			var state_lbl := entry["state"] as Label
-			var st_px: int = T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W
+			var st_px: int = 10
 			state_lbl.add_theme_font_size_override("font_size", st_px)
-			state_lbl.position = Vector2(4.0, name_lbl.position.y + body_px + 8.0)
-			state_lbl.size = Vector2(tile_w - 8.0, st_px + 8.0)
+			state_lbl.position = Vector2(2.0, name_lbl.position.y + body_px + 7.0)
+			state_lbl.size = Vector2(tile_w - 4.0, st_px + 6.0)
 	# Campaign row.
 	if campaign_panel != null:
 		campaign_panel.position = Vector2(right_x, content_y + worlds_h + panel_gap)
 		campaign_panel.size = Vector2(right_w, campaign_h)
-		var pc: float = 12.0 if compact else 16.0
-		var tag_px: int = T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W
+		var pc: float = 10.0 if compact else 16.0
+		var tag_px: int = maxi(10, T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W)
+		var count_px: int = 10 if compact else T.A_TYPE_DATA_W
+		var bw: float = 96.0 if compact else 156.0
+		var tag_w: float = 78.0 if compact else 104.0
 		lbl_campaign_tag.add_theme_font_size_override("font_size", tag_px)
 		lbl_campaign_tag.position = Vector2(pc, 0.0)
-		lbl_campaign_tag.size = Vector2(98.0, campaign_h)
-		var count_px: int = T.A_TYPE_DATA_C if compact else T.A_TYPE_DATA_W
+		lbl_campaign_tag.size = Vector2(tag_w, campaign_h)
 		lbl_campaign_count.add_theme_font_size_override("font_size", count_px)
-		lbl_campaign_count.position = Vector2(pc + 104.0, 0.0)
-		lbl_campaign_count.size = Vector2(100.0, campaign_h)
+		lbl_campaign_count.position = Vector2(pc + tag_w + 4.0, 0.0)
+		lbl_campaign_count.size = Vector2(maxf(40.0, right_w - (pc + tag_w + 4.0) - bw - pc - 6.0), campaign_h)
 		if btn_campaign != null:
-			var bw: float = 116.0 if compact else 156.0
 			btn_campaign.position = Vector2(right_w - pc - bw, (campaign_h - T.A_CONTROL_MIN) * 0.5)
 			btn_campaign.size = Vector2(bw, T.A_CONTROL_MIN)
 			btn_campaign.custom_minimum_size = Vector2(44.0, T.A_CONTROL_MIN)

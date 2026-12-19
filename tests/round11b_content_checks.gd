@@ -74,13 +74,17 @@ func _clean_user_files() -> void:
 
 
 func _reset(full: bool, unlock_nodes: bool = false) -> void:
-	if full:
+	# Round 29: default dev unlock bypasses tech nodes, so full-game-without-
+	# researched-nodes checks use purchased full ownership with dev unlock off.
+	if full and unlock_nodes:
 		EntitlementsScript.set_dev_full_game_unlocked(true)
 	else:
-		EntitlementsScript.clear_dev_full_game_unlocked()
+		EntitlementsScript.set_dev_full_game_unlocked(false)
 	_clean_user_files()
 	SaveStoreScript.delete_file()
 	SaveStoreScript.reset()
+	if full and not unlock_nodes:
+		EntitlementsScript.set_entitlement(SaveStoreScript.FULL_UNLOCK_PRODUCT_ID, true)
 	if unlock_nodes:
 		SaveStoreScript.dev_unlock_all_nodes()
 	ProfileScript.reset_profile()
@@ -418,7 +422,7 @@ func _section_ladder_economy() -> void:
 	for step_num in range(4, 16):
 		check(ProgressionScript.step_state(step_num) == ProgressionScript.STEP_FULL_GAME_LOCKED, "Trial step %d must be full-game locked" % step_num)
 		var mid := CampaignLadder.mission_id_for_step(step_num)
-		check(ProgressionScript.step_lock_reason(step_num) == "Locked in full game", "Trial step %d lock reason must say Locked in full game" % step_num)
+		check(ProgressionScript.step_lock_reason(step_num) == "Full game only", "Trial step %d lock reason must say Full game only" % step_num)
 		check(ProgressionScript.step_state(mid) == ProgressionScript.STEP_FULL_GAME_LOCKED, "Trial step by mission id must be full-game locked: " + mid)
 	check(ProgressionScript.step_lock_reason(2) == "Finish step 1 — Coastal Flight first", "Step 2 lock reason wrong: " + ProgressionScript.step_lock_reason(2))
 	check(ProgressionScript.step_state_label(ProgressionScript.STEP_FULL_GAME_LOCKED) == "Full game locked", "Full-game state label wrong")
@@ -446,11 +450,11 @@ func _section_ladder_economy() -> void:
 	check(SaveStoreScript.xp_total() == 300 and SaveStoreScript.spent_xp() == 0, "Failed trial unlock must not change XP")
 	check(ProgressionScript.node_state("xl_1000") == ProgressionScript.STATE_FULL_GAME_LOCKED, "Trial paid node state must be full_game_locked")
 	check(ProgressionScript.part_lock_kind("xl_1000") == "full_game", "Trial paid part lock kind must be full_game")
-	check(ProgressionScript.part_lock_reason("xl_1000") == "Locked in full game", "Trial paid part lock reason wrong")
+	check(ProgressionScript.part_lock_reason("xl_1000") == "Full game only", "Trial paid part lock reason wrong")
 	check(ProgressionScript.part_selectable("xl_1000") == false, "Trial paid part must not be selectable")
 	var trial_preset := ProgressionScript.preset_lock_state("Interplanetary Heavy")
 	check(not bool(trial_preset.get("selectable", true)) and bool(trial_preset.get("has_full_game_locked", false)), "Trial paid preset must report full-game lock")
-	check(str(trial_preset.get("reason", "")).contains("Locked in full game"), "Trial preset reason must say Locked in full game")
+	check(str(trial_preset.get("reason", "")).contains("Full game only"), "Trial preset reason must say Full game only")
 	check(not str(trial_preset.get("reason", "")).contains("not unlocked yet"), "Trial preset must not claim not unlocked yet")
 	check(ProgressionScript.part_selectable("raptor_cluster") and ProgressionScript.part_selectable("arctic_white"), "Trial free parts must stay selectable")
 	check(ProgressionScript.design_selectable(_find_preset("Orbit Runner")), "Orbit Runner must stay usable in trial")
@@ -485,7 +489,7 @@ func _section_ladder_economy() -> void:
 	check(ProgressionScript.node_state("raptor_cluster") == ProgressionScript.STATE_UNLOCKED, "Free nodes must be unlocked from start in full game")
 	check(ProgressionScript.part_selectable("raptor_cluster"), "Free node part must be selectable")
 	check(not ProgressionScript.step_view(1).get("full_game_locked", false), "Full-game step 1 must not be full-game locked")
-	check(ProgressionScript.step_state(1) == ProgressionScript.STEP_NEXT and ProgressionScript.step_state(2) == ProgressionScript.STEP_LOCKED, "Full-game progression must still open steps in order")
+	check(ProgressionScript.step_state(1) == ProgressionScript.STEP_NEXT and ProgressionScript.step_state(2) == ProgressionScript.STEP_OPEN, "Round 29 full-game progression keeps later steps open")
 	var full_preset := ProgressionScript.preset_lock_state("Interplanetary Heavy")
 	check(not bool(full_preset.get("selectable", true)) and bool(full_preset.get("has_not_unlocked", false)), "Owned-not-unlocked preset must report not unlocked yet")
 	check(not bool(full_preset.get("has_full_game_locked", true)), "Owned-not-unlocked preset must not report full-game lock")
@@ -531,7 +535,7 @@ func _section_ladder_economy() -> void:
 
 	numbers["economy"] = {
 		"trial_steps_1_3_xp": 1100, "explicit_unlock_spent": 900,
-		"owned_without_node_reason": "Not unlocked yet", "trial_paid_reason": "Locked in full game",
+		"owned_without_node_reason": "Not unlocked yet", "trial_paid_reason": "Full game only",
 		"dev_helper_unlocked_paid_nodes": 15,
 	}
 	print("R11B LADDER_ECONOMY trial_paid=full_game_locked full_owned_no_node=not_unlocked_yet steps1_3_xp=1100")
@@ -562,8 +566,8 @@ func _affordable_paid_set(budget: int) -> Array:
 
 func _section_reachability() -> void:
 	var f0 := failures.size()
+	# Round 29: purchased full ownership, then unlock paid nodes with XP.
 	_reset(true, false)
-	EntitlementsScript.set_dev_full_game_unlocked(true)
 	for i in range(1, 4):
 		var mid0 := CampaignLadder.mission_id_for_step(i)
 		var comp0: Dictionary = ProgressionScript.complete_ladder_step(mid0, {"elapsed": 90.0 + i, "best_result": "Audit clear"})
@@ -935,7 +939,7 @@ func _section_tech_tree_ui() -> void:
 		check(blob.contains("Cost: ") and not blob.contains("!"), "Trial paid node copy must be calm and show cost: " + str(nid) + " blob=" + blob)
 	check(trial_ui.r22.tier_labels.size() == 5, "Trial tree must show 5 tier headers")
 	trial_ui.press_node("xl_1000")
-	check(trial_ui.get_status_text().contains("Locked in full game"), "Pressing trial paid node must show calm full-game lock status: " + trial_ui.get_status_text())
+	check(trial_ui.get_status_text().contains("Full game only"), "Pressing trial paid node must show calm full-game lock status: " + trial_ui.get_status_text())
 	check(SaveStoreScript.xp_total() == 300 and SaveStoreScript.spent_xp() == 0, "Trial tree press must not spend XP")
 	check(trial_ui.get_node_button("xl_1000").get_meta("state", "") == "full_game_locked", "Trial paid node must remain full_game_locked")
 	check(trial_ui.r22.starfield != null and trial_ui.r22.starfield.texture != null, "Tech tree must use a baked starfield backdrop")
@@ -1083,9 +1087,13 @@ func _section_menu_ui() -> void:
 	card1 = _campaign_card(menu, 1)
 	card1.pressed.emit()
 	await _frames(3)
-	check(not menu.is_campaign_open() and menu._mission_control.visible, "Step card press must close Campaign to Mission Control")
+	# Round 29: campaign FLY launches on the same press; a blocked press keeps
+	# Campaign open with the reason in the shared top lane.
 	check(menu._mc_selected_mission_id == "earth_coastal_01", "Step card press must select earth_coastal_01, got " + str(menu._mc_selected_mission_id))
 	check(str(gm.get_selected_mission().get("id", "")) == "earth_coastal_01", "GameManager mission not selected by campaign card")
+	if menu.is_campaign_open():
+		menu._close_campaign_view()
+		await _frames(2)
 	# Tech tree from Mission Control + Help link + Escape.
 	var mc_tree_btn := menu.find_child("BtnTechTreeMC", true, false) as Button
 	check(mc_tree_btn != null and mc_tree_btn.text == "TREE", "Mission Control needs a Tech Tree entry button")
@@ -1174,11 +1182,14 @@ func _section_menu_ui() -> void:
 	check(card1 != null and card1.get_meta("state", "") == "done" and not card1.disabled, "Full card 1 must be Done and replayable")
 	check(card1 != null and card1.text.contains("Done · Replay") and card1.text.contains("Best: 1.20 m"), "Done campaign card must show state and best result: " + (card1.text if card1 != null else ""))
 	check(card2 != null and card2.get_meta("state", "") == "next" and not card2.disabled, "Full card 2 must be Next")
-	check(card3 != null and card3.get_meta("state", "") == "locked" and card3.disabled, "Full card 3 must be Locked")
+	check(card3 != null and card3.get_meta("state", "") == "open" and not card3.disabled, "Round 29 full card 3 must be Open")
 	# Completed step replayable.
 	card1.pressed.emit()
 	await _frames(3)
-	check(not menu.is_campaign_open() and menu._mc_selected_mission_id == "earth_coastal_01", "Replay card press must select completed step 1")
+	check(menu._mc_selected_mission_id == "earth_coastal_01", "Replay card press must select completed step 1")
+	if menu.is_campaign_open():
+		menu._close_campaign_view()
+		await _frames(2)
 	# Non-ladder mission success keeps generic Next Mission, no ladder Next.
 	menu.set_result_context({
 		"mission_id": "earth_express", "mission_name": "Earth Express", "planet_name": "Earth",
@@ -1244,7 +1255,7 @@ func _section_menu_ui() -> void:
 	var card4 := _campaign_card(menu, 4)
 	check(card4 != null and card4.get_meta("state", "") == "next" and not card4.disabled and card4.text.contains("Today you learn"), "Full flow B card 4 must be Next with learn line")
 	var card5 := _campaign_card(menu, 5)
-	check(card5 != null and card5.get_meta("state", "") == "locked" and card5.disabled, "Full flow B card 5 must be Locked before step 4 is done")
+	check(card5 != null and card5.get_meta("state", "") == "open" and not card5.disabled, "Round 29 full flow B card 5 must be Open before step 4 is done")
 	# Pressing step 4 opens Interplanetary preview I01 on plan tab; Campaign stays behind.
 	card4.pressed.emit()
 	await _frames(4)

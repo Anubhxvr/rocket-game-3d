@@ -9,6 +9,7 @@ const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const AtmosphereScript = preload("res://scripts/atmosphere.gd")
 const OrbitalSessionScript = preload("res://scripts/orbital_session.gd")
+const AutoLandScript = preload("res://scripts/auto_land.gd")
 ## Round 5: both-vehicle end waits 2.5 s after every vehicle is final before the
 ## outcome card opens (it can be cancelled by starting a deorbit during the hold).
 const CONCLUSION_HOLD_S := 2.5
@@ -468,6 +469,11 @@ func perform_stage_separation() -> void:
 	booster_vehicle.add_child(guidance_booster)
 	guidance_booster.setup(booster_vehicle, platform_a_pos)
 	guidance_booster.apply_mission_params(mission_params)
+	# Round 29: auto-land uses the existing landing-system requirement. Without
+	# a landing system the booster stays manual and the HUD says why.
+	var booster_has_gear: bool = AutoLandScript.design_has_landing_system(rocket_design if _has_design() else null)
+	booster_vehicle.is_autopilot = booster_has_gear
+	booster_vehicle.set_meta("has_landing_system", booster_has_gear)
 
 	# 2. Spawn Upper Ship
 	ship_vehicle = ship_scene.instantiate() as FlightControllerScript

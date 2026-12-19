@@ -1,10 +1,15 @@
 class_name Entitlements
 extends RefCounted
 ## Round 8: one place for ownership. Sources in order:
-## 1. dev switch full_game_unlocked (ProjectSettings "game/full_game_unlocked"
-##    or test hook), default false > 2. purchased entitlement stored in the save
-##    > 3. trial rules (Earth and Moon only; trial mission ids; 15 free parts).
+## 1. Round 29 dev unlock: this build unlocks everything by default. Flip
+##    UNLOCK_ALL_PARTS_DEV (or the Settings > Advanced dev row) to restore locks.
+## 2. purchased entitlement stored in the save.
+## 3. trial rules (Earth and Moon only; trial mission ids; 15 free parts).
 ## Grant/remove always goes through set_entitlement() and writes the save.
+
+## Round 29: one constant turns every lock back on when set to false. The
+## store and save entitlement code stay unchanged.
+const UNLOCK_ALL_PARTS_DEV := true
 
 const SaveStoreScript = preload("res://scripts/save_store.gd")
 const ContentDB = preload("res://scripts/content_db.gd")
@@ -71,6 +76,11 @@ static func clear_dev_full_game_unlocked() -> void:
 	full_game_unlocked = false
 
 
+## Round 29: true when the dev unlock is active by default or switch.
+static func dev_unlock_all_active() -> bool:
+	return is_dev_full_unlocked()
+
+
 static func clear_dev_full_unlocked() -> void:
 	clear_dev_full_game_unlocked()
 
@@ -83,7 +93,7 @@ static func is_dev_full_unlocked() -> bool:
 	for key in DEV_SETTING_KEYS:
 		if ProjectSettings.has_setting(str(key)) and bool(ProjectSettings.get_setting(str(key))):
 			return true
-	return false
+	return UNLOCK_ALL_PARTS_DEV
 
 
 static func owned_product_ids() -> Array:

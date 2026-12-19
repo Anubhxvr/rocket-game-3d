@@ -238,21 +238,21 @@ func _test_ui() -> void:
 	ed._finish_drag(Vector2(10, 10))
 	await _frames(2)
 	check(ed.model.design.booster_tank_id == before_tank, "invalid drop is a no-op")
-	# Tank finish through the colour strip.
+	# Tank finish lives inside the specs panel (Round 29 one-panel model).
 	ed._select_slot("booster_tank")
 	ed.model.options_family = ""
 	ed._refresh_all()
 	await _frames(1)
-	check(ed.colour_strip.visible, "colour strip shows when a tank is selected")
-	check(ed.finish_buttons.size() == 10, "colour strip has ten finishes")
+	check(ed.specs_card.visible and ed.specs_finish_panel.visible, "tank finishes show inside the specs panel")
+	check(ed.finish_buttons.size() == 10, "specs panel has ten finishes")
 	(ed.finish_buttons["insulation_orange"] as Button).pressed.emit()
 	await _frames(1)
 	check(ed.model.design.booster_finish == "insulation_orange", "finish button changes tank finish")
-	# Selecting an engine hides the colour strip; right-click / hold and visible SPECS both work.
+	# Selecting an engine hides the tank finish block; right-click / hold and visible SPECS both work.
 	ed._select_slot("booster_engine")
 	ed._refresh_all()
 	await _frames(1)
-	check(not ed.colour_strip.visible, "engine selection never shows colour strip")
+	check(not ed.specs_finish_panel.visible, "engine specs never show tank finishes")
 	check(ed.btn_specs.is_visible_in_tree() and ed.btn_specs.size.x >= 44.0, "SPECS has a visible control")
 	ed.btn_specs.pressed.emit()
 	await _frames(1)
@@ -263,7 +263,8 @@ func _test_ui() -> void:
 	ev.pressed = true
 	ed._on_hotspot_gui(ev, "booster_tank")
 	await _frames(1)
-	check(ed.specs_card.visible and ed.model.selected_slot == "booster_tank", "right-click shortcut opens tank specs")
+	check(ed.specs_card.visible and ed.specs_finish_panel.visible and ed.model.selected_slot == "booster_tank", "right-click shortcut opens tank specs with finishes")
+
 	ev = InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_RIGHT
 	ev.pressed = true
@@ -307,7 +308,8 @@ func _test_ui() -> void:
 		await _frames(1)
 		rects = ed.get_layout_rects()
 		_rect_in(rects["specs"], sz, "specs card " + str(sz))
-		_rect_in(rects["colour"], sz, "colour strip " + str(sz))
+		check(ed.specs_finish_panel.visible and not ed.options_sheet.visible, "one panel at a time at " + str(sz))
+		check((rects["specs"] as Rect2).encloses(rects["finish"]), "finish block inside specs at " + str(sz))
 		for b in ed.visible_action_buttons():
 			var btn := b as Button
 			if btn == ed.btn_sheet_close or btn == ed.btn_specs_close or btn == ed.btn_colour_close or btn == ed.btn_drag_grip or btn in [ed.btn_options, ed.btn_specs, ed.btn_back, ed.btn_undo, ed.btn_remove, ed.btn_save, ed.btn_use]:
@@ -366,8 +368,8 @@ func _test_usability_844() -> void:
 	ed._finish_drag(tank_pt)
 	await _frames(1)
 	check(ed.model.design.booster_tank_id == "heavy_1300" and ed.model.selected_slot == "booster_tank", "usability: tank drag-out places above engine and selects it")
-	# 3. Colour strip -> Gold Foil.
-	check(ed.colour_strip.visible, "usability: tank colour strip appears after placing a tank")
+	# 3. Integrated tank finishes in the specs panel -> Gold Foil.
+	check(ed.specs_card.visible and ed.specs_finish_panel.visible, "usability: tank finishes appear in the specs panel after placing a tank")
 	(ed.finish_buttons["gold_foil"] as Button).pressed.emit()
 	await _frames(1)
 	check(ed.model.design.booster_finish == "gold_foil", "usability: tank colour changed")

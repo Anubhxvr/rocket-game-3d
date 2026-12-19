@@ -149,7 +149,7 @@ func _reset_all(use_full: bool) -> void:
 	if use_full:
 		EntitlementsScript.set_dev_full_game_unlocked(true)
 	else:
-		EntitlementsScript.clear_dev_full_game_unlocked()
+		EntitlementsScript.set_dev_full_game_unlocked(false)
 	_clean_user_files()
 	SaveStoreScript.delete_file()
 	SaveStoreScript.reset()
@@ -757,7 +757,7 @@ func _section_payload() -> void:
 func _section_trial() -> void:
 	var f_before := failures.size()
 	_reset_all(false)
-	EntitlementsScript.clear_dev_full_game_unlocked()
+	EntitlementsScript.set_dev_full_game_unlocked(false)
 	var main: Node = await _spawn_main()
 	var gm = main.get_node("GameManager")
 	var menu = main.get_node("UI/Menu")
@@ -833,7 +833,7 @@ func _section_trial() -> void:
 			check(not direct, "place_part accepted locked part " + pid)
 			check(str(b.get_current_design().get_slot_id(str(cat))) == str(before_locked.get(str(cat) + "_id")), "Locked part changed design slot: " + pid)
 			var status_lbl := b.find_child("LblSavedStatus", true, false) as Label
-			check(status_lbl != null and status_lbl.text.contains("Locked in full game") and _no_bang(status_lbl.text), "Locked refusal status missing/not calm for %s: %s" % [pid, status_lbl.text if status_lbl != null else "<null>"])
+			check(status_lbl != null and status_lbl.text.contains("Full game only") and _no_bang(status_lbl.text), "Locked refusal status missing/not calm for %s: %s" % [pid, status_lbl.text if status_lbl != null else "<null>"])
 			refused += 1
 	check(refused == 15, "Expected 15 refused locked parts, got %d" % refused)
 
@@ -869,22 +869,22 @@ func _section_trial() -> void:
 	b.refresh_stats()
 	await _tick(1)
 
-	# Locked preset and locked saved rocket show calm Locked in full game and cannot launch.
+	# Locked preset and locked saved rocket show calm Full game only and cannot launch.
 	b.load_preset("Titan Ultra")
 	await _tick(1)
 	var status_lbl2 := b.find_child("LblSavedStatus", true, false) as Label
 	var warn_lbl := b.find_child("LblWarnings", true, false) as Label
-	check(status_lbl2 != null and status_lbl2.text.contains("Locked in full game") and _no_bang(status_lbl2.text), "Locked preset status not calm: " + (status_lbl2.text if status_lbl2 != null else "<null>"))
-	check(warn_lbl != null and warn_lbl.text.to_lower().contains("locked") and warn_lbl.text.contains("Locked in full game") and _no_bang(warn_lbl.text), "Locked preset warning not calm: " + (warn_lbl.text if warn_lbl != null else "<null>"))
+	check(status_lbl2 != null and status_lbl2.text.contains("Full game only") and _no_bang(status_lbl2.text), "Locked preset status not calm: " + (status_lbl2.text if status_lbl2 != null else "<null>"))
+	check(warn_lbl != null and warn_lbl.text.to_lower().contains("locked") and warn_lbl.text.contains("Full game only") and _no_bang(warn_lbl.text), "Locked preset warning not calm: " + (warn_lbl.text if warn_lbl != null else "<null>"))
 	var titan_btn := b.find_child("PresetButton_titan_ultra", true, false) as Button
-	check(titan_btn != null and titan_btn.text.contains("LOCKED") and titan_btn.text.contains("Locked in full game"), "Locked preset button missing calm lock copy")
+	check(titan_btn != null and titan_btn.text.contains("LOCKED") and titan_btn.text.contains("Full game only"), "Locked preset button missing calm lock copy")
 	b._on_use_pressed()
 	await _tick(1)
 	check(not b.visible, "Use closed state wrong for locked preset")
 	check(str(gm.get_rocket_design().design_name) == "Titan Ultra", "Locked preset not applied")
 	gm.select_mission("earth_coastal_01")
 	var block_preset: String = str(gm.get_launch_block_reason())
-	check(block_preset.contains("locked parts") and block_preset.contains("Locked in full game") and _no_bang(block_preset), "Locked preset launch block wrong: " + block_preset)
+	check(block_preset.contains("locked parts") and block_preset.contains("Full game only") and _no_bang(block_preset), "Locked preset launch block wrong: " + block_preset)
 	check(not gm.can_launch_selected(), "Locked preset must not be launchable")
 	check(not gm.start_mission(), "Locked preset started a mission")
 	check(not gm.is_game_active, "Blocked locked preset activated flight")
@@ -898,8 +898,8 @@ func _section_trial() -> void:
 	check(b.load_saved_design("Trial Locked Save"), "Could not load locked saved rocket")
 	await _tick(1)
 	var status_lbl3 := b.find_child("LblSavedStatus", true, false) as Label
-	check(status_lbl3 != null and status_lbl3.text.contains("Locked in full game") and _no_bang(status_lbl3.text), "Locked saved status not calm: " + (status_lbl3.text if status_lbl3 != null else "<null>"))
-	check(warn_lbl != null and warn_lbl.text.to_lower().contains("locked") and warn_lbl.text.contains("Locked in full game"), "Locked saved warning missing calm copy")
+	check(status_lbl3 != null and status_lbl3.text.contains("Full game only") and _no_bang(status_lbl3.text), "Locked saved status not calm: " + (status_lbl3.text if status_lbl3 != null else "<null>"))
+	check(warn_lbl != null and warn_lbl.text.to_lower().contains("locked") and warn_lbl.text.contains("Full game only"), "Locked saved warning missing calm copy")
 	b._on_use_pressed()
 	await _tick(1)
 	gm.select_mission("earth_orbit_01")
@@ -915,7 +915,7 @@ func _section_trial() -> void:
 	var jup_chip := b.find_child("WorldChip_jupiter", true, false) as Button
 	check(jup_chip != null and jup_chip.text.contains("World locked"), "Locked world chip missing reason: " + (jup_chip.text if jup_chip != null else "<null>"))
 	var wc := b.find_child("LblWorldCap", true, false) as Label
-	check(wc != null and wc.text.contains("Locked in full game") and wc.text.contains("World locked"), "Locked world capability label missing reason: " + (wc.text if wc != null else "<null>"))
+	check(wc != null and wc.text.contains("Full game only") and wc.text.contains("World locked"), "Locked world capability label missing reason: " + (wc.text if wc != null else "<null>"))
 	b.select_world("earth")
 	await _tick(1)
 	var rows_earth: Array = b.get_mission_results()
@@ -925,9 +925,9 @@ func _section_trial() -> void:
 			express_row = row
 	check(not express_row.is_empty(), "earth_express missing in builder mission list")
 	check(bool(express_row.get("locked", false)), "earth_express should be trial-locked")
-	check(str(express_row.get("display_reason", "")).contains("Locked in full game") and str(express_row.get("display_reason", "")).contains("mission locked"), "Locked mission display reason wrong: " + str(express_row.get("display_reason", "")))
+	check(str(express_row.get("display_reason", "")).contains("Full game only") and str(express_row.get("display_reason", "")).contains("mission locked"), "Locked mission display reason wrong: " + str(express_row.get("display_reason", "")))
 	var ml := b.find_child("LblMissionList", true, false) as Label
-	check(ml != null and ml.text.contains("✗ earth_express") and ml.text.contains("Locked in full game"), "Mission list missing locked mission row: " + (ml.text if ml != null else "<null>"))
+	check(ml != null and ml.text.contains("✗ earth_express") and ml.text.contains("Full game only"), "Mission list missing locked mission row: " + (ml.text if ml != null else "<null>"))
 
 	# Orbit Runner and Lunar Scout stay free and fly in trial.
 	var runner: RocketDesign = _find_preset("Orbit Runner")

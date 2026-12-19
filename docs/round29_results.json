@@ -1,0 +1,111 @@
+{
+  "round": "29",
+  "date": "2026-12-19",
+  "base": "341b6a7fa4df473ea4b60af7932dda450e84b134",
+  "scope": "Round 29: default unlock all parts/steps/presets/worlds with one dev constant/switch, campaign first-press launch and shared top message lane, one-panel one-click hangar editing with finishes in Specs, real-numbers booster auto-land without chutes plus Advanced touchdown speed, title HUD/startup and probe fixes. Keep High look full, one amber action per screen, and store code untouched.",
+  "plan_vs_built": {
+    "unlock_all": "Entitlements.UNLOCK_ALL_PARTS_DEV := true. Default build unlocks all 30 parts, 15 campaign steps, 9 presets and 9 worlds. Explicit set_dev_full_game_unlocked(false) restores locks, and clear_dev_full_game_unlocked() returns to the default. Settings > Advanced has 'Unlock all parts: On (dev)'. Progression.step_state returns STEP_OPEN for later incomplete steps when full unlocked; tech-node gating bypasses only for the dev unlock (store ownership alone keeps node gates). Store entitlement code and products are untouched. The phrase 'Locked in full game' is replaced by calm 'Full game only'; the builder warning reads 'Locked \u00b7 Full game only: ...'.",
+    "campaign_launch": "Campaign card press selects the mission and calls _on_launch_pressed() on the same press. A blocked press keeps Campaign open and shows the reason in the shared top message lane ('LblTopMessage') with an action button; 'Change the rocket in the Builder' opens the Builder. Campaign labels use 'STEP N OF 15 \u00b7 WORLD' and the chip uses 'N of 15 done'. All 9 worlds are in a scrollable World strip (WORLD_COLS=5, vertical scroll AUTO, disc 44 compact / 56 wide, labels >=10 px). Saved flight resume path remains first-press.",
+    "hangar_one_click": "Hangar uses exclusive right-zone modes (options sheet or specs, never both). First click of a placed part opens Options; clicking a variant swaps it in one click; a second click of the same part opens Specs. The 10 tank finishes were integrated inside Specs and the old colour strip was removed (colour_strip = null). Labels and spacing fit at 844x390, DRAG OUT stays visible, OLD BUILDER appears only in Advanced, targets stay >=44 px, and panels do not overlap.",
+    "booster_autoland": "No deploy-chute control or path remains. New scripts/auto_land.gd computes feasibility from live booster dry/wet mass, propellant, max thrust, Isp, local gravity, height above target and vertical speed with a 5% control margin. If the booster lacks a landing system, has too little thrust or too little fuel, the HUD says so plainly and no auto-land button is offered. Simple mode shows one amber 'Land Booster' plus 'Autopilot: landing, N km to go'. Advanced keeps manual sticks and logs touchdown speed in telemetry and a TOUCHDOWN row. Staging sets booster autopilot only when the design has a landing system.",
+    "title_hud_startup": "Title HUD hiding now uses the real _hud_node() and the remaining '../HUD' menu references were fixed. perf_probe.gd guards freed stack references, guards the plume, clears references and frees itself. Startup wait cause: the boot runner blocks synchronously inside _start_launch_site/main scene setup, launch pad, menus and title view while the progress label stays on the previous percentage; the first rendered frame also compiles shaders on Mac. No large startup optimization was attempted this round."
+  },
+  "files": {
+    "new": [
+      "scripts/auto_land.gd",
+      "tests/round29_fixes_checks.gd",
+      "docs/round29_results.json"
+    ],
+    "edited": [
+      "scripts/entitlements.gd",
+      "scripts/progression.gd",
+      "scripts/menu_controller.gd",
+      "scripts/hud_controller.gd",
+      "scripts/flight_hud.gd",
+      "scripts/staging_manager.gd",
+      "scripts/hangar_editor.gd",
+      "scripts/rocket_builder.gd",
+      "scripts/perf_probe.gd",
+      "scripts/ghost_service.gd",
+      "scripts/interplanetary_rules.gd",
+      "scripts/ui_kit/aether_campaign.gd",
+      "scripts/ui_kit/aether_mission_control.gd",
+      "scripts/ui_kit/aether_tech_tree.gd",
+      "tests/menu_checks.gd",
+      "tests/round8_checks.gd",
+      "tests/round9_builder_checks.gd",
+      "tests/round10_interplanetary_checks.gd",
+      "tests/round11b_content_checks.gd",
+      "tests/round13_ui_kit_checks.gd",
+      "tests/round14_ui_screens_checks.gd",
+      "tests/round14b_ui_layout_checks.gd",
+      "tests/round14f_real_layout_checks.gd",
+      "tests/round21_menu_look_checks.gd",
+      "tests/round22_menu_look_checks.gd",
+      "tests/round28_hangar_editor_checks.gd",
+      "README.md",
+      "docs/AGENT_BOARD.md"
+    ],
+    "test_updates": [
+      "tests/menu_checks.gd: Mission Control now shows 9 world tiles; top launch message label is checked at menu level ('LblTopMessage').",
+      "tests/round13_ui_kit_checks.gd: 9-world expectations, compact/wide world disc tolerance, campaign chip now 'N of 15 done'.",
+      "tests/round14b_ui_layout_checks.gd: waits 320 ms after opening Help so the 240 ms slide completes before measuring the panel at 844x390 (timing, not a layout rule change).",
+      "tests/round14f_real_layout_checks.gd: checks all 9 worlds exist and the 9-world strip is scrollable instead of requiring the old 4-world no-scroll panel.",
+      "tests/round21_menu_look_checks.gd: 9 worlds in scrollable strip, discs 44 compact / 56 wide, title offset '02 \u00b7', count '3 of 15 done'.",
+      "tests/round22_menu_look_checks.gd: 9 worlds, chip '3 of 15 done', label 'STEP 4 OF 15 \u00b7 EARTH', later unlocked steps show no lock; reset uses purchased full ownership with dev unlock off so Tech Tree research states and the locked-part Preflight state still exist.",
+      "tests/round28_hangar_editor_checks.gd: tank finishes now live inside Specs (one panel at a time); old colour strip checks removed; finish block must sit inside Specs.",
+      "tests/round8_checks.gd: trial checks opt out of the Round 29 default dev unlock; lock copy expects calm 'Full game only'.",
+      "tests/round9_builder_checks.gd: trial checks opt out of the default dev unlock; lock copy expects 'Full game only' in builder and world/mission text.",
+      "tests/round10_interplanetary_checks.gd: trial checks explicitly set dev unlock off; lock copy expects 'Full game only'.",
+      "tests/round11b_content_checks.gd: full-game-without-researched-nodes checks purchase the full product with dev unlock off; reachability uses purchased full ownership; later campaign steps are now open; campaign card press launches (blocked press keeps Campaign open and is closed by the test before continuing).",
+      "tests/round14_ui_screens_checks.gd: reset purchases full ownership with dev unlock off so Tech Tree research flow still works.",
+      "tests/round8/9/10/11b/13/14/21/22 copy updates: 'Locked in full game' replaced by 'Full game only' per the new calm copy rule."
+    ]
+  },
+  "verification": {
+    "new_tests": {
+      "tests/round29_fixes_checks.gd": "ROUND29_FIXES_CHECKS: 202 checks, 0 failures, exit 0 (covers saved Coastal Standard first-press launch, saved flight resume, auto-land real numbers/refusal/touchdown telemetry/no-gear, dev unlock on/off, all 30 parts / 15 campaign steps / 9 presets / 9 worlds, blocked campaign reason + Builder open, 9-world strip, campaign step 1 launch, Settings dev row, HUD auto-land and refusal copy, no chute source, probe guard)."
+    },
+    "suite": {
+      "scripts_run": 62,
+      "scripts_pass": 59,
+      "scripts_fail": 3,
+      "excluded_non_standalone_helpers": [
+        "tests/audio.gd (excluded baseline helper; needs audio harness)",
+        "tests/native_mission.gd (native helper)",
+        "tests/visual_capture.gd (visual capture helper)",
+        "tests/test_runner.gd (Node helper preloaded by test_mission_simulation.gd; not a SceneTree test)"
+      ],
+      "failures": {
+        "round3_checks": "macOS export zip missing (untracked build artifact absent in clean VM, same as base)",
+        "orbit_checks": "105/106 passed; wall-clock 2.5 s + 0.9 s contact-hold timing under --fixed-fps 60, same as base",
+        "orbit_return_checks": "40/41 passed; wall-clock contact-hold timing under --fixed-fps 60, same as base"
+      },
+      "notes": "All 59 other standalone scripts passed, including round9_builder_checks (2963 checks, full headless Coastal Custom flight frames=26109 full_success=true SAFE_TOUCHDOWN both), round16b_planet_checks and round17_contact_checks (with existing /tmp/r24venv for numpy/Pillow), planet_missions_checks (12/12), round16_cloud_flight_checks (703 checks), scenario_sweep (21/21), test_mission_simulation, regression and round22_menu_look_checks. Timing and long mission tests (round11_ui_feel_checks, round16b_planet_checks, round17_contact_checks, round9_builder_checks, scenario_sweep, test_mission_simulation, planet_missions_checks, round16_cloud_flight_checks, orbit_checks, orbit_return_checks, regression) were run with --fixed-fps 60 and isolated XDG_DATA_HOME; other tests passed with the normal headless command. Test-written docs/*_results.json side effects were reverted; .import/.uid caches are not committed."
+    }
+  },
+  "unverified_headless": [
+    "Real rendered pixels, High look, fonts, shaders and FPS on Mac/iPhone: Linux headless has no renderer, so the visual look is not viewed here.",
+    "Actual one-click feel and drag/snap feel with a real mouse, including whether the second click on the same placed part opens Specs comfortably and labels stay readable on the real display.",
+    "Mac Intel startup timing and first-render shader compile: the cause of the wait at the loading percentage is identified from code, but the actual duration after the change was not measured on Mac hardware.",
+    "Real exported Mac build and TestFlight/App Store behavior; store code was not changed.",
+    "Actual first-press launch timing from a real player's stored save file on Mac; the save/resume logic is covered headless with fixture saves.",
+    "Real engine/fuel numbers are verified from pure AutoLand assess and HUD data headless; no real powered descent was hand-flown on Mac."
+  ],
+  "mac_recheck_checks": [
+    "Existing save with 'Coastal Standard': open the build, press Launch once \u2014 it must start loading and begin flight with no rebuild, no lock and no warning. Open a save with a saved flight and press Resume once \u2014 it must resume the saved phase.",
+    "Campaign: press a campaign card once \u2014 step 1 and any unlocked step must launch on that press. Make a launch fail on purpose (e.g. wrong rocket or low TWR): Campaign must stay open, the reason must appear in the shared top message lane, and 'Change the rocket in the Builder' must open the Builder.",
+    "Campaign labels and worlds: check 'STEP N OF 15 \u00b7 WORLD', 'N of 15 done', and that all 9 worlds are reachable in the scrollable strip at 844x390 and 1280x720.",
+    "Hangar one-click swap: click a placed tank once -> Options opens; click a different variant once -> it swaps on that click; click the same tank again -> Specs opens with the 10 finishes inside; confirm one panel at a time, DRAG OUT visible, OLD BUILDER only in Advanced, no overlap or clipped labels at 844x390, and targets >=44 px.",
+    "Booster landing: in Simple mode after staging, confirm one amber 'Land Booster' and the 'Autopilot: landing, N km to go' line, and that no deploy-chute control exists. In Advanced confirm manual sticks remain, the TOUCHDOWN row logs the real touchdown speed, and a design without a landing system shows a plain message with no auto-land button.",
+    "Booster refusal: try a low-thrust or low-fuel booster descent; confirm it says plainly why it cannot auto-land and does not pretend to land.",
+    "High look and one amber action: check every changed screen at 844x390 and 1280x720 for the full High look, one amber action per screen, and no overlap or clipped text.",
+    "Title/startup: confirm the flight HUD is hidden on Title, Help opens cleanly, and note where the startup wait sits on the loading percentage (67% on the reported Mac) so the boot-blocking cause can be compared with the real machine."
+  ],
+  "notes": [
+    "No store code, money, product IDs or purchase flow was changed.",
+    "No High visual tokens were removed; the old tank colour strip was removed because the 10 finishes now live inside Specs as required by the one-panel rule.",
+    "The 3 known suite failures are unchanged baseline failures: round3_checks macOS export zip absent, orbit_checks wall-clock contact-hold timing, orbit_return_checks wall-clock contact-hold timing.",
+    "Test-written docs/*_results.json side effects from running old tests are reverted before commit; .import/.uid caches are not committed."
+  ]
+}

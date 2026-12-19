@@ -750,7 +750,7 @@ func _first_free_part(category: String) -> String:
 
 func _part_lock_tag(pid: String) -> String:
 	var reason := ProgressionScript.part_lock_reason(pid)
-	if reason == "Locked in full game":
+	if reason == "Full game only":
 		return "  ·  LOCKED · full game"
 	if reason == "Not unlocked yet":
 		return "  ·  LOCKED · not unlocked yet"
@@ -760,7 +760,7 @@ func _part_lock_tag(pid: String) -> String:
 
 func _part_lock_short(pid: String) -> String:
 	var reason := ProgressionScript.part_lock_reason(pid)
-	if reason == "Locked in full game":
+	if reason == "Full game only":
 		return " · LOCKED · full game"
 	if reason == "Not unlocked yet":
 		return " · LOCKED · not unlocked yet"
@@ -774,10 +774,10 @@ func _state_lock_tag(ls: Dictionary, spacing: String = "  ·  ") -> String:
 	var full_locked: bool = bool(ls.get("has_full_game_locked", false))
 	var not_unlocked: bool = bool(ls.get("has_not_unlocked", false))
 	if full_locked and not not_unlocked:
-		return spacing + "LOCKED · Locked in full game"
+		return spacing + "LOCKED · Full game only"
 	if not_unlocked and not full_locked:
 		return spacing + "LOCKED · not unlocked yet"
-	return spacing + "LOCKED · Locked in full game · not unlocked yet"
+	return spacing + "LOCKED · Full game only · not unlocked yet"
 
 func open_builder() -> void:
 	if _design == null:
@@ -955,8 +955,8 @@ func place_part(category: String, id: String, refresh: bool = true) -> bool:
 		# Calm locked state; ownership and progression gates stay separate.
 		if _lbl_status != null:
 			var lock_reason := ProgressionScript.part_lock_reason(id)
-			if lock_reason == "Locked in full game":
-				_lbl_status.text = "Locked in full game."
+			if lock_reason == "Full game only":
+				_lbl_status.text = "Full game only."
 			elif lock_reason == "Not unlocked yet":
 				_lbl_status.text = "Locked — not unlocked yet. Unlock this part in the Tech Tree."
 			else:
@@ -2776,7 +2776,7 @@ func refresh_stats() -> void:
 		else:
 			var cap_txt: String = _world_reason(cap)
 			if world_locked_now and not EntitlementsScript.is_full_unlocked():
-				cap_txt = "Locked in full game · World locked · " + cap_txt
+				cap_txt = "Full game only · World locked · " + cap_txt
 			_lbl_world_cap.text = "%s capability: %s" % [planet_name, cap_txt]
 			_lbl_world_cap.modulate = _world_color(cap)
 			if world_locked_now and not EntitlementsScript.is_full_unlocked():
@@ -2794,7 +2794,7 @@ func refresh_stats() -> void:
 		var shown_reason := reason
 		if trial_locked:
 			var lock_reason := EntitlementsScript.mission_lock_reason(mid).trim_suffix(".").to_lower()
-			shown_reason = "Locked in full game · %s" % (lock_reason if lock_reason != "" else "mission locked")
+			shown_reason = "Full game only · %s" % (lock_reason if lock_reason != "" else "mission locked")
 		mission_lines.append(("✓ " if code == 0 and not trial_locked else "✗ ") + mid + " — " + shown_reason)
 		_mission_rows.append({
 			"id": mid, "code": code, "reason": reason,
@@ -2869,11 +2869,11 @@ func refresh_stats() -> void:
 			var not_unlocked: bool = bool(design_lock_state.get("has_not_unlocked", false))
 			var lock_names := ", ".join(PackedStringArray(locked_parts))
 			if full_locked and not not_unlocked:
-				_lbl_warnings.text = "Locked in full game: %s" % lock_names
+				_lbl_warnings.text = "Locked · Full game only: %s" % lock_names
 			elif not_unlocked and not full_locked:
 				_lbl_warnings.text = "Locked — not unlocked yet: %s. Unlock in the Tech Tree." % lock_names
 			else:
-				_lbl_warnings.text = "Locked in full game and not unlocked yet: %s" % lock_names
+				_lbl_warnings.text = "Locked · Full game only and not unlocked yet: %s" % lock_names
 			_lbl_warnings.modulate = Color(0.86, 0.72, 0.52)
 		else:
 			_lbl_warnings.text = MissionDefsScript.world_cap_text(cap, wi, c, first_deep_name)

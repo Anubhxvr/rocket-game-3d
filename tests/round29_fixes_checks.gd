@@ -1,0 +1,475 @@
+extends SceneTree
+## Round 29 checks: default unlock all, existing Coastal save launch and saved
+## flight resume on first press, campaign ladder open + blocked lane, all 9
+## worlds, one-panel hangar edit flow, booster auto-land real numbers, no chute,
+## Advanced touchdown speed, hidden title HUD, dev switch, probe guard.
+
+const EntitlementsScript = preload("res://scripts/entitlements.gd")
+const ProgressionScript = preload("res://scripts/progression.gd")
+const PartCatalogScript = preload("res://scripts/part_catalog.gd")
+const ContentDBScript = preload("res://scripts/content_db.gd")
+const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const RocketDesignScript = preload("res://scripts/rocket_design.gd")
+const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
+const AutoLandScript = preload("res://scripts/auto_land.gd")
+const SaveStoreScript = preload("res://scripts/save_store.gd")
+const ProfileScript = preload("res://scripts/profile.gd")
+const SettingsStore = preload("res://scripts/settings_store.gd")
+const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
+const HangarEditorScript = preload("res://scripts/hangar_editor.gd")
+const HangarModelScript = preload("res://scripts/hangar_editor_model.gd")
+const PerfProbeScript = preload("res://scripts/perf_probe.gd")
+const MotionScript = preload("res://scripts/motion.gd")
+
+class FakeBooster extends Node3D:
+	var vehicle_name := "Booster"
+	var dry_mass := 20000.0
+	var propellant_mass := 15000.0
+	var max_propellant := 15000.0
+	var max_thrust := 600000.0
+	var specific_impulse := 330.0
+	var ground_clearance := 500.0
+	var altitude_asl := 500.0
+	var vertical_speed := -20.0
+	var is_touchdown := false
+	var recovery_result := ""
+	var is_autopilot := false
+	var recovery_target := Vector3.ZERO
+	var touchdown_velocity := Vector3.ZERO
+
+class FakeGuidance extends RefCounted:
+	var vehicle = null
+
+class FakeGM extends RefCounted:
+	var design = null
+	var used: int = 0
+	func get_rocket_design():
+		return design
+	func set_rocket_design(d):
+		design = d
+		used += 1
+
+var failures: Array[String] = []
+var checks: int = 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, msg: String) -> bool:
+	checks += 1
+	if not ok:
+		failures.append(msg)
+		push_error("R29_CHECK: " + msg)
+	return ok
+
+func _frames(n: int = 1) -> void:
+	for i in n:
+		await process_frame
+
+func _tick(n: int = 1) -> void:
+	for i in n:
+		await physics_frame
+
+func _wait_game_active(gm, max_frames: int = 420) -> bool:
+	for i in max_frames:
+		await process_frame
+		if is_instance_valid(gm) and bool(gm.is_game_active):
+			return true
+	return false
+
+func _make_coastal_snap() -> Dictionary:
+	var d = RocketDesignScript.default_design()
+	var vehicles: Array = [{
+		"name": "Stack", "role": "stack", "pos": [0.0, 14.5, 0.0], "vel": [0.0, 0.0, 0.0],
+		"quat": [0.0, 0.0, 0.0, 1.0], "ang_vel": [0.0, 0.0, 0.0],
+		"propellant_kg": 91000.0, "propellant_max_kg": 120000.0,
+		"engine_ignited": false, "throttle": 0.0, "target_throttle": 0.0,
+		"docked": false, "tanker": false, "flags": {},
+	}]
+	var design := {
+		"design_name": "Coastal Standard",
+		"booster_engine_id": str(d.booster_engine_id), "booster_tank_id": str(d.booster_tank_id),
+		"ship_engine_id": str(d.ship_engine_id), "ship_tank_id": str(d.ship_tank_id),
+		"nose_id": str(d.nose_id), "fins_id": str(d.fins_id), "livery_id": str(d.livery_id),
+	}
+	var flags := {"staged": false, "liftoff": false, "max_q": false, "orbit_reached": false, "landed": false}
+	var orbit_state := {
+		"time": 0.0, "phase": "", "warp_multiplier": 1.0, "primary_id": "earth",
+		"target_id": "earth", "orbit_reached": false, "stable_orbit_record": {},
+	}
+	return FlightSnapshotScript.sanitize({
+		"mission_id": "earth_coastal_01", "mission_type": FlightSnapshotScript.mission_type_for("earth_coastal_01"),
+		"design": design, "current_stage": 1, "vehicles": vehicles, "reference_body": "earth",
+		"orbit_state": orbit_state, "flags": flags, "time_s": 0.0, "time_warp": 1.0,
+		"camera": {"mode": 1, "follow": "Stack", "distance": 42.0, "mouse_dragging": false},
+		"active_phase": "pad", "pending_result": {}, "checkpoints": {},
+	})
+
+func run() -> void:
+	_test_unlock()
+	_test_auto_land_pure()
+	await _test_hangar_edit_flow()
+	await _test_scene_flow()
+	await _test_hud_auto_land()
+	await _test_probe_guard()
+	EntitlementsScript.clear_dev_full_game_unlocked()
+	SaveStoreScript.delete_file()
+	SaveStoreScript.reset()
+	ProfileScript.reset_profile()
+	print("ROUND29_FIXES_CHECKS: %d checks, %d failures" % [checks, failures.size()])
+	for f in failures:
+		print("FAIL: " + f)
+	quit(0 if failures.is_empty() else 1)
+
+func _test_unlock() -> void:
+	EntitlementsScript.clear_dev_full_game_unlocked()
+	check(EntitlementsScript.UNLOCK_ALL_PARTS_DEV == true, "single default dev unlock constant must be true")
+	check(EntitlementsScript.is_full_unlocked(), "default must unlock the full game")
+	check(EntitlementsScript.dev_unlock_all_active(), "dev unlock active by default")
+	check(ProgressionScript.campaign_steps().size() == 15, "campaign has 15 steps")
+	for i in range(1, 16):
+		var v: Dictionary = ProgressionScript.step_view(i)
+		check(bool(v.get("playable", false)), "campaign step %d must be playable" % i)
+		check(str(v.get("lock_reason", "")) == "", "campaign step %d must have no lock reason" % i)
+	for pid in ContentDBScript.all_ids(ContentDBScript.KIND_PART):
+		check(EntitlementsScript.is_part_unlocked(str(pid)), "part must be unlocked: " + str(pid))
+	for wid in ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"]:
+		check(EntitlementsScript.is_world_unlocked(wid), "world must be unlocked: " + wid)
+	var presets: Array = RocketDesignScript.presets()
+	check(presets.size() == 9, "all 9 presets exist")
+	for p in presets:
+		var nm := str(p.design_name)
+		var st: Dictionary = ProgressionScript.preset_lock_state(nm)
+		check(bool(st.get("selectable", false)), "preset must be selectable: " + nm)
+	# Explicit override is the only way locks return.
+	EntitlementsScript.set_dev_full_game_unlocked(false)
+	check(not EntitlementsScript.is_full_unlocked(), "explicit dev override false returns locks")
+	check(not EntitlementsScript.is_part_unlocked("xl_1000"), "paid part locks when dev override is off")
+	check(not bool(ProgressionScript.step_view(4).get("playable", true)), "later campaign step locks when dev override is off")
+	var reason := str(ProgressionScript.step_view(4).get("lock_reason", ""))
+	check(not reason.to_lower().contains("locked in full game"), "never show the old Locked in full game phrase: " + reason)
+	check(ProgressionScript.preset_lock_state("Titan Ultra").get("reason", "") != "", "locked preset reports a reason when dev off")
+	EntitlementsScript.clear_dev_full_game_unlocked()
+	check(EntitlementsScript.is_full_unlocked(), "clearing override returns to default unlock")
+
+func _test_auto_land_pure() -> void:
+	var design = RocketDesignScript.default_design()
+	check(AutoLandScript.design_has_landing_system(design), "default design has landing system via fins")
+	var b := FakeBooster.new()
+	var ok: Dictionary = AutoLandScript.assess(b, 9.80665, design)
+	check(bool(ok.get("available", false)), "feasible booster auto-land is available: " + str(ok.get("reason", "")))
+	check(float(ok.get("dv_available_mps", 0.0)) > float(ok.get("dv_required_mps", 0.0)), "auto-land uses real available vs required delta-v")
+	check(float(ok.get("twr", 0.0)) > 1.02 and float(ok.get("wet_mass_kg", 0.0)) == 35000.0, "auto-land uses wet mass and thrust TWR")
+	check(AutoLandScript.status_text(2400.0) == "Autopilot: landing, 2.4 km to go", "auto-land status km format")
+	check(AutoLandScript.status_text(450.0) == "Autopilot: landing, 450 m to go", "auto-land status meter format")
+	b.propellant_mass = 15.0
+	var low_fuel: Dictionary = AutoLandScript.assess(b, 9.80665, design)
+	check(not bool(low_fuel.get("available", true)) and str(low_fuel.get("reason", "")).contains("too little fuel"), "low fuel refuses plainly: " + str(low_fuel.get("reason", "")))
+	b.propellant_mass = 15000.0
+	b.max_thrust = 100000.0
+	var low_thrust: Dictionary = AutoLandScript.assess(b, 9.80665, design)
+	check(not bool(low_thrust.get("available", true)) and str(low_thrust.get("reason", "")).contains("thrust is too low"), "low thrust refuses plainly: " + str(low_thrust.get("reason", "")))
+	b.max_thrust = 600000.0
+	var no_gear = RocketDesignScript.default_design()
+	no_gear.fins_id = ""
+	var no_landing: Dictionary = AutoLandScript.assess(b, 9.80665, no_gear)
+	check(not bool(no_landing.get("available", true)) and str(no_landing.get("reason", "")).contains("no landing system"), "missing landing system refuses plainly")
+	check(not AutoLandScript.design_has_landing_system(no_gear), "design without fins has no landing system")
+	b.free()
+
+func _test_hangar_edit_flow() -> void:
+	var gm := FakeGM.new()
+	gm.design = RocketDesignScript.default_design()
+	var ed = HangarEditorScript.new()
+	root.add_child(ed)
+	ed.setup(gm)
+	ed.open_editor()
+	await _frames(3)
+	# 1. First click on a placed part opens options.
+	ed._on_hotspot_down("booster_tank")
+	ed._hold_ms = 0.0
+	ed._on_hotspot_up("booster_tank")
+	await _frames(1)
+	check(ed.options_sheet.visible and ed.model.options_family == "booster_tank", "first placed-part click opens options")
+	check(not ed.specs_card.visible, "options click does not stack specs")
+	# 2. Variant click swaps in place in one click.
+	var old_tank := str(ed.model.design.booster_tank_id)
+	var vbtn := ed.options_list.get_node_or_null("Variant_heavy_1300") as Button
+	check(vbtn != null, "variant button exists for one-click swap")
+	if vbtn != null:
+		vbtn.pressed.emit()
+		await _frames(1)
+	check(str(ed.model.design.booster_tank_id) == "heavy_1300" and str(ed.model.design.booster_tank_id) != old_tank, "variant click swaps in place one click")
+	# 3. Second click on the same part opens specs (with integrated finishes).
+	ed._on_hotspot_down("booster_tank")
+	ed._hold_ms = 0.0
+	ed._on_hotspot_up("booster_tank")
+	await _frames(1)
+	check(not ed.options_sheet.visible and ed.specs_card.visible and ed.specs_finish_panel.visible, "second click same part opens specs with finishes")
+	check(not ed.options_sheet.visible and not ed.stats_panel.visible, "one panel at a time, stats hidden while specs open")
+	check(ed.finish_buttons.size() == 10, "ten tank finishes are integrated in specs")
+	for fid in ed.finish_buttons.keys():
+		var fb := ed.finish_buttons[fid] as Button
+		check(fb.is_visible_in_tree() and fb.size.x >= 43.5 and fb.size.y >= 43.5, "finish %s is visible and >=44 px" % str(fid))
+	# 4. 844x390 no overlap, controls readable.
+	ed.apply_layout(Vector2(844, 390))
+	await _frames(2)
+	var rects: Dictionary = ed.get_layout_rects()
+	for key in ["part_panel", "specs", "hint"]:
+		var r: Rect2 = rects[key]
+		check(r.size.x > 10.0 and r.size.y > 10.0 and r.position.x >= -1.0 and r.position.y >= -1.0 and r.end.x <= 845.0 and r.end.y <= 391.0, "844x390 %s rect inside viewport: %s" % [key, str(r)])
+	check((rects["specs"] as Rect2).encloses(rects["finish"]), "844x390 finish grid inside specs rect")
+	check(not (rects["part_panel"] as Rect2).intersects(rects["specs"]), "844x390 part panel does not overlap specs")
+	check(ed.lbl_hint.text.strip_edges() != "" and ed.lbl_hint.get_theme_font_size("font_size") >= 10, "844x390 hint readable")
+	for b in ed.visible_action_buttons():
+		var bb := b as Button
+		check(bb.size.x >= 43.5 and bb.size.y >= 43.5, "844x390 action %s >=44 px: %s" % [str(bb.name), str(bb.size)])
+	ed.queue_free()
+	await _frames(1)
+
+func _test_scene_flow() -> void:
+	EntitlementsScript.clear_dev_full_game_unlocked()
+	SaveStoreScript.delete_file()
+	SaveStoreScript.reset()
+	ProfileScript.reset_profile()
+	SettingsStore.delete_file()
+	SettingsStore.load_settings(true)
+	MotionScript.set_reduced(false)
+	SaveStoreScript.set_selected_rocket_name("Coastal Standard")
+	SaveStoreScript.set_selected_mission_id("earth_coastal_01")
+	var snap := _make_coastal_snap()
+	check(not snap.is_empty(), "Coastal Standard saved flight snapshot is valid")
+	check(SaveStoreScript.save_flight_slot({"header": FlightSnapshotScript.header(snap), "snapshot": snap, "checkpoints": {}}), "saved flight slot written")
+	var main: Node3D = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _tick(3)
+	await _frames(2)
+	var gm = main.get_node("GameManager")
+	var menu = main.get_node("UI/Menu")
+	var hud = gm.hud_controller
+	menu.boot_show_title()
+	await _frames(3)
+	check(bool(menu.get_node("TitleScreen").visible), "title visible after boot_show_title")
+	check(is_instance_valid(hud) and not bool(hud.visible), "boot_show_title hides the real flight HUD node")
+	# (1a) Saved flight resumes on first press, no rebuild.
+	check(menu._resume_btn_title != null and menu._resume_btn_title.visible, "saved flight shows Resume on title")
+	check(menu._resume_btn_title != null and menu._resume_btn_title.text.to_lower().contains("resume"), "Resume button labels the saved flight")
+	if menu._resume_btn_title != null:
+		menu._resume_btn_title.pressed.emit()
+		await _frames(4)
+	check(bool(gm.is_game_active), "saved flight resumes on first press")
+	check(str(gm.get_selected_mission_id()) == "earth_coastal_01", "resumed flight keeps Coastal mission")
+	check(is_instance_valid(hud) and bool(hud.visible), "resumed flight shows HUD")
+	gm.return_to_menu()
+	await _frames(6)
+	# (1b) Coastal Standard launches on first press with no rebuild.
+	SaveStoreScript.clear_flight_slot()
+	SaveStoreScript.set_selected_rocket_name("Coastal Standard")
+	SaveStoreScript.set_selected_mission_id("earth_coastal_01")
+	gm.restore_saved_selection()
+	menu.restore_saved_selection_ui()
+	menu.show_title(true)
+	await _frames(3)
+	check(str(gm.get_rocket_design().design_name) == "Coastal Standard", "saved Coastal Standard is the selected rocket")
+	check(menu.btn_launch.visible and not menu._resume_btn_title.visible, "title shows Start Mission with no saved flight")
+	check(gm.can_launch_selected(), "Coastal Standard passes launch guard after unlock: " + str(gm.get_launch_block_reason()))
+	menu.btn_launch.pressed.emit()
+	var started: bool = await _wait_game_active(gm)
+	check(started, "Coastal Standard launches on first press without rebuild")
+	if started:
+		check(str(gm.get_selected_mission_id()) == "earth_coastal_01", "first-press launch keeps Coastal mission")
+	gm.return_to_menu()
+	await _frames(6)
+	# Shared top lane over Mission Control + builder button.
+	menu.show_title(false)
+	menu._open_mission_control()
+	await _frames(4)
+	check(menu._top_message_lane != null and menu._r21_mc != null, "top message lane and Mission Control exist")
+	menu.show_launch_blocked("Launch blocked: Coastal Standard has TWR 0.58 at Jupiter. It cannot lift off. Change the rocket in the Builder.")
+	await _frames(2)
+	check(menu._top_message_lane != null and menu._top_message_lane.visible, "blocked reason shows in shared top message lane")
+	var lane_lbl: Label = menu.find_child("LblTopMessage", true, false) as Label
+	var lane_btn: Button = menu.find_child("BtnTopMessageBuilder", true, false) as Button
+	check(lane_lbl != null and lane_lbl.visible and lane_lbl.text.contains("Change the rocket in the Builder"), "top lane shows the blocked reason")
+	check(not lane_lbl.text.to_lower().contains("locked in full game"), "top lane never shows old lock phrase")
+	check(lane_btn != null and lane_btn.visible and lane_btn.size.y >= 43.5, "top lane Builder button is visible and >=44 px")
+	if lane_btn != null:
+		lane_btn.pressed.emit()
+		await _frames(4)
+	check(menu._hangar_editor != null and is_instance_valid(menu._hangar_editor) and menu._hangar_editor.visible, "top lane Builder button opens the Builder")
+	if menu._hangar_editor != null and is_instance_valid(menu._hangar_editor):
+		menu._hangar_editor._close_editor()
+		await _frames(3)
+	# All 9 worlds selectable and reachable in the scroll strip.
+	menu.show_title(false)
+	menu._open_mission_control()
+	await _frames(4)
+	var mc = menu._r21_mc
+	check(mc != null and mc.world_buttons.size() == 9, "Mission Control has all 9 world tiles")
+	check(mc.world_scroll != null and mc.world_scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED, "world strip allows scrolling to the second row")
+	check(mc.world_strip.get_combined_minimum_size().y >= 76.0 and mc.world_buttons.size() == 9, "all 9 world tiles exist in the scroll content")
+	for wid in ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"]:
+		var wb: Button = (mc.world_buttons[wid]["button"] as Button)
+		wb.pressed.emit()
+		await _frames(1)
+		check(str(menu._mc_planet_id) == wid, "world tile selects " + wid)
+	# Campaign: 15 open steps, fixed label/count, step 1 launches on press.
+	menu.show_title(false)
+	menu._open_mission_control()
+	menu._open_campaign("earth_coastal_01")
+	await _frames(5)
+	var r22 = menu._r22_campaign
+	check(r22 != null and r22.is_inside_tree(), "campaign view opens")
+	if r22 != null:
+		check(r22.lbl_label.text == "STEP 1 OF 15 · EARTH", "campaign label reads STEP 1 OF 15 · EARTH: " + r22.lbl_label.text)
+		check(r22.top_bar.lbl_chip.text == "0 of 15 done", "campaign count reads 0 of 15 done: " + r22.top_bar.lbl_chip.text)
+		check(r22.btn_primary != null and r22.btn_primary.text == "FLY" and not r22.btn_primary.disabled, "campaign step 1 FLY is enabled")
+		r22.btn_primary.pressed.emit()
+		var camp_started: bool = await _wait_game_active(gm)
+		check(camp_started, "campaign step 1 launches on the FLY press")
+		gm.return_to_menu()
+		await _frames(6)
+	# Locked campaign press reports in the lane, stays on campaign, and only dev off causes it.
+	EntitlementsScript.set_dev_full_game_unlocked(false)
+	menu.show_title(false)
+	menu._open_mission_control()
+	menu._open_campaign("earth_coastal_01")
+	await _frames(4)
+	var r22b = menu._r22_campaign
+	check(r22b != null and not bool(ProgressionScript.step_view(4).get("playable", true)), "dev off locks campaign step 4")
+	if r22b != null:
+		r22b.rows[3].pressed.emit()
+		await _frames(3)
+		r22b = menu._r22_campaign
+		r22b.btn_primary.pressed.emit()
+		await _frames(3)
+	check(menu.is_campaign_open(), "blocked campaign press keeps the campaign open")
+	check(menu._top_message_lane != null and menu._top_message_lane.visible, "blocked campaign press shows the top lane reason")
+	if lane_lbl != null:
+		check(lane_lbl.text.contains("locked") or lane_lbl.text.contains("Locked"), "blocked campaign reason text visible")
+		check(not lane_lbl.text.to_lower().contains("locked in full game"), "blocked campaign reason never shows old phrase")
+	EntitlementsScript.clear_dev_full_game_unlocked()
+	menu._refresh_all()
+	# Settings dev row is the only switch and toggles locks.
+	var dev_btn: Button = menu.find_child("BtnUnlockAllParts", true, false) as Button
+	check(dev_btn != null, "Settings has the dev unlock row")
+	if dev_btn != null:
+		check(dev_btn.text == "Unlock all parts: On (dev)", "dev unlock row defaults to On: " + dev_btn.text)
+		menu.show_title(true)
+		menu.show_pause(true)
+		menu._on_settings_pressed()
+		await _frames(3)
+		dev_btn = menu.find_child("BtnUnlockAllParts", true, false) as Button
+		dev_btn.pressed.emit()
+		await _frames(2)
+		check(not EntitlementsScript.is_full_unlocked(), "Settings dev row turns locks back on")
+		check(dev_btn.text == "Unlock all parts: Off (dev)", "dev unlock row shows Off after toggle: " + dev_btn.text)
+		dev_btn.pressed.emit()
+		await _frames(2)
+		check(EntitlementsScript.is_full_unlocked(), "Settings dev row restores unlock")
+		menu.show_title(true)
+		EntitlementsScript.clear_dev_full_game_unlocked()
+		menu._refresh_settings_ui()
+	main.queue_free()
+	await _frames(2)
+
+func _test_hud_auto_land() -> void:
+	EntitlementsScript.clear_dev_full_game_unlocked()
+	SettingsStore.delete_file()
+	SettingsStore.load_settings(true)
+	SaveStoreScript.delete_file()
+	SaveStoreScript.reset()
+	ProfileScript.reset_profile()
+	var main: Node3D = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _tick(3)
+	await _frames(2)
+	var gm = main.get_node("GameManager")
+	var menu = main.get_node("UI/Menu")
+	var hud = gm.hud_controller
+	menu.show_title(true)
+	await _frames(2)
+	hud.visible = true
+	hud.set_hud_mode("simple")
+	var design = gm.get_rocket_design()
+	var fake := FakeBooster.new()
+	main.add_child(fake)
+	fake.global_position = Vector3(2400.0, 0.0, 0.0)
+	hud.booster_vehicle = fake
+	fake.is_autopilot = true
+	hud.guidance_booster = null
+	hud._auto_land_message = ""
+	await _frames(1)
+	var info: Dictionary = hud.auto_land_info()
+	check(bool(info.get("available", false)), "simple HUD auto-land available with real numbers")
+	check(hud.simple_auto_land_action() == "Land Booster", "Simple shows one Land Booster action")
+	check(hud.next_action_text() == "Land Booster", "Simple next action is Land Booster")
+	check(hud.simple_status_text() == AutoLandScript.status_text(float(info.get("distance_m", 0.0))) and hud.simple_status_text().contains("to go"), "Simple auto-land status shows distance to go: " + hud.simple_status_text())
+	var fg := FakeGuidance.new()
+	hud.guidance_booster = fg
+	check(hud.land_booster(), "Land Booster engages guidance")
+	check(fake.is_autopilot and fg.vehicle == fake, "auto-land sets booster autopilot and guidance vehicle")
+	check(hud.simple_status_text().begins_with("Autopilot: landing,"), "status updates after engaging auto-land")
+	# No landing system: plain message, no button, no pretend landing.
+	var no_gear = RocketDesignScript.default_design()
+	no_gear.fins_id = ""
+	gm.set_rocket_design(no_gear)
+	await _frames(2)
+	hud.booster_vehicle = fake
+	fake.is_autopilot = false
+	hud._auto_land_message = ""
+	info = hud.auto_land_info()
+	check(not bool(info.get("available", true)), "no landing system makes auto-land unavailable")
+	check(str(info.get("reason", "")).contains("no landing system"), "reason explains missing landing system")
+	check(hud.simple_auto_land_action() == "", "no landing system hides Land Booster button")
+	check(hud.simple_status_text() == str(info.get("reason", "")), "no landing system shows plain message")
+	check(not hud.land_booster(), "no landing system does not pretend to land")
+	check(not fake.is_autopilot and hud._auto_land_message.contains("no landing system"), "plain message retained and autopilot stays off")
+	gm.set_rocket_design(design)
+	await _frames(2)
+	hud.booster_vehicle = fake
+	# Too little fuel: plain message and no action.
+	fake.propellant_mass = 15.0
+	fake.is_autopilot = false
+	hud._auto_land_message = ""
+	await _frames(1)
+	check(hud.simple_auto_land_action() == "", "too little fuel hides Land Booster button")
+	check(hud.simple_status_text().contains("too little fuel"), "too little fuel shows plain message")
+	fake.propellant_mass = 15000.0
+	# Advanced keeps manual sticks, no landing action, no chute copy anywhere.
+	hud.set_hud_mode("pro")
+	await _frames(1)
+	check(hud.simple_auto_land_action() == "", "Advanced has no simple auto-land action")
+	check(not hud.next_action_text().contains("Land Booster"), "Advanced does not show Land Booster as next action")
+	for path in ["res://scripts/hud_controller.gd", "res://scripts/flight_hud.gd"]:
+		var f := FileAccess.open(path, FileAccess.READ)
+		var src := f.get_as_text() if f != null else ""
+		check(not src.contains("DEPLOY CHUTE") and not src.contains("deploy_chute"), "no chute control in " + path)
+	# Touchdown speed logged for the Advanced data drawer.
+	fake.is_touchdown = true
+	fake.touchdown_velocity = Vector3(2.0, -4.5, 0.0)
+	hud._process(0.016)
+	check(hud.booster_touchdown_speed_mps > 0.0, "booster touchdown speed is logged")
+	check(absf(hud.booster_touchdown_speed_mps - Vector3(2.0, -4.5, 0.0).length()) <= 0.01, "logged speed matches touchdown velocity")
+	var tel: Dictionary = hud.telemetry()
+	check(str(tel.get("touchdown_speed_text", "")).contains("4.9") and str(tel.get("touchdown_speed_text", "")).ends_with("m/s"), "telemetry exposes touchdown speed for Advanced: " + str(tel.get("touchdown_speed_text", "")))
+	hud.booster_vehicle = null
+	fake.queue_free()
+	main.queue_free()
+	await _frames(2)
+
+func _test_probe_guard() -> void:
+	var probe = PerfProbeScript.new()
+	root.add_child(probe)
+	var stack := Node.new()
+	root.add_child(stack)
+	probe._stack = stack
+	stack.free()
+	check(probe._live_stack() == null, "perf probe returns null for a freed stack")
+	probe._apply_layer("plume")
+	check(true, "perf probe plume layer is safe after the stack is freed")
+	var src_file := FileAccess.open("res://scripts/perf_probe.gd", FileAccess.READ)
+	var src := src_file.get_as_text() if src_file != null else ""
+	check(src.contains("_live_stack") and src.contains("queue_free"), "perf probe guards freed stack and frees itself")
+	probe.queue_free()
+	await _frames(1)

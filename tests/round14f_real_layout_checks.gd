@@ -234,16 +234,11 @@ func _section_mc(vp: Vector2, label: String, compact: bool) -> void:
 	check(absf(card.get_global_rect().size.x - (310.0 if compact else 430.0)) <= 1.5, label + "/mc: active card width wrong")
 	check(r21.lbl_mission_title.get_theme_font_size("font_size") == (26 if compact else 34), label + "/mc: title font wrong")
 	check(r21.earth_disc.get_global_rect().size.x == (64.0 if compact else 96.0), label + "/mc: Earth disc size wrong")
-	for pid in ["earth", "moon", "mars", "jupiter"]:
+	for pid in ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"]:
 		var entry: Dictionary = r21.world_buttons.get(pid, {})
-		check(not entry.is_empty() and _in_view(entry["button"], vp), label + "/mc: world tile missing/outside: " + pid)
-		for raw in mc.find_children("ScrollContainer", "", true, false):
-			pass
-	var vis_scrollers := 0
-	for raw in worlds.find_children("*", "ScrollContainer", true, false):
-		if (raw as Control).is_visible_in_tree():
-			vis_scrollers += 1
-	check(vis_scrollers == 0, label + "/mc: worlds panel must not scroll")
+		check(not entry.is_empty() and (entry["button"] as Button).is_visible_in_tree(), label + "/mc: world tile missing: " + pid)
+	var world_scroll := worlds.find_child("R21WorldScroll", true, false) as ScrollContainer
+	check(world_scroll != null and world_scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED, label + "/mc: 9-world strip must be scrollable")
 	_check_r21_buttons(r21, vp, label + "/mc", 44.0)
 	_check_labels(r21, vp, label + "/mc")
 	# Legacy widgets remain hidden and inert.

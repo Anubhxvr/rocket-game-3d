@@ -111,7 +111,8 @@ func _restore_user_files() -> void:
 
 
 func _reset_state() -> void:
-	Entitlements.clear_dev_full_game_unlocked()
+	# Round 29: default dev unlock is on, so old trial checks opt out explicitly.
+	Entitlements.set_dev_full_game_unlocked(false)
 	SaveStore.delete_file()
 	SaveStore.reset()
 	Profile.reset_profile()
@@ -158,7 +159,7 @@ func _checksum_mission(record: Dictionary) -> bool:
 # ---------------------------------------------------------------- ContentDB
 
 func _check_content_db() -> void:
-	Entitlements.clear_dev_full_game_unlocked()
+	Entitlements.set_dev_full_game_unlocked(false)
 	var part_ids: Array = ContentDB.all_ids("part")
 	check(part_ids.size() == 30, "ContentDB part count must be 30, got %d" % part_ids.size())
 	check(not part_ids.has("stainless"), "stainless alias must not be counted in the 30 design ids")
@@ -262,7 +263,7 @@ func _check_content_db() -> void:
 # ---------------------------------------------------------------- SaveStore
 
 func _check_save_store() -> void:
-	Entitlements.clear_dev_full_game_unlocked()
+	Entitlements.set_dev_full_game_unlocked(false)
 	var cases: Dictionary = {}
 
 	# 1. Fresh save / no save.
@@ -526,13 +527,17 @@ func _check_entitlements_and_cut() -> void:
 	check(Entitlements.set_entitlement(SaveStore.FULL_UNLOCK_PRODUCT_ID, false), "Remove failed")
 	check(not Entitlements.is_full_unlocked() and not Entitlements.owned_product_ids().has(SaveStore.FULL_UNLOCK_PRODUCT_ID), "Remove must clear full unlock")
 	ProjectSettings.set_setting("game/full_game_unlocked", true)
-	check(Entitlements.is_full_unlocked(), "Project dev switch must unlock full")
+	Entitlements.clear_dev_full_game_unlocked()
+	check(Entitlements.is_full_unlocked(), "Default dev unlock must unlock full with project switch on")
 	ProjectSettings.set_setting("game/full_game_unlocked", false)
-	check(not Entitlements.is_full_unlocked(), "Project dev switch reset must return to trial")
+	Entitlements.set_dev_full_game_unlocked(false)
+	check(not Entitlements.is_full_unlocked(), "Explicit dev off must return to trial")
 	Entitlements.set_dev_full_game_unlocked(true)
 	check(Entitlements.is_full_unlocked() and Entitlements.is_dev_full_unlocked(), "Test hook dev switch did not unlock")
 	Entitlements.clear_dev_full_game_unlocked()
-	check(not Entitlements.is_full_unlocked(), "Test hook clear failed")
+	check(Entitlements.is_full_unlocked() and Entitlements.dev_unlock_all_active(), "Round 29 clearing override returns to default unlock")
+	Entitlements.set_dev_full_game_unlocked(false)
+	check(not Entitlements.is_full_unlocked(), "Explicit dev off returns trial")
 
 	# Exact 15/15 split.
 	var all_parts: Array = ContentDB.all_ids("part")
@@ -581,7 +586,7 @@ func _check_entitlements_and_cut() -> void:
 	check(int(trial_measure["orbit_ok"]) == 27, "Trial Earth-orbit combos must be 27, got %d" % int(trial_measure["orbit_ok"]))
 	check(absf(float(trial_measure["max_payload_leo"]) - 34781.1) <= 0.1, "Trial max LEO payload must be ~34781.1 kg, got %.3f" % float(trial_measure["max_payload_leo"]))
 	var full_measure: Dictionary = _measure_combos(true)
-	Entitlements.clear_dev_full_game_unlocked()
+	Entitlements.set_dev_full_game_unlocked(false)
 	check(int(full_measure["physical_combos"]) == 6400, "Full buildable physical combos must be 6400, got %d" % int(full_measure["physical_combos"]))
 	check(int(full_measure["orbit_ok"]) == 1509, "Full Earth-orbit combos must be 1509, got %d" % int(full_measure["orbit_ok"]))
 	check(absf(float(full_measure["max_payload_leo"]) - 39645.7) <= 0.1, "Full max LEO payload must be ~39645.7 kg, got %.3f" % float(full_measure["max_payload_leo"]))
@@ -623,9 +628,7 @@ func _check_entitlements_and_cut() -> void:
 
 
 func _measure_combos(use_full: bool) -> Dictionary:
-	Entitlements.clear_dev_full_game_unlocked()
-	if use_full:
-		Entitlements.set_dev_full_game_unlocked(true)
+	Entitlements.set_dev_full_game_unlocked(use_full)
 	var cats := ["booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins"]
 	var lists: Array = []
 	for c in cats:
@@ -753,7 +756,7 @@ func _check_trial_gate_ui() -> void:
 		await _tick(1)
 		check(str(builder.get_current_design().booster_engine_id) == default_engine, "Builder allowed selecting a locked part")
 		var status_lbl := builder.find_child("LblSavedStatus", true, false) as Label
-		check(status_lbl != null and status_lbl.text.to_lower().contains("locked"), "Locked select guard status missing")
+		check(status_lbl != null and status_lbl.text.contains("Full game only"), "Locked select guard status missing: " + (status_lbl.text if status_lbl != null else "<null>"))
 		builder.select_part("livery", "arctic_white")
 		check(str(builder.get_current_design().livery_id) == "arctic_white", "Builder refused a free part")
 		# Locked preset shows locked state calmly.
@@ -764,7 +767,7 @@ func _check_trial_gate_ui() -> void:
 			await _tick(1)
 			check(str(builder.get_current_design().design_name) == "Titan Ultra", "Locked preset did not load")
 			var warn_lbl := builder.find_child("LblWarnings", true, false) as Label
-			check(warn_lbl != null and warn_lbl.text.to_lower().contains("locked") and _no_bang(warn_lbl.text), "Locked preset builder warning missing: " + (warn_lbl.text if warn_lbl != null else "<null>"))
+			check(warn_lbl != null and warn_lbl.text.contains("Full game only") and _no_bang(warn_lbl.text), "Locked preset builder warning missing: " + (warn_lbl.text if warn_lbl != null else "<null>"))
 			builder._on_use_pressed()
 			await _tick(1)
 			check(not builder.visible, "Use closed state wrong")
@@ -1078,7 +1081,7 @@ func _write_results() -> void:
 func run() -> void:
 	_backup_user_files()
 	_reset_state()
-	Entitlements.clear_dev_full_game_unlocked()
+	Entitlements.set_dev_full_game_unlocked(false)
 	StoreService.set_in_flight(false)
 	SettingsStore.delete_file()
 	SaveStore.delete_file()

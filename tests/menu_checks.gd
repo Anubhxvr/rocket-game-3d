@@ -283,9 +283,9 @@ func run() -> void:
 	check(btn_facts != null and not btn_facts.is_visible_in_tree(), "Legacy planet facts toggle must stay hidden under R21 hub")
 	check(lbl_planet_facts != null and not lbl_planet_facts.is_visible_in_tree(), "Planet facts should be collapsed by default")
 	var r21_mc = menu._r21_mc
-	check(r21_mc != null and r21_mc.visible and r21_mc.world_buttons.size() == 4, "R21 hub must show 4 world tiles")
+	check(r21_mc != null and r21_mc.visible and r21_mc.world_buttons.size() == 9, "R21 hub must show all 9 world tiles")
 	if r21_mc != null:
-		for wid in ["earth", "moon", "mars", "jupiter"]:
+		for wid in ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"]:
 			var we: Dictionary = r21_mc.world_buttons.get(wid, {})
 			check(not we.is_empty() and (we["button"] as Button).is_visible_in_tree() and str((we["button"] as Button).name) == "R21WorldButton_" + str(wid), "R21 world tile missing: " + str(wid))
 
@@ -368,8 +368,8 @@ func run() -> void:
 		check(standard_twr < 1.0, "Expected Coastal Standard TWR below 1.0 on Jupiter")
 		check(compat.text.contains("cannot lift off") and compat.text.contains("Build a stronger rocket"), "Low-TWR warning missing on Jupiter: " + compat.text)
 	mars_mission_btn = null
-	var lbl_block_mc := _find_label(mc, "LblLaunchBlockedMC")
-	check(lbl_block_mc != null, "Mission Control launch-blocked label missing")
+	var lbl_block_mc := _find_label(menu, "LblTopMessage")
+	check(lbl_block_mc != null, "Mission Control top message lane missing")
 	launch_btn = _find_button(mc, "BtnLaunchSelected")
 	var state_before_block = gm.staging_manager.current_state
 	if launch_btn != null:

@@ -167,6 +167,11 @@ func _measure(label: String, alt: float, layer: String) -> void:
 	print("PERF_PROBE alt=%.0f layer=%s fps=%.2f frames=%d s=%.2f" % [alt, label, fps, frames, elapsed])
 
 
+func _live_stack():
+	if _stack == null or not is_instance_valid(_stack):
+		return null
+	return _stack
+
 func _capture_snapshot() -> void:
 	var env: Environment = null
 	var env_node := main_node.get_node_or_null("WorldEnvironment") as WorldEnvironment if main_node != null else null
@@ -192,14 +197,17 @@ func _capture_snapshot() -> void:
 	var deck_node = cs.get("decks") if cs != null and is_instance_valid(cs) else null
 	_snap["decks_visible"] = deck_node.visible if deck_node != null and is_instance_valid(deck_node) else true
 	var rigs: Array = []
-	for n in _stack.find_children("EngineRig", "Node3D", true, false):
-		rigs.append([n, n.visible])
+	var live_stack = _live_stack()
+	if live_stack != null:
+		for n in live_stack.find_children("EngineRig", "Node3D", true, false):
+			if is_instance_valid(n):
+				rigs.append([n, n.visible])
 	_snap["rigs"] = rigs
 	var hud = gm.get("hud_controller")
 	_snap["hud_visible"] = hud.visible if hud != null and is_instance_valid(hud) else true
 	var globe = gm.get("planet_visual")
 	_snap["globe_visible"] = globe.visible if globe != null and is_instance_valid(globe) else true
-	_snap["stack_physics"] = bool(_stack.is_physics_processing())
+	_snap["stack_physics"] = bool(live_stack.is_physics_processing()) if live_stack != null else false
 
 
 func _ground_node():
@@ -231,8 +239,11 @@ func _apply_layer(layer: String) -> void:
 			if cs2 != null and is_instance_valid(cs2) and cs2.get("decks") != null:
 				cs2.decks.visible = false
 		"plume":
-			for n in _stack.find_children("EngineRig", "Node3D", true, false):
-				n.visible = false
+			var live_stack = _live_stack()
+			if live_stack != null:
+				for n in live_stack.find_children("EngineRig", "Node3D", true, false):
+					if is_instance_valid(n):
+						n.visible = false
 		"ui":
 			var hud = gm.get("hud_controller")
 			if hud != null and is_instance_valid(hud):
@@ -286,9 +297,16 @@ func _restore_snapshot() -> void:
 
 
 func _finish(error: String) -> void:
+	_active = false
 	QualityTier.probe_mode = false
+	# Release probe-owned references and the probe node before exit.
+	_snap.clear()
+	_results.clear()
+	_stack = null
 	if error != "":
 		push_error("PERF_PROBE_FAILED " + error)
 	print("PERF_PROBE_DONE")
+	if is_inside_tree():
+		queue_free()
 	if get_tree() != null:
 		get_tree().quit(0 if error == "" else 1)

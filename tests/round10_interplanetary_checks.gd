@@ -106,7 +106,7 @@ func _reset_all(use_full: bool) -> void:
 	if use_full:
 		EntitlementsScript.set_dev_full_game_unlocked(true)
 	else:
-		EntitlementsScript.clear_dev_full_game_unlocked()
+		EntitlementsScript.set_dev_full_game_unlocked(false)
 	_clean_user_files()
 	SaveStoreScript.delete_file()
 	SaveStoreScript.reset()
@@ -893,7 +893,7 @@ func _section_missions_trial() -> void:
 			unlocked_count += 1
 			check(str(v.id) == "I01", "Only I01 may be unlocked in trial, got " + str(v.id))
 		else:
-			check(str(v.get("lock_reason", "")) == "Locked in full game", "Calm lock reason wrong: " + str(v.get("lock_reason", "")))
+			check(str(v.get("lock_reason", "")) == "Full game only", "Calm lock reason wrong: " + str(v.get("lock_reason", "")))
 		check(str(v.get("lock_reason", "")) == "" or _no_bang(str(v.get("lock_reason", ""))), "Lock reason must be calm")
 		check(_no_bang(Rules.mission_list_line(v)), "Mission list line must have no exclamation mark")
 	check(unlocked_count == 1, "Trial must unlock exactly M01, got %d" % unlocked_count)
@@ -905,7 +905,7 @@ func _section_missions_trial() -> void:
 	check(not bool(Rules.get_mission("I02").trial_maps_exactly), "M02 must not map exactly to an R8 trial mission")
 	var runner = _find_preset("Orbit Runner")
 	var made = _new_campaign("I02", "Orbit Runner", "", 100000.0, "", _clean_seed(), false)
-	check(not bool(made.setup_ok) and str(made.campaign.phase) == "locked" and str(made.campaign.calm_note) == "Locked in full game", "Trial campaign start must stay locked calmly")
+	check(not bool(made.setup_ok) and str(made.campaign.phase) == "locked" and str(made.campaign.calm_note) == "Full game only", "Trial campaign start must stay locked calmly")
 	var made_ok = _new_campaign("I01", "Orbit Runner", "", 100000.0, "", _clean_seed(), false)
 	check(bool(made_ok.setup_ok) and str(made_ok.campaign.phase) == "ready", "M01 tutorial available in trial")
 	# R8 trial free missions and builder/autopilot/Free Flight untouched.
@@ -933,7 +933,7 @@ func _section_missions_trial() -> void:
 			check(not rb.disabled, "M01 mission row must be enabled in trial")
 		else:
 			check(rb.disabled, str(mid2) + " mission row must be disabled in trial")
-			check(rb.text.contains("Locked in full game"), str(mid2) + " row must show calm lock reason")
+			check(rb.text.contains("Full game only"), str(mid2) + " row must show calm lock reason")
 			locked_rows += 1
 	check(locked_rows == 11, "Trial should lock 11 mission rows, got %d" % locked_rows)
 	var auto_btn := ui.find_child("BtnAutopilotToggle", true, false) as Button
@@ -1547,7 +1547,7 @@ func _write_results() -> void:
 			"No part stats, RocketMath/ComboTable values, existing MissionDefs numbers, ascent/hop flight physics, orbit code, audio, R6 visual tuning or R7 design tokens were changed.",
 			"All 12 interplanetary campaign arrivals resolve on rails and say so on the results card; no unflown landing is claimed as flown. Existing R5 Earth-Moon flight/orbit code is untouched.",
 			"SaveStore top-level VERSION is 3 for Round 12 flight safety fields; fleet saves use fleet_version 1 with a v0/legacy migration path and unknown mission/design/part ids are skipped calmly.",
-			"Trial gate: only M01 (earth_orbit_01) is free in trial; all other interplanetary missions are locked with calm reason Locked in full game; builder, autopilot, Free Flight and R8 trial missions stay available.",
+			"Trial gate: only M01 (earth_orbit_01) is free in trial; all other interplanetary missions are locked with calm reason Full game only; builder, autopilot, Free Flight and R8 trial missions stay available.",
 			"Mac export font fix: InterfaceStyle loads fonts via ResourceLoader (imported .fontdata/remap) with raw .ttf fallback, and both export presets include assets/fonts/*.ttf as non-resource files; round7_ui_checks checks the loader path, preset include, family names, glyph support and cache.",
 		],
 	}

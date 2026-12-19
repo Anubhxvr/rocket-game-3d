@@ -213,7 +213,7 @@ func _section_mission_control(vp: Vector2, key: String) -> void:
 	check(_rect_in_view(card_r, vp), key + "/mc: active card outside viewport: " + str(card_r))
 	var disc := r21.earth_disc as Control
 	check(absf(disc.get_global_rect().size.x - (64.0 if compact else 96.0)) <= 1.0, key + "/mc: Earth disc size wrong: %s" % str(disc.get_global_rect()))
-	check(r21.lbl_mission_title.text.begins_with("M01 · "), key + "/mc: active mission title wrong: " + r21.lbl_mission_title.text)
+	check(r21.lbl_mission_title.text.begins_with("02 · "), key + "/mc: active mission title wrong: " + r21.lbl_mission_title.text)
 	check(r21.lbl_mission_title.text.contains("Earth Orbit"), key + "/mc: active mission missing Earth Orbit")
 	check(r21.lbl_mission_title.get_theme_font_size("font_size") == (26 if compact else 34), key + "/mc: mission title font wrong")
 	check(r21.lbl_step.text.begins_with("Step ") and r21.lbl_step.text.contains(" of "), key + "/mc: step line missing: " + r21.lbl_step.text)
@@ -228,12 +228,14 @@ func _section_mission_control(vp: Vector2, key: String) -> void:
 		var nrm := fly.get_theme_stylebox("normal")
 		check(nrm is StyleBoxFlat and (nrm as StyleBoxFlat).bg_color.is_equal_approx(T.A_AMBER), key + "/mc: Fly must use amber primary")
 		check(fly.size.y >= (44.0 if compact else 56.0) - 0.5, key + "/mc: Fly height wrong: %.1f" % fly.size.y)
-	# Worlds panel: 4 tiles, discs 64/80, no scrollbar.
+	# Worlds panel (Round 29): all 9 tiles in a scrollable 5-column strip.
 	var worlds := r21.worlds_panel as Control
 	check(worlds != null and _rect_in_view(worlds.get_global_rect(), vp), key + "/mc: worlds panel outside viewport")
 	check(worlds.get_global_rect().position.x >= card_r.end.x + 4.0, key + "/mc: worlds panel overlaps active card")
-	var world_names := ["earth", "moon", "mars", "jupiter"]
-	for pid in world_names:
+	var world_names := ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"]
+	check(r21.world_buttons.size() == 9, key + "/mc: expected 9 world tiles, got %d" % r21.world_buttons.size())
+	for idx in world_names.size():
+		var pid: String = world_names[idx]
 		var entry: Dictionary = r21.world_buttons.get(pid, {})
 		check(not entry.is_empty(), key + "/mc: world tile missing " + pid)
 		if entry.is_empty():
@@ -241,17 +243,16 @@ func _section_mission_control(vp: Vector2, key: String) -> void:
 		var wb := entry["button"] as Button
 		var badge = entry["badge"]
 		check(wb.is_visible_in_tree(), key + "/mc: world button hidden " + pid)
-		check(_rect_in_view(wb.get_global_rect(), vp), key + "/mc: world button outside viewport " + pid)
-		check(absf(badge.get_global_rect().size.x - (64.0 if compact else 80.0)) <= 1.0, key + "/mc: world disc size wrong " + pid + ": " + str(badge.get_global_rect().size))
+		if idx < 5:
+			check(_rect_in_view(wb.get_global_rect(), vp), key + "/mc: first-row world button outside viewport " + pid)
+		check(absf(badge.get_global_rect().size.x - (44.0 if compact else 56.0)) <= 1.0, key + "/mc: world disc size wrong " + pid + ": " + str(badge.get_global_rect().size))
 		check(str(entry["name"].text) != "" and str(entry["state"].text) != "", key + "/mc: world tile text missing " + pid)
 	var scrollers: int = 0
-	for raw in worlds.find_children("*", "ScrollContainer", true, false):
-		if (raw as Control).is_visible_in_tree():
-			scrollers += 1
-	check(scrollers == 0, key + "/mc: Worlds panel must not have a scrollbar")
+	var has_scroll: bool = worlds.find_child("R21WorldScroll", true, false) is ScrollContainer
+	check(has_scroll, key + "/mc: Worlds panel must be scrollable for all 9 worlds")
 	# Campaign row 3/15.
 	var count_lbl: Label = r21.lbl_campaign_count
-	check(count_lbl != null and count_lbl.text == "3 / 15", key + "/mc: campaign row count wrong: " + (count_lbl.text if count_lbl != null else "<null>"))
+	check(count_lbl != null and count_lbl.text == "3 of 15 done", key + "/mc: campaign row count wrong: " + (count_lbl.text if count_lbl != null else "<null>"))
 	check(r21.btn_campaign != null and r21.btn_campaign.is_visible_in_tree() and r21.btn_campaign.text == "CAMPAIGN", key + "/mc: Campaign action missing")
 	# Baked starfield + faint Earth limb lower-right.
 	check(r21.starfield != null and r21.starfield.visible and r21.starfield.texture != null, key + "/mc: starfield missing")

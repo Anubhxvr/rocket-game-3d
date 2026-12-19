@@ -55,6 +55,8 @@ static func node_state(node_id: String) -> String:
 		return ""
 	if XpRulesScript.is_free_node(nid):
 		return STATE_UNLOCKED
+	if EntitlementsScript.dev_unlock_all_active():
+		return STATE_UNLOCKED
 	if not EntitlementsScript.is_part_unlocked(nid):
 		return STATE_FULL_GAME_LOCKED
 	if SaveStoreScript.is_node_unlocked(nid):
@@ -144,7 +146,7 @@ static func unlock_node(node_id: String) -> Dictionary:
 	if state == STATE_FULL_GAME_LOCKED:
 		return {
 			"ok": false, "reason": "full_game_locked", "node_id": nid,
-			"state": state, "calm_text": "Locked in full game.",
+			"state": state, "calm_text": "Full game only.",
 			"spent_xp": spent_xp(), "available_xp": available_xp(),
 		}
 	if state == STATE_NOT_ENOUGH_XP:
@@ -196,6 +198,8 @@ static func part_lock_kind(part_id: String) -> String:
 	if not EntitlementsScript.is_part_unlocked(pid):
 		return "full_game"
 	if not XpRulesScript.is_free_node(pid) and not SaveStoreScript.is_node_unlocked(pid):
+		if EntitlementsScript.dev_unlock_all_active():
+			return ""
 		return "not_unlocked"
 	return ""
 
@@ -204,7 +208,7 @@ static func part_lock_reason(part_id: String) -> String:
 	var pid := str(part_id).strip_edges()
 	match part_lock_kind(pid):
 		"full_game":
-			return "Locked in full game"
+			return "Full game only"
 		"not_unlocked":
 			return "Not unlocked yet"
 		"unknown":
@@ -244,7 +248,7 @@ static func design_issues(design) -> Array:
 			"category": str(pair[0]),
 			"kind": kind,
 			"reason": part_lock_reason(pid),
-			"calm_reason": "Locked in full game" if kind == "full_game" else ("Not unlocked yet" if kind == "not_unlocked" else "Unknown part"),
+			"calm_reason": "Full game only" if kind == "full_game" else ("Not unlocked yet" if kind == "not_unlocked" else "Unknown part"),
 		})
 	return out
 
@@ -265,7 +269,7 @@ static func design_lock_state(design) -> Dictionary:
 			"full_game":
 				if not full_game_parts.has(pid):
 					full_game_parts.append(pid)
-				detail_parts.append("%s (locked in full game)" % str(issue.get("name", pid)))
+				detail_parts.append("%s (full game only)" % str(issue.get("name", pid)))
 			"not_unlocked":
 				if not not_unlocked_parts.has(pid):
 					not_unlocked_parts.append(pid)
@@ -293,11 +297,11 @@ static func design_lock_state(design) -> Dictionary:
 			reason = "Launch blocked:%s has locked parts (%s). Not unlocked yet: unlock them in the Tech Tree or choose unlocked parts in the Builder." % [who, ", ".join(PackedStringArray(detail_parts))]
 			short_label = "LOCKED · not unlocked yet"
 		elif not_unlocked_parts.is_empty() and unknown_parts.is_empty():
-			reason = "Launch blocked:%s has locked parts (%s). Locked in full game. Change the rocket in the Builder." % [who, ", ".join(PackedStringArray(detail_parts))]
-			short_label = "LOCKED · Locked in full game"
+			reason = "Launch blocked:%s has locked parts (%s). Full game only. Change the rocket in the Builder." % [who, ", ".join(PackedStringArray(detail_parts))]
+			short_label = "LOCKED · Full game only"
 		else:
-			reason = "Launch blocked:%s has locked parts (%s). Locked in full game for some parts; other parts are not unlocked yet. Change the rocket in the Builder or unlock parts in the Tech Tree." % [who, ", ".join(PackedStringArray(detail_parts))]
-			short_label = "LOCKED · locked parts · Locked in full game and not unlocked yet"
+			reason = "Launch blocked:%s has locked parts (%s). Full game only for some parts; other parts are not unlocked yet. Change the rocket in the Builder or unlock parts in the Tech Tree." % [who, ", ".join(PackedStringArray(detail_parts))]
+			short_label = "LOCKED · locked parts · Full game only and not unlocked yet"
 	return {
 		"selectable": issues.is_empty(),
 		"issues": issues,
@@ -349,7 +353,7 @@ static func preset_lock_state(preset_name: String) -> Dictionary:
 			"full_game":
 				if not full_game_parts.has(pid):
 					full_game_parts.append(pid)
-				details.append("%s (locked in full game)" % _part_display_name(pid))
+				details.append("%s (full game only)" % _part_display_name(pid))
 			"not_unlocked":
 				if not not_unlocked_parts.has(pid):
 					not_unlocked_parts.append(pid)
@@ -370,11 +374,11 @@ static func preset_lock_state(preset_name: String) -> Dictionary:
 			reason = "%s has locked parts (%s). Not unlocked yet: unlock them in the Tech Tree or choose another rocket." % [preset_name, ", ".join(PackedStringArray(details))]
 			short_label = "LOCKED · not unlocked yet"
 		elif not_unlocked_parts.is_empty() and unknown_parts.is_empty():
-			reason = "%s has locked parts (%s). Locked in full game. Choose another rocket." % [preset_name, ", ".join(PackedStringArray(details))]
-			short_label = "LOCKED · Locked in full game"
+			reason = "%s has locked parts (%s). Full game only. Choose another rocket." % [preset_name, ", ".join(PackedStringArray(details))]
+			short_label = "LOCKED · Full game only"
 		else:
-			reason = "%s has locked parts (%s). Locked in full game for some parts; other parts are not unlocked yet. Choose another rocket or unlock parts in the Tech Tree." % [preset_name, ", ".join(PackedStringArray(details))]
-			short_label = "LOCKED · locked parts · Locked in full game and not unlocked yet"
+			reason = "%s has locked parts (%s). Full game only for some parts; other parts are not unlocked yet. Choose another rocket or unlock parts in the Tech Tree." % [preset_name, ", ".join(PackedStringArray(details))]
+			short_label = "LOCKED · locked parts · Full game only and not unlocked yet"
 	return {
 		"selectable": selectable,
 		"issues": issues,
@@ -423,6 +427,13 @@ static func step_state(step_or_id) -> String:
 			return STEP_FULL_GAME_LOCKED
 	if SaveStoreScript.is_ladder_step_done(mid):
 		return STEP_DONE
+	var first := first_incomplete_step()
+	if num == first:
+		return STEP_NEXT
+	# Round 29: with the full game unlocked, every step stays independently
+	# playable. Sequential locks only return when the dev unlock is switched off.
+	if EntitlementsScript.is_full_unlocked():
+		return STEP_OPEN
 	var prior_done := true
 	for n in range(1, num):
 		var prior_mid := CampaignLadderScript.mission_id_for_step(n)
@@ -431,9 +442,6 @@ static func step_state(step_or_id) -> String:
 			break
 	if not prior_done:
 		return STEP_LOCKED
-	var first := first_incomplete_step()
-	if num == first:
-		return STEP_NEXT
 	return STEP_OPEN
 
 
@@ -465,7 +473,7 @@ static func step_lock_reason(step_or_id) -> String:
 	var state := step_state(step)
 	match state:
 		STEP_FULL_GAME_LOCKED:
-			return "Locked in full game"
+			return "Full game only"
 		STEP_LOCKED:
 			var num := int(step.get("step", 0))
 			var prior := CampaignLadderScript.mission_id_for_step(num - 1)

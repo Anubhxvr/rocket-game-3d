@@ -250,7 +250,7 @@ static func mission_lock_reason(mission_or_id) -> String:
 		return "Mission locked."
 	if is_mission_unlocked(m):
 		return ""
-	return "Locked in full game"
+	return "Full game only"
 
 
 static func mission_view(mission_or_id) -> Dictionary:
@@ -1124,7 +1124,7 @@ static func mission_list_line(mission_view_dict: Dictionary) -> String:
 		str(m.get("realism_tag", "Mission profile")),
 	]
 	if not bool(m.get("unlocked", true)):
-		line += " · " + str(m.get("lock_reason", "Locked in full game"))
+		line += " · " + str(m.get("lock_reason", "Full game only"))
 	return line
 
 

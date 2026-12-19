@@ -301,7 +301,7 @@ func _section_mission_control(vp: Vector2, label: String, compact: bool) -> void
 	check(absf(card.get_global_rect().size.x - (310.0 if compact else 430.0)) <= 1.5, label + "/mc: active card width wrong")
 	var worlds: Control = r21.worlds_panel as Control
 	check(worlds != null and _in_viewport(worlds, vp), label + "/mc: worlds panel outside viewport")
-	check(r21.world_buttons.size() == 4, label + "/mc: expected 4 world tiles, got %d" % r21.world_buttons.size())
+	check(r21.world_buttons.size() == 9, label + "/mc: expected 9 world tiles, got %d" % r21.world_buttons.size())
 	check(r21.btn_fly != null and r21.btn_fly.is_visible_in_tree(), label + "/mc: Fly missing")
 	check(r21.btn_brief != null and r21.btn_brief.is_visible_in_tree(), label + "/mc: Brief missing")
 	check(r21.btn_campaign != null and r21.btn_campaign.is_visible_in_tree(), label + "/mc: Campaign row action missing")
@@ -519,6 +519,8 @@ func _section_help(vp: Vector2, label: String) -> void:
 	await _frames(2)
 	_menu.show_controls(true, "flight_landing")
 	await _frames(8)
+	# Wait out the 240 ms Help slide so the panel is at rest when measured.
+	await create_timer(0.32).timeout
 	var cp := _menu.get_node("ControlsPanel") as Control
 	check(cp.is_visible_in_tree(), label + "/help: ControlsPanel not visible")
 	var panel := cp.get_node_or_null("Panel") as Control

@@ -336,13 +336,7 @@ func _selected_view() -> Dictionary:
 
 func _group_label(step_num: int) -> String:
 	var world := str((_steps[step_num - 1] as Dictionary).get("world", ""))
-	var first := step_num
-	var last := step_num
-	while first > 1 and str((_steps[first - 2] as Dictionary).get("world", "")) == world:
-		first -= 1
-	while last < _steps.size() and str((_steps[last] as Dictionary).get("world", "")) == world:
-		last += 1
-	return "STEP %d OF %d · %s" % [step_num - first + 1, last - first + 1, world.to_upper()]
+	return "STEP %d OF %d · %s" % [step_num, maxi(1, _steps.size()), world.to_upper()]
 
 func _fmt_int(n: int) -> String:
 	var neg: bool = n < 0
@@ -401,7 +395,7 @@ func refresh() -> void:
 	var summary: Dictionary = ProgressionScript.campaign_summary()
 	var done: int = int(summary.get("completed", 0))
 	if top_bar != null:
-		top_bar.set_chip("%d of %d" % [done, int(summary.get("total", total))], true)
+		top_bar.set_chip("%d of %d done" % [done, int(summary.get("total", total))], true)
 	# Five ladder rows.
 	for i in ROW_COUNT:
 		var entry: Dictionary = row_items[i]
@@ -486,6 +480,8 @@ func refresh() -> void:
 	var why := str(view.get("lock_reason", "")).strip_edges()
 	lbl_lock.text = why if not playable else ""
 	lbl_lock.visible = not playable and why != ""
+	if btn_primary.disabled and why != "" and menu != null and menu.has_method("show_launch_blocked"):
+		menu.show_launch_blocked("Campaign step %d is locked: %s" % [selected_step, why])
 	if top_bar != null:
 		top_bar.configure(compact, "Campaign", "Back", top_bar.chip_text)
 

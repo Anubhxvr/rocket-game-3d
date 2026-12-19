@@ -119,7 +119,7 @@ static func reason_for(design, category: String, part_id: String, slot_category:
 	if PartCatalogScript.get_part(category, part_id).is_empty():
 		return "Unknown part"
 	if not EntitlementsScript.is_part_unlocked(part_id):
-		return "Locked in full game"
+		return "Full game only"
 	return ""
 
 ## Returns {slot, valid, color, reason, stage, parent, next_free}.

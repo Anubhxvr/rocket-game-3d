@@ -14,6 +14,7 @@ const GuidanceBoosterScript = preload("res://scripts/guidance_booster.gd")
 const HapticsScript = preload("res://scripts/haptics.gd")
 const MotionScript = preload("res://scripts/motion.gd")
 const UiDepthScript = preload("res://scripts/ui_depth.gd")
+const AutoLandScript = preload("res://scripts/auto_land.gd")
 
 const WARNING_PRIORITY := ["crash_imminent", "out_of_fuel", "off_course", "low_twr", "low_fuel"]
 const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing"]
@@ -84,6 +85,10 @@ var _redraw_accum: float = 0.0
 var _last_phase_badge: String = ""
 var _map_pulse_done: bool = false
 var _menu_ref = null
+var booster_touchdown_speed_mps: float = -1.0
+var _booster_touchdown_logged: bool = false
+var _booster_touchdown_id: int = 0
+var _auto_land_message: String = ""
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -436,18 +441,92 @@ func landing_active() -> bool:
 		return true
 	return float(active_vehicle.altitude_asl) < 3000.0 and float(active_vehicle.vertical_speed) < -1.0 and not bool(active_vehicle.is_touchdown) and not countdown_active()
 
+func _booster_for_auto_land():
+	if is_instance_valid(booster_vehicle) and booster_vehicle.vehicle_name == "Booster":
+		return booster_vehicle
+	if is_instance_valid(active_vehicle) and active_vehicle.vehicle_name == "Booster":
+		return active_vehicle
+	return null
+
+func auto_land_info() -> Dictionary:
+	var b = _booster_for_auto_land()
+	if b == null:
+		return {"available": false, "reason": "Cannot auto-land: no booster is in flight.", "vehicle": null, "distance_m": 0.0, "autopilot": false}
+	if bool(b.is_touchdown) or str(b.recovery_result) != "":
+		return {"available": false, "reason": "", "vehicle": b, "distance_m": 0.0, "autopilot": bool(b.is_autopilot)}
+	var gravity := 9.80665
+	if is_instance_valid(game_manager) and game_manager.has_method("get_selected_planet"):
+		var planet: Dictionary = game_manager.get_selected_planet()
+		gravity = maxf(0.01, float(planet.get("surface_gravity", 9.80665)))
+	var design = game_manager.get_rocket_design() if is_instance_valid(game_manager) and game_manager.has_method("get_rocket_design") else null
+	var out: Dictionary = AutoLandScript.assess(b, gravity, design)
+	out["vehicle"] = b
+	out["autopilot"] = bool(b.is_autopilot)
+	var target: Vector3 = platform_a_pos
+	if "recovery_target" in b and b.recovery_target != Vector3.ZERO:
+		target = b.recovery_target
+	if b.is_inside_tree():
+		var p: Vector3 = b.global_position
+		out["distance_m"] = Vector2(p.x - target.x, p.z - target.z).length()
+	else:
+		out["distance_m"] = 0.0
+	return out
+
+func simple_auto_land_action() -> String:
+	if not is_simple():
+		return ""
+	if countdown_active() or bool(_dock_state.get("active", false)):
+		return ""
+	var b = _booster_for_auto_land()
+	if b == null or bool(b.is_touchdown) or str(b.recovery_result) != "":
+		return ""
+	var info: Dictionary = auto_land_info()
+	if not bool(info.get("available", false)):
+		return ""
+	return "Land Booster"
+
+func simple_status_text() -> String:
+	if not is_simple() or countdown_active():
+		return ""
+	var b = _booster_for_auto_land()
+	if b == null or bool(b.is_touchdown) or str(b.recovery_result) != "":
+		return ""
+	var info: Dictionary = auto_land_info()
+	if not bool(info.get("available", false)):
+		return str(info.get("reason", ""))
+	if not bool(info.get("autopilot", false)):
+		return _auto_land_message
+	return AutoLandScript.status_text(float(info.get("distance_m", 0.0)))
+
+func land_booster() -> bool:
+	var info: Dictionary = auto_land_info()
+	var b = info.get("vehicle", null)
+	if b == null or not bool(info.get("available", false)):
+		_auto_land_message = str(info.get("reason", "Cannot auto-land right now."))
+		show_toast("AUTO-LAND UNAVAILABLE", _auto_land_message, "warning", 3.0)
+		return false
+	if not is_instance_valid(guidance_booster) and is_instance_valid(game_manager) and game_manager.staging_manager != null:
+		guidance_booster = game_manager.staging_manager.guidance_booster
+	if not is_instance_valid(guidance_booster):
+		_auto_land_message = "Cannot auto-land: booster guidance is not available."
+		show_toast("AUTO-LAND UNAVAILABLE", _auto_land_message, "warning", 3.0)
+		return false
+	b.is_autopilot = true
+	guidance_booster.vehicle = b
+	_auto_land_message = ""
+	show_toast("LAND BOOSTER", "Autopilot engaged for powered landing", "success", 2.0)
+	return true
+
 func next_action_text() -> String:
 	if countdown_active() or bool(_dock_state.get("active", false)):
 		return ""
-	if landing_active():
-		var d: Dictionary = telemetry()
-		var agl: float = float(d.get("agl_m", 0.0))
-		var vs: float = float(d.get("vs_mps", 0.0))
-		if agl > 2000.0:
-			return "NEXT · DEPLOY CHUTE"
-		if vs < -12.0:
-			return "NEXT · BURN TO SLOW"
-		return "NEXT · LAND"
+	if is_simple():
+		var land_na: String = simple_auto_land_action()
+		if land_na != "":
+			return land_na
+	elif landing_active():
+		# Advanced keeps the manual sticks; no chute or auto-land action here.
+		return ""
 	if is_stage_armed():
 		return "NEXT · TAP STAGE"
 	if orbit_session != null:
@@ -471,6 +550,8 @@ func telemetry() -> Dictionary:
 		"ap_text": "--", "pe_text": "--", "q_text": "0 kPa", "mass_text": "0 t",
 		"thrust_text": "0 kN", "isp_text": "0 s", "prop_text": "0 t", "attitude_text": "0 / 0 deg",
 		"node_dv_text": "--", "alt_text": "0 m", "speed_text": "0 m/s", "vs_text": "0 m/s", "twr_text": "0.00",
+		"touchdown_speed_mps": booster_touchdown_speed_mps,
+		"touchdown_speed_text": "--" if booster_touchdown_speed_mps < 0.0 else "%.1f m/s" % booster_touchdown_speed_mps,
 	}
 	if is_instance_valid(active_vehicle):
 		var v = active_vehicle
@@ -663,15 +744,12 @@ func on_hud_action(id: String, _hit: Dictionary = {}) -> void:
 
 func _do_next_action() -> void:
 	var na: String = next_action_text()
+	if na == "Land Booster":
+		land_booster()
+		return
 	if na.contains("STAGE"):
 		if is_instance_valid(game_manager) and game_manager.has_method("request_stage"):
 			game_manager.request_stage()
-	elif na.contains("BURN TO SLOW"):
-		if is_instance_valid(active_vehicle):
-			active_vehicle.set_engine(true, 1.0)
-	elif na.contains("LAND"):
-		if is_instance_valid(active_vehicle):
-			active_vehicle.set_engine(false, 0.0)
 	elif na.contains("APOAPSIS") or na.contains("CIRCULARIZE") or na.contains("TRANSFER"):
 		if is_instance_valid(game_manager) and game_manager.has_method("toggle_orbit_map"):
 			game_manager.toggle_orbit_map()
@@ -793,6 +871,21 @@ func _process(delta: float) -> void:
 			return
 	_liftoff_timer = maxf(0.0, _liftoff_timer - delta)
 	_map_pulse = maxf(0.0, _map_pulse - delta)
+	# Round 29: log the booster touchdown speed for the Advanced data drawer.
+	if is_instance_valid(booster_vehicle):
+		var bid: int = booster_vehicle.get_instance_id()
+		if bid != _booster_touchdown_id:
+			_booster_touchdown_id = bid
+			_booster_touchdown_logged = false
+			booster_touchdown_speed_mps = -1.0
+		if bool(booster_vehicle.is_touchdown) and not _booster_touchdown_logged:
+			_booster_touchdown_logged = true
+			var tdv: Vector3 = booster_vehicle.touchdown_velocity
+			var tspd: float = tdv.length()
+			if tspd <= 0.0:
+				tspd = absf(float(booster_vehicle.vertical_speed))
+			booster_touchdown_speed_mps = tspd
+			show_toast("BOOSTER TOUCHDOWN", "%.1f m/s" % tspd, "success", 2.5)
 	_process_toasts(delta)
 	_update_warnings(delta)
 	# Landing verdict on first contact.

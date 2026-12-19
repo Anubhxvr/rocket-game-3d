@@ -40,6 +40,8 @@ var stats_panel: Control = null
 var options_sheet: Control = null
 var specs_card: Control = null
 var colour_strip: Control = null
+var specs_finish_panel: Control = null
+var specs_finish_grid: GridContainer = null
 var hint_bar: Control = null
 var search_edit: LineEdit = null
 var lbl_title: Label = null
@@ -137,7 +139,7 @@ func _build() -> void:
 	ui = Control.new()
 	ui.name = "HangarUI"
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	add_child(ui)
 	_build_top_bar()
 	_build_part_panel()
@@ -152,7 +154,7 @@ func _build_3d() -> void:
 	container.name = "HangarViewportHost"
 	container.stretch = true
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	container.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	add_child(container)
 	viewport = SubViewport.new()
 	viewport.name = "HangarViewport"
@@ -341,27 +343,23 @@ func _build_right_zone() -> void:
 		val.clip_text = false
 		specs_card.add_child(val)
 		specs_labels[key] = {"label": lab, "value": val}
-	# Colour strip: tank finishes only.
-	colour_strip = Panel.new()
-	colour_strip.name = "HangarColourStrip"
-	colour_strip.add_theme_stylebox_override("panel", Kit.sheet_box(T.A_RADIUS_CARD, 6.0))
-	colour_strip.mouse_filter = Control.MOUSE_FILTER_STOP
-	colour_strip.visible = false
-	ui.add_child(colour_strip)
-	colour_title = _new_label("ColourTitle", "TANK\nFINISH", 9, TEXT2, T.a_body_font(true))
-	colour_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	colour_title.clip_text = false
-	colour_strip.add_child(colour_title)
-	btn_colour_close = _secondary_button("BtnColourClose", "X")
-	btn_colour_close.pressed.connect(func() -> void: _close_colour())
-	colour_strip.add_child(btn_colour_close)
-	finish_scroll = ScrollContainer.new()
-	finish_scroll.name = "FinishScroll"
-	finish_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	colour_strip.add_child(finish_scroll)
-	var fbox := VBoxContainer.new()
-	fbox.add_theme_constant_override("separation", 4)
-	finish_scroll.add_child(fbox)
+	# Round 29: tank finishes are integrated inside the specs panel. No separate
+	# colour strip, so only one right-zone panel can ever be open.
+	colour_strip = null
+	btn_colour_close = null
+	specs_finish_panel = VBoxContainer.new()
+	specs_finish_panel.name = "HangarTankFinish"
+	specs_finish_panel.add_theme_constant_override("separation", 4)
+	specs_finish_panel.visible = false
+	specs_card.add_child(specs_finish_panel)
+	colour_title = _new_label("ColourTitle", "TANK FINISH", 9, TEXT2, T.a_body_font(true))
+	specs_finish_panel.add_child(colour_title)
+	specs_finish_grid = GridContainer.new()
+	specs_finish_grid.name = "FinishGrid"
+	specs_finish_grid.columns = 5
+	specs_finish_grid.add_theme_constant_override("h_separation", 4)
+	specs_finish_grid.add_theme_constant_override("v_separation", 4)
+	specs_finish_panel.add_child(specs_finish_grid)
 	for fin in ModelScript.FINISHES:
 		var fid := str(fin.get("id", ""))
 		var b := Button.new()
@@ -375,7 +373,7 @@ func _build_right_zone() -> void:
 		b.add_theme_stylebox_override("hover", Kit.flat_box(SLATE_PLUS, 6, true, 3.0, 3.0))
 		b.add_theme_stylebox_override("pressed", Kit.flat_box(SLATE_PLUS, 6, true, 3.0, 3.0))
 		b.pressed.connect(_on_finish_pressed.bind(fid))
-		fbox.add_child(b)
+		specs_finish_grid.add_child(b)
 		finish_buttons[fid] = b
 	# Compact telemetry read-out (Advanced adds more rows).
 	stats_panel = Panel.new()
@@ -485,6 +483,9 @@ func _finish_icon(fid: String) -> Texture2D:
 	_icon_cache[key] = tex
 	return tex
 
+func refresh_from_entitlements() -> void:
+	_refresh_all()
+
 func _refresh_all() -> void:
 	if not _built:
 		return
@@ -495,6 +496,13 @@ func _refresh_all() -> void:
 	_refresh_options()
 	_refresh_specs()
 	_refresh_colour()
+	# One panel at a time: the options sheet and specs card are exclusive, and
+	# stats hide while either right-zone panel is open.
+	if model != null and model.options_family != "":
+		specs_card.visible = false
+		specs_finish_panel.visible = false
+	if stats_panel != null:
+		stats_panel.visible = not (options_sheet.visible or specs_card.visible)
 	apply_layout(_vp)
 	_refresh_stats()
 	_refresh_hint()
@@ -539,7 +547,7 @@ func _refresh_tiles() -> void:
 		tiles_grid.add_child(row)
 		var tile := Button.new()
 		tile.name = "Tile_" + str(family)
-		tile.custom_minimum_size = Vector2(68, 64)
+		tile.custom_minimum_size = Vector2(160, 68)
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.mouse_filter = Control.MOUSE_FILTER_STOP
 		tile.add_theme_stylebox_override("normal", Kit.flat_box(INK, T.A_RADIUS_CARD, true, 0.0, 0.0))
@@ -550,7 +558,7 @@ func _refresh_tiles() -> void:
 		bar.color = ModelScript.role_color(str(family))
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.position = Vector2(0, 6)
-		bar.size = Vector2(4, 52)
+		bar.size = Vector2(4, 56)
 		tile.add_child(bar)
 		var icon := TextureRect.new()
 		icon.name = "Icon"
@@ -558,25 +566,27 @@ func _refresh_tiles() -> void:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon.position = Vector2(16, 2)
+		icon.position = Vector2(8, 8)
 		icon.size = Vector2(44, 44)
 		tile.add_child(icon)
 		var name_lbl := _new_label("Name", str(fam.get("name", family)), 10, TEXT1, T.a_body_font(true))
-		name_lbl.position = Vector2(8, 44)
-		name_lbl.size = Vector2(56, 14)
+		name_lbl.position = Vector2(56, 8)
+		name_lbl.size = Vector2(70, 18)
 		name_lbl.add_theme_font_size_override("font_size", 9)
+		name_lbl.tooltip_text = str(fam.get("name", family))
 		tile.add_child(name_lbl)
 		var role_lbl := _new_label("Role", str(fam.get("role", "")), 7, TEXT2, T.a_body_font(true))
-		role_lbl.position = Vector2(8, 56)
-		role_lbl.size = Vector2(58, 10)
+		role_lbl.position = Vector2(56, 26)
+		role_lbl.size = Vector2(70, 12)
 		role_lbl.add_theme_font_size_override("font_size", 7)
+		role_lbl.tooltip_text = str(fam.get("role", ""))
 		tile.add_child(role_lbl)
 		var menu_btn := Button.new()
 		menu_btn.name = "BtnTileMenu"
 		menu_btn.text = "☰"
 		menu_btn.focus_mode = Control.FOCUS_NONE
-		menu_btn.position = Vector2(36, 0)
-		menu_btn.size = Vector2(32, 40)
+		menu_btn.position = Vector2(128, 4)
+		menu_btn.size = Vector2(30, 44)
 		menu_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		menu_btn.add_theme_font_size_override("font_size", 17)
 		menu_btn.add_theme_color_override("font_color", TEXT1)
@@ -623,31 +633,35 @@ func _refresh_options() -> void:
 		b.name = "Variant_" + pid
 		b.text = ""
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(200, 48)
+		b.custom_minimum_size = Vector2(228, 52)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		var active := pid == current_id
+		b.set_meta("active", active)
 		b.add_theme_stylebox_override("normal", Kit.flat_box(SLATE_PLUS if active else SLATE, T.A_RADIUS_CARD, true, 6.0, 0.0))
 		b.add_theme_stylebox_override("hover", Kit.flat_box(SLATE_PLUS, T.A_RADIUS_CARD, true, 6.0, 0.0))
 		b.add_theme_stylebox_override("pressed", Kit.flat_box(SLATE_PLUS, T.A_RADIUS_CARD, true, 6.0, 0.0))
 		options_list.add_child(b)
 		var nm := _new_label("VariantName", str(part.get("name", pid)), 11, TEXT1, T.a_body_font(true))
-		nm.position = Vector2(8, 4)
-		nm.size = Vector2(184, 17)
+		nm.position = Vector2(10, 4)
+		nm.size = Vector2(216, 18)
+		nm.tooltip_text = str(part.get("name", pid))
 		b.add_child(nm)
 		var delta := _new_label("VariantDelta", model.variant_delta(fam, pid), 9, AMBER if active else TEXT2)
-		delta.position = Vector2(8, 23)
-		delta.size = Vector2(184, 16)
+		delta.position = Vector2(10, 23)
+		delta.size = Vector2(216, 15)
 		b.add_child(delta)
 		if _advanced:
 			var exact := _new_label("VariantExact", _exact_variant_line(fam, part), 8, TEXT3, T.a_mono_font())
-			exact.position = Vector2(8, 34)
-			exact.size = Vector2(184, 12)
+			exact.position = Vector2(10, 37)
+			exact.size = Vector2(216, 12)
 			b.add_child(exact)
 		b.pressed.connect(_on_variant_pressed.bind(fam, pid))
 		variant_rows.append(b)
-	grip_label.text = ":::  DRAG OUT  " + str((Catalog.get_part(str(fd.get("category", "")), current_id) as Dictionary).get("name", "Part")).substr(0, 16)
+	grip_label.text = ":::  DRAG OUT  " + str((Catalog.get_part(str(fd.get("category", "")), current_id) as Dictionary).get("name", "Part")).substr(0, 18)
 	grip_label.position = Vector2(12, 0)
-	grip_label.size = Vector2(200, 44)
+	grip_label.size = Vector2(220, 44)
+	grip_label.clip_text = true
+	grip_label.tooltip_text = grip_label.text
 
 func _exact_variant_line(fam: String, part: Dictionary) -> String:
 	var category := str((ModelScript.FAMILIES.get(fam, {}) as Dictionary).get("category", ""))
@@ -661,9 +675,13 @@ func _refresh_specs() -> void:
 	if specs_card == null:
 		return
 	var sp := model.specs_for_selected()
-	var open := not sp.is_empty()
+	# Round 29: options and specs are exclusive. First click opens options;
+	# second click on the same part (or right-click / SPECS) opens specs.
+	var open := not sp.is_empty() and model.options_family == ""
 	specs_card.visible = open
 	if not open:
+		if specs_finish_panel != null:
+			specs_finish_panel.visible = false
 		return
 	if _advanced:
 		(specs_labels["dry"] as Dictionary)["value"].text = "%.1f t  (stack %.1f t)" % [float(sp.get("dry_mass_t", 0.0)), float(sp.get("stack_dry_t", 0.0))]
@@ -685,10 +703,10 @@ func _refresh_specs() -> void:
 	(specs_labels["stack"] as Dictionary)["value"].visible = _advanced
 
 func _refresh_colour() -> void:
-	if colour_strip == null:
+	if specs_finish_panel == null:
 		return
-	var open := model != null and model.is_tank_selected()
-	colour_strip.visible = open
+	var open := model != null and model.is_tank_selected() and model.options_family == "" and specs_card.visible
+	specs_finish_panel.visible = open
 	if not open:
 		return
 	var current := model.finish_for_slot(model.selected_slot)
@@ -722,11 +740,11 @@ func _refresh_hint() -> void:
 	if lbl_hint == null:
 		return
 	if model.options_family != "":
-		lbl_hint.text = "Pick a variant, or press and drag the grip out to place it."
+		lbl_hint.text = "Pick a variant to swap it in one click. Drag the grip out to place it. Tap the part again for specs."
 	elif model.selected_slot != "":
-		lbl_hint.text = "Part selected. Right-click the part or press SPECS to see its numbers."
+		lbl_hint.text = "Part selected. Tap the part again for options, or right-click for specs."
 	else:
-		lbl_hint.text = "Drag a part from the left to the rocket. Press ☰ to open its options."
+		lbl_hint.text = "Drag a part from the left to the rocket. Click a placed part for options."
 	if btn_undo != null:
 		btn_undo.disabled = not model.can_undo()
 	if btn_remove != null:
@@ -756,8 +774,8 @@ func apply_layout(vp: Vector2) -> void:
 	var W := vp.x
 	var H := vp.y
 	var top_h := 48.0
-	var left_w := 152.0
-	var right_w := 232.0 if not _compact else 220.0
+	var left_w := 160.0 if not _compact else 152.0
+	var right_w := 284.0 if not _compact else 252.0
 	var gap := 8.0
 	if container != null:
 		container.position = Vector2.ZERO
@@ -773,32 +791,51 @@ func apply_layout(vp: Vector2) -> void:
 		top_line.size = Vector2(W, 1.0)
 	var x := 8.0
 	lbl_title.position = Vector2(x, 0)
-	lbl_title.size = Vector2(76, top_h)
-	x += 78.0
+	lbl_title.size = Vector2(70, top_h)
+	x += 72.0
+	# Compact top bar: keep every label readable and each target >= 44 px.
+	var compact_btn := _compact
+	var bw_back: float = 62.0 if compact_btn else 76.0
+	var bw_undo: float = 58.0 if compact_btn else 70.0
+	var bw_save: float = 54.0 if compact_btn else 68.0
+	var bw_remove: float = 76.0 if compact_btn else 92.0
+	var bw_use: float = 56.0 if compact_btn else 72.0
+	var bw_legacy: float = 104.0 if compact_btn else 128.0
+	var gap_btn: float = 4.0 if compact_btn else 6.0
+	var show_legacy: bool = _advanced and btn_legacy != null
+	var top_font: int = 10 if compact_btn else 12
+	for b in [btn_back, btn_undo, btn_save, btn_remove, btn_use, btn_legacy]:
+		if b != null:
+			(b as Button).add_theme_font_size_override("font_size", top_font)
+	var right_x := W - 6.0
+	btn_use.position = Vector2(right_x - bw_use, 2.0)
+	btn_use.size = Vector2(bw_use, top_h - 4.0)
+	right_x -= bw_use + gap_btn
+	btn_save.position = Vector2(right_x - bw_save, 2.0)
+	btn_save.size = Vector2(bw_save, top_h - 4.0)
+	right_x -= bw_save + gap_btn
+	btn_remove.position = Vector2(right_x - bw_remove, 2.0)
+	btn_remove.size = Vector2(bw_remove, top_h - 4.0)
+	right_x -= bw_remove + gap_btn
+	btn_undo.position = Vector2(right_x - bw_undo, 2.0)
+	btn_undo.size = Vector2(bw_undo, top_h - 4.0)
+	right_x -= bw_undo + gap_btn
+	btn_back.position = Vector2(right_x - bw_back, 2.0)
+	btn_back.size = Vector2(bw_back, top_h - 4.0)
+	right_x -= bw_back + gap_btn
+	if show_legacy:
+		btn_legacy.position = Vector2(right_x - bw_legacy, 2.0)
+		btn_legacy.size = Vector2(bw_legacy, top_h - 4.0)
+		right_x -= bw_legacy + gap_btn
+	else:
+		btn_legacy.position = Vector2(-500, 0)
 	lbl_design.position = Vector2(x, 0)
-	lbl_design.size = Vector2(maxf(40.0, W * 0.18), top_h)
-	var bw := 44.0 if _compact else 56.0
-	var right_x := W - 8.0
-	btn_use.position = Vector2(right_x - 72.0, 2.0)
-	btn_use.size = Vector2(72.0, top_h - 4.0)
-	right_x -= 80.0
-	btn_save.position = Vector2(right_x - bw, 2.0)
-	btn_save.size = Vector2(bw, top_h - 4.0)
-	right_x -= bw + 6.0
-	btn_remove.position = Vector2(right_x - bw - 8.0, 2.0)
-	btn_remove.size = Vector2(bw + 8.0, top_h - 4.0)
-	right_x -= bw + 14.0
-	btn_undo.position = Vector2(right_x - bw, 2.0)
-	btn_undo.size = Vector2(bw, top_h - 4.0)
-	right_x -= bw + 6.0
-	btn_back.position = Vector2(right_x - bw, 2.0)
-	btn_back.size = Vector2(bw, top_h - 4.0)
-	right_x -= bw + 8.0
-	btn_legacy.position = Vector2(right_x - 82.0, 2.0)
-	btn_legacy.size = Vector2(82.0, top_h - 4.0)
-	right_x -= 88.0
-	status_label.position = Vector2(maxf(200.0, W * 0.28), 0)
-	status_label.size = Vector2(maxf(40.0, right_x - W * 0.28), top_h)
+	lbl_design.size = Vector2(maxf(40.0, minf(150.0, right_x - x - 8.0)), top_h)
+	lbl_design.tooltip_text = str(model.design.design_name)
+	lbl_design.clip_text = true
+	status_label.position = Vector2(x + lbl_design.size.x + 6.0, 0)
+	status_label.size = Vector2(maxf(0.0, right_x - status_label.position.x - 4.0), top_h)
+
 	# Part panel.
 	part_panel.position = Vector2(gap, top_h + gap)
 	part_panel.size = Vector2(left_w, H - top_h - gap * 2.0)
@@ -806,33 +843,40 @@ func apply_layout(vp: Vector2) -> void:
 	if ptitle != null:
 		ptitle.position = Vector2(8, 2)
 		ptitle.size = Vector2(130, 14)
-	# 2 x 2 category chips.
+	# 2 x 2 category chips, 44 px targets.
 	var cw := (left_w - 16.0 - 4.0) * 0.5
 	var chip_ids := ["engines", "tanks", "boosters", "utility"]
 	for i in chip_ids.size():
 		var cb := chip_buttons[chip_ids[i]] as Button
-		cb.position = Vector2(8.0 + float(i % 2) * (cw + 4.0), 16.0 + float(i / 2) * 22.0)
-		cb.size = Vector2(cw, 20.0)
-		cb.add_theme_font_size_override("font_size", 9)
-	var y := 62.0
+		cb.position = Vector2(8.0 + float(i % 2) * (cw + 4.0), 16.0 + float(i / 2) * 48.0)
+		cb.size = Vector2(cw, 44.0)
+		cb.add_theme_font_size_override("font_size", 10)
+	var y := 112.0
 	if _advanced:
 		var sl := part_panel.get_node_or_null("AdvancedSearchLabel") as Control
 		if sl != null:
-			sl.position = Vector2(8, 60)
-			sl.size = Vector2(left_w - 16, 12)
+			sl.visible = false
 		if search_edit != null:
-			search_edit.position = Vector2(8, 72)
-			search_edit.size = Vector2(left_w - 16, 24)
+			search_edit.position = Vector2(8, 110)
+			search_edit.size = Vector2(left_w - 16, 30)
 			search_edit.add_theme_font_size_override("font_size", 10)
-		y = 100.0
+		y = 144.0
 	if part_scroll != null:
 		part_scroll.position = Vector2(6, y)
 		part_scroll.size = Vector2(left_w - 12, maxf(44.0, part_panel.size.y - y - 6.0))
-	# Right zone anchors.
-	var tank_selected: bool = model != null and model.is_tank_selected()
-	_sheet_right_x = W - right_w - 16.0 - (58.0 if tank_selected else 0.0)
-	options_sheet.position = Vector2(_sheet_right_x, top_h + 16.0)
-	options_sheet.size = Vector2(right_w, minf(266.0, H - top_h - 72.0))
+	for fam_id in tile_buttons.keys():
+		var tb := tile_buttons[fam_id] as Button
+		if tb != null:
+			tb.custom_minimum_size = Vector2(maxf(130.0, left_w - 14.0), 68.0)
+	# Right zone: one panel at a time, no colour strip offset.
+	var panel_open: bool = (model != null and model.options_family != "") or specs_card.visible
+	_sheet_right_x = W - right_w - 12.0
+	var panel_y: float = top_h + 8.0
+	var panel_h: float = maxf(180.0, H - panel_y - 10.0)
+	if not panel_open:
+		panel_h = minf(panel_h, 270.0)
+	options_sheet.position = Vector2(_sheet_right_x, panel_y)
+	options_sheet.size = Vector2(right_w, panel_h)
 	options_title.position = Vector2(10, 2)
 	options_title.size = Vector2(right_w - 58, 44)
 	btn_sheet_close.position = Vector2(right_w - 46, 2)
@@ -843,39 +887,38 @@ func apply_layout(vp: Vector2) -> void:
 	if variant_scroll != null:
 		variant_scroll.position = Vector2(8, 48)
 		variant_scroll.size = Vector2(right_w - 16.0, maxf(44.0, sheet_h - 102.0))
-	specs_card.position = Vector2(_sheet_right_x, top_h + 16.0)
-	specs_card.size = Vector2(right_w, minf(270.0, H - top_h - 72.0))
+	for vr in variant_rows:
+		var vb := vr as Button
+		if vb != null:
+			vb.custom_minimum_size = Vector2(maxf(220.0, right_w - 16.0), 52.0)
+	specs_card.position = Vector2(_sheet_right_x, panel_y)
+	specs_card.size = Vector2(right_w, panel_h)
 	_layout_specs(right_w, specs_card.size.y)
-	# Colour strip right edge, only shown by refresh for a tank.
-	var strip_w := 56.0
-	colour_strip.position = Vector2(W - strip_w - 6.0, top_h + 24.0)
-	colour_strip.size = Vector2(strip_w, minf(240.0, H - top_h - 56.0))
-	btn_colour_close.position = Vector2(6, 2)
-	btn_colour_close.size = Vector2(44, 44)
-	colour_title.position = Vector2(4, 46)
-	colour_title.size = Vector2(48, 18)
-	if finish_scroll != null:
-		finish_scroll.position = Vector2(6, 66)
-		finish_scroll.size = Vector2(50.0, maxf(44.0, colour_strip.size.y - 72.0))
-	# Stats panel below the right zone or bottom-left free space.
+	# Stats panel below the right zone; hidden while a right panel is open.
 	var stats_w := right_w
 	var stats_h := 108.0 if _compact else (126.0 if _advanced else 108.0)
-	stats_panel.position = Vector2(W - stats_w - 16.0, H - stats_h - 10.0)
+	stats_panel.position = Vector2(W - stats_w - 12.0, H - stats_h - 6.0)
 	stats_panel.size = Vector2(stats_w, stats_h)
+	stats_panel.visible = not (options_sheet.visible or specs_card.visible)
 	_layout_stats(stats_w, stats_h)
 	# Hint bar bottom centre between left panel and right zone.
 	var hx := left_w + gap * 2.0
-	var hw := maxf(180.0, W - hx - stats_w - 26.0)
-	hint_bar.position = Vector2(hx, H - 56.0)
+	var hw := maxf(160.0, W - hx - right_w - 28.0)
+	hint_bar.position = Vector2(hx, H - 52.0)
 	hint_bar.size = Vector2(hw, 46.0)
-	lbl_hint.position = Vector2(10, 2)
-	lbl_hint.size = Vector2(maxf(40.0, hw - 154.0), 42.0)
+	var hint_btn_w: float = 80.0 if _compact else 96.0
+	lbl_hint.position = Vector2(8, 1.0)
+	lbl_hint.size = Vector2(maxf(40.0, hw - hint_btn_w * 2.0 - 20.0), 44.0)
 	lbl_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_hint.clip_text = false
-	btn_options.position = Vector2(hw - 146.0, 2.0)
-	btn_options.size = Vector2(68.0, 42.0)
-	btn_specs.position = Vector2(hw - 74.0, 2.0)
-	btn_specs.size = Vector2(68.0, 42.0)
+	lbl_hint.clip_text = true
+	lbl_hint.add_theme_font_size_override("font_size", 10 if _compact else 11)
+	btn_options.position = Vector2(hw - hint_btn_w * 2.0 - 8.0, 1.0)
+	btn_options.size = Vector2(hint_btn_w, 44.0)
+	btn_specs.position = Vector2(hw - hint_btn_w - 4.0, 1.0)
+	btn_specs.size = Vector2(hint_btn_w, 44.0)
+	for hb in [btn_options, btn_specs]:
+		if hb != null:
+			(hb as Button).add_theme_font_size_override("font_size", 9 if _compact else 11)
 	# Hotspots follow projected coaxial slot positions.
 	_refresh_hotspot_positions()
 
@@ -914,6 +957,20 @@ func _layout_specs(w: float, h: float) -> void:
 			val.add_theme_font_override("font", T.a_body_font(true))
 			val.text = val.text.split(" · ")[0]
 		y += 17.0
+	if specs_finish_panel != null:
+		var fy: float = minf(y + 2.0, maxf(44.0, h - 102.0))
+		specs_finish_panel.position = Vector2(8.0, fy)
+		specs_finish_panel.size = Vector2(w - 16.0, 98.0)
+		specs_finish_panel.add_theme_constant_override("separation", 4)
+		if colour_title != null:
+			colour_title.add_theme_font_size_override("font_size", 9 if _compact else 10)
+		if specs_finish_grid != null:
+			specs_finish_grid.columns = 5
+			for fid in finish_buttons.keys():
+				var fb := finish_buttons[fid] as Button
+				if fb != null:
+					fb.custom_minimum_size = Vector2(44.0, 44.0)
+					fb.size = Vector2(44.0, 44.0)
 
 func _layout_stats(w: float, h: float) -> void:
 	var title := stats_panel.get_node_or_null("StatValue_title") as Label
@@ -1034,9 +1091,15 @@ func _on_hotspot_up(slot: String) -> void:
 		_hold_fired = false
 		return
 	if _hold_slot == slot:
-		_select_slot(slot)
-		model.options_family = slot
-		last_ui_event = "hotspot:" + slot
+		# Round 29: first click on a placed part opens options; a second click
+		# on the same part opens specs. Only one panel is open at a time.
+		if model.selected_slot == slot and model.options_family == slot:
+			model.options_family = ""
+			last_ui_event = "specs:" + slot
+		else:
+			model.selected_slot = slot
+			model.options_family = slot
+			last_ui_event = "hotspot:" + slot
 		_refresh_all()
 
 func _on_hotspot_gui(event: InputEvent, slot: String) -> void:
@@ -1082,6 +1145,7 @@ func _on_selected_specs() -> void:
 
 func _close_options() -> void:
 	model.options_family = ""
+	model.selected_slot = ""
 	last_ui_event = "close_options"
 	_refresh_all()
 
@@ -1269,8 +1333,9 @@ func get_layout_rects() -> Dictionary:
 		"part_panel": part_panel.get_global_rect(),
 		"options": options_sheet.get_global_rect(),
 		"specs": specs_card.get_global_rect(),
-		"colour": colour_strip.get_global_rect(),
+		"finish": specs_finish_panel.get_global_rect() if specs_finish_panel != null else Rect2(),
 		"hint": hint_bar.get_global_rect(),
+		"stats": stats_panel.get_global_rect(),
 	}
 
 func visible_action_buttons() -> Array:

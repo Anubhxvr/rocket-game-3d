@@ -61,9 +61,12 @@ func _code_only(src: String) -> String:
 	return "\n".join(out)
 
 func _reset() -> void:
-	EntitlementsScript.set_dev_full_game_unlocked(true)
+	# Round 29: use purchased full ownership with the dev unlock off so the
+	# Tech Tree research states and the locked-part Preflight state still exist.
+	EntitlementsScript.set_dev_full_game_unlocked(false)
 	SaveStoreScript.delete_file()
 	SaveStoreScript.reset()
+	EntitlementsScript.set_entitlement(SaveStoreScript.FULL_UNLOCK_PRODUCT_ID, true)
 	ProfileScript.reset_profile()
 	SettingsStoreScript.delete_file()
 	SettingsStoreScript.load_settings(true)
@@ -181,7 +184,7 @@ func _section_campaign(vp: Vector2, key: String) -> void:
 	var compact: bool = vp.x <= 900.0 or vp.y <= 480.0
 	check(cv.get_node_or_null("CampaignMargin") != null and not (cv.get_node("CampaignMargin") as Control).is_visible_in_tree(), key + "/campaign: legacy campaign panel still visible")
 	check(r22.top_bar != null and r22.top_bar.lbl_title.text == "Campaign", key + "/campaign: title wrong")
-	check(r22.top_bar.lbl_chip.text == "3 of 15", key + "/campaign: chip must read 3 of 15: " + r22.top_bar.lbl_chip.text)
+	check(r22.top_bar.lbl_chip.text == "3 of 15 done", key + "/campaign: chip must read 3 of 15 done: " + r22.top_bar.lbl_chip.text)
 	check(r22.top_bar.btn_back.text == "Back", key + "/campaign: Back missing")
 	# Left 260/340, five rows 44/52.
 	check(absf(r22._left_rect.size.x - (260.0 if compact else 340.0)) <= 1.0, key + "/campaign: left width wrong %.1f" % r22._left_rect.size.x)
@@ -193,13 +196,13 @@ func _section_campaign(vp: Vector2, key: String) -> void:
 			vis_rows += 1
 			check(absf(b.size.y - (44.0 if compact else 52.0)) <= 0.5, key + "/campaign: row height wrong %.1f" % b.size.y)
 	check(vis_rows == 5, key + "/campaign: expected 5 visible rows, got %d" % vis_rows)
-	# Pick step 4 (row index 3 in the 1..5 window): STEP 4 OF 5 · EARTH.
+	# Pick step 4 (row index 3 in the 1..5 window): STEP 4 OF 15 · EARTH.
 	r22.rows[3].pressed.emit()
 	await _frames(4)
 	r22 = _menu._r22_campaign
 	check(r22.selected_step == 4, key + "/campaign: row did not select step 4")
-	# Ladder groups are contiguous world runs: Earth steps 1-2, Moon 3, Earth 4-5.
-	check(r22.lbl_label.text == "STEP 1 OF 2 · EARTH", key + "/campaign: step label wrong: " + r22.lbl_label.text)
+	# Round 29: 15-step ladder labels use the full total.
+	check(r22.lbl_label.text == "STEP 4 OF 15 · EARTH", key + "/campaign: step label wrong: " + r22.lbl_label.text)
 	var sel_slot: int = r22.selected_step - r22._window_start
 	check(r22._window_start == 2 and sel_slot == 2, key + "/campaign: 5-row window did not follow selection to step 4")
 	check(r22.lbl_title.text == "Earth Orbit", key + "/campaign: step title wrong: " + r22.lbl_title.text)
@@ -219,9 +222,9 @@ func _section_campaign(vp: Vector2, key: String) -> void:
 	var done_item: Dictionary = r22.row_items[0]
 	check((done_item["icon"] as TextureRect).visible and not (done_item["dot"] as ColorRect).visible, key + "/campaign: done row needs check icon")
 	var next_item: Dictionary = r22.row_items[sel_slot]
-	check((next_item["dot"] as ColorRect).visible and (next_item["dot"] as ColorRect).color.is_equal_approx(T.A_AMBER), key + "/campaign: next row needs amber dot")
-	var lock_item: Dictionary = r22.row_items[4]
-	check((lock_item["icon"] as TextureRect).visible and (lock_item["icon"] as TextureRect).texture != null, key + "/campaign: locked row needs lock")
+	check((next_item["dot"] as ColorRect).visible, key + "/campaign: open step row needs its state dot")
+	var open_item: Dictionary = r22.row_items[4]
+	check((open_item["dot"] as ColorRect).visible and not (open_item["icon"] as TextureRect).visible, key + "/campaign: unlocked later step must not show a lock")
 	# Primary amber action and quiet Previous.
 	var bprim := r22.btn_primary as Button
 	var pnrm := bprim.get_theme_stylebox("normal") as StyleBoxFlat

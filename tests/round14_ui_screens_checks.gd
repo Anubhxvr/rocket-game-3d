@@ -88,13 +88,13 @@ func _clean_user_files() -> void:
 
 
 func _reset(full: bool = true) -> void:
-	if full:
-		EntitlementsScript.set_dev_full_game_unlocked(true)
-	else:
-		EntitlementsScript.clear_dev_full_game_unlocked()
+	# Round 29: use purchased full ownership so Tech Tree research still works.
+	EntitlementsScript.set_dev_full_game_unlocked(false)
 	_clean_user_files()
 	SaveStoreScript.delete_file()
 	SaveStoreScript.reset()
+	if full:
+		EntitlementsScript.set_entitlement(SaveStoreScript.FULL_UNLOCK_PRODUCT_ID, true)
 	ProfileScript.reset_profile()
 	SettingsStoreScript.delete_file()
 	SettingsStoreScript.load_settings(true)

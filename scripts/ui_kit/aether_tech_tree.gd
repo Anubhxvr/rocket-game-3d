@@ -612,7 +612,7 @@ func press_node(node_id: String) -> void:
 func _unavailable_reason(status: Dictionary) -> String:
 	var state := str(status.get("state", ""))
 	if state == ProgressionScript.STATE_FULL_GAME_LOCKED:
-		return "Locked in full game."
+		return "Full game only."
 	if state == ProgressionScript.STATE_NOT_ENOUGH_XP:
 		return "Not enough XP. %s costs %d XP." % [str(status.get("name", "")), int(status.get("cost", 0))]
 	if state == ProgressionScript.STATE_UNLOCKED:
@@ -624,7 +624,7 @@ func _calm_reason(res: Dictionary) -> String:
 		"already_unlocked":
 			return "%s is already unlocked." % XpRulesScript.node_name(str(res.get("node_id", "")))
 		"full_game_locked":
-			return "Locked in full game."
+			return "Full game only."
 		"not_enough_xp":
 			return "Not enough XP. %s costs %d XP." % [XpRulesScript.node_name(str(res.get("node_id", ""))), XpRulesScript.node_cost(str(res.get("node_id", "")))]
 	return str(res.get("calm_text", ""))

@@ -416,12 +416,12 @@ func _section_screens() -> void:
 		check(r21.earth_disc != null and r21.earth_disc.visible and absf(r21.earth_disc.size.x - (64.0 if compact_now else 96.0)) <= 0.5, "R21 MC Earth disc size wrong at " + key)
 		check(r21.lbl_step != null and r21.lbl_step.visible and r21.lbl_step.text != "", "R21 MC step line missing at " + key)
 		check(r21.bar_bg != null and r21.bar_fill != null and r21.bar_bg.size.y == 4.0, "R21 MC progress bar missing at " + key)
-		check(r21.lbl_campaign_count != null and str(r21.lbl_campaign_count.text).contains("/"), "R21 Campaign row count missing at " + key)
-		check(r21.world_buttons.size() == 4, "R21 MC must show 4 world tiles at " + key)
-		for pid in ["earth", "moon", "mars", "jupiter"]:
+		check(r21.lbl_campaign_count != null and str(r21.lbl_campaign_count.text).contains("of") and str(r21.lbl_campaign_count.text).ends_with("done"), "R21 Campaign row count missing at " + key)
+		check(r21.world_buttons.size() == 9, "R21 MC must show all 9 world tiles at " + key)
+		for pid in ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"]:
 			var entry: Dictionary = r21.world_buttons.get(pid, {})
 			check(not entry.is_empty() and (entry["button"] as Button).visible, "R21 world tile missing: %s at %s" % [pid, key])
-			check(not entry.is_empty() and (entry["badge"] as Control).size.x == (64.0 if compact_now else 80.0), "R21 world disc size wrong: %s at %s" % [pid, key])
+			check(not entry.is_empty() and absf((entry["badge"] as Control).size.x - (44.0 if compact_now else 56.0)) <= 0.5, "R21 world disc size wrong: %s at %s got %s" % [pid, key, str((entry["badge"] as Control).size if not entry.is_empty() else "none")])
 		check(r21.btn_fly != null and r21.btn_fly.visible and r21.btn_fly.text != "", "R21 Fly primary missing at " + key)
 		check(r21.btn_brief != null and r21.btn_brief.visible, "R21 Brief button missing at " + key)
 		check(r21.btn_campaign != null and r21.btn_campaign.visible, "R21 Campaign row action missing at " + key)
@@ -429,7 +429,7 @@ func _section_screens() -> void:
 			var old_c := mc_node.find_child(old_nm, true, false) as Control
 			check(old_c != null and not old_c.is_visible_in_tree(), "Legacy MC %s must stay hidden at %s" % [old_nm, key])
 		check(str((mc_node.find_child("LblActiveTarget", true, false) as Label).text) != "", "Legacy LblActiveTarget text must stay populated")
-		var mc_rects: Array = _visible_controls(r21, ["BtnLaunchSelected", "BtnBriefMC", "BtnCampaignMC", "TopBarBack", "TopBarHelp", "R21WorldButton_earth", "R21WorldButton_moon", "R21WorldButton_mars", "R21WorldButton_jupiter"])
+		var mc_rects: Array = _visible_controls(r21, ["BtnLaunchSelected", "BtnBriefMC", "BtnCampaignMC", "TopBarBack", "TopBarHelp", "R21WorldButton_earth", "R21WorldButton_moon", "R21WorldButton_mercury", "R21WorldButton_venus", "R21WorldButton_mars", "R21WorldButton_jupiter", "R21WorldButton_saturn", "R21WorldButton_uranus", "R21WorldButton_neptune"])
 		for tr in mc_rects:
 			check(float(tr[1].size.y) >= 43.5 and float(tr[1].size.x) >= 43.5, "R21 MC control %s below 44 at %s: %s" % [str(tr[0]), key, str(tr[1])])
 		_no_pairwise_overlap(mc_rects, "Mission Control %s" % key)
@@ -450,7 +450,7 @@ func _section_screens() -> void:
 		check(cv.find_child("LblCampaignHint", true, false) != null and not (cv.find_child("LblCampaignHint", true, false) as Control).visible, "Instructional campaign hint must be hidden outside Help")
 		var cards: Array = r22c.rows if r22c != null else []
 		check(cards.size() == 5, "Campaign must show a 5-row window, got %d" % cards.size())
-		check(r22c != null and r22c.top_bar.lbl_chip.text.ends_with("of 15"), "Campaign progress chip missing at " + key)
+		check(r22c != null and r22c.top_bar.lbl_chip.text == "0 of 15 done" or r22c != null and r22c.top_bar.lbl_chip.text.ends_with("of 15 done"), "Campaign progress chip missing at " + key)
 		check(r22c != null and r22c.earth_limb != null and r22c.earth_limb.texture != null, "Campaign baked Earth limb missing at " + key)
 		check(r22c != null and r22c.btn_primary != null and r22c.btn_primary.size.y >= 43.5, "Campaign primary below 44 at " + key)
 		var esc1: bool = menu.handle_escape()

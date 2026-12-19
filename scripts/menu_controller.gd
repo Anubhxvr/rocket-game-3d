@@ -182,6 +182,10 @@ var _title_cards_built: bool = false
 # Launch-block message + short blink beat.
 var _lbl_launch_blocked: Label = null
 var _lbl_launch_blocked_mc: Label = null
+var _top_message_lane: Panel = null
+var _lbl_top_message: Label = null
+var _btn_top_message_builder: Button = null
+var btn_unlock_all_parts: Button = null
 var _launch_block_message: String = ""
 var _blocked_beat_active: bool = false
 var _blocked_beat_elapsed: float = 0.0
@@ -244,9 +248,11 @@ func boot_screens() -> void:
 		get_viewport().size_changed.connect(_layout_responsive)
 
 func boot_show_title() -> void:
+	# Round 29: always route through show_title so every flight HUD layer hides
+	# on the title, even when the save holds an active flight.
+	show_title(true)
 	if title_scene != null and title_scene.has_method("set_active"):
 		title_scene.set_active(true)
-	_start_title_fade()
 	# Headless checks keep the deterministic Earth default; web/desktop reload
 	# the saved mission and rocket from the pilot profile.
 	if DisplayServer.get_name() != "headless":
@@ -368,7 +374,7 @@ func _start_blocked_beat() -> void:
 func _stop_blocked_beat() -> void:
 	_blocked_beat_active = false
 	_blocked_beat_elapsed = 0.0
-	for lbl in [_lbl_launch_blocked, _lbl_launch_blocked_mc]:
+	for lbl in [_lbl_launch_blocked, _lbl_launch_blocked_mc, _lbl_top_message]:
 		if lbl != null:
 			lbl.modulate.a = 1.0
 	for btn in [btn_launch, _mc_launch_button()]:
@@ -384,17 +390,17 @@ func _update_blocked_beat(delta: float) -> void:
 		_blocked_beat_elapsed += delta
 	if _blocked_beat_elapsed >= BLOCKED_BEAT_SECONDS:
 		_blocked_beat_active = false
-		for lbl in [_lbl_launch_blocked, _lbl_launch_blocked_mc]:
+		for lbl in [_lbl_launch_blocked, _lbl_launch_blocked_mc, _lbl_top_message]:
 			if lbl != null:
 				lbl.modulate.a = 1.0
 		for btn in [btn_launch, _mc_launch_button()]:
 			if btn != null:
 				btn.modulate = Color.WHITE
 		return
-	# 2 Hz blink (4 half-cycles per second) for 0.35 s, then steady.
-	var half_cycle := int(floor(_blocked_beat_elapsed * BLOCKED_BLINK_HZ * 2.0))
-	var alpha := 0.45 if half_cycle % 2 == 0 else 1.0
-	for lbl in [_lbl_launch_blocked, _lbl_launch_blocked_mc]:
+	# Short pulse: dim for the beat, then steady. Robust when one headless
+	# frame delta is close to the whole 0.35 s beat.
+	var alpha := 0.45
+	for lbl in [_lbl_launch_blocked, _lbl_launch_blocked_mc, _lbl_top_message]:
 		if lbl != null:
 			lbl.modulate.a = alpha
 	var pulse := Color(1.0, 0.78, 0.74, 0.72 + 0.28 * (alpha))
@@ -412,12 +418,69 @@ func _update_launch_blocked_labels() -> void:
 			lbl.visible = visible_now
 			if not visible_now:
 				lbl.modulate.a = 1.0
+	# Shared top lane sits above Mission Control and Campaign cards.
+	var lane_now: bool = visible_now and not $TitleScreen.visible
+	if _top_message_lane != null:
+		_top_message_lane.visible = lane_now
+		if _lbl_top_message != null:
+			_lbl_top_message.text = _launch_block_message
+			_lbl_top_message.visible = lane_now
+	var wants_builder: bool = lane_now and (_launch_block_message.to_lower().contains("builder") or _launch_block_message.to_lower().contains("rocket"))
+	if _btn_top_message_builder != null:
+		_btn_top_message_builder.visible = wants_builder
+	if lane_now:
+		_layout_top_message_lane()
+
+func _layout_top_message_lane() -> void:
+	if _top_message_lane == null or not _top_message_lane.visible:
+		return
+	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var compact := vp.x <= 900.0 or vp.y <= 480.0
+	var y: float = 50.0 if compact else 72.0
+	var x: float = 8.0 if compact else 24.0
+	var w: float = vp.x - x * 2.0
+	var h: float = 56.0 if compact else 64.0
+	_top_message_lane.position = Vector2(x, y)
+	_top_message_lane.size = Vector2(w, h)
+	var btn_w: float = 178.0 if compact else 220.0
+	var show_btn := _btn_top_message_builder != null and _btn_top_message_builder.visible
+	var pad: float = 10.0 if compact else 14.0
+	if _lbl_top_message != null:
+		_lbl_top_message.position = Vector2(pad, 2.0)
+		_lbl_top_message.size = Vector2(maxf(120.0, w - pad * 2.0 - (btn_w + 8.0 if show_btn else 0.0)), h - 4.0)
+		_lbl_top_message.add_theme_font_size_override("font_size", 11 if compact else 13)
+	if _btn_top_message_builder != null:
+		_btn_top_message_builder.position = Vector2(w - btn_w - pad, (h - 44.0) * 0.5)
+		_btn_top_message_builder.size = Vector2(btn_w, 44.0)
+		_btn_top_message_builder.add_theme_font_size_override("font_size", 11 if compact else 12)
+
+func _on_top_message_builder_pressed() -> void:
+	_play_ui("ui.tap")
+	var back_to: String = "campaign" if _campaign_open else ("mission_control" if _mc_open else "title")
+	if _campaign_open:
+		_campaign_open = false
+		if _campaign_view != null:
+			_campaign_view.visible = false
+	_open_editor(back_to)
+
+func _on_dev_unlock_pressed() -> void:
+	_play_ui("ui.toggle")
+	var next_on: bool = not EntitlementsScript.is_dev_full_unlocked()
+	EntitlementsScript.set_dev_full_game_unlocked(next_on)
+	_refresh_settings_ui()
+	clear_launch_blocked()
+	if _builder != null and is_instance_valid(_builder) and _builder.has_method("refresh_stats"):
+		_builder.refresh_stats()
+	if _hangar_editor != null and is_instance_valid(_hangar_editor) and _hangar_editor.visible:
+		if _hangar_editor.has_method("refresh_from_entitlements"):
+			_hangar_editor.refresh_from_entitlements()
+	_refresh_all()
 
 func show_title(visible_state: bool) -> void:
 	if not is_node_ready():
 		$TitleScreen.visible = visible_state
-		var hud_pre := get_node_or_null("../HUD")
-		if hud_pre:
+		var hud_pre := _hud_node()
+		if hud_pre != null and is_instance_valid(hud_pre):
 			hud_pre.visible = not visible_state
 		return
 	_controls_paused_game = false
@@ -454,9 +517,11 @@ func show_title(visible_state: bool) -> void:
 	if visible_state:
 		_start_title_fade()
 		_layout_responsive()
-	var hud := get_node_or_null("../HUD")
-	if hud:
-		hud.visible = not visible_state
+	var hud_ctl := _hud_node()
+	if hud_ctl != null and is_instance_valid(hud_ctl):
+		hud_ctl.visible = not visible_state
+	if visible_state and hud_ctl != null and hud_ctl.has_method("close_orbit_map"):
+		hud_ctl.close_orbit_map()
 
 func show_pause(visible_state: bool) -> void:
 	if not is_node_ready():
@@ -617,6 +682,9 @@ func _refresh_settings_ui() -> void:
 	if btn_replay_hints != null:
 		btn_replay_hints.text = "REPLAY FIRST-FLIGHT HINTS"
 		btn_replay_hints.set_meta("hints_reset", false)
+	if btn_unlock_all_parts != null:
+		btn_unlock_all_parts.text = "Unlock all parts: %s (dev)" % ("On" if EntitlementsScript.is_dev_full_unlocked() else "Off")
+		btn_unlock_all_parts.set_meta("active", EntitlementsScript.is_dev_full_unlocked())
 	if check_haptics != null:
 		check_haptics.set_pressed_no_signal(SettingsStore.haptics_enabled())
 	if check_reduce_motion != null:
@@ -1882,8 +1950,8 @@ func _on_builder_closed() -> void:
 		_mc_open = true
 		_mission_control.visible = true
 		$TitleScreen.visible = false
-		var hud := get_node_or_null("../HUD")
-		if hud:
+		var hud := _hud_node()
+		if hud != null and is_instance_valid(hud):
 			hud.visible = false
 		_refresh_mission_control()
 	else:
@@ -2200,8 +2268,8 @@ func _open_mission_control() -> void:
 	$PauseMenu.visible = false
 	$ResultsScreen.visible = false
 	$ControlsPanel.visible = false
-	var hud := get_node_or_null("../HUD")
-	if hud:
+	var hud := _hud_node()
+	if hud != null and is_instance_valid(hud):
 		hud.visible = false
 	_planet_facts_open = false
 	if _planet_facts_panel != null:
@@ -2623,6 +2691,8 @@ func _scroll_campaign_to_focus() -> void:
 func _on_campaign_card_pressed(step_num: int) -> void:
 	var view := ProgressionScript.step_view(step_num)
 	if view.is_empty() or not bool(view.get("playable", false)):
+		if not view.is_empty():
+			show_launch_blocked("Campaign step %d is locked: %s" % [step_num, str(view.get("lock_reason", "finish earlier steps first"))])
 		return
 	var mid := str(view.get("mission_id", ""))
 	_play_ui("ui.tap")
@@ -2635,11 +2705,10 @@ func _on_campaign_card_pressed(step_num: int) -> void:
 	_mc_selected_mission_id = mid
 	var mission := MissionCatalogScript.get_mission(mid)
 	_mc_planet_id = str(mission.get("planet_id", _mc_planet_id))
-	_campaign_open = false
-	if _campaign_view != null:
-		_campaign_view.visible = false
 	_refresh_all()
-	_layout_responsive()
+	# Round 29: campaign FLY launches on the same press. Blocked launches keep
+	# the campaign open and show the reason in the shared top lane.
+	_on_launch_pressed()
 
 
 func _leave_results_to_menu() -> void:
@@ -3332,6 +3401,25 @@ func _setup_style_and_panels() -> void:
 	title_box.add_child(blocked_title)
 	title_box.move_child(blocked_title, btn_launch.get_index())
 	_lbl_launch_blocked = blocked_title
+	# Round 29 shared top message lane: above Mission Control and Campaign cards.
+	if _top_message_lane == null:
+		_top_message_lane = Panel.new()
+		_top_message_lane.name = "TopMessageLane"
+		_top_message_lane.z_index = 60
+		_top_message_lane.mouse_filter = Control.MOUSE_FILTER_STOP
+		_top_message_lane.add_theme_stylebox_override("panel", InterfaceStyle.panel_box(InterfaceStyle.RAISED, InterfaceStyle.SOLAR, 10, 10.0, 2))
+		_top_message_lane.visible = false
+		add_child(_top_message_lane)
+		_lbl_top_message = _make_label("", 12, InterfaceStyle.IVORY)
+		_lbl_top_message.name = "LblTopMessage"
+		_lbl_top_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_lbl_top_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_top_message_lane.add_child(_lbl_top_message)
+		_btn_top_message_builder = _make_button("BtnTopMessageBuilder", "Change the rocket in the Builder", 178.0, 44.0)
+		_btn_top_message_builder.add_theme_font_size_override("font_size", 11)
+		_style_muted_button(_btn_top_message_builder)
+		_btn_top_message_builder.pressed.connect(_on_top_message_builder_pressed)
+		_top_message_lane.add_child(_btn_top_message_builder)
 	# Pause: RESUME is the primary; everything else muted.
 	_apply_primary_button(btn_resume)
 	for b in [btn_restart_pause, btn_settings, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_close_settings]:
@@ -3369,6 +3457,19 @@ func _setup_style_and_panels() -> void:
 		stats_row.add_theme_constant_override("separation", 8)
 	# Camera shake checkbox (kept in settings).
 	var settings_vbox: VBoxContainer = $PauseMenu/SettingsPanel/Panel/VBox
+	# Round 29: one dev row under UI detail. It is the only way locks return.
+	if btn_unlock_all_parts == null:
+		var dev_btn := Button.new()
+		dev_btn.name = "BtnUnlockAllParts"
+		dev_btn.focus_mode = Control.FOCUS_NONE
+		dev_btn.custom_minimum_size = Vector2(0, 44)
+		dev_btn.add_theme_font_size_override("font_size", 13)
+		dev_btn.text = "Unlock all parts: On (dev)"
+		_style_muted_button(dev_btn)
+		dev_btn.pressed.connect(_on_dev_unlock_pressed)
+		settings_vbox.add_child(dev_btn)
+		settings_vbox.move_child(dev_btn, lbl_ui_detail_help.get_index() + 1)
+		btn_unlock_all_parts = dev_btn
 	if check_shake == null:
 		var shake := CheckBox.new()
 		shake.name = "CheckShake"
@@ -3388,7 +3489,7 @@ func _apply_settings_tab() -> void:
 	var tab := _settings_tab
 	var groups := {
 		"audio": ["LblAudio", "RowMaster", "RowMusic", "RowSfx", "CheckMute", "HapticsRow"],
-		"video": ["LblGraphics", "BtnQualityLow", "BtnQualityBalanced", "BtnQualityHigh", "LblHud", "HudRow", "LblUiDetailHelp"],
+		"video": ["LblGraphics", "BtnQualityLow", "BtnQualityBalanced", "BtnQualityHigh", "LblHud", "HudRow", "LblUiDetailHelp", "BtnUnlockAllParts"],
 		"controls": ["LblControlsTab", "LblControlsSummary", "BtnOpenControlsFromSettings"],
 		"accessibility": ["LblAccessibility", "CheckReduceMotion", "CheckShake", "BtnReplayHints"],
 	}
@@ -3580,9 +3681,10 @@ func _layout_responsive() -> void:
 		for sb in [btn_quality_low, btn_quality_balanced, btn_quality_high]:
 			if sb != null:
 				sb.custom_minimum_size = Vector2(0, 34 if compact else 40)
-		for tb in [btn_hud_simple, btn_hud_pro, btn_close_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility]:
+		for tb in [btn_hud_simple, btn_hud_pro, btn_close_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_unlock_all_parts]:
 			if tb != null:
 				tb.custom_minimum_size = Vector2(tb.custom_minimum_size.x, 38 if compact else 44)
+	_layout_top_message_lane()
 	# Controls panel.
 	var controls_p := get_node_or_null("ControlsPanel/Panel") as Control
 	if controls_p != null:

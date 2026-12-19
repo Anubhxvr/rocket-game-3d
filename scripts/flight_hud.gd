@@ -204,6 +204,7 @@ func _draw() -> void:
 			_draw_docking(ts)
 		else:
 			_draw_next(ts)
+			_draw_simple_status(ts)
 		_draw_telemetry(ts)
 		_draw_throttle(ts)
 		if hud.is_stage_armed():
@@ -281,6 +282,18 @@ func _draw_next(ts: Array) -> void:
 	draw_line(chev + Vector2(-2, -4), chev + Vector2(2, 0), T.A_HUD_ON_ORANGE, 2.0, true)
 	draw_line(chev + Vector2(2, 0), chev + Vector2(-2, 4), T.A_HUD_ON_ORANGE, 2.0, true)
 	_txt(na, r.position.x + r.size.x * 0.5 + 6.0, r.position.y + r.size.y * 0.5 + 5.0, body_px, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_simple_status(ts: Array) -> void:
+	if hud == null or not hud.is_simple():
+		return
+	var msg: String = str(hud.simple_status_text())
+	if msg == "":
+		return
+	var label_px: int = ts[0]
+	var small_px: int = ts[1]
+	var r: Rect2 = _message_rect(false)
+	_box(r, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
+	_txt(msg, r.position.x + r.size.x * 0.5, r.position.y + r.size.y * 0.5 + 4.0, label_px if phone else small_px, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_countdown(ts: Array) -> void:
 	var hero_px: int = ts[5]
@@ -521,13 +534,14 @@ func _draw_data_drawer(ts: Array) -> void:
 		["NODE DV", str(d.get("node_dv_text", "--"))],
 		["AUTOPILOT", str(hud.autopilot_mode())],
 		["HEAT", str(hud.heat_text())],
+		["TOUCHDOWN", str(d.get("touchdown_speed_text", "--"))],
 	]
 	var y: float = r.position.y + 52.0
 	for row in rows:
 		_txt(str(row[0]), x0, y, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.04)
 		_txt(str(row[1]), r.end.x - 12.0, y, small_px, T.A_HUD_TEXT, true, true, HORIZONTAL_ALIGNMENT_RIGHT)
 		draw_line(Vector2(x0, y + 8.0), Vector2(r.end.x - 12.0, y + 8.0), Color(1, 1, 1, 0.06), 1.0)
-		y += 28.0 if phone else 42.0
+		y += 28.0 if phone else 37.0
 
 func _value_parts(v: float, unit: String, km_at: float) -> Array:
 	if absf(v) >= km_at:
