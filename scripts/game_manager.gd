@@ -244,6 +244,106 @@ func get_fleet_launch_block_reason() -> String:
 	return _ensure_craft_fleet().fleet_full_reason()
 
 
+## Round 25 time skip: current fleet clock (orbital session time when active).
+func current_fleet_time() -> float:
+	var os = get_orbit_session()
+	if os != null and os.state is Dictionary and not (os.state as Dictionary).is_empty():
+		return float(os.time)
+	return float(_ensure_craft_fleet().data.get("ut", 0.0))
+
+
+## Live flight state for the skip eligibility rules. Inactive craft use rails
+## defaults; the active craft fields describe throttle, RCS, phases and burn.
+func time_skip_context() -> Dictionary:
+	var base := _fleet_context()
+	var ctx: Dictionary = base.duplicate(true)
+	var os = get_orbit_session()
+	var throttle := float(base.get("throttle", 0.0))
+	var v = selected_vehicle if selected_vehicle != null and is_instance_valid(selected_vehicle) else null
+	ctx["throttle"] = throttle
+	ctx["engines_on"] = throttle > 0.0001
+	ctx["rcs"] = v != null and float(v.get("rcs_activity")) > 0.001
+	ctx["autopilot_burn"] = v != null and bool(v.get("is_autopilot")) and throttle > 0.0001
+	ctx["speed"] = float(base.get("speed", 0.0))
+	ctx["rest_time_s"] = 1.0
+	ctx["ground_moving"] = false
+	ctx["docking"] = false
+	ctx["undocking"] = false
+	ctx["transfer"] = false
+	var st := _staging_state_name()
+	ctx["launch"] = is_game_active and os == null and st in ["COUNTDOWN", "ASCENT", "SEPARATED_FLIGHT"]
+	ctx["separation"] = is_game_active and os == null and st == "SEPARATED_FLIGHT"
+	ctx["touchdown"] = v != null and bool(v.get("is_touchdown"))
+	ctx["reentry"] = os != null and str(os.phase) in ["ENTRY_COAST", "ENTRY_HANDOFF"]
+	ctx["crash_recovery"] = false
+	var man: Dictionary = {}
+	if os != null:
+		if os.node is Dictionary and bool(os.node.get("active", false)):
+			var node_d: Dictionary = os.node
+			man = {"active": true, "node_time": float(node_d.get("time", node_d.get("start_time", 0.0))), "burn_time_s": float(node_d.get("duration", 0.0))}
+		elif os.transfer is Dictionary and bool(os.transfer.get("active", false)) and not bool(os.transfer.get("departed", false)):
+			var tr: Dictionary = os.transfer
+			var dep := float(tr.get("departure_time", 0.0))
+			var bt := 0.0
+			if os.has_method("_node_duration_for"):
+				bt = float(os._node_duration_for(float(tr.get("dv1", 0.0))))
+			man = {"active": true, "node_time": dep, "burn_time_s": bt}
+	ctx["maneuver"] = man
+	ctx["target_craft_id"] = str(_ensure_craft_fleet().target().get("id", ""))
+	return ctx
+
+
+func plan_time_skip(request: Dictionary) -> Dictionary:
+	var fleet = _ensure_craft_fleet()
+	_sync_fleet_orbit()
+	var req: Dictionary = request.duplicate(true)
+	if not req.has("ut"):
+		req["ut"] = current_fleet_time()
+	return fleet.plan_time_skip(req, time_skip_context())
+
+
+func run_time_skip(request: Dictionary) -> Dictionary:
+	var fleet = _ensure_craft_fleet()
+	_sync_fleet_orbit()
+	var req: Dictionary = request.duplicate(true)
+	if not req.has("ut"):
+		req["ut"] = current_fleet_time()
+	var result: Dictionary = fleet.run_time_skip(req, time_skip_context())
+	if bool(result.get("ok", false)):
+		_apply_time_skip_to_flight(result)
+		if hud_controller != null and hud_controller.has_method("show_notification"):
+			var msg := str(result.get("summary", ""))
+			var early := str(result.get("stop_message", ""))
+			if early != "":
+				msg += " " + early
+			hud_controller.show_notification(msg, 5.0)
+	return result
+
+
+## Rebuild the live active flight from the exact analytic state stored in the
+## fleet record result. No engines run; warp resumes at 1x.
+func _apply_time_skip_to_flight(result: Dictionary) -> void:
+	var os = get_orbit_session()
+	var act = result.get("active", {})
+	if os == null or not (act is Dictionary) or (act as Dictionary).is_empty():
+		return
+	var entry: Dictionary = act
+	if not bool(entry.get("changed", false)) or str(entry.get("mode", "")) != "orbit":
+		return
+	if not bool(entry.get("body_before", "") == str(os.frame)):
+		return
+	var stop_ut := float(result.get("stop_ut", result.get("ut", os.time)))
+	os.state = (entry.get("state_after", {}) as Dictionary).duplicate(true)
+	os.time = stop_ut
+	os.warp_multiplier = 1.0
+	os.last_stop_reason = "time_skip"
+	if os.has_method("_refresh_events"):
+		os._refresh_events()
+	_warp_index = 0
+	Engine.time_scale = 1.0
+	_fleet_soi_key = str(os.frame) + "|" + str(os.target_id)
+
+
 func _fleet_context() -> Dictionary:
 	var throttle := 0.0
 	var alt := 0.0

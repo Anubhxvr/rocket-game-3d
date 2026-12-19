@@ -63,6 +63,14 @@ var _fleet_confirm_clean: bool = false
 var _fleet_rename_id: String = ""
 var _fleet_rename_edit: LineEdit = null
 var _fleet_feedback: String = ""
+# Round 25 Time Skip overlay state.
+var _skip_open: bool = false
+var _skip_target: String = "custom"
+var _skip_days: float = 1.0
+var _skip_feedback: String = ""
+var _skip_preview: Dictionary = {}
+var _skip_summary: String = ""
+var _skip_summary_detail: String = ""
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -111,6 +119,7 @@ func _init_fleet_defaults() -> void:
 
 func open_fleet_sheet() -> void:
 	_init_fleet_defaults()
+	_skip_open = false
 	_fleet_open = true
 	_fleet_page = 0
 	_fleet_confirm_clean = false
@@ -127,6 +136,26 @@ func close_fleet_sheet() -> void:
 
 func fleet_sheet_open() -> bool:
 	return _fleet_open
+
+func open_skip_sheet() -> void:
+	_init_fleet_defaults()
+	_fleet_open = false
+	_skip_open = true
+	_skip_feedback = ""
+	if _skip_target == "":
+		_skip_target = "custom"
+	_refresh_skip_preview()
+	_build_controls()
+	queue_redraw()
+
+func close_skip_sheet() -> void:
+	_skip_open = false
+	_skip_feedback = ""
+	_build_controls()
+	queue_redraw()
+
+func skip_sheet_open() -> bool:
+	return _skip_open
 
 func open_map() -> void:
 	_open = true
@@ -292,6 +321,9 @@ func _build_controls() -> void:
 		_controls.append({"id": "clear_plan", "rect": rb["clear"]})
 	if _fleet_open and _get_fleet() != null:
 		for c in _fleet_sheet_controls():
+			_controls.append(c)
+	if _skip_open and _get_fleet() != null:
+		for c in _skip_sheet_controls():
 			_controls.append(c)
 	if _advanced():
 		for s in _stepper_rects():
@@ -790,6 +822,7 @@ func _fleet_sheet_controls() -> Array:
 	var chip_y: float = y0 + 44.0
 	for i in 3:
 		out.append({"id": "fleet_chip_" + ["craft", "debris", "orbits"][i], "rect": Rect2(x0 + float(i) * 86.0, chip_y, 80, 44)})
+	out.append({"id": "fleet_skip", "rect": Rect2(x0 + 262.0, chip_y, 96, 44)})
 	out.append({"id": "fleet_clean_debris", "rect": Rect2(r.end.x - 148.0, chip_y, 136, 44)})
 	var row_y0: float = chip_y + 44.0
 	var shown: Array = _fleet_shown_records()
@@ -932,6 +965,9 @@ func _draw_fleet_sheet() -> void:
 		var bg: Color = Color(T.A_HUD_ORANGE.r, T.A_HUD_ORANGE.g, T.A_HUD_ORANGE.b, 0.18) if bool(ch[2]) else T.A_HUD_SURFACE
 		_box(Rect2(x0 + float(i) * 86.0, chip_y, 80, 44), bg, T.A_HUD_ORANGE if bool(ch[2]) else T.A_HUD_BORDER, 10, 2 if bool(ch[2]) else 1)
 		_txt(str(ch[1]), x0 + float(i) * 86.0 + 40.0, chip_y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var skip_r := Rect2(x0 + 262.0, chip_y, 96, 44)
+	_box(skip_r, T.A_HUD_SURFACE, T.A_HUD_CYAN, 10)
+	_txt("Time Skip", skip_r.position.x + skip_r.size.x * 0.5, skip_r.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 	var clean_r := Rect2(r.end.x - 148.0, chip_y, 136, 44)
 	_box(clean_r, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
 	_txt("Clean Debris", clean_r.position.x + clean_r.size.x * 0.5, clean_r.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
@@ -983,6 +1019,227 @@ func _draw_fleet_sheet() -> void:
 			_txt(str(labels[i]), br2.position.x + br2.size.x * 0.5, br2.position.y + 27.0, 11, T.A_HUD_ON_ORANGE if primary else T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 	if _fleet_feedback != "" and not _fleet_confirm_clean and _fleet_rename_id == "":
 		_txt(_fleet_feedback, x0, r.end.y - 6.0, 10, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0)
+
+# ---------------------------------------------------------------- Round 25 Time Skip
+
+func _skip_rect() -> Rect2:
+	return _fleet_sheet_rect()
+
+func _skip_now() -> float:
+	if session != null and "time" in session:
+		return float(session.time)
+	var f = _get_fleet()
+	return float(f.data.get("ut", 0.0)) if f != null and "data" in f and f.data is Dictionary else 0.0
+
+func _skip_request() -> Dictionary:
+	return {"target": _skip_target, "days": _skip_days, "ut": _skip_now(), "body_id": "mars"}
+
+func _skip_context() -> Dictionary:
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("_fleet_context"):
+		if game_manager.has_method("time_skip_context"):
+			return game_manager.time_skip_context()
+		return game_manager._fleet_context()
+	return {}
+
+func _refresh_skip_preview() -> void:
+	var f = _get_fleet()
+	if f == null:
+		_skip_preview = {"ok": false, "reason": "Can't skip: no fleet."}
+		return
+	var req := _skip_request()
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("plan_time_skip"):
+		_skip_preview = game_manager.plan_time_skip(req)
+	else:
+		_skip_preview = f.plan_time_skip(req, _skip_context())
+
+func _skip_target_labels() -> Array:
+	if _advanced():
+		return ["Window", "Maneuver", "Apoapsis", "Closest pass", "Periapsis", "Custom"]
+	return ["Window", "Maneuver", "High point", "Closest pass", "Low point", "Custom"]
+
+func _skip_target_ids() -> Array:
+	return ["window", "maneuver", "apoapsis", "closest_pass", "periapsis", "custom"]
+
+func _skip_sheet_controls() -> Array:
+	var out: Array = []
+	var f = _get_fleet()
+	if f == null:
+		return out
+	var r := _skip_rect()
+	var x0: float = r.position.x + 12.0
+	var y0: float = r.position.y + 8.0
+	var w: float = r.size.x - 24.0
+	out.append({"id": "skip_close", "rect": Rect2(r.end.x - 52.0, y0, 44, 44)})
+	var ty: float = y0 + 44.0
+	var gap: float = 4.0
+	var bw: float = (w - gap * 5.0) / 6.0
+	var ids: Array = _skip_target_ids()
+	for i in ids.size():
+		out.append({"id": "skip_target_" + str(ids[i]), "rect": Rect2(x0 + float(i) * (bw + gap), ty, floor(bw), 44)})
+	var dy: float = ty + 48.0
+	var sw: float = 64.0
+	out.append({"id": "skip_days_m10", "label": "-10", "rect": Rect2(x0, dy, sw, 44)})
+	out.append({"id": "skip_days_m1", "label": "-1", "rect": Rect2(x0 + 68.0, dy, sw, 44)})
+	out.append({"id": "skip_days_p1", "label": "+1", "rect": Rect2(x0 + 136.0, dy, sw, 44)})
+	out.append({"id": "skip_days_p10", "label": "+10", "rect": Rect2(x0 + 204.0, dy, sw, 44)})
+	var by: float = r.end.y - 52.0
+	var half: float = (w - 8.0) * 0.5
+	out.append({"id": "skip_cancel", "rect": Rect2(x0, by, half, 44)})
+	out.append({"id": "skip_go", "rect": Rect2(x0 + half + 8.0, by, half, 44)})
+	return out
+
+func _draw_skip_sheet() -> void:
+	if not _skip_open:
+		return
+	var f = _get_fleet()
+	if f == null:
+		return
+	var r := _skip_rect()
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.30), true)
+	_box(r, T.A_HUD_RAIL, T.A_HUD_BORDER, 14)
+	var x0: float = r.position.x + 12.0
+	var y0: float = r.position.y + 8.0
+	var w: float = r.size.x - 24.0
+	_txt("TIME SKIP", x0 + 100.0, y0 + 28.0, 15, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
+	var cr := Rect2(r.end.x - 52.0, y0, 44, 44)
+	var cc := cr.get_center()
+	draw_line(cc + Vector2(-6, -6), cc + Vector2(6, 6), T.A_HUD_TEXT, 2.0, true)
+	draw_line(cc + Vector2(6, -6), cc + Vector2(-6, 6), T.A_HUD_TEXT, 2.0, true)
+	# Target buttons.
+	var ty: float = y0 + 44.0
+	var gap: float = 4.0
+	var bw: float = floor((w - gap * 5.0) / 6.0)
+	var labels: Array = _skip_target_labels()
+	var ids: Array = _skip_target_ids()
+	for i in ids.size():
+		var tr := Rect2(x0 + float(i) * (bw + gap), ty, bw, 44)
+		var sel: bool = str(ids[i]) == _skip_target
+		var bg: Color = Color(T.A_HUD_ORANGE.r, T.A_HUD_ORANGE.g, T.A_HUD_ORANGE.b, 0.18) if sel else T.A_HUD_SURFACE
+		_box(tr, bg, T.A_HUD_ORANGE if sel else T.A_HUD_BORDER, 10, 2 if sel else 1)
+		_txt(str(labels[i]), tr.position.x + tr.size.x * 0.5, tr.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	# Custom days stepper.
+	var dy: float = ty + 48.0
+	for item in [["-10", 0.0], ["-1", 68.0], ["+1", 136.0], ["+10", 204.0]]:
+		var br := Rect2(x0 + float(item[1]), dy, 64, 44)
+		_box(br, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
+		_txt(str(item[0]), br.position.x + br.size.x * 0.5, br.position.y + 27.0, 12, T.A_HUD_TEXT, true, true, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("Days: %s" % UiDepth.human_time(_skip_days * 86400.0), x0 + 284.0, dy + 27.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w - 284.0)
+	# Preview lines: plain words by default, exact detail only in Advanced.
+	var py: float = dy + 44.0 + 22.0
+	var pv: Dictionary = _skip_preview
+	if pv.is_empty():
+		_txt("Choose a time to skip to.", x0, py, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	elif bool(pv.get("ok", false)):
+		var dur := float(pv.get("duration_s", 0.0))
+		_txt("Will jump: %s" % UiDepth.human_time(dur), x0, py, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		var stop_txt := str(pv.get("stop_reason", ""))
+		var line2 := ""
+		if bool(pv.get("stopped_early", false)):
+			line2 = "Stops early: " + stop_txt
+		else:
+			line2 = "Stop: " + stop_txt
+		_txt(line2, x0, py + 22.0, 12, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+		if _advanced():
+			_txt("Target: %.0f s  ·  Stop: %.0f s  ·  %s" % [float(pv.get("target_ut", 0.0)), float(pv.get("stop_ut", 0.0)), str(pv.get("stop_kind", ""))], x0, py + 44.0, 11, T.A_HUD_TEXT2, false, true, HORIZONTAL_ALIGNMENT_LEFT, w)
+	else:
+		_txt(str(pv.get("reason", "Can't skip now.")), x0, py, 13, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	var fb := _skip_feedback if _skip_feedback != "" else (str(pv.get("reason", "")) if not pv.is_empty() and not bool(pv.get("ok", false)) else "")
+	if fb != "":
+		_txt(fb, x0, py + (44.0 if bool(pv.get("ok", false)) and _advanced() else 22.0), 12, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_LEFT, w)
+	# Bottom actions: Cancel neutral, Skip amber (one amber action).
+	var by: float = r.end.y - 52.0
+	var half: float = (w - 8.0) * 0.5
+	var c0 := Rect2(x0, by, half, 44)
+	var c1 := Rect2(x0 + half + 8.0, by, half, 44)
+	_box(c0, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
+	_txt("Cancel", c0.position.x + c0.size.x * 0.5, c0.position.y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	_box(c1, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 10, 0)
+	_txt("Skip", c1.position.x + c1.size.x * 0.5, c1.position.y + 27.0, 13, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_skip_summary() -> void:
+	if _skip_summary == "":
+		return
+	var w: float = minf(plot_rect.size.x - 16.0, maxf(260.0, T.a_hud_text_width(_skip_summary, 14, true, false) + 32.0))
+	var h: float = 46.0 if _skip_summary_detail == "" else 66.0
+	var r := Rect2(plot_rect.position.x + (plot_rect.size.x - w) * 0.5, plot_rect.position.y + 8.0, w, h)
+	_box(r, Color(T.A_HUD_RAIL.r, T.A_HUD_RAIL.g, T.A_HUD_RAIL.b, 0.96), T.A_HUD_ORANGE, 12, 2)
+	_txt(_skip_summary, r.position.x + r.size.x * 0.5, r.position.y + 20.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16.0)
+	if _skip_summary_detail != "":
+		_txt(_skip_summary_detail, r.position.x + r.size.x * 0.5, r.position.y + 40.0, 11, T.A_HUD_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16.0)
+
+func _clear_skip_summary() -> void:
+	if _skip_summary != "" or _skip_summary_detail != "":
+		_skip_summary = ""
+		_skip_summary_detail = ""
+		queue_redraw()
+
+func skip_set_days_for_test(days: float) -> void:
+	_skip_days = clampf(days, 1.0, 800.0)
+	_skip_target = "custom"
+	_refresh_skip_preview()
+	_build_controls()
+	queue_redraw()
+
+func _skip_do_target(target_id: String) -> void:
+	_skip_target = target_id
+	_skip_feedback = ""
+	_refresh_skip_preview()
+	_build_controls()
+	queue_redraw()
+
+func _skip_adjust_days(delta: float) -> void:
+	_skip_target = "custom"
+	_skip_days = clampf(_skip_days + delta, 1.0, 800.0)
+	_skip_feedback = ""
+	_refresh_skip_preview()
+	_build_controls()
+	queue_redraw()
+
+func _skip_go() -> void:
+	var f = _get_fleet()
+	if f == null:
+		return
+	_refresh_skip_preview()
+	var req := _skip_request()
+	var result: Dictionary = {}
+	if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("run_time_skip"):
+		result = game_manager.run_time_skip(req)
+	else:
+		result = f.run_time_skip(req, _skip_context())
+	if not bool(result.get("ok", false)):
+		_skip_feedback = str(result.get("reason", "Can't skip now."))
+		_skip_preview = result
+		_build_controls()
+		queue_redraw()
+		return
+	_skip_summary = str(result.get("summary", ""))
+	_skip_summary_detail = str(result.get("stop_message", ""))
+	_skip_feedback = ""
+	_skip_open = false
+	_fleet_open = false
+	_fleet_confirm_clean = false
+	_cancel_rename()
+	_geom_sig = ""
+	_build_controls()
+	queue_redraw()
+
+func skip_controls_for_test() -> Array:
+	return _skip_sheet_controls()
+
+func skip_plan_preview_for_test() -> Dictionary:
+	return _skip_preview
+
+func skip_summary_for_test() -> String:
+	return _skip_summary
+
+func skip_summary_detail_for_test() -> String:
+	return _skip_summary_detail
+
+func skip_feedback() -> String:
+	return _skip_feedback
+
+func skip_sheet_rect_for_test() -> Rect2:
+	return _skip_rect()
 
 func _fleet_select(craft_id: String) -> void:
 	_fleet_selected_id = craft_id
@@ -1176,6 +1433,8 @@ func _draw() -> void:
 		_box(fr, Color(T.A_HUD_RAIL.r, T.A_HUD_RAIL.g, T.A_HUD_RAIL.b, 0.94), T.A_HUD_BORDER, 12)
 		_txt(_feedback, fr.position.x + fr.size.x * 0.5, fr.position.y + 19.0, 13, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_fleet_sheet()
+	_draw_skip_sheet()
+	_draw_skip_summary()
 
 func _draw_plot(g: Dictionary) -> void:
 	# Plot clip: tags and markers stay inside the plot.
@@ -1474,6 +1733,7 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				_clear_skip_summary()
 				var hit: Dictionary = _hit(mb.position)
 				if not hit.is_empty():
 					_activate(str(hit["id"]))
@@ -1508,6 +1768,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
+			_clear_skip_summary()
 			_touches[st.index] = st.position
 			if _touches.size() == 1:
 				var hit2: Dictionary = _hit(st.position)
@@ -1624,6 +1885,7 @@ func _fleet_orbit_tap(pos: Vector2) -> bool:
 	return false
 
 func _tap_plot(pos: Vector2) -> void:
+	_clear_skip_summary()
 	var now: int = Time.get_ticks_msec()
 	var g: Dictionary = _compute_geometry()
 	# Tap priority: fleet craft marker > planet > orbit line.
@@ -1670,6 +1932,30 @@ func _activate(id: String) -> void:
 		return
 	if id == "fleet_close":
 		close_fleet_sheet()
+		return
+	if id == "fleet_skip":
+		open_skip_sheet()
+		return
+	if id == "skip_close" or id == "skip_cancel":
+		close_skip_sheet()
+		return
+	if id.begins_with("skip_target_"):
+		_skip_do_target(id.substr(12))
+		return
+	if id == "skip_days_m10":
+		_skip_adjust_days(-10.0)
+		return
+	if id == "skip_days_m1":
+		_skip_adjust_days(-1.0)
+		return
+	if id == "skip_days_p1":
+		_skip_adjust_days(1.0)
+		return
+	if id == "skip_days_p10":
+		_skip_adjust_days(10.0)
+		return
+	if id == "skip_go":
+		_skip_go()
 		return
 	if id == "fleet_page_prev":
 		_fleet_page = maxi(0, _fleet_page - 1)

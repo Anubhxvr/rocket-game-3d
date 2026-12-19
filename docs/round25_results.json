@@ -1,0 +1,85 @@
+{
+  "round": "25",
+  "date": "2026-12-19",
+  "base": "bd8db51ebbe52b357866682f8f7afbfd806af50d",
+  "scope": "Time Skip event jump for the persistent craft fleet: a one-shot analytic Kepler jump of every fleet record including the active craft, with start eligibility refusals, predicted early stops, SOI crossing processing/logging, plain-language early-stop messages, summary/autosave, and Map Time Skip picker plus summary banner. Save v3, settings.cfg, rockets.cfg, campaign fleet, HUD layout, R19/R21/R22 menus, R23 performance paths, R24 fleet UI look and earlier-round looks are unchanged. Time Warp is unchanged; Time Skip never runs engines, landing or contact.",
+  "plan_vs_built": {
+    "skip_engine": "Built. New scripts/time_skip.gd (class_name TimeSkip) is a separate one-shot system with pure plan() and apply(). It never runs engines, resolves landing or resolves contact. Same analytic path uses CraftRails + OrbitMath for every craft.",
+    "eligibility": "Built. Rules run at the start of the jump only: fleet present, no engines on, no RCS firing, no autopilot burn, valid orbit, not in atmosphere, not below safe height (atmosphere top + 10 km), orbit not descending (radial velocity only; no apoapsis auto-stop for this rule), not touching down / not moving on ground / at rest, no docking/launch/separation/touchdown/reentry/crash-recovery phase, and no pair within 250 m. Clear refusal strings use Can't skip: ... wording. No-plan/refusal leaves fleet records untouched.",
+    "targets": "Built. Custom time up to 800 days, next apoapsis, next periapsis, next maneuver burn (with burn lead; unknown duration 60 s), next launch window (Earth-Mars circular coplanar hook, about 44 deg lead / 780 d synodic), selected craft closest pass (synodic-aware horizon capped at 800 days), next alarm, and no target (next notable event). Human time labels follow the existing format (12s, 4m 12s, 1h 42m, 38 d).",
+    "auto_stops": "Built. Stop priority: burn 1, soi 2, atmosphere 3, closest_pass 4, pair 5, window 6, alarm 7, apoapsis/periapsis 8, rule 9, end 10. SOI, atmosphere/terrain, pair and closest-pass stops occur 30 s before the event; burn stops use 5 s (or half burn time + 5 s when duration is known). Rule changes can be supplied through ctx.rule_fails_at / ctx.rule_fails_reason and stop as kind rule. Final validation refuses non-finite orbits, ending inside the body, ending below a safe atmosphere height, or ending within 250 m of another craft unless both are docked.",
+    "kepler_and_soi": "Built. Every save-v4 fleet record (orbit, landed, pad, debris, docked) is advanced analytically; the active craft is rebuilt from the exact same state_after stored in the plan/record. Earth-Moon/SOI crossings are found on the patched-conic path, converted between parent and child frames, logged to fleet skip_log, and applied to the record body/orbit. The record orbit_after is converted at the stop epoch, so the live orbit and saved M0 agree. Fleet autosave uses reason time_skip and stores last_skip.",
+    "active_sync": "Built. GameManager._apply_time_skip_to_flight copies result.active.state_after verbatim into OrbitalSession.state, sets time to stop_ut, warp to 1x, refreshes events, resets warp index and Engine.time_scale to 1.0. Test checks live state rebuild against the record result and subsequent record/live state agreement.",
+    "early_stop_wording": "Built. Stop messages are plain sentences naming the stop, for example Stopped early: Pathfinder and Wingman pass within 250 m in 30 s. and Stopped early: Closest pass to Wingman in 30 s.; stop_message() returns that line and the Map/HUD notification includes it with the summary.",
+    "map_ui": "Built. Neutral Time Skip chip (96x44) in the Fleet sheet chip row opens a skip sheet in the same rectangle. Simple target labels: Window, Maneuver, High point, Closest pass, Low point, Custom; Advanced shows Apoapsis and Periapsis. Includes +/-10 d and +/-1 d stepper, preview or refusal line, Advanced-only detail line, Cancel and one amber Skip action, all targets >= 44 px and layouts fitted at 844x390, 1280x720 and 1565x720. Map summary banner shows duration and craft-in-orbit count plus early-stop line; any next tap/press clears it. One amber action per screen is preserved.",
+    "not_built": "Docking and fuel transfer remain out of scope. No engine burn, landing or contact is simulated by a skip. Time Warp is not changed."
+  },
+  "files": {
+    "new": [
+      "scripts/time_skip.gd",
+      "tests/round25_time_skip_checks.gd",
+      "docs/round25_results.json"
+    ],
+    "edited": [
+      "scripts/craft_fleet.gd",
+      "scripts/game_manager.gd",
+      "scripts/orbit_map.gd",
+      "docs/AGENT_BOARD.md",
+      "README.md"
+    ],
+    "test_updates": [
+      "None. No existing test asserted the old time controls or old map control set; all existing tests pass unchanged. tests/round24_craft_ui_checks.gd now reports 145 checks (from 141) because its control checks read the live control list, not a fixed edited test."
+    ]
+  },
+  "verification": {
+    "new_tests": {
+      "tests/round25_time_skip_checks.gd": "ROUND25_TIME_SKIP_CHECKS PASS checks=309 failures=[] exit 0"
+    },
+    "focused": {
+      "round24_craft_ui_checks": "PASS checks=145",
+      "round24_craft_rails_fleet_checks": "PASS checks=58",
+      "round24_craft_save_checks": "PASS checks=61",
+      "orbit_math_checks": "PASS checks=68",
+      "round20_hud_checks": "PASS checks=3506",
+      "round22_menu_look_checks": "PASS checks=2573",
+      "round23_perf_lod_checks": "PASS checks=104"
+    },
+    "suite": {
+      "scripts_run": 59,
+      "scripts_pass": 56,
+      "scripts_fail": 3,
+      "failures": {
+        "round3_checks": "macOS export zip missing (untracked build artifact absent in clean VM, same as base)",
+        "orbit_checks": "105/106; only 2.5 s + 0.9 s contact-hold wall-clock timing under --fixed-fps 60, same as base",
+        "orbit_return_checks": "40/41; only 2.5 s + 0.9 s contact-hold wall-clock timing under --fixed-fps 60, same as base"
+      },
+      "environment_note": "Godot --headless --import was run once to create local .import/.uid cache files in this VM. round16b_planet_checks (PASS 901) and round17_contact_checks (PASS 756) were rerun with the existing temporary venv at /tmp/r24venv (numpy 2.5.5, Pillow 13.0.0) because their offline generators call python3; audio PASS after restoring default_bus_layout.tres (import had rewritten it); round9_builder_checks (PASS checks=2963), planet_missions_checks (PASS 12/12), regression (PASS) and scenario_sweep (PASS scenarios=21) passed when run with longer timeouts/--disable-render-loop. Test-written docs/*_results.json side effects were reverted; .import/.uid caches are not committed.",
+      "unrelated_known_errors": [
+        "tests/audio.gd:525 and tests/round14d_ui_depth_checks.gd:206,280 print removed-HUD-field errors while the tests pass, same as R22/R23/R24."
+      ]
+    }
+  },
+  "unchanged": {
+    "saves": "save.cfg stays v3; settings.cfg stays v1; rockets.cfg and the R10 campaign fleet are untouched.",
+    "flight_and_physics": "No changes to FlightController, StagingManager physics, guidance, recovery, time_warp.gd, missions or outcomes.",
+    "menus_and_look": "R19/R21/R22 menus, R24 fleet sheet look and earlier-round looks are unchanged; only the Map Time Skip picker, summary banner and Fleet chip are added.",
+    "performance": "No R23 quality tier, LOD, cloud, ground, plume or probe changes."
+  },
+  "unverified_headless": [
+    "Real pixels, typography, touch feel and the Time Skip sheet/summary at 844x390, 1280x720 and 1565x720: headless Linux has no real renderer, so layout, buttons, hit rectangles and summary text are code/test verified but not visually reviewed.",
+    "Active-craft 3D scene continuity after a skip: live OrbitalSession state/time/warp/events are tested against the exact analytic record, but the 3D vehicle transform/render transition on device was not viewed.",
+    "Real GPU/device performance of the skip preview and summary banner on the Intel Mac and iPhone 17.",
+    "Multi-body SOI chains beyond the Earth-Moon patched-conic pair and long-duration numerical drift on device are not exercised beyond the analytic tests."
+  ],
+  "mac_look_checks": [
+    "Open Map on phone-size 844x390 and desktop 1280x720 / 1565x720 windows, open Fleet, and confirm the neutral Time Skip button sits in the chip row without overlapping chips, Help or page arrows, with a >=44 px hit target.",
+    "Open Time Skip: confirm the sheet uses the same rectangle as Fleet, Simple shows Window, Maneuver, High point, Closest pass, Low point, Custom, and Advanced swaps to Apoapsis/Periapsis with an extra detail line; no text clips.",
+    "Check the time stepper buttons (+/-10 d, +/-1 d), target selection states, preview/refusal line, Cancel and the single amber Skip action; confirm every control is at least 44 px and fits at 844x390.",
+    "Start with a simple custom skip of 2 days: confirm the preview uses human time, Skip closes the picker, the map summary banner says how much time passed and how many craft are in orbit, and the next tap or press clears the banner.",
+    "Switch to Advanced and skip to High point or Low point; confirm the summary and any Advanced detail row are readable and do not cover map controls.",
+    "Trigger an early stop (for example pair within 250 m or atmosphere entry): confirm the banner and HUD notification start with Stopped early: and name the stop in plain words, with the stop occurring about 30 s before the event.",
+    "Try refusals in flight (engines on, RCS, descending orbit, in atmosphere, not at rest, pair within 250 m): confirm the exact Can't skip: reason appears and Skip stays disabled or refuses without moving time.",
+    "After a skip, resume flight at 1x and confirm the active ship and saved fleet record agree: same position/velocity and no time-warp carry-over; check the active craft in Fleet shows the same body/status.",
+    "Let a craft cross the Moon SOI during a long skip and confirm the record body changes and the skip log/notification are sensible on device."
+  ]
+}

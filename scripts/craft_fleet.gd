@@ -2,7 +2,8 @@ class_name CraftFleet
 extends RefCounted
 ## Round 24 runtime craft fleet. Owns the v4 records, rails rules, switch
 ## reasons, debris rules, autosave triggers and the active craft/target.
-## Docking, time skip and fuel transfer are intentionally not built here.
+## Docking and fuel transfer are intentionally not built here; Round 25 time
+## skip delegates to TimeSkip and keeps its last summary/log on this fleet.
 
 signal changed
 
@@ -10,6 +11,7 @@ const StoreScript = preload("res://scripts/craft_store.gd")
 const PartScript = preload("res://scripts/craft_parts.gd")
 const RailsScript = preload("res://scripts/craft_rails.gd")
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const TimeSkipScript = preload("res://scripts/time_skip.gd")
 
 const AUTOSAVE_REAL_S := 30.0
 const REST_SPEED_MPS := 0.1
@@ -20,6 +22,8 @@ var last_save_reason: String = ""
 var last_save_path: String = ""
 var save_events: Array = []
 var pending_auto_land_id: String = ""
+var last_skip: Dictionary = {}
+var skip_log: Array = []
 var _last_tick_ms: int = 0
 var _autosave_accum_s: float = 0.0
 var _rest_accum_s: float = 0.0
@@ -438,6 +442,24 @@ func clean_debris() -> int:
 		autosave("delete")
 		_emit()
 	return removed
+
+
+func set_last_skip(plan: Dictionary) -> void:
+	last_skip = plan.duplicate(true)
+
+
+## Plan a Round 25 time skip without changing any record.
+func plan_time_skip(request: Dictionary, ctx: Dictionary = {}) -> Dictionary:
+	return TimeSkipScript.plan(self, request, ctx)
+
+
+## Plan and, when allowed, jump every craft record analytically to the stop
+## time, log routine SOI crossings, autosave and return the plan/result.
+func run_time_skip(request: Dictionary, ctx: Dictionary = {}) -> Dictionary:
+	var planned: Dictionary = TimeSkipScript.plan(self, request, ctx)
+	if not bool(planned.get("ok", false)):
+		return planned
+	return TimeSkipScript.apply(self, planned)
 
 
 func on_rails(craft_id: String, ctx: Dictionary = {}) -> bool:
