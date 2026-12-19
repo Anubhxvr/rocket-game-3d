@@ -132,6 +132,13 @@ func _poll_done() -> Dictionary:
 	return {"done": true, "fraction": 1.0, "ok": true, "detail": _system_detail}
 
 
+## Round 31 startup substep marks: actual milliseconds per substep in the trace.
+func _mark_substep(event_name: String, start_usec: int, extra: Dictionary = {}) -> void:
+	var data := extra.duplicate()
+	data["ms"] = snappedf(float(Time.get_ticks_usec() - start_usec) / 1000.0, 0.001)
+	LoadingTrace.mark(event_name, data)
+
+
 # ---------------------------------------------------------------- systems
 func _start_systems() -> void:
 	var t0: int = Time.get_ticks_usec()
@@ -248,11 +255,14 @@ func _poll_assets() -> Dictionary:
 func _start_launch_site() -> void:
 	_launch_site_ok = false
 	_launch_site_error = ""
+	var t_load: int = Time.get_ticks_usec()
 	var packed = ResourceLoader.load(main_scene_path)
+	_mark_substep("main_scene_load", t_load)
 	if packed == null or not (packed is PackedScene):
 		_launch_site_error = "main.tscn did not load: " + main_scene_path
 		_system_detail = _launch_site_error
 		return
+	var t_inst: int = Time.get_ticks_usec()
 	main_node = (packed as PackedScene).instantiate()
 	if main_node == null:
 		_launch_site_error = "main.tscn did not instantiate: " + main_scene_path
@@ -261,6 +271,7 @@ func _start_launch_site() -> void:
 	main_node.name = "Main"
 	main_node.set_meta("staged_boot", true)
 	add_child(main_node)
+	_mark_substep("main_scene_instantiate", t_inst, {"children": main_node.get_child_count()})
 	_gm = main_node.get_node_or_null("GameManager")
 	_menu = main_node.get_node_or_null("UI/Menu")
 	_title = _menu.get_node_or_null("TitleScene") if _menu != null else null
@@ -278,24 +289,38 @@ func _poll_launch_site() -> Dictionary:
 
 func _start_launch_pad() -> void:
 	if _gm != null and _gm.has_method("boot_prepare"):
+		var t_prep: int = Time.get_ticks_usec()
 		_gm.boot_prepare()
+		_mark_substep("boot_prepare", t_prep)
+		var t_pad: int = Time.get_ticks_usec()
 		_gm.boot_prepare_pad()
+		_mark_substep("boot_prepare_pad", t_pad)
 	_system_detail = "pad prepared"
 
 
 func _start_menus() -> void:
 	if _menu != null and _menu.has_method("boot_settings"):
+		var t_set: int = Time.get_ticks_usec()
 		_menu.boot_settings()
+		_mark_substep("boot_settings", t_set)
+		var t_shell: int = Time.get_ticks_usec()
 		_menu.boot_shell()
+		_mark_substep("boot_shell", t_shell)
+		var t_screens: int = Time.get_ticks_usec()
 		_menu.boot_screens()
+		_mark_substep("boot_screens", t_screens)
 	_system_detail = "menus prepared"
 
 
 func _start_title_view() -> void:
 	if _title != null and _title.has_method("boot_build"):
+		var t_build: int = Time.get_ticks_usec()
 		_title.boot_build()
+		_mark_substep("title_build", t_build)
 	if _menu != null and _menu.has_method("boot_show_title"):
+		var t_show: int = Time.get_ticks_usec()
 		_menu.boot_show_title()
+		_mark_substep("title_show", t_show)
 	_system_detail = "title built"
 
 
@@ -317,12 +342,16 @@ func _on_runner_finished(ok: bool) -> void:
 	LoadingTrace.meta["headless"] = DisplayServer.get_name() == "headless"
 	if ok:
 		# Round 14e: keep the opaque loader up until the first title frame is drawn.
+		var t_frames: int = Time.get_ticks_usec()
 		for i in 2:
 			if not is_inside_tree():
 				return
 			await get_tree().process_frame
+		_mark_substep("title_frame_wait", t_frames, {"frames": 2})
 		if DisplayServer.get_name() != "headless" and is_inside_tree():
+			var t_draw: int = Time.get_ticks_usec()
 			await RenderingServer.frame_post_draw
+			_mark_substep("title_post_draw_wait", t_draw)
 		LoadingTrace.mark("title_visible")
 		if screen != null and is_instance_valid(screen):
 			screen.visible = false

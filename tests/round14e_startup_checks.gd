@@ -162,6 +162,20 @@ func _section_launch_and_title() -> void:
 	check(events.has("title_visible"), "trace missing title_visible")
 	check(events.find("title_view") < events.find("title_visible") or events.has("step_done"), "title visible before title view build")
 	check(_boot.screen != null and not _boot.screen.visible, "Loading screen still visible after boot")
+	# Round 31: startup substep marks and lazy hidden screens at staged boot.
+	var snap: Dictionary = trace.snapshot()
+	var marks := {}
+	for e in snap.get("events", []):
+		var ed: Dictionary = e
+		marks[str(ed.get("event", ""))] = ed.get("data", {})
+	for key in ["main_scene_instantiate", "boot_prepare", "boot_prepare_pad", "boot_settings", "boot_shell", "boot_screens", "title_build", "title_show", "title_frame_wait", "boot_title_only_screens", "main_scene_load"]:
+		check(marks.has(key), "startup trace missing substep mark: " + key)
+		if marks.has(key) and key != "main_scene_load":
+			var md: Dictionary = marks[key]
+			check(md.has("ms") and float(md.get("ms", -1.0)) >= 0.0, "startup substep mark has no measured ms: " + key)
+	check(menu._mission_control == null and menu._campaign_view == null, "staged boot defers hidden Mission Control and Campaign")
+	check(menu._r21_mc == null and menu._r22_campaign == null, "staged boot defers hidden R21 Mission Control and R22 Campaign")
+	check(menu._r13 != null and menu._r13.res.is_empty(), "staged boot defers Results screen build")
 
 	# Valid Earth default mission so the staged launch passes all gates.
 	EntitlementsScript.set_dev_full_game_unlocked(true)
@@ -222,6 +236,16 @@ func _section_launch_and_title() -> void:
 	var sync_ok: bool = gm.start_mission()
 	check(sync_ok and gm.is_game_active, "synchronous start_mission() changed behavior")
 	gm.return_to_menu()
+	await _frames(2)
+	# Round 31: first open builds the hidden screens on demand.
+	menu.show_title(true)
+	await _frames(2)
+	menu._open_campaign("earth_coastal_01")
+	await _frames(4)
+	check(menu._mission_control != null and menu._campaign_view != null, "first open builds Mission Control and Campaign")
+	check(menu._r21_mc != null and menu._r22_campaign != null, "first open builds R21 Mission Control and R22 Campaign")
+	check(menu.is_campaign_open(), "Campaign opens after lazy build")
+	menu.show_title(true)
 	await _frames(2)
 
 

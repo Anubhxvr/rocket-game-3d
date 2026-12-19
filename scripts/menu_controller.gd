@@ -233,47 +233,124 @@ func boot_shell() -> void:
 	_ensure_help_screen()
 	_connect_signals()
 
+func _mark_boot_substep(event_name: String, start_usec: int) -> void:
+	LoadingTrace.mark(event_name, {"ms": snappedf(float(Time.get_ticks_usec() - start_usec) / 1000.0, 0.001)})
+
 func boot_screens() -> void:
-	_build_mission_control()
-	_ensure_round12_ui()
-	_ensure_round13_ui()
+	# Round 31: staged boot keeps the Title light and builds hidden Mission
+	# Control, Campaign and Results on first open. Direct scene instantiation
+	# (tests and legacy callers) keeps the eager build.
+	var staged: bool = _is_staged_boot()
+	if staged:
+		var ts0: int = Time.get_ticks_usec()
+		_ensure_round12_ui()
+		if _r13 == null:
+			_r13 = Round13UIScript.new(self)
+		_ensure_round18_title()
+		_mark_boot_substep("boot_title_only_screens", ts0)
+	else:
+		var t0: int = Time.get_ticks_usec()
+		_build_mission_control()
+		_mark_boot_substep("boot_build_mission_control", t0)
+		var t1: int = Time.get_ticks_usec()
+		_ensure_round12_ui()
+		_mark_boot_substep("boot_round12_ui", t1)
+		var t2: int = Time.get_ticks_usec()
+		_ensure_round13_ui()
+		_mark_boot_substep("boot_round13_ui", t2)
 	# Round 14c: the Builder is created on first open, not hidden at boot.
+	var t3: int = Time.get_ticks_usec()
 	_connect_game_signals()
 	_sync_from_game_manager()
+	_mark_boot_substep("boot_connect_sync", t3)
+	var t4: int = Time.get_ticks_usec()
 	_apply_startup_settings()
+	_mark_boot_substep("boot_apply_settings", t4)
+	var t5: int = Time.get_ticks_usec()
 	_refresh_all()
+	_mark_boot_substep("boot_refresh_all", t5)
+	var t6: int = Time.get_ticks_usec()
 	_layout_responsive()
+	_mark_boot_substep("boot_layout_responsive", t6)
+	var t7: int = Time.get_ticks_usec()
 	MotionScript.attach_tree(self)
 	if get_viewport() != null and not get_viewport().size_changed.is_connected(_layout_responsive):
 		get_viewport().size_changed.connect(_layout_responsive)
+	_mark_boot_substep("boot_motion_attach", t7)
+
+func _is_staged_boot() -> bool:
+	var n: Node = self
+	while n != null:
+		if n.has_meta("staged_boot"):
+			return true
+		n = n.get_parent()
+	return false
+
+func _ensure_hidden_screens_built() -> void:
+	if _mission_control != null:
+		return
+	_build_mission_control()
+	if _r13 == null:
+		_r13 = Round13UIScript.new(self)
+	_r13.build_mission_control(_mission_control)
+	if _campaign_view != null:
+		_r13.build_campaign(_campaign_view)
+	_ensure_round12_ui()
+	_ensure_round21_mc()
+	_ensure_round22_campaign()
+	_ensure_round18_title()
+	_connect_game_signals()
+	_sync_from_game_manager()
+
+func _ensure_results_screen_built() -> void:
+	if _r13 == null:
+		return
+	if _r13.res.is_empty():
+		_r13.build_results()
 
 func boot_show_title() -> void:
 	# Round 29: always route through show_title so every flight HUD layer hides
 	# on the title, even when the save holds an active flight.
+	var t_show: int = Time.get_ticks_usec()
 	show_title(true)
+	_mark_boot_substep("boot_show_title_call", t_show)
 	if title_scene != null and title_scene.has_method("set_active"):
+		var t_active: int = Time.get_ticks_usec()
 		title_scene.set_active(true)
+		_mark_boot_substep("boot_title_set_active", t_active)
 	# Headless checks keep the deterministic Earth default; web/desktop reload
 	# the saved mission and rocket from the pilot profile.
 	if DisplayServer.get_name() != "headless":
+		var t_restore: int = Time.get_ticks_usec()
 		restore_saved_selection_ui()
+		_mark_boot_substep("boot_restore_selection_ui", t_restore)
 
 func _apply_startup_settings() -> void:
+	var t0: int = Time.get_ticks_usec()
 	SettingsStore.apply_audio()
+	_mark_boot_substep("startup_audio", t0)
+	var t1: int = Time.get_ticks_usec()
 	if is_instance_valid(game_manager) and "camera_controller" in game_manager and game_manager.camera_controller:
 		game_manager.camera_controller.shake_enabled = _b(SettingsStore.get_value("camera_shake", true))
 	if is_instance_valid(game_manager):
 		var main_node := game_manager.get_parent()
 		if main_node != null:
 			QualityTier.apply(SettingsStore.quality_tier(), main_node, self)
+	_mark_boot_substep("startup_quality_tier_apply", t1)
+	var t2: int = Time.get_ticks_usec()
 	_apply_backdrop_quality()
+	_mark_boot_substep("startup_backdrop_quality", t2)
+	var t3: int = Time.get_ticks_usec()
 	if title_scene != null and title_scene.has_method("set_tier"):
 		title_scene.set_tier(int(QualityTier.current_tier))
+	_mark_boot_substep("startup_title_set_tier", t3)
+	var t4: int = Time.get_ticks_usec()
 	var hud := _hud_node()
 	if hud != null and hud.has_method("set_hud_mode"):
 		hud.set_hud_mode(SettingsStore.hud_mode())
 	if _r13 != null:
 		_r13.apply_tier(int(QualityTier.current_tier))
+	_mark_boot_substep("startup_r13_hud_tier", t4)
 
 func _apply_backdrop_quality() -> void:
 	if _backdrop != null and is_instance_valid(_backdrop):
@@ -597,7 +674,7 @@ func _update_backdrop_state() -> void:
 	# Round 14b: the 2D UI backdrop plate is only for menu screens. In flight
 	# (and Pause/Help over flight) it must not cover the 3D scene or HUD.
 	var show_backdrop: bool = false
-	if $TitleScreen.visible or $ResultsScreen.visible or $MissionControl.visible:
+	if $TitleScreen.visible or $ResultsScreen.visible or (_mission_control != null and _mission_control.visible):
 		show_backdrop = true
 	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui) and _tech_tree_ui.visible:
 		show_backdrop = true
@@ -932,6 +1009,7 @@ func is_modal_overlay_open() -> bool:
 	return false
 
 func show_results(full_success: bool, elapsed: float, booster_fuel: float, ship_fuel: float, b_success: bool, s_success: bool) -> void:
+	_ensure_results_screen_built()
 	$ResultsScreen.visible = true
 	$PauseMenu.visible = false
 	$TitleScreen.visible = false
@@ -1628,16 +1706,30 @@ func _setup_round14_pause_legacy() -> void:
 	pass
 
 func _ensure_round13_ui() -> void:
+	var t0: int = Time.get_ticks_usec()
 	if _r13 == null:
 		_r13 = Round13UIScript.new(self)
+	_mark_boot_substep("r13_new", t0)
 	if _mission_control != null:
+		var t1: int = Time.get_ticks_usec()
 		_r13.build_mission_control(_mission_control)
+		_mark_boot_substep("r13_build_mc", t1)
 	if _campaign_view != null:
+		var t2: int = Time.get_ticks_usec()
 		_r13.build_campaign(_campaign_view)
+		_mark_boot_substep("r13_build_campaign", t2)
+	var t3: int = Time.get_ticks_usec()
 	_ensure_round22_campaign()
+	_mark_boot_substep("r13_r22_campaign", t3)
+	var t4: int = Time.get_ticks_usec()
 	_r13.build_results()
+	_mark_boot_substep("r13_build_results", t4)
+	var t5: int = Time.get_ticks_usec()
 	_ensure_round18_title()
+	_mark_boot_substep("r13_r18_title", t5)
+	var t6: int = Time.get_ticks_usec()
 	_ensure_round21_mc()
+	_mark_boot_substep("r13_r21_mc", t6)
 
 func _ensure_round22_campaign() -> void:
 	if _campaign_view == null:
@@ -2286,6 +2378,7 @@ func _toggle_planet_facts() -> void:
 		_btn_planet_facts.text = "PLANET FACTS ▴" if _planet_facts_open else "PLANET FACTS ▾"
 
 func _open_mission_control() -> void:
+	_ensure_hidden_screens_built()
 	if _mission_control == null:
 		return
 	if _campaign_view != null:
@@ -2654,6 +2747,7 @@ func _build_campaign_card(view: Dictionary, compact: bool, wrap_cols: int) -> Bu
 
 
 func _open_campaign(focus_mission_id: String = "") -> void:
+	_ensure_hidden_screens_built()
 	if _campaign_view == null:
 		return
 	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
