@@ -15,6 +15,8 @@ var tier: int = QualityTier.Tier.HIGH
 var is_web: bool = false
 var sun_apply_count: int = 0
 var build_count: int = 0
+var update_count: int = 0
+var skipped_group_updates: int = 0
 
 var _root: Node3D = null
 var _groups: Array = []
@@ -193,6 +195,7 @@ func _build_group(group_name: String, group_decks: Array, counts: Array, seed_ba
 		"bases": [], "widths": [], "heights": [], "rolls": [], "variants": [],
 		"brightness": [], "base_y": [], "half_m": [], "drift_x": [], "drift_z": [],
 		"low_merged": low_mode, "atlas_low": low_mode,
+		"min_y": 1.0e9, "max_y": -1.0e9, "max_half": 0.0,
 	}
 	var idx := 0
 	for di in group_decks.size():
@@ -213,6 +216,9 @@ func _build_group(group_name: String, group_decks: Array, counts: Array, seed_ba
 			g.bases.append(Vector3(bx, alt_m + alt_jitter, bz))
 			g.base_y.append(alt_m + alt_jitter)
 			g.half_m.append(half_m)
+			g.min_y = minf(float(g.min_y), alt_m + alt_jitter)
+			g.max_y = maxf(float(g.max_y), alt_m + alt_jitter)
+			g.max_half = maxf(float(g.max_half), half_m)
 			g.widths.append(rng.randf_range(min_w, max_w))
 			g.heights.append(rng.randf_range(min_h, max_h))
 			g.rolls.append(rng.randf_range(-0.16, 0.16))
@@ -229,11 +235,23 @@ func update_camera(cam_pos: Vector3, elapsed: float) -> void:
 	if _groups.is_empty():
 		return
 	var half := TILE_M * 0.5
+	var margin := float(CloudDBScript.DECK_VISIBLE_MARGIN_M)
+	update_count += 1
 	for g in _groups:
 		var mm: MultiMesh = g.get("multimesh", null)
 		var mmi: MultiMeshInstance3D = g.get("mesh", null)
 		if mm == null or mmi == null or not is_instance_valid(mmi):
 			continue
+		# Round 23: if the camera is fully outside this group's altitude band,
+		# every instance has zero fade. Skip all per-instance writes this frame.
+		var band_lo := float(g.get("min_y", 0.0)) - float(g.get("max_half", 0.0)) - margin
+		var band_hi := float(g.get("max_y", 0.0)) + float(g.get("max_half", 0.0)) + margin
+		if cam_pos.y < band_lo or cam_pos.y > band_hi:
+			mmi.visible = false
+			g["needs_refresh"] = true
+			skipped_group_updates += 1
+			continue
+		g["needs_refresh"] = false
 		var any_visible := false
 		var count := mm.instance_count
 		for i in count:

@@ -19,6 +19,13 @@ const WARNING_PRIORITY := ["crash_imminent", "out_of_fuel", "off_course", "low_t
 const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing"]
 const TOAST_FADE := 0.15
 const TOAST_MAX_QUEUE := 3
+# Round 23 HUD cadence: telemetry 12.5 Hz, radar 10 Hz, attitude 30 Hz.
+# The compact HUD is one custom-drawn control, so its single redraw runs at the
+# slowest requested rate (12.5 Hz). Radar is absent in the R20 HUD.
+const TELEMETRY_HZ := 12.5
+const RADAR_HZ := 10.0
+const ATTITUDE_HZ := 30.0
+const HUD_REDRAW_INTERVAL_S := 1.0 / TELEMETRY_HZ
 
 # Layers.
 var hud_layer: Control = null
@@ -817,9 +824,9 @@ func _process(delta: float) -> void:
 		_map_pulse_done = true
 		_map_pulse = 0.6
 	_last_phase_badge = badge
-	# Redraw at 20 Hz; text writes only when the signature changes.
+	# Redraw at 12.5 Hz (Round 23: was 20 Hz); text writes only on signature change.
 	_redraw_accum += delta
-	if _redraw_accum >= 0.05:
+	if _redraw_accum >= HUD_REDRAW_INTERVAL_S:
 		_redraw_accum = 0.0
 		var sig := "%s|%s|%s|%s|%s|%s|%s" % [phase_badge(), clock_text(), str(telemetry().get("alt_text", "")), str(telemetry().get("speed_text", "")), str(autopilot_popover_open), str(data_drawer_open), str(_toast_current.get("title", ""))]
 		if sig != str(_sig.get("frame", "")):

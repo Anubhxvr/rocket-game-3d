@@ -10,6 +10,9 @@ const WORLD_ORDER := ["mercury", "venus", "earth", "moon", "mars", "jupiter", "s
 const SHELL_RADII := [1.010, 1.022]
 const ALT_FADE_MIN_M := 8000.0
 const ALT_FADE_MAX_M := 35000.0
+# Round 23 Intel High path: one shell and no erosion detail below orbit; the
+# second shell and detail return above ~65 km. Other GPUs keep both shells.
+const WEAK_SECOND_SHELL_ALT_M := 65000.0
 const DECK_TILE_KM := 64.0
 const DECK_OUTER_FADE_M := 4000.0
 const DECK_NEAR_FADE_M := 800.0
@@ -220,6 +223,9 @@ static func has_world(id: String) -> bool:
 static func get_world(id: String) -> Dictionary:
 	return WORLDS.get(id, WORLDS["earth"])
 
+static func weak_shell_count(tier: int, world_id: String, altitude_m: float) -> int:
+	return int(shell_rules(tier, world_id, altitude_m, true).get("shells", 0))
+
 static func world_ids() -> Array:
 	return WORLD_ORDER.duplicate()
 
@@ -238,6 +244,22 @@ static func tier_layers(tier: int) -> Dictionary:
 static func shell_limit(tier: int, world_id: String) -> int:
 	var row := get_world(world_id)
 	return mini(int(row.get("shell_count", 0)), int(tier_layers(tier).get("l1_shells", 1)))
+
+## Round 23 shell and erosion rules. Stock GPUs keep the existing High look.
+## weak_gpu is only the Intel macOS High path.
+static func shell_rules(tier: int, world_id: String, altitude_m: float, weak_gpu: bool) -> Dictionary:
+	var t := int(tier)
+	var base := shell_limit(t, world_id)
+	var layer := tier_layers(t)
+	# High tier value is 2; keep CloudDB free of a QualityTier class dependency.
+	var stock_detail := t == 2 and bool(layer.get("l1_detail", false)) and world_id == "earth"
+	if not weak_gpu or t != 2:
+		return {"shells": base, "detail": stock_detail}
+	var alt := maxf(altitude_m, 0.0)
+	if world_id == "earth":
+		var above_orbit := alt >= WEAK_SECOND_SHELL_ALT_M
+		return {"shells": mini(base, 2) if above_orbit else mini(base, 1), "detail": above_orbit and base >= 1}
+	return {"shells": mini(base, 1), "detail": false}
 
 static func world_texture_path(world_id: String, detail: bool = false) -> String:
 	if detail:

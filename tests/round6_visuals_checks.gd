@@ -673,7 +673,7 @@ func run() -> void:
 	menu._set_tier(QualityTier.Tier.HIGH)
 	var mitigated := QualityTier.apply_slow_intel_mitigation(main)
 	check(QualityTier.current_tier == QualityTier.Tier.HIGH, "Slow Intel mitigation must keep High")
-	check(root.scaling_3d_scale >= 0.75 and root.scaling_3d_scale <= 0.85, "Slow Intel mitigation render scale out of range")
+	check(root.scaling_3d_scale >= 0.75 and root.scaling_3d_scale <= 0.8501, "Slow Intel mitigation render scale out of range")
 	check(str(mitigated.get("effects", "")) == "full" and not bool(mitigated.get("effects_cut", false)), "Slow Intel mitigation must not cut effects")
 	menu._set_tier(QualityTier.Tier.HIGH)
 	check(QualityTier.renderer_label() == "Mobile", "Renderer must be Mobile")

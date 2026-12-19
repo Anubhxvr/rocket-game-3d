@@ -9,6 +9,9 @@ render_mode cull_disabled, unshaded;
 uniform float planet_radius = 0.0;
 uniform float low_detail = 0.0;
 uniform float detail_level = 0.0;
+// Round 23 Intel High altitude LOD. perf_lod stays 0 on capable GPUs.
+uniform float perf_lod = 0.0;
+uniform float perf_altitude_m = 0.0;
 uniform vec3 sun_dir = vec3(0.3, 0.5, 0.8);
 uniform vec3 sun_color = vec3(1.0, 0.96, 0.88);
 uniform vec3 sea_deep = vec3(0.012, 0.075, 0.22);
@@ -149,6 +152,10 @@ void fragment() {
 	bool cheap = low_detail > 0.5 || detail_level < 1.5;
 	bool web_cheap = detail_level < 1.5;
 	float octaves = detail_level > 2.5 ? 4.0 : (detail_level > 0.5 ? 3.0 : 2.0);
+	// Intel High: two cloud octaves above 20 km; 4 octaves below stay unchanged.
+	if (perf_lod > 0.5 && perf_altitude_m > 20000.0 && detail_level > 2.5) {
+		octaves = 2.0;
+	}
 
 	vec3 albedo = land_green;
 	vec3 emission = vec3(0.0);
@@ -156,6 +163,8 @@ void fragment() {
 	float specular = 0.0;
 	bool gas = is_gas_giant > 0.5;
 	bool ocean_world = has_ocean > 0.5 && !gas && airless < 0.5;
+	// Intel High above 40 km: skip shore noise, wave normals, foam and whitecaps.
+	bool high_alt_lod = perf_lod > 0.5 && perf_altitude_m > 40000.0;
 	// Low-only workload path: analytic land/sea/glint (triangle waves, no noise,
 	// no pow) plus the same 2-octave cloud shell. Balanced and High keep the full
 	// ground shader.
@@ -289,6 +298,24 @@ void fragment() {
 
 		float sd = 0.0;
 		if (ocean_world) {
+			if (high_alt_lod) {
+				// Cheap far ocean: same coast curve and sea/land colours, no detail work.
+				float far_w_h = smoothstep(2500.0, 20000.0, abs(w.y));
+				float macro_h = sin(w.y * 0.000055 + 0.6) * 7500.0 + sin(w.y * 0.00021 + 2.0) * 2200.0 + sin(w.y * 0.00063 + 4.0) * 600.0;
+				float sd_h = w.x - (coast_x(w.y) + far_w_h * macro_h);
+				float sand_h = smoothstep(16.0, 0.0, -sd_h) * 0.85;
+				albedo = mix(albedo, sand_color, sand_h);
+				if (sd_h > 0.0) {
+					float shallow_h = smoothstep(240.0, 0.0, sd_h);
+					vec3 sea_h = mix(sea_deep, sea_shallow, shallow_h * 0.72 + 0.05) * 0.96;
+					float haze_h = smoothstep(12000.0, 180000.0, dist_to_cam) * 0.45;
+					sea_h = mix(sea_h, mix(sky_horizon_color, haze_color, 0.5), haze_h);
+					albedo = sea_h;
+					emission = vec3(0.0);
+					roughness = 1.0;
+					specular = 0.0;
+				}
+			} else {
 			float shore;
 			if (web_cheap) {
 				shore = 10.0 * sin(w.y * 0.021 + 1.7) + 3.0 * sin(w.y * 0.057 + 0.3);
@@ -380,6 +407,7 @@ void fragment() {
 				emission = ocean_em * (1.0 - foam) + foam_color * foam * 0.22;
 				roughness = 1.0;
 				specular = 0.0;
+			}
 			}
 		} else {
 			// Dry world: wind/dust streaks in the land palette.

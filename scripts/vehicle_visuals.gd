@@ -214,6 +214,31 @@ static func plume_flicker_amp(alt: float, vac: bool) -> float:
 static func plume_brightness(throttle: float) -> float:
 	return pow(clampf(throttle, 0.0, 1.0), 0.8)
 
+# Round 23 Intel High plume LOD: per-engine cones collapse to the cluster,
+# inner cone and shock diamonds above 3.2 km; they return below 3.0 km.
+const PLUME_LOD_ON_ALT_M := 3200.0
+const PLUME_LOD_OFF_ALT_M := 3000.0
+
+static func plume_lod_for(alt: float, was_lod: bool, weak_gpu: bool, tier: int) -> bool:
+	if not weak_gpu or int(tier) != TIER_HIGH:
+		return false
+	if was_lod:
+		return float(alt) > PLUME_LOD_OFF_ALT_M
+	return float(alt) > PLUME_LOD_ON_ALT_M
+
+static func _plume_set(cache: Dictionary, mat: ShaderMaterial, param: String, value: Variant) -> void:
+	if mat == null:
+		return
+	var key := "%d:%s" % [mat.get_instance_id(), param]
+	if cache.has(key):
+		var old = cache[key]
+		if old is float and value is float and is_equal_approx(float(old), float(value)):
+			return
+		if old == value:
+			return
+	cache[key] = value
+	mat.set_shader_parameter(param, value)
+
 static func plume_expanded_radius(alt: float, vac: bool) -> float:
 	if vac:
 		return 2.5
@@ -1453,6 +1478,13 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 	var green_flash := clampf(float(body.green_flash_timer) / 0.08, 0.0, 1.0)
 	body.visual_time = float(body.visual_time) + dt
 	var vtime: float = float(body.visual_time)
+	var weak_gpu := bool(body.get_meta("perf_weak_gpu", false))
+	var was_lod := bool(body.get_meta("plume_lod_active", false))
+	var plume_lod := plume_lod_for(alt, was_lod, weak_gpu, tier)
+	body.set_meta("plume_lod_active", plume_lod)
+	if not body.has_meta("plume_uniform_cache"):
+		body.set_meta("plume_uniform_cache", {})
+	var plume_cache: Dictionary = body.get_meta("plume_uniform_cache")
 
 	# Booster visual entry burn: 3 centre engines at 35-50 km / Mach 3-5, 10 s.
 	if body.vehicle_name == "Booster" and not engine_on and float(body.entry_burn_timer) <= 0.0 and not bool(body.entry_burn_done):
@@ -1496,7 +1528,7 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 		var ring_type := str(socket.get_meta("ring_type", "sl"))
 		var exit_radius := float(socket.get_meta("exit_radius", 0.66))
 		var vac := ring_type == "vac"
-		var active := bool(active_map.get(i, false)) and visual_on
+		var active := bool(active_map.get(i, false)) and visual_on and not plume_lod
 		var core := socket.get_node_or_null("PlumeCore") as MeshInstance3D
 		var afterburn := socket.get_node_or_null("PlumeAfterburn") as MeshInstance3D
 		var diamonds := socket.get_node_or_null("PlumeDiamonds") as MeshInstance3D
@@ -1513,14 +1545,14 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 				core.transform = Transform3D(Basis.from_scale(Vector3(exp_r, length, exp_r)), Vector3(0.0, -length * 0.5, 0.0))
 				var cm := core.material_override as ShaderMaterial
 				if cm != null:
-					cm.set_shader_parameter("alpha", alpha)
-					cm.set_shader_parameter("bend_deg", bend_d)
-					cm.set_shader_parameter("flicker_amp", flick_a)
-					cm.set_shader_parameter("brightness", brightness * (0.8 if is_entry_burn else 1.0))
-					cm.set_shader_parameter("startup", startup)
-					cm.set_shader_parameter("green_flash", green_flash)
-					cm.set_shader_parameter("expanded_radius", exp_r)
-					cm.set_shader_parameter("time_offset", float(i) * 1.7)
+					_plume_set(plume_cache, cm, "alpha", alpha)
+					_plume_set(plume_cache, cm, "bend_deg", bend_d)
+					_plume_set(plume_cache, cm, "flicker_amp", flick_a)
+					_plume_set(plume_cache, cm, "brightness", brightness * (0.8 if is_entry_burn else 1.0))
+					_plume_set(plume_cache, cm, "startup", startup)
+					_plume_set(plume_cache, cm, "green_flash", green_flash)
+					_plume_set(plume_cache, cm, "expanded_radius", exp_r)
+					_plume_set(plume_cache, cm, "time_offset", float(i) * 1.7)
 		if afterburn != null:
 			afterburn.visible = active and tier == TIER_HIGH and not vac and engine_on
 			if afterburn.visible:
@@ -1528,13 +1560,13 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 				afterburn.transform = Transform3D(Basis.from_scale(Vector3(exp_r * 1.4, ab_len, exp_r * 1.4)), Vector3(0.0, -ab_len * 0.5, 0.0))
 				var am := afterburn.material_override as ShaderMaterial
 				if am != null:
-					am.set_shader_parameter("alpha", alpha * 0.6)
-					am.set_shader_parameter("bend_deg", bend_d)
-					am.set_shader_parameter("flicker_amp", flick_a)
-					am.set_shader_parameter("brightness", brightness)
-					am.set_shader_parameter("startup", startup)
-					am.set_shader_parameter("green_flash", green_flash)
-					am.set_shader_parameter("time_offset", float(i) * 1.7 + 0.4)
+					_plume_set(plume_cache, am, "alpha", alpha * 0.6)
+					_plume_set(plume_cache, am, "bend_deg", bend_d)
+					_plume_set(plume_cache, am, "flicker_amp", flick_a)
+					_plume_set(plume_cache, am, "brightness", brightness)
+					_plume_set(plume_cache, am, "startup", startup)
+					_plume_set(plume_cache, am, "green_flash", green_flash)
+					_plume_set(plume_cache, am, "time_offset", float(i) * 1.7 + 0.4)
 		if diamonds != null:
 			diamonds.visible = false
 		if glow != null:
@@ -1587,13 +1619,13 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 			cluster.transform = Transform3D(gimbal_basis * Basis.from_scale(Vector3(flatten, cluster_len, 1.0)), gimbal_basis * Vector3(0.0, -CLUSTER_START_OFFSET - cluster_len * 0.5, 0.0))
 			var cm := cluster.material_override as ShaderMaterial
 			if cm != null:
-				cm.set_shader_parameter("alpha", cluster_alpha)
-				cm.set_shader_parameter("bend_deg", bend)
-				cm.set_shader_parameter("flicker_amp", flicker_amp)
-				cm.set_shader_parameter("brightness", brightness)
-				cm.set_shader_parameter("startup", startup)
-				cm.set_shader_parameter("green_flash", green_flash)
-				cm.set_shader_parameter("flatten", flatten)
+				_plume_set(plume_cache, cm, "alpha", cluster_alpha)
+				_plume_set(plume_cache, cm, "bend_deg", bend)
+				_plume_set(plume_cache, cm, "flicker_amp", flicker_amp)
+				_plume_set(plume_cache, cm, "brightness", brightness)
+				_plume_set(plume_cache, cm, "startup", startup)
+				_plume_set(plume_cache, cm, "green_flash", green_flash)
+				_plume_set(plume_cache, cm, "flatten", flatten)
 	if inner != null:
 		inner.visible = visual_on and bool(body.plume_high_detail)
 		if inner.visible:

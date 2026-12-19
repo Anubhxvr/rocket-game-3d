@@ -303,6 +303,14 @@ func _start_title_view() -> void:
 func _on_runner_finished(ok: bool) -> void:
 	if _gm != null and is_instance_valid(_gm) and _gm.has_method("boot_finish"):
 		_gm.boot_finish()
+	# Round 23 diagnostic probe: only loaded and started when --probe=1 is passed.
+	if QualityTier.is_probe_requested():
+		var probe_script = load("res://scripts/perf_probe.gd")
+		if probe_script != null:
+			var probe = probe_script.new()
+			probe.name = "PerfProbe"
+			add_child(probe)
+			probe.begin(self, _gm)
 	LoadingTrace.meta["renderer"] = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "unknown"))
 	LoadingTrace.meta["platform"] = OS.get_name()
 	LoadingTrace.meta["display"] = DisplayServer.get_name()

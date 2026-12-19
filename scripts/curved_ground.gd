@@ -35,6 +35,8 @@ func _ready() -> void:
 	_ground_mat.shader = preload("res://assets/ground.gdshader")
 	material_override = _ground_mat
 	_ground_mat.set_shader_parameter("planet_radius", planet_radius)
+	_ground_mat.set_shader_parameter("perf_lod", 0.0)
+	_ground_mat.set_shader_parameter("perf_altitude_m", 0.0)
 	_rebuild_mesh(grid_radius, ring_count, segment_count)
 
 func get_ground_material() -> ShaderMaterial:
@@ -93,6 +95,9 @@ func set_planet_radius(radius: float) -> void:
 
 func set_altitude(height: float) -> void:
 	altitude_hint = maxf(0.0, height)
+	# Round 23 altitude LOD input for the Intel High path (perf_lod is 0 elsewhere).
+	if _ground_mat != null:
+		_ground_mat.set_shader_parameter("perf_altitude_m", altitude_hint)
 
 static func horizon_distance(radius: float, altitude: float) -> float:
 	var r := maxf(radius, 0.0)

@@ -1,0 +1,108 @@
+{
+  "round": "23",
+  "date": "2026-12-19",
+  "base": "3d90a40447ef140123f8f95a53640df34b2aaad0",
+  "scope": "Intel-only High performance work for Mac: FXAA at 0.85 3D scale, down-only adaptive scale, ground altitude LOD, globe hide/handoff, cloud shell and radiance LOD with 4 Hz sky altitude updates, plume/deck/HUD cadence work, and an off-by-default diagnostic probe. Capable GPUs keep the full High look and ACES. Menu screens, HUD layout, save format, flight physics and gameplay balance are unchanged.",
+  "plan_vs_built": {
+    "P1_intel_fxaa_scale": "Built. slow_intel_profile keeps High and full effects, sets 3D render scale 0.85, FXAA on, MSAA 3D off, radiance 128, plume segments 24. 2D UI stays native. Gate is macOS plus Intel vendor/name only.",
+    "P1b_adaptive_scale": "Built. Down only 0.85 -> 0.78 -> 0.72, reset to 0.85 at each mission start and restart, disabled in probe mode. Not active on stock High GPUs.",
+    "P2_ground_altitude_lod": "Built for the Intel High path. Ground shader drops from 4 to 2 cloud octaves above 20 km and takes a cheap far-ocean branch above 40 km. perf_lod is 0 on other paths.",
+    "P2b_globe_hide_handoff": "Built. The planet sphere is hidden only when curved ground covers the full horizon with a 4% handoff margin. Rings stay visible. Hidden spheres stop drawing; the visible handoff is restored if ground coverage is lost.",
+    "P3_cloud_shell_radiance_sky": "Built for the Intel High path: one cloud shell and no erosion detail below 65 km, second shell and detail restored at or above 65 km; radiance 128. Cloud deck groups fully outside their altitude band are skipped. Sky altitude pushes run at 4 Hz with immediate big-jump updates on all paths.",
+    "P4_plume_hud_throttles": "Built. Intel High hides per-engine cones and uses the pointed core/cluster plumes above 3200 m with handoff back at 3000 m; plume uniforms use a per-body cache and push only on change. HUD redraw moves from 20 Hz to 12.5 Hz (telemetry 12.5 Hz, radar 10 Hz, attitude 30 Hz). The current R20 HUD has no radar widget to throttle.",
+    "probe": "Built. scripts/perf_probe.gd loads only when --probe=1 is passed. It starts the mission through the loader steps without player launch gates or save unlocks, holds altitude with throttle 0.85, warms up 1 s, measures each layer for N seconds, prints PERF_PROBE rows and saves JSON. Off by default."
+  },
+  "files": {
+    "new": [
+      "scripts/perf_probe.gd",
+      "tests/round23_perf_lod_checks.gd",
+      "docs/round23_results.json"
+    ],
+    "edited": [
+      "scripts/quality_tier.gd",
+      "scripts/cloud_db.gd",
+      "scripts/cloud_system.gd",
+      "scripts/cloud_decks.gd",
+      "scripts/curved_ground.gd",
+      "assets/ground.gdshader",
+      "scripts/planet_visual.gd",
+      "scripts/game_manager.gd",
+      "scripts/vehicle_visuals.gd",
+      "scripts/hud_controller.gd",
+      "scripts/boot_controller.gd",
+      "tests/round6_visuals_checks.gd",
+      "tests/round16b_wiring_checks.gd",
+      "docs/AGENT_BOARD.md",
+      "README.md"
+    ],
+    "test_updates": [
+      "tests/round6_visuals_checks.gd: Intel scale upper bound 0.8501 for float32 precision.",
+      "tests/round16b_wiring_checks.gd: updated protected cloud file hashes for cloud_db.gd, cloud_system.gd and cloud_decks.gd."
+    ]
+  },
+  "probe": {
+    "default": "off",
+    "example": "godot --path . -- --probe=1 --probe-alts=240,5000,34000 --probe-layers=sky,ground,clouds,plume,hud --probe-seconds=10 --probe-out=user://round23_perf_probe.json",
+    "smoke": "PERF_PROBE alt=240 layer=baseline fps=475.26 frames=60 s=0.13; layer=sky fps=388.42; PERF_PROBE_SAVED /tmp/r23_probe.json; exit 0 (headless Linux dummy renderer, not a real FPS result)",
+    "notes": "Probe sets probe_mode so adaptive scale never ticks during a sample. Toggles restore original visibility/tier/config after each layer."
+  },
+  "predicted_gains": {
+    "warning": "Predictions only. Real GPU/CPU mix, throttling and Metal shader cost are unmeasured in this VM; no FPS claim is made from headless runs.",
+    "P1": "About 28% fewer 3D pixels from 0.85 scale, plus FXAA instead of MSAA 2x. Predicted +20-35% mean FPS at 240 m (for example 8.54 -> about 10.5-11.5) and at 34 km (3.30 -> about 4.0-4.5).",
+    "P1b": "Each further step lowers 3D pixels by about 16% (0.85 -> 0.78 -> 0.72): predicted +8-12% per step while fill bound. Stops at 0.72 and resets each flight.",
+    "P2": "Predicted +5-15% above 20 km from fewer cloud octaves, and +5-10% above 40 km with the cheap far-ocean branch.",
+    "P2b": "Removes one sphere draw while ground fully covers the horizon: predicted +1-3% at low altitude, possibly within run noise.",
+    "P3": "Predicted +5-12% in the 11-35 km climb from fewer shell/erosion draws, with the second shell back at 65 km. 4 Hz sky pushes are a small CPU/GPU win (less than about 3%); deck group skip removes hidden deck draws.",
+    "P4": "Predicted +5-10% from plume LOD and uniform caching; HUD redraw work drops by about 37.5% (20 Hz to 12.5 Hz)."
+  },
+  "verification": {
+    "new_test": {
+      "script": "tests/round23_perf_lod_checks.gd",
+      "result": "ROUND23_PERF_LOD_CHECKS PASS checks=104 failures=[]",
+      "exit_code": 0
+    },
+    "focused": {
+      "round6_visuals_checks": "PASS checks=841",
+      "round16b_wiring_checks": "PASS",
+      "round15_cloud_core_checks": "PASS checks=569",
+      "round16_cloud_flight_checks": "PASS checks=703",
+      "round20_hud_checks": "PASS checks=3497",
+      "perf_checks": "PASS"
+    },
+    "probe_smoke": "PASS: one 240 m sky sample at 1 s plus baseline wrote JSON and exited 0.",
+    "suite": {
+      "scripts_run": 55,
+      "scripts_pass": 52,
+      "scripts_fail": 3,
+      "failures": {
+        "round3_checks": "macOS export zip missing (untracked build artifact absent in clean VM, same as base)",
+        "orbit_checks": "105/106; only 2.5 s + 0.9 s contact-hold wall-clock timing under --fixed-fps 60, same as base",
+        "orbit_return_checks": "40/41; only 2.5 s + 0.9 s contact-hold wall-clock timing under --fixed-fps 60, same as base"
+      },
+      "environment_note": "First pass of round16b_planet_checks and round17_contact_checks failed only because this VM lacked Python numpy/Pillow for the offline generators. Installed them in a temporary venv and reran both: PASS checks=901 and PASS checks=756. All other 53 scripts were run in the same suite pass.",
+      "unrelated_known_errors": [
+        "tests/audio.gd:525 and tests/round14d_ui_depth_checks.gd:206,280 print removed-HUD-field errors while the tests pass, same as R22."
+      ]
+    }
+  },
+  "unchanged_on_capable_gpus": {
+    "iPhone_17_and_other_stock_high": "High look stays full: 1.0 3D scale, MSAA 2x, radiance 256, per-engine 24-segment plumes and full plume lights, both cloud shells and erosion detail, full ground shader, no globe hide, no plume LOD. Adaptive scale does not run.",
+    "global_changes": "Sky altitude throttle at 4 Hz (immediate big jumps) and HUD redraw at 12.5 Hz apply on all tiers. ACES is unchanged."
+  },
+  "unverified_headless": [
+    "Real Intel Mac and iPhone 17 FPS and frame time; probe must be run on real hardware.",
+    "Real Metal shader compile and pixels for FXAA, reduced scale, ground LOD, cloud handoff at 65 km, globe handoff, plume switch at 3.0-3.2 km and HUD cadence.",
+    "Thermal and battery effect of adaptive scale steps.",
+    "Product look or visual regressions on non-Intel GPUs.",
+    "Browser or device frame pacing."
+  ],
+  "mac_measure_checks": [
+    "On the Intel Mac, from the source project run: godot --path . -- --probe=1 --probe-seconds=10 (defaults 240, 5000, 34000 m and layers sky,ground,clouds,plume,hud). Copy the saved JSON to docs/round23_probe_intel.json. Compare baseline and each layer FPS at all three altitudes.",
+    "Confirm Intel Mac reports quality High, 3D scale 0.85, FXAA on, MSAA off, radiance 128, one cloud shell below 65 km.",
+    "Climb to 240 m, 5 km, 11 km, 34 km, 40 km, 65 km, 80 km with no probe and check: no visible pop at 3.0-3.2 km plume switch, 20/40 km ground changes, 65 km second cloud shell, globe handoff, or 4 Hz sky updates.",
+    "Check HUD readability and responsiveness at 240 m and 34 km, and that FPS stays at least 10 with adaptive scale settling at 0.85, 0.78 or 0.72.",
+    "On iPhone 17 (or a stock capable Mac), run the same climb and compare with R22: High must still show full scale, MSAA, detail, both shells, per-engine plumes, ground foam and 256 radiance; adaptive scale must not change.",
+    "Restart a flight to confirm adaptive scale resets to 0.85.",
+    "Confirm normal launch with no --probe flag never creates a probe JSON, never holds altitude and never changes selected unlocks."
+  ]
+}

@@ -18,6 +18,7 @@ var center: Vector3 = Vector3.ZERO
 var planet_radius: float = 0.0
 var altitude_m: float = 0.0
 var tier: int = QualityTier.Tier.HIGH
+var weak_gpu: bool = false
 var sun_dir: Vector3 = Vector3(0.0, 0.5, 0.8).normalized()
 var sun_color: Color = Color.WHITE
 var sun_apply_count: int = 0
@@ -124,11 +125,15 @@ func attach_planet(p_world_id: String, p_center: Vector3, p_radius: float) -> vo
 		_flush_sun()
 
 ## Seam: camera altitude in metres. Shells fade in from 8 km to 35 km.
+## Round 23: on the Intel High path, one shell below 65 km and detail off;
+## second shell and detail return above 65 km. Other GPUs keep both shells.
 func update_altitude(alt_m: float) -> void:
 	altitude_m = maxf(alt_m, 0.0)
 	var fade := altitude_fade_for(altitude_m)
 	var row := CloudDBScript.get_world(world_id)
-	var cap := CloudDBScript.shell_limit(tier, world_id)
+	var rules := CloudDBScript.shell_rules(tier, world_id, altitude_m, weak_gpu)
+	var cap := int(rules.get("shells", 0))
+	var use_detail := bool(rules.get("detail", false))
 	var has_l1 := bool(row.get("l1", false))
 	for i in _shell_nodes.size():
 		var mi := _shell_nodes[i]
@@ -137,7 +142,16 @@ func update_altitude(alt_m: float) -> void:
 		var active := has_l1 and i < cap
 		if i < _shell_materials.size() and _shell_materials[i] != null:
 			_shell_materials[i].set_shader_parameter("altitude_fade", fade if active else 0.0)
+			_shell_materials[i].set_shader_parameter("use_detail", 1.0 if (use_detail and active) else 0.0)
 		mi.visible = active and fade > 0.0001
+
+## Round 23: true only for the Intel macOS High path. Stock GPUs keep false.
+func set_weak_gpu(enabled: bool) -> void:
+	if weak_gpu == enabled:
+		return
+	weak_gpu = enabled
+	_apply_tier_layers()
+	update_altitude(altitude_m)
 
 ## Seam: one sun direction and colour from the scene light.
 func update_sun(p_sun_dir: Vector3, p_sun_color: Color) -> void:
@@ -254,8 +268,9 @@ func _apply_tier_layers() -> void:
 	_ensure_root()
 	var layer := CloudDBScript.tier_layers(tier)
 	var row := CloudDBScript.get_world(world_id)
-	var cap := CloudDBScript.shell_limit(tier, world_id)
-	var use_detail := bool(layer.get("l1_detail", false)) and world_id == "earth"
+	var rules := CloudDBScript.shell_rules(tier, world_id, altitude_m, weak_gpu)
+	var cap := int(rules.get("shells", 0))
+	var use_detail := bool(rules.get("detail", false))
 	var has_l1 := bool(row.get("l1", false))
 	# Layer 2: local decks rebuild for the active world/tier (Low merged deck).
 	if decks != null:
@@ -394,6 +409,8 @@ func active_shell_count() -> int:
 	var row := CloudDBScript.get_world(world_id)
 	if not bool(row.get("l1", false)):
 		return 0
+	if weak_gpu and tier == QualityTier.Tier.HIGH:
+		return int(CloudDBScript.shell_rules(tier, world_id, altitude_m, true).get("shells", 0))
 	return mini(int(row.get("shell_count", 0)), int(CloudDBScript.tier_layers(tier).get("l1_shells", 1)))
 
 func draw_call_proxy() -> int:

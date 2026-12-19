@@ -91,7 +91,15 @@ var selected_mission_id: String = ""
 var rocket_design = null # RocketDesign resource (never null after _current_design())
 
 # Round 2: sky altitude caching, photo mode and on-demand stats.
+# Round 23: push sky altitude at most 4 Hz (0.25 s). Big jumps and first set
+# apply immediately so teleport tests and launch transitions stay smooth.
+const SKY_ALT_INTERVAL_S := 0.25
+const SKY_ALT_JUMP_M := 5000.0
+const GLOBE_COVER_MARGIN := 1.04
 var _last_sky_altitude: float = -1.0e9
+var _sky_alt_pending: float = 0.0
+var _sky_alt_dirty: bool = false
+var _sky_alt_wait_s: float = 0.0
 var photo_mode_active: bool = false
 var _debug_stats: bool = false
 var _stats_timer: float = 0.0
@@ -399,17 +407,30 @@ func return_to_menu() -> void:
 
 func _set_sky_altitude(altitude: float) -> void:
 	# Only push a new sky altitude when it really moves; every change refreshes the
-	# sky cubemap pass, so avoid doing it every physics tick.
+	# sky cubemap pass. Round 23: limit pushes to 4 Hz, keep the ground hint live.
+	if world_node:
+		var ground_hint := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+		if ground_hint != null and ground_hint.has_method("set_altitude"):
+			ground_hint.set_altitude(altitude)
 	if absf(altitude - _last_sky_altitude) < maxf(2.0, absf(altitude) * 0.002):
-		if world_node:
-			var ground_hint := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
-			if ground_hint != null and ground_hint.has_method("set_altitude"):
-				ground_hint.set_altitude(altitude)
 		return
-	_set_sky_altitude_exact(altitude)
+	var big_jump := absf(altitude - _last_sky_altitude) > maxf(SKY_ALT_JUMP_M, absf(_last_sky_altitude) * 0.2)
+	if _sky_alt_wait_s >= SKY_ALT_INTERVAL_S or big_jump or _last_sky_altitude < -1.0e8:
+		_set_sky_altitude_exact(altitude)
+	else:
+		_sky_alt_pending = altitude
+		_sky_alt_dirty = true
+
+func _flush_sky_altitude(delta: float) -> void:
+	_sky_alt_wait_s = minf(_sky_alt_wait_s + maxf(delta, 0.0), SKY_ALT_INTERVAL_S)
+	if _sky_alt_dirty and _sky_alt_wait_s >= SKY_ALT_INTERVAL_S:
+		_set_sky_altitude_exact(_sky_alt_pending)
 
 func _set_sky_altitude_exact(altitude: float) -> void:
 	_last_sky_altitude = altitude
+	_sky_alt_pending = altitude
+	_sky_alt_dirty = false
+	_sky_alt_wait_s = 0.0
 	if world_node:
 		var ground_hint := world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
 		if ground_hint != null and ground_hint.has_method("set_altitude"):
@@ -658,6 +679,7 @@ func _sync_planet_visual(world_id: String, radius_m: float, p_tier: int = -1) ->
 	planet_visual.set_sun_dir(_scene_sun_dir())
 	planet_visual.set_time(_planet_visual_time)
 	planet_visual.visible = true
+	_update_planet_globe_coverage()
 
 func _drop_planet_visual() -> void:
 	if planet_visual != null and is_instance_valid(planet_visual):
@@ -686,6 +708,32 @@ func _update_planet_visual(delta: float) -> void:
 	_planet_visual_time += delta
 	planet_visual.set_time(_planet_visual_time)
 	planet_visual.set_sun_dir(_scene_sun_dir())
+
+## Round 23: true only when the curved ground patch covers the full horizon.
+## Hand off to the globe before the ground edge ends (4% safety margin).
+static func globe_covered_by_ground(planet_radius_m: float, altitude_m: float, grid_radius_m: float) -> bool:
+	var r := maxf(planet_radius_m, 0.0)
+	var h := maxf(altitude_m, 0.0)
+	var g := maxf(grid_radius_m, 0.0)
+	if r <= 0.0 or g <= 0.0:
+		return false
+	var horizon := sqrt(2.0 * r * h + h * h)
+	return g >= horizon * GLOBE_COVER_MARGIN
+
+func _update_planet_globe_coverage() -> void:
+	if planet_visual == null or not is_instance_valid(planet_visual):
+		return
+	var ground = null
+	if world_node != null and is_instance_valid(world_node):
+		ground = world_node.get_node_or_null("LaunchSite/Terrain/Ocean")
+	var alt := 0.0
+	if selected_vehicle != null and is_instance_valid(selected_vehicle):
+		alt = float(selected_vehicle.altitude_asl)
+	var covered := false
+	if ground != null and bool(ground.get("visible")) and ground.get("grid_radius") != null:
+		covered = globe_covered_by_ground(_planet_visual_radius, alt, float(ground.get("grid_radius")))
+	if planet_visual.has_method("set_globe_visible"):
+		planet_visual.set_globe_visible(not covered)
 
 ## Apply the selected RocketDesign to a Stack FlightController.
 func _configure_stack_design(stack) -> void:
@@ -893,6 +941,7 @@ func start_mission_activate() -> void:
 	is_paused = false
 	_release_flight_inputs()
 	set_time_warp_index(0)
+	QualityTier.begin_flight(get_parent())
 	if staging_manager:
 		staging_manager.start_mission_countdown()
 	_reset_flight_tracking()
@@ -944,6 +993,7 @@ func restart_mission() -> bool:
 	if menu_controller: menu_controller.show_controls(false)
 	_apply_selected_mission_for_flight()
 	_spawn_initial_stack()
+	QualityTier.begin_flight(get_parent())
 	results_active = false
 	is_game_active = true
 	_release_flight_inputs()
@@ -1167,6 +1217,7 @@ func _update_round6_visual_hooks(delta: float) -> void:
 			_plasma_shake_done = false
 
 func _update_environment_atmosphere() -> void:
+	_update_planet_globe_coverage()
 	if not environment_world or not environment_world.environment:
 		return
 
@@ -1973,6 +2024,8 @@ func _maybe_start_photo_mode() -> void:
 
 func _process(delta: float) -> void:
 	_observe_contacts()
+	_flush_sky_altitude(delta)
+	QualityTier.tick_adaptive(delta, get_parent())
 	if not _debug_stats:
 		return
 	_stats_timer += delta

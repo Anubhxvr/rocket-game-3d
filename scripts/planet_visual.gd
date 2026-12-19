@@ -208,6 +208,12 @@ func _update_ring_frame() -> void:
 	_ring_mat.set_shader_parameter("ring_axis", xf.basis.y.normalized())
 	_ring_mat.set_shader_parameter("planet_center", xf.origin)
 
+## Round 23: hide only the globe mesh when curved ground fully covers it.
+## Rings stay visible because they can extend above the horizon.
+func set_globe_visible(visible_now: bool) -> void:
+	if _sphere != null:
+		_sphere.visible = visible_now
+
 func get_sphere_node() -> MeshInstance3D:
 	return _sphere
 

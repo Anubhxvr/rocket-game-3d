@@ -39,19 +39,83 @@ const MAX_PARTICLES := { Tier.LOW: 300, Tier.BALANCED: 1500, Tier.HIGH: 6000 }
 const MAX_PUFFS := { Tier.LOW: 0, Tier.BALANCED: 8, Tier.HIGH: 24 }
 const TRAIL_PARTICLES := { Tier.LOW: 0, Tier.BALANCED: 60, Tier.HIGH: 300 }
 const DUST_PARTICLES := { Tier.LOW: 0, Tier.BALANCED: 60, Tier.HIGH: 400 }
-const SLOW_INTEL_RENDER_SCALE := 0.80
+# Round 23: slow Intel Mac High path. 3D scale 0.85 with FXAA; 2D UI stays native.
+const SLOW_INTEL_RENDER_SCALE := 0.85
+const INTEL_MSAA_RADIANCE := Sky.RADIANCE_SIZE_128
+const ADAPTIVE_SCALES := [0.85, 0.78, 0.72]
+const ADAPTIVE_LOW_FPS := 10.0
+const ADAPTIVE_SAMPLE_S := 1.0
+const ADAPTIVE_HOLD_SAMPLES := 4
+const PROBE_FLAG := "--probe=1"
 
 static var current_tier: int = Tier.HIGH
 static var last_shadow_atlas_size: int = 2048
 static var applied_count: int = 0
 static var _renderer_logged: bool = false
 static var slow_intel_mode: bool = false
+static var probe_mode: bool = false
+static var adaptive_scale_index: int = 0
+static var adaptive_sample_accum: float = 0.0
+static var adaptive_low_samples: int = 0
 
 static func is_web() -> bool:
 	return OS.has_feature("web")
 
 static func is_mobile_platform() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+
+## Pure GPU gate. Only Intel graphics on macOS uses the reduced High path.
+## iPhone, Apple silicon, Windows and web always keep the full High look.
+static func gpu_path_for(platform: String, vendor: String, adapter_name: String, web: bool = false) -> String:
+	if web or platform.to_lower() != "macos":
+		return "full"
+	var v := vendor.to_lower()
+	var n := adapter_name.to_lower()
+	if v.contains("intel") or v.contains("0x8086") or n.contains("intel"):
+		return "intel"
+	return "full"
+
+static func detect_gpu_path() -> String:
+	if is_web() or OS.get_name() != "macOS":
+		return "full"
+	return gpu_path_for(OS.get_name(), RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name(), false)
+
+static func is_intel_macos_gpu() -> bool:
+	return detect_gpu_path() == "intel"
+
+## Pure viewport settings for a tier. weak_high is true only for Intel macOS High.
+static func viewport_perf_for(tier: int, weak_high: bool) -> Dictionary:
+	var t := int(tier)
+	if t == Tier.HIGH and weak_high:
+		return {
+			"msaa": Viewport.MSAA_DISABLED,
+			"screen_space_aa": Viewport.SCREEN_SPACE_AA_FXAA,
+			"render_scale": SLOW_INTEL_RENDER_SCALE,
+			"radiance": INTEL_MSAA_RADIANCE,
+		}
+	return {
+		"msaa": Viewport.MSAA_2X if t == Tier.HIGH else Viewport.MSAA_DISABLED,
+		"screen_space_aa": Viewport.SCREEN_SPACE_AA_DISABLED,
+		"render_scale": float(RENDER_SCALE.get(t, 1.0)),
+		"radiance": int(RADIANCE_SIZE.get(t, Sky.RADIANCE_SIZE_64)),
+	}
+
+## Pure adaptive step rule: down only after 4 consecutive low FPS samples.
+static func next_adaptive_index(index: int, consecutive_low_samples: int) -> int:
+	var i := clampi(int(index), 0, ADAPTIVE_SCALES.size() - 1)
+	if int(consecutive_low_samples) >= ADAPTIVE_HOLD_SAMPLES and i < ADAPTIVE_SCALES.size() - 1:
+		return i + 1
+	return i
+
+## Probe flag parser. Normal gameplay has no probe flag and never starts a probe.
+static func probe_requested(args: PackedStringArray) -> bool:
+	for arg in args:
+		if str(arg) == PROBE_FLAG or str(arg).begins_with(PROBE_FLAG + ","):
+			return true
+	return false
+
+static func is_probe_requested() -> bool:
+	return probe_requested(OS.get_cmdline_args()) or probe_requested(OS.get_cmdline_user_args())
 
 ## Web lists Low and Balanced only; native iPhone and Mac list Low, Balanced, High.
 static func platform_tiers() -> Array[int]:
@@ -79,6 +143,39 @@ static func resolve_default_tier(_is_phone: bool = false) -> int:
 	if is_web():
 		return Tier.LOW
 	return Tier.HIGH
+
+## Round 23: reset the down-only adaptive scale at the start of each flight.
+static func begin_flight(main_node: Node) -> void:
+	adaptive_scale_index = 0
+	adaptive_sample_accum = 0.0
+	adaptive_low_samples = 0
+	if main_node == null or not slow_intel_mode:
+		return
+	var vp: Viewport = main_node.get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = float(ADAPTIVE_SCALES[0])
+
+## Sampling runs from GameManager._process. It only steps down and never in probe mode.
+static func tick_adaptive(delta: float, main_node: Node) -> int:
+	if not slow_intel_mode or probe_mode or delta <= 0.0:
+		return adaptive_scale_index
+	adaptive_sample_accum += delta
+	if adaptive_sample_accum < ADAPTIVE_SAMPLE_S:
+		return adaptive_scale_index
+	adaptive_sample_accum = 0.0
+	if Engine.get_frames_per_second() < ADAPTIVE_LOW_FPS:
+		adaptive_low_samples += 1
+	else:
+		adaptive_low_samples = 0
+	var next := next_adaptive_index(adaptive_scale_index, adaptive_low_samples)
+	if next != adaptive_scale_index:
+		adaptive_scale_index = next
+		adaptive_low_samples = 0
+		if main_node != null:
+			var vp: Viewport = main_node.get_viewport()
+			if vp != null:
+				vp.scaling_3d_scale = float(ADAPTIVE_SCALES[adaptive_scale_index])
+	return adaptive_scale_index
 
 static func default_option_index(is_phone: bool) -> int:
 	return option_index_for_tier(resolve_default_tier(is_phone))
@@ -173,10 +270,14 @@ static func slow_intel_profile() -> Dictionary:
 	return {
 		"tier": Tier.HIGH,
 		"render_scale": SLOW_INTEL_RENDER_SCALE,
-		"plume_tessellation": 16,
+		"plume_tessellation": 24,
 		"ssao": false,
 		"volumetric_fog": false,
 		"effects": "full",
+		"msaa": false,
+		"fxaa": true,
+		"radiance": 128,
+		"adaptive_scales": ADAPTIVE_SCALES.duplicate(),
 	}
 
 static func grid_rings(tier: int = -1) -> int:
@@ -202,7 +303,12 @@ static func shadow_mode(tier: int = -1) -> int:
 ## Applies one preset to the live scene. main_node is the Main scene root (parent of GameManager).
 static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 	current_tier = int(clamp(tier, Tier.LOW, Tier.HIGH))
-	slow_intel_mode = false
+	var weak_high := current_tier == Tier.HIGH and is_intel_macos_gpu()
+	slow_intel_mode = weak_high
+	adaptive_scale_index = 0
+	adaptive_sample_accum = 0.0
+	adaptive_low_samples = 0
+	var perf := viewport_perf_for(current_tier, weak_high)
 	applied_count += 1
 	if main_node == null:
 		return
@@ -225,11 +331,12 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 	var web_tier := t == Tier.LOW or t == Tier.BALANCED
 	var low_detail := 1.0 if t == Tier.LOW else 0.0
 
-	# --- Viewport ---
+	# --- Viewport: Intel High uses FXAA + 0.85 3D scale; capable GPUs keep MSAA 2x ---
 	if vp != null:
-		vp.msaa_3d = Viewport.MSAA_2X if t == Tier.HIGH else Viewport.MSAA_DISABLED
+		vp.msaa_3d = int(perf.msaa)
+		vp.screen_space_aa = int(perf.screen_space_aa)
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		vp.scaling_3d_scale = float(RENDER_SCALE.get(t, 1.0))
+		vp.scaling_3d_scale = float(perf.render_scale)
 
 	# --- Environment: tonemap, glow, ambient and reflections ---
 	if env_node != null and env_node.environment != null:
@@ -256,7 +363,7 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if t == Tier.LOW else Environment.REFLECTION_SOURCE_SKY
 		var sky: Sky = env.sky
 		if sky != null:
-			sky.radiance_size = int(RADIANCE_SIZE.get(t, Sky.RADIANCE_SIZE_64))
+			sky.radiance_size = int(perf.radiance)
 			sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 			if sky.sky_material is ShaderMaterial:
 				var sm := sky.sky_material as ShaderMaterial
@@ -290,6 +397,7 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 				elif t == Tier.HIGH:
 					level = 3.0
 				gmat.set_shader_parameter("detail_level", level)
+				gmat.set_shader_parameter("perf_lod", 1.0 if weak_high else 0.0)
 		var site := world.get_node_or_null("LaunchSite")
 		if site != null and site.has_method("set_particle_backend"):
 			site.set_particle_backend(is_gpu_particle_tier(t))
@@ -313,6 +421,8 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 	var cloud_node: Node = main_node.get_node_or_null("CloudSystem")
 	if cloud_node == null and gm != null:
 		cloud_node = gm.get("cloud_system") as Node
+	if cloud_node != null and cloud_node.has_method("set_weak_gpu"):
+		cloud_node.set_weak_gpu(weak_high)
 	if cloud_node != null and cloud_node.has_method("set_tier"):
 		cloud_node.set_tier(t)
 
@@ -322,6 +432,7 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 
 	# --- Vehicles: tier-specific plume detail, lights, particles and effects ---
 	for node in main_node.find_children("*", "RigidBody3D", true, false):
+		node.set_meta("perf_weak_gpu", weak_high)
 		if "set_visual_tier" in node:
 			node.set_visual_tier(t)
 		elif "set_high_detail_plume" in node:
@@ -331,6 +442,7 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 static func configure_vehicle(body: Node) -> void:
 	if body == null:
 		return
+	body.set_meta("perf_weak_gpu", slow_intel_mode)
 	if "set_visual_tier" in body:
 		body.set_visual_tier(current_tier)
 	elif "set_high_detail_plume" in body:
@@ -342,11 +454,17 @@ static func apply_slow_intel_mitigation(main_node: Node) -> Dictionary:
 	var profile := slow_intel_profile()
 	slow_intel_mode = true
 	current_tier = Tier.HIGH
+	adaptive_scale_index = 0
+	adaptive_sample_accum = 0.0
+	adaptive_low_samples = 0
 	if main_node != null:
 		var vp: Viewport = main_node.get_viewport()
 		if vp != null:
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 			vp.scaling_3d_scale = float(profile["render_scale"])
 		for node in main_node.find_children("*", "RigidBody3D", true, false):
+			node.set_meta("perf_weak_gpu", true)
 			if "set_visual_tier" in node:
 				node.set_visual_tier(Tier.HIGH)
 			if "set_plume_tessellation" in node:
