@@ -2,22 +2,58 @@
   "round": "32",
   "date": "2026-12-19",
   "base": "55a1777bec0805860bc4a1d0ce50735c89f2a2f5",
-  "final_commit": "PENDING",
-  "remote_main_verified": "PENDING",
+  "final_commit": "6a1b6c33d2d863857d042adea61b7519eaa0599f",
+  "remote_main_verified": "6a1b6c33d2d863857d042adea61b7519eaa0599f",
   "scope": "Touch controls for the 3D hangar editor at 844x390 landscape with the mouse path unchanged: finger part drag/drop/cancel, one-finger orbit, two-finger pinch, stray-finger and drag camera gate, tap Options / second tap or 450 ms hold Specs, one-tap variant and finish swap, 88 px part rows, 44 px targets, stage-safe non-overlapping hot-spots, Simple plain hints vs Advanced camera map / socket numbers / undo history rows. All parts stay unlocked, one amber action (USE), no new dependencies, no existing test edited.",
   "gesture_map": [
-    {"input": "1 finger drag on a part tile, variant row or DRAG OUT grip", "action": "Carry the part ghost, same #3BE07A snap outline and 80/136 px magnet"},
-    {"input": "Drop on a valid socket", "action": "Attach the part"},
-    {"input": "Drop on empty space, back on the panel, off screen or cancelled touch", "action": "Cancel, no state change, never delete"},
-    {"input": "1 finger drag on empty 3D space", "action": "Orbit the view (yaw +/-1.22 rad, pitch -0.45..0.80 rad)"},
-    {"input": "2 fingers on empty 3D space", "action": "Pinch zoom (distance scale 0.55..1.8), never orbits"},
-    {"input": "Tap a placed part or its hot-spot", "action": "Options"},
-    {"input": "Tap the same part again", "action": "Specs"},
-    {"input": "Hold a placed part 450 ms", "action": "Specs"},
-    {"input": "Tap variant row / finish swatch / top-bar action", "action": "Swap variant / change tank finish / UNDO, REMOVE, SAVE, MENU, USE"},
-    {"input": "Second finger during a part drag", "action": "Ignored, drag continues, camera does not move"},
-    {"input": "Any finger on empty space during a part drag", "action": "No camera motion"},
-    {"input": "Any completed drag", "action": "Never also fires Options"}
+    {
+      "input": "1 finger drag on a part tile, variant row or DRAG OUT grip",
+      "action": "Carry the part ghost, same #3BE07A snap outline and 80/136 px magnet"
+    },
+    {
+      "input": "Drop on a valid socket",
+      "action": "Attach the part"
+    },
+    {
+      "input": "Drop on empty space, back on the panel, off screen or cancelled touch",
+      "action": "Cancel, no state change, never delete"
+    },
+    {
+      "input": "1 finger drag on empty 3D space",
+      "action": "Orbit the view (yaw +/-1.22 rad, pitch -0.45..0.80 rad)"
+    },
+    {
+      "input": "2 fingers on empty 3D space",
+      "action": "Pinch zoom (distance scale 0.55..1.8), never orbits"
+    },
+    {
+      "input": "Tap a placed part or its hot-spot",
+      "action": "Options"
+    },
+    {
+      "input": "Tap the same part again",
+      "action": "Specs"
+    },
+    {
+      "input": "Hold a placed part 450 ms",
+      "action": "Specs"
+    },
+    {
+      "input": "Tap variant row / finish swatch / top-bar action",
+      "action": "Swap variant / change tank finish / UNDO, REMOVE, SAVE, MENU, USE"
+    },
+    {
+      "input": "Second finger during a part drag",
+      "action": "Ignored, drag continues, camera does not move"
+    },
+    {
+      "input": "Any finger on empty space during a part drag",
+      "action": "No camera motion"
+    },
+    {
+      "input": "Any completed drag",
+      "action": "Never also fires Options"
+    }
   ],
   "plan_vs_built": {
     "step_1_model_and_camera": "Built: scripts/hangar_editor_model.gd adds TOUCH_SLOP_PX, TARGET_MIN_PX=44, PART_ROW_MIN_H=88, orbit/pinch/zoom constants and pure helpers (touch_past_slop, camera_allowed, orbit_after, pinch_zoom_factor, zoom_after, gesture_map_line, socket_number, socket_numbers_text), undo labels with undo_history()/undo_summary(). scripts/hangar_scene.gd keeps the Round 28 frame and adds orbit_by, zoom_by, reset_camera, camera_orbit_state. Editor resets the camera on open.",
@@ -79,7 +115,12 @@
     ],
     "suite": {
       "standalone_scripts": 63,
-      "excluded_non_standalone_helpers": ["tests/audio.gd", "tests/native_mission.gd", "tests/visual_capture.gd", "tests/test_runner.gd"],
+      "excluded_non_standalone_helpers": [
+        "tests/audio.gd",
+        "tests/native_mission.gd",
+        "tests/visual_capture.gd",
+        "tests/test_runner.gd"
+      ],
       "result": "63/63 PASS",
       "pass_count": 63,
       "fail_count": 0,
