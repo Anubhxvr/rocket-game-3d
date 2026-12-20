@@ -11,6 +11,11 @@ var jobs: Array = []
 var timeout_sec: float = 60.0
 var yield_between_jobs: bool = true
 var wait_first_frame: bool = true
+## Round 37: launch-only mode. Paint the opaque loader once, run every job
+## without per-job frame waits, then let the menu wait for the flight frame.
+var paint_once: bool = false
+var process_wait_count: int = 0
+var post_draw_wait_count: int = 0
 var running: bool = false
 var percent: float = 0.0
 var current_step: String = ""
@@ -20,12 +25,15 @@ var error_detail: String = ""
 var step_elapsed_ms: float = 0.0
 
 
-func setup(p_screen: LoadingScreen, p_jobs: Array, p_timeout: float = 60.0, p_yield_between: bool = true, p_wait_first: bool = true) -> void:
+func setup(p_screen: LoadingScreen, p_jobs: Array, p_timeout: float = 60.0, p_yield_between: bool = true, p_wait_first: bool = true, p_paint_once: bool = false) -> void:
 	screen = p_screen
 	jobs = p_jobs
 	timeout_sec = p_timeout
 	yield_between_jobs = p_yield_between
 	wait_first_frame = p_wait_first
+	paint_once = p_paint_once
+	process_wait_count = 0
+	post_draw_wait_count = 0
 
 
 func start() -> void:
@@ -55,9 +63,22 @@ func _fail(step_label: String, detail: String, can_retry: bool = true) -> void:
 
 func _run() -> void:
 	if wait_first_frame:
+		process_wait_count += 1
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
+	if paint_once:
+		# One painted loader frame before any blocking launch job.
+		process_wait_count += 1
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		if DisplayServer.get_name() != "headless":
+			post_draw_wait_count += 1
+			await RenderingServer.frame_post_draw
+			if not is_inside_tree():
+				return
+		LoadingTrace.mark("loader_paint_once", {"process_waits": process_wait_count, "post_draw_waits": post_draw_wait_count})
 	var total_weight: float = 0.0
 	for j in jobs:
 		total_weight += maxf(0.001, float((j as Dictionary).get("weight", 1.0)))
@@ -76,6 +97,12 @@ func _run() -> void:
 		var base_percent: float = percent
 		if screen != null and is_instance_valid(screen):
 			screen.set_loading(label, percent)
+		if paint_once and bool(job.get("paint_once_wait", false)):
+			# Round 37: one progress-label frame before the heavy stack job.
+			process_wait_count += 1
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
 		LoadingTrace.mark("step_start", {"index": i, "id": step_id, "label": label})
 		var start_usec: int = Time.get_ticks_usec()
 		step_elapsed_ms = 0.0
@@ -83,12 +110,14 @@ func _run() -> void:
 		if not start_cb.is_valid():
 			_fail(label, "No start action for step.")
 			return
-		if yield_between_jobs:
+		if yield_between_jobs and not paint_once:
 			# Round 14e: paint the new step label before a blocking start callback.
+			process_wait_count += 1
 			await get_tree().process_frame
 			if not is_inside_tree():
 				return
 			if DisplayServer.get_name() != "headless":
+				post_draw_wait_count += 1
 				await RenderingServer.frame_post_draw
 				if not is_inside_tree():
 					return
@@ -131,7 +160,8 @@ func _run() -> void:
 		base_weight += weight
 		LoadingTrace.record_step(i, step_id, label, weight, start_usec, Time.get_ticks_usec(), percent, detail)
 		LoadingTrace.mark("step_done", {"index": i, "id": step_id, "label": label})
-		if yield_between_jobs:
+		if yield_between_jobs and not paint_once:
+			process_wait_count += 1
 			await get_tree().process_frame
 			if not is_inside_tree():
 				return

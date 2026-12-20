@@ -1528,7 +1528,7 @@ func _start_launch_staged() -> void:
 	var jobs: Array = [
 		{"id": "launch_audio", "label": "Preparing launch", "weight": 1.0, "start": Callable(self, "_launch_job_prepare"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
 		{"id": "launch_world", "label": "Loading mission world", "weight": 2.0, "start": Callable(self, "_launch_job_world"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
-		{"id": "launch_stack", "label": "Assembling rocket", "weight": 2.0, "start": Callable(self, "_launch_job_spawn"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
+		{"id": "launch_stack", "label": "Assembling rocket", "weight": 2.0, "start": Callable(self, "_launch_job_spawn"), "poll": Callable(self, "_launch_poll_done"), "retryable": true, "paint_once_wait": true},
 		{"id": "launch_activate", "label": "Starting countdown", "weight": 1.0, "start": Callable(self, "_launch_job_activate"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
 	]
 	var runner: LoadingRunner = LoadingRunnerScript.new()
@@ -1536,8 +1536,9 @@ func _start_launch_staged() -> void:
 	_launch_runner = runner
 	runner.finished.connect(_on_launch_loading_finished.bind(scr, runner))
 	scr.retry_requested.connect(_on_launch_retry.bind(scr, runner))
-	# Round 14e: yield between jobs and paint each step before blocking work.
-	runner.setup(scr, jobs, 30.0, true, true)
+	# Round 37: paint the opaque loader once, then run all four jobs without
+	# per-job frame waits. Boot keeps its existing staged behavior.
+	runner.setup(scr, jobs, 30.0, true, false, true)
 	runner.start()
 
 func _launch_job_prepare() -> void:
@@ -1583,6 +1584,9 @@ func _on_launch_loading_finished(ok: bool, scr: LoadingScreen, runner: LoadingRu
 		if _launch_runner == runner:
 			_launch_runner = null
 		await get_tree().process_frame
+		# Round 37: mark the first frame drawn after the loader closes.
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
 		LoadingTrace.mark("flight_first_frame")
 
 func _on_launch_retry(scr: LoadingScreen, runner: LoadingRunner) -> void:
