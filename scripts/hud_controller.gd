@@ -81,6 +81,7 @@ var _toast_current: Dictionary = {}
 var _toast_elapsed: float = 0.0
 var _toast_duration: float = 0.0
 var _sig: Dictionary = {}
+var _telemetry_cache: Dictionary = {}
 var _redraw_accum: float = 0.0
 var _last_phase_badge: String = ""
 var _map_pulse_done: bool = false
@@ -565,6 +566,14 @@ func next_action_text() -> String:
 	return ""
 
 func telemetry() -> Dictionary:
+	return _telemetry_fresh()
+
+func cached_telemetry() -> Dictionary:
+	if _telemetry_cache.is_empty():
+		_telemetry_cache = _telemetry_fresh()
+	return _telemetry_cache
+
+func _telemetry_fresh() -> Dictionary:
 	PerfFlightCounters.add_alloc("hud_update", 9)
 	var d := {
 		"alt_m": 0.0, "speed_mps": 0.0, "agl_m": 0.0, "vs_mps": 0.0,
@@ -947,7 +956,8 @@ func _process(delta: float) -> void:
 	_redraw_accum += delta
 	if _redraw_accum >= HUD_REDRAW_INTERVAL_S:
 		_redraw_accum = 0.0
-		var sig := "%s|%s|%s|%s|%s|%s|%s" % [phase_badge(), clock_text(), str(telemetry().get("alt_text", "")), str(telemetry().get("speed_text", "")), str(autopilot_popover_open), str(data_drawer_open), str(_toast_current.get("title", ""))]
+		_telemetry_cache = _telemetry_fresh()
+		var sig := "%s|%s|%s|%s|%s|%s|%s" % [phase_badge(), clock_text(), str(_telemetry_cache.get("alt_text", "")), str(_telemetry_cache.get("speed_text", "")), str(autopilot_popover_open), str(data_drawer_open), str(_toast_current.get("title", ""))]
 		if sig != str(_sig.get("frame", "")):
 			_sig["frame"] = sig
 			text_updates += 1
