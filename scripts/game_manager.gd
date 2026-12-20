@@ -35,6 +35,7 @@ const CloudOverlayScript = preload("res://scripts/cloud_overlay.gd")
 const PlanetVisualScript = preload("res://scripts/planet_visual.gd")
 const PlanetDBScript = preload("res://scripts/planet_db.gd")
 const CraftFleetScript = preload("res://scripts/craft_fleet.gd")
+const CraftStoreScript = preload("res://scripts/craft_store.gd")
 const CraftContactProxyScript = preload("res://scripts/craft_contact_proxy.gd")
 const CraftRailsScript = preload("res://scripts/craft_rails.gd")
 const DockingScript = preload("res://scripts/docking.gd")
@@ -102,6 +103,7 @@ var _fleet_sync_accum: float = 0.0
 # loader hides so cold boot time stays unchanged.
 var fleet_restore_done: bool = false
 var last_fleet_restore: Dictionary = {}
+var fleet_had_save_at_boot: bool = false
 var boot_restore_delay_s: float = 0.2
 var live_swap_count: int = 0
 
@@ -161,6 +163,7 @@ func _ready() -> void:
 	SettingsStore.load_settings()
 	SettingsStore.apply_audio()
 	QualityTier.log_renderer_once()
+	fleet_had_save_at_boot = _fleet_save_file_exists()
 	SaveStoreScript.load_data()
 	_ensure_craft_fleet()
 	if DisplayServer.get_name() != "headless":
@@ -190,6 +193,7 @@ func boot_prepare() -> void:
 	SettingsStore.load_settings()
 	SettingsStore.apply_audio()
 	QualityTier.log_renderer_once()
+	fleet_had_save_at_boot = _fleet_save_file_exists()
 	SaveStoreScript.load_data()
 	_ensure_craft_fleet()
 	if DisplayServer.get_name() != "headless":
@@ -218,8 +222,20 @@ func boot_finish() -> void:
 	call_deferred("_maybe_start_photo_mode")
 
 ## Round 40: wait until the title loader is gone before heavy fleet restore.
+func _fleet_save_file_exists() -> bool:
+	if FileAccess.file_exists(CraftStoreScript.MANUAL_PATH):
+		return true
+	for p in CraftStoreScript.AUTO_PATHS:
+		if FileAccess.file_exists(str(p)):
+			return true
+	return false
+
 func _restore_fleet_after_boot() -> void:
 	if fleet_restore_done or not is_inside_tree():
+		return
+	if not fleet_had_save_at_boot:
+		fleet_restore_done = true
+		last_fleet_restore = {"ok": false, "reason": "no_saved_fleet"}
 		return
 	if boot_restore_delay_s > 0.0:
 		await get_tree().create_timer(boot_restore_delay_s, true, false, true).timeout
