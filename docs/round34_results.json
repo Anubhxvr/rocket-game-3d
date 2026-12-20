@@ -1,0 +1,237 @@
+{
+  "round": 34,
+  "date": "2026-12-20",
+  "base_main": "f3d614486feab750bce021f881aa3f95a2802332",
+  "godot": "4.7.2-stable official, headless Linux VM (2 CPU, 3 GB), --fixed-fps 60",
+  "scope": "Space Agency building only. No flight physics, RocketMath, ComboTable values, part stats, MissionDefs, XP tables or save schema change. No production deploy.",
+  "steps": [
+    {
+      "step": 1,
+      "sha": "d155b6394451b465d191fed61d95eb259c3c121f",
+      "summary": "Space Agency set, fly-in flow and cold-boot headroom"
+    },
+    {
+      "step": 2,
+      "sha": "acf1ff0656961c2a461bc285cd09e98c2e554cd5",
+      "summary": "host HangarEditor and HangarScene in agency mode"
+    },
+    {
+      "step": 3,
+      "sha": "95a23e17e7af7f0dce9d1e8bc133fb6e7ada9241",
+      "summary": "route the Builder through the Space Agency"
+    },
+    {
+      "step": 4,
+      "sha": "final test/docs commit (SHA in final report)",
+      "summary": "Round 34 checks, results and docs"
+    }
+  ],
+  "cold_boot_ms": {
+    "method": "tools/measure_round14c_loading.gd, headless, --fixed-fps 60, fresh XDG_DATA_HOME and XDG_CONFIG_HOME per run, loading_complete time",
+    "r33_baseline_recorded_ms": 3259.552,
+    "pre_edit_remeasure_same_vm_runs_ms": [
+      3965.396,
+      3775.2,
+      3972.599
+    ],
+    "pre_edit_remeasure_same_vm_median_ms": 3965.396,
+    "after_runs_ms": [
+      3225.137,
+      2969.787,
+      3255.384
+    ],
+    "after_median_ms": 3225.137,
+    "after_min_ms": 2969.787,
+    "after_max_ms": 3255.384,
+    "gate_at_or_below_r33_baseline": true,
+    "boot_change": "main.tscn removed from BOOT_RESOURCES and loaded at the launch_site step so it does not race the combo bake on the worker pool. No agency scene or agency-only asset is preloaded at boot; no new loading screen.",
+    "combo_source": "built",
+    "agency_scene_preloaded_in_boot": false,
+    "new_loading_screen": false
+  },
+  "agency_scene": {
+    "path": "res://scenes/space_agency.tscn",
+    "scripts": [
+      "res://scripts/agency_flow.gd",
+      "res://scripts/agency_set.gd"
+    ],
+    "load_and_instantiate_ms": {
+      "round34_test": 0.082,
+      "separate_probe": 0.055
+    },
+    "hosted_nodes": "same HangarEditor (scripts/hangar_editor.gd) and HangarScene (scripts/hangar_scene.gd) instances; no second editor script or path",
+    "flyin": {
+      "first_open_sec": 1.6,
+      "later_open": "fade 0.24 s",
+      "tap_skip": "any touch/click/key",
+      "reduced_motion": "reduced path <= 0.2 s",
+      "once_per_session": true
+    }
+  },
+  "tier_counts": {
+    "note": "Agency-added geometry and lights only; shadow_lights_total_scene includes the existing HangarScene sun (1 shadow-casting light). Balanced uses the High set geometry/material path.",
+    "Low": {
+      "draw_calls_added": 9,
+      "primitives": 88,
+      "meshes": 9,
+      "lights": 1,
+      "shadow_lights_added": 0,
+      "shadow_lights_total_scene": 1,
+      "shader_noise": "none",
+      "flat_unshaded": true
+    },
+    "Balanced": {
+      "draw_calls_added": 20,
+      "primitives": 748,
+      "meshes": 20,
+      "lights": 2,
+      "shadow_lights_added": 1,
+      "shadow_lights_total_scene": 2,
+      "shader_noise": "none"
+    },
+    "High": {
+      "draw_calls_added": 20,
+      "primitives": 748,
+      "meshes": 20,
+      "lights": 2,
+      "shadow_lights_added": 1,
+      "shadow_lights_total_scene": 2,
+      "shader_noise": "none",
+      "gate_draw_calls_le_40": true,
+      "gate_shadow_lights_le_2": true
+    },
+    "materials": "shared StandardMaterial3D per color/finish; existing rocket node and meshes reused on tier switch; no new shader and no noise",
+    "high_prop_trim_note": "With 20 added draw calls High is under the ~40 budget; no prop cut was needed."
+  },
+  "layout_proof": {
+    "sizes": [
+      {
+        "w": 844,
+        "h": 390
+      },
+      {
+        "w": 1280,
+        "h": 720
+      },
+      {
+        "w": 1565,
+        "h": 720
+      }
+    ],
+    "top_bar_px": 44,
+    "launch_button_px": {
+      "w": 88,
+      "h": 44,
+      "text": "LAUNCH",
+      "color": "amber"
+    },
+    "min_target_px": 44,
+    "checked_targets": "every visible Button in the hosted editor, including all six hot-spots, top buttons, chips, tiles, finish buttons, options/specs rows and hint button",
+    "overlap_checks": "pairwise among top bar, left panel, right sheet, mission board, hint bar and every hot-spot; all clear",
+    "hotspots_inside_free_stage": true,
+    "safe_area_844x390": {
+      "rect": [
+        44,
+        0,
+        756,
+        369
+      ],
+      "applied_to": "editor layout, top bar, left panel, right sheet, mission board, hint bar, Launch button and hot-spots"
+    }
+  },
+  "mission_board": {
+    "steps": {
+      "4": {
+        "mission_id": "I01",
+        "label": "M01 Earth Orbit",
+        "world": "Earth",
+        "required_dv_m_s": 9327.0896,
+        "launch_allowed_default_design": false,
+        "reason": "Launch blocked: Coastal Standard cannot complete M01 Earth Orbit. Cannot reach orbit with this rocket"
+      },
+      "11": {
+        "mission_id": "I08",
+        "label": "M08 Venus Orbit",
+        "world": "Venus",
+        "required_dv_m_s": 6200.0,
+        "launch_allowed_default_design": false,
+        "reason": "plain-word Launch blocked reason shown on board"
+      },
+      "12": {
+        "mission_id": "I09",
+        "label": "M09 Jupiter Flyby",
+        "world": "Jupiter",
+        "required_dv_m_s": 6300.0,
+        "launch_allowed_default_design": false,
+        "reason": "plain-word Launch blocked reason shown on board"
+      }
+    },
+    "launch_gate": "LAUNCH uses the same preflight/block reasons; blocked design disables and greys the button, board shows the reason, blocked hand-off is never called; feasible step hands off once to the existing launch path.",
+    "round31_builder_button": "kept: rocket-fixable block shows Builder and opens the agency; mission-lock and fleet-full blocks do not show it"
+  },
+  "tests": {
+    "new_test": {
+      "file": "tests/round34_agency_checks.gd",
+      "result": "PASS",
+      "checks": 436,
+      "failures": 0,
+      "wall_sec": 17.45,
+      "under_120s": true
+    },
+    "required_unchanged_gate_tests": {
+      "round28_hangar_editor_checks": {
+        "checks": 192,
+        "failures": 0
+      },
+      "round32_editor_touch_checks": {
+        "checks": 584,
+        "failures": 0
+      },
+      "round33_part_catalog_checks": {
+        "checks": 756,
+        "failures": 0
+      },
+      "round14_ui_screens_checks": {
+        "checks": 371,
+        "failures": 0
+      },
+      "round14f_real_layout_checks": {
+        "checks": 4527,
+        "failures": 0
+      },
+      "round29_fixes_checks": {
+        "checks": 300,
+        "failures": 0
+      }
+    },
+    "full_suite": {
+      "runner": "4 excluded helper scripts; 65 standalone test scripts; 2 workers, cap 1800 s",
+      "wall_sec": 1950.96,
+      "under_2000s": true,
+      "scripts": 65,
+      "passed": 64,
+      "failed": 1,
+      "only_failure": {
+        "test": "round3_checks.gd",
+        "sec": 0.46,
+        "reason": "macOS export zip missing (pre-existing environment-only failure; no zip added or faked, no check loosened)"
+      },
+      "planet_missions_checks": {
+        "exit": 0,
+        "sec": 613.73
+      }
+    }
+  },
+  "device_only_unverified": [
+    "Real Mac Metal compile and rendering of the Space Agency coast exterior and high-bay interior (lighting, shadows, material look, bay door and sign readability).",
+    "Real iPhone 17 and Intel Mac frame rate and GPU cost on High/Balanced/Low, including the 15-19 FPS Intel Mac baseline; headless counts do not measure GPU time.",
+    "Real finger touch feel inside the building: drag placement, hot-spot Options/Specs, 44 px targets, orbit/pinch and tap-anywhere fly-in skip.",
+    "Real fly-in motion and 1.6 s timing feel on a Mac display and Phone 17 display, plus reduced-motion path on the OS setting.",
+    "Real OS safe-area insets (notch / Dynamic Island / home indicator) through DisplayServer.get_display_safe_area at 844x390 in landscape.",
+    "Real title-to-building transition hitch and audio/visual continuity on device; no new loading screen was added, but only device runs show the real first frame and transition feel.",
+    "Real screenshots of the building and mission board at 844x390, 1280x720 and 1565x720; headless checks prove geometry only, not pixels.",
+    "Real keyboard/mouse Preview and Editor look on macOS, and actual notch/rotation handling on the web preview.",
+    "Real microphone/audio and phone performance with the mission board text and mission hand-off into flight preflight."
+  ],
+  "no_production_deploy": true
+}
