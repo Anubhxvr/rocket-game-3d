@@ -1,0 +1,201 @@
+{
+  "boot_ok": true,
+  "campaign_topbar_back_before": [
+    8.0,
+    2.0,
+    92.0,
+    44.0
+  ],
+  "campaign_topbar_brand_before": [
+    20.0,
+    8.0,
+    480.0,
+    50.0
+  ],
+  "campaign_topbar_brand_visible_before": true,
+  "campaign_topbar_brand_visible_button_path": false,
+  "campaign_topbar_overlap_before": true,
+  "countdown_active": true,
+  "flight_label_before": [
+    355.0,
+    114.0,
+    134.0,
+    14.4
+  ],
+  "flight_label_nose_overlap_before": false,
+  "flight_nose_before": [
+    421.82,
+    131.78,
+    14.0,
+    20.87
+  ],
+  "frame_campaign": {
+    "frames": 200,
+    "label": "campaign",
+    "mean_ms": 0.4708,
+    "median_ms": 0.468,
+    "p95_ms": 0.507
+  },
+  "frame_mc": {
+    "frames": 200,
+    "label": "mission_control",
+    "mean_ms": 0.5145,
+    "median_ms": 0.506,
+    "p95_ms": 0.6
+  },
+  "frame_title": {
+    "frames": 200,
+    "label": "title",
+    "mean_ms": 0.5165,
+    "median_ms": 0.511,
+    "p95_ms": 0.581
+  },
+  "godot": "4.7.2-stable (official)",
+  "launch_click_to_mission_ready_ms": 40.567,
+  "mc_strip_before": {
+    "button": [
+      718.0,
+      328.0,
+      96.0,
+      44.0
+    ],
+    "button_ink": [
+      734.5,
+      328.0,
+      63.0,
+      44.0
+    ],
+    "count": [
+      434.0,
+      322.0,
+      278.0,
+      56.0
+    ],
+    "count_ink": [
+      434.0,
+      322.0,
+      72.0,
+      56.0
+    ],
+    "panel": [
+      342.0,
+      322.0,
+      482.0,
+      56.0
+    ],
+    "tag": [
+      352.0,
+      322.0,
+      78.0,
+      56.0
+    ],
+    "tag_ink": [
+      352.0,
+      322.0,
+      60.0,
+      56.0
+    ],
+    "texts": [
+      "CAMPAIGN",
+      "0 of 15 done",
+      "CAMPAIGN"
+    ]
+  },
+  "mc_strip_overlap_pairs_before": 1,
+  "menu_frame_work": [
+    {
+      "frames": 200,
+      "label": "title",
+      "mean_ms": 0.5165,
+      "median_ms": 0.511,
+      "p95_ms": 0.581
+    },
+    {
+      "frames": 200,
+      "label": "mission_control",
+      "mean_ms": 0.5145,
+      "median_ms": 0.506,
+      "p95_ms": 0.6
+    },
+    {
+      "frames": 200,
+      "label": "campaign",
+      "mean_ms": 0.4708,
+      "median_ms": 0.468,
+      "p95_ms": 0.507
+    },
+    {}
+  ],
+  "path_active": true,
+  "path_frames_waited": 0,
+  "path_steps": [
+    "title:campaign",
+    "campaign:step1",
+    "campaign:FLY"
+  ],
+  "path_wall_ms_from_launch_click": 5,
+  "pause_hit_rect": [
+    784.0,
+    4.0,
+    44.0,
+    44.0
+  ],
+  "pause_visible_rect": [
+    794.0,
+    10.0,
+    32.0,
+    32.0
+  ],
+  "stack_builds": 2,
+  "title_campaign_button_present": false,
+  "title_primary_text": "Continue · M01 Earth Orbit",
+  "title_row_hit_before": [
+    [
+      20.0,
+      154.0,
+      480.0,
+      44.0
+    ],
+    [
+      20.0,
+      198.0,
+      480.0,
+      44.0
+    ]
+  ],
+  "title_row_visible_before": [
+    [
+      20.0,
+      156.0,
+      480.0,
+      40.0
+    ],
+    [
+      20.0,
+      200.0,
+      480.0,
+      40.0
+    ]
+  ],
+  "title_rows_text": [
+    "Campaign",
+    "Mission Control",
+    "Hangar",
+    "Tech Tree",
+    "Free Flight"
+  ],
+  "vacuum_sky": {
+    "below_horizon_band_px": 15.2,
+    "below_horizon_cut_rad": 0.06,
+    "covered_expected_34km": true,
+    "globe_sphere_visible": false,
+    "grid_horizon_ratio": 1.271,
+    "grid_radius_m": 837597.6,
+    "ground_visible": true,
+    "horizon_m": 659078.1,
+    "px_per_rad": 254.13,
+    "selected_alt": 34000.0,
+    "star_under_horizon_band_px": 7.6,
+    "star_under_horizon_cut_rad": 0.03
+  }
+}
