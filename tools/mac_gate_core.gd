@@ -16,7 +16,7 @@ static func reset_stock_high_hook_after_stage(failed: bool, reason: String = "")
 const ROUND := 36
 const STAGE_LIMIT_SEC := 60
 const STARTUP_LIMIT_SEC := 90
-const WHOLE_LIMIT_SEC := 840
+const WHOLE_LIMIT_SEC := 780
 const WARMUP_SEC := 3.0
 const SAMPLE_SEC := 20.0
 const BENCH_SIZE := [844, 390]
@@ -69,6 +69,18 @@ const TIERS := [
 	},
 ]
 
+static func stage_limit_for(stage_name: String) -> int:
+	return STARTUP_LIMIT_SEC if stage_name.begins_with("boot") else STAGE_LIMIT_SEC
+
+static func is_blank_or_uniform(std_luma: float, unique_colors: int) -> bool:
+	return std_luma < 0.002 or unique_colors <= 2
+
+static func moment_by_id(id: String) -> Dictionary:
+	for m in MOMENTS:
+		if str(m.id) == id:
+			return m
+	return {}
+
 static func tier_by_id(id: String) -> Dictionary:
 	for t in TIERS:
 		if str(t.id) == id:
@@ -94,7 +106,7 @@ static func screenshot_entries(folder: String) -> Array:
 static func parse_args(args: PackedStringArray, project_root: String = "") -> Dictionary:
 	var out := {
 		"ok": true, "error": "", "dry_run": false, "out": "",
-		"screenshots_dir": "", "role": "coordinator", "tier": "",
+		"screenshots_dir": "", "role": "coordinator", "tier": "", "moment": "",
 		"run_id": "", "launch_wall": 0.0, "sandbox_id": "", "root": project_root,
 	}
 	var role_seen := false
@@ -111,6 +123,8 @@ static func parse_args(args: PackedStringArray, project_root: String = "") -> Di
 			role_seen = true
 		elif s.begins_with("--tier="):
 			out.tier = s.substr(7)
+		elif s.begins_with("--moment="):
+			out.moment = s.substr(9)
 		elif s.begins_with("--run-id="):
 			out.run_id = s.substr(9)
 		elif s.begins_with("--launch-wall="):
@@ -137,9 +151,9 @@ static func parse_args(args: PackedStringArray, project_root: String = "") -> Di
 			out.ok = false
 			out.error = "Child role needs --out=<file>."
 			return out
-		if str(out.role) == "perf-child" and tier_by_id(str(out.tier)).is_empty():
+		if str(out.role) == "perf-child" and (tier_by_id(str(out.tier)).is_empty() or moment_by_id(str(out.moment)).is_empty()):
 			out.ok = false
-			out.error = "Child role needs a valid --tier."
+			out.error = "Child role needs a valid --tier and --moment."
 			return out
 		return out
 	if str(out.out).contains("..") or str(out.screenshots_dir).contains(".."):

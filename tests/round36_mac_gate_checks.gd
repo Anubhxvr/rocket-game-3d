@@ -17,11 +17,15 @@ func check(ok: bool, msg: String) -> void:
 		push_error("R36_CHECK: " + msg)
 
 func run() -> void:
+	await _run_all()
+
+func _run_all() -> void:
 	_test_matrix()
 	_test_args_and_paths()
 	_test_stats()
 	_test_causes()
 	_test_tier_hook()
+	await _test_dry_run_process()
 	var ok := failures.is_empty()
 	print("ROUND36_MAC_GATE_CHECKS %s checks=%d failures=%d" % ["PASS" if ok else "FAIL", checks, failures.size()])
 	quit(0 if ok else 1)
@@ -65,9 +69,13 @@ func _test_matrix() -> void:
 		check(applied == 3, "three moments per tier")
 	check(CoreScript.STAGE_LIMIT_SEC == 60, "stage hard limit 60 s")
 	check(CoreScript.STARTUP_LIMIT_SEC == 90, "startup hard limit 90 s")
-	check(CoreScript.WHOLE_LIMIT_SEC == 840, "whole command guard inside 15 minutes")
+	check(CoreScript.WHOLE_LIMIT_SEC == 780, "whole command guard leaves room for one hung stage inside 15 minutes")
+	check(str(CoreScript.moment_by_id("vacuum").id) == "vacuum" and CoreScript.moment_by_id("bad").is_empty(), "moment lookup validates child args")
 	check(CoreScript.WARMUP_SEC == 3.0 and CoreScript.SAMPLE_SEC == 20.0, "warm-up 3 s and sample 20 s")
 	check(CoreScript.BENCH_SIZE == [844, 390], "benchmark window 844x390")
+	check(CoreScript.stage_limit_for("boot_1") == 90 and CoreScript.stage_limit_for("perf_low") == 60 and CoreScript.stage_limit_for("screenshots") == 60, "stage limits: boot 90 s, other stages 60 s")
+	check(CoreScript.is_blank_or_uniform(0.0, 12) and CoreScript.is_blank_or_uniform(0.5, 2), "blank or uniform image stats fail")
+	check(not CoreScript.is_blank_or_uniform(0.1, 40), "real image stats pass")
 
 func _test_args_and_paths() -> void:
 	var a: Dictionary = CoreScript.parse_args(PackedStringArray(["--dry-run", "--out=docs/x.json"]), "/tmp/p")
@@ -77,8 +85,12 @@ func _test_args_and_paths() -> void:
 	check(not bool(b.ok) and str(b.error).contains("Unknown argument"), "unknown argument rejected")
 	var c: Dictionary = CoreScript.parse_args(PackedStringArray(["--out=../escape.json"]), "/tmp/p")
 	check(not bool(c.ok) and str(c.error).contains(".."), "escape path rejected")
-	var d: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=perf-child", "--tier=bogus", "--out=/tmp/x"]), "/tmp/p")
+	var d: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=perf-child", "--tier=bogus", "--moment=pad", "--out=/tmp/x"]), "/tmp/p")
 	check(not bool(d.ok) and str(d.error).contains("valid --tier"), "child needs valid tier")
+	var dm: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=perf-child", "--tier=low", "--moment=bogus", "--out=/tmp/x"]), "/tmp/p")
+	check(not bool(dm.ok) and str(dm.error).contains("valid --tier and --moment"), "child needs valid moment")
+	var dok: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=perf-child", "--tier=low", "--moment=pad", "--out=/tmp/x"]), "/tmp/p")
+	check(bool(dok.ok) and str(dok.moment) == "pad", "perf child tier and moment accepted")
 	var e: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=coordinator"]), "/tmp/p")
 	check(not bool(e.ok), "coordinator role cannot be passed by user")
 	var f: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=boot-child", "--out=/tmp/x", "--launch-wall=1.5"]), "/tmp/p")
@@ -204,3 +216,120 @@ func _test_tier_hook() -> void:
 	check(not settings_src.contains("force_full_gpu_path_for_tools") and not save_src.contains("force_full_gpu_path_for_tools"), "settings and saves never touch the hook")
 	var gate_src := FileAccess.get_file_as_string("res://tools/mac_gate_core.gd")
 	check(gate_src.contains("reset_stock_high_hook_after_stage"), "failed-stage reset helper lives in the gate rules")
+
+
+func _run_tool(extra: Array) -> Dictionary:
+	var out: Array = []
+	var a: Array = ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "tools/mac_gate.gd", "--"]
+	a.append_array(extra)
+	var code := OS.execute(OS.get_executable_path(), PackedStringArray(a), out, true)
+	return {"code": code, "out": "\n".join(out)}
+
+func _test_dry_run_process() -> void:
+	var pid := OS.get_process_id()
+	var out_path := "/tmp/round36_mac_gate_dry_%d.json" % pid
+	var shots_path := "/tmp/round36_mac_gate_shots_%d" % pid
+	DirAccess.remove_absolute(out_path)
+	var r: Dictionary = _run_tool(["--dry-run", "--out=" + out_path, "--screenshots-dir=" + shots_path])
+	check(int(r.code) == 0, "dry-run child exits 0: " + str(r.out).right(300))
+	check(str(r.out).contains("MAC_GATE stage 1/1 dry-run"), "dry-run prints a stage progress line")
+	check(str(r.out).contains("no real FPS"), "dry-run says no real FPS was measured")
+	check(FileAccess.file_exists(out_path), "dry-run writes the JSON file")
+	var txt := FileAccess.get_file_as_string(out_path) if FileAccess.file_exists(out_path) else ""
+	var parsed = JSON.parse_string(txt)
+	check(parsed is Dictionary, "dry-run JSON parses")
+	if not (parsed is Dictionary):
+		return
+	var j: Dictionary = parsed
+	check(j.get("round", 0) == 36 and j.get("mode", "") == "dry_run", "dry-run JSON has round 36 and mode")
+	check(str(j.get("run_id", "")) != "" and str(j.get("generated_at", "")).ends_with("Z"), "dry-run JSON has run id and UTC time")
+	check(CoreScript.missing_fields(j).is_empty(), "dry-run JSON has every required field: " + str(CoreScript.missing_fields(j)))
+	check(bool(j.evidence_scope.real_renderer) == false and bool(j.evidence_scope.real_gpu_counters) == false and bool(j.evidence_scope.real_pixels) == false, "dry-run evidence scope is false")
+	check(bool(j.evidence_scope.metal_code_proven) == false and bool(j.evidence_scope.mac_run_proven) == false, "dry-run does not claim Mac or Metal proof")
+	check(str(j.evidence_scope.note).contains("DRY RUN"), "dry-run carries an explicit scope note")
+	check((j.tiers as Array).size() == 4, "dry-run JSON has four tiers")
+	for tr in j.tiers:
+		check(str(tr.settings_source) == "planned_not_measured", "tier settings are marked planned: " + str(tr.id))
+		check(not (tr.settings as Dictionary).is_empty(), "tier planned settings exist: " + str(tr.id))
+	check((j.perf as Array).size() == 12, "dry-run JSON has 12 perf cells")
+	var all_null := true
+	for row in j.perf:
+		if row.avg_fps != null or row.one_percent_low_fps != null or row.worst_frame_ms != null or row.median_frame_ms != null:
+			all_null = false
+		if bool(row.real_measurement) or row.frames != 0:
+			all_null = false
+		if not (row.raw.frame_times_ms as Array).is_empty() or not (row.raw.draw_calls as Array).is_empty():
+			all_null = false
+		if bool(row.gpu_counters.available):
+			all_null = false
+		if row.active_settings.is_empty() or str(row.error) != "dry_run":
+			all_null = false
+	check(all_null, "every dry-run FPS, frame time, raw sample and GPU counter is null or empty")
+	check((j.startup.runs as Array).size() == 3 and int(j.startup.valid_runs) == 0, "dry-run JSON has three startup runs, none valid")
+	var startup_null := true
+	for br in j.startup.runs:
+		if br.process_start_to_title_ms != null or br.title_to_first_playable_ms != null or bool(br.ok):
+			startup_null = false
+	check(startup_null and j.startup.median_process_start_to_title_ms == null and j.startup.median_title_to_first_playable_ms == null, "dry-run startup values and medians are null")
+	var shots: Array = j.screenshots.shots
+	check(shots.size() == 33 and str(j.screenshots.capture_method).contains("viewport texture"), "dry-run JSON has 33 planned viewport shots")
+	var shot_ok := true
+	for s in shots:
+		if str(s.status) != "planned" or bool(s.captured):
+			shot_ok = false
+		if s.captured_width != null or s.captured_height != null:
+			shot_ok = false
+		if not str(s.file).begins_with(str(s.screen) + "_"):
+			shot_ok = false
+	check(shot_ok, "all dry-run shots are planned with no captured pixels")
+	var png_count := 0
+	var sdir := DirAccess.open(shots_path)
+	if sdir != null:
+		for f in sdir.get_files():
+			if f.ends_with(".png"):
+				png_count += 1
+	check(png_count == 0, "dry-run writes no PNG files")
+	check(j.summary.worst_fps == null and j.summary.worst_tier == null and j.summary.worst_moment == null, "dry-run summary has null worst values")
+	check((j.summary.likely_causes as Array).is_empty(), "dry-run summary invents no causes")
+	check(str(j.summary.json_path).contains("round36_mac_gate_dry_%d.json" % pid), "dry-run summary names the JSON path")
+	check(str(j.summary.screenshot_folder) != "", "dry-run summary names the screenshot folder")
+	check(bool(j.dry_run_checks.output_write_ok) and bool(j.dry_run_checks.output_readback_ok), "dry-run validates output write and readback")
+	check(bool(j.dry_run_checks.screenshot_folder_write_ok) and (j.dry_run_checks.errors as Array).is_empty(), "dry-run validates screenshot folder write and has no errors")
+	var sc: Array = j.dry_run_checks.scenes
+	check(sc.size() == 3, "dry-run loads three scenes")
+	for s in sc:
+		check(bool(s.loaded) and bool(s.instantiated), "dry-run scene loads and instantiates: " + str(s.path))
+		var nodes_ok := true
+		for k in (s.nodes as Dictionary).keys():
+			if not bool(s.nodes[k]):
+				nodes_ok = false
+		check(nodes_ok, "dry-run required nodes exist: " + str(s.path))
+	# Bad arguments fail and write no report.
+	var bad_out := "/tmp/round36_mac_gate_bad_%d.json" % pid
+	DirAccess.remove_absolute(bad_out)
+	var bad: Dictionary = _run_tool(["--not-a-flag", "--out=" + bad_out])
+	check(int(bad.code) != 0 and str(bad.out).contains("MAC_GATE_ARG_ERROR"), "unknown argument exits nonzero with a clear line")
+	check(not FileAccess.file_exists(bad_out), "bad arguments write no report")
+	# Real mode without a real Mac renderer fails before any measurement or report.
+	var real_out := "/tmp/round36_mac_gate_real_%d.json" % pid
+	DirAccess.remove_absolute(real_out)
+	var real_try: Dictionary = _run_tool(["--out=" + real_out])
+	check(int(real_try.code) != 0 and (str(real_try.out).contains("MAC_GATE_NEEDS_MACOS") or str(real_try.out).contains("MAC_GATE_NEEDS_RENDERER")), "headless real mode is refused with a clear line")
+	check(not FileAccess.file_exists(real_out), "refused real mode writes no fake report")
+	# Source guards: no perf_probe reuse, explicit cleanup, timers and safe copy.
+	var gate_src := FileAccess.get_file_as_string("res://tools/mac_gate.gd")
+	check(not gate_src.contains("load(\"res://scripts/perf_probe.gd\")"), "kit does not load scripts/perf_probe.gd")
+	check(gate_src.contains("is_instance_valid") and gate_src.contains("_cleanup_sandbox"), "kit checks live nodes and removes the sandbox")
+	check(gate_src.contains("OS.kill(pid)") and gate_src.contains("stage overran"), "kit kills and records an overrun stage")
+	check(gate_src.contains("VSYNC_DISABLED") and gate_src.contains("window_is_focused") and gate_src.contains("probe_mode = true"), "kit disables vsync, records focus and disables adaptive scaling")
+	check(gate_src.contains("force_full_gpu_path_for_tools") == false, "kit uses the core hook helpers, not direct flag writes")
+	check(gate_src.contains("reset_stock_high_hook_after_stage"), "coordinator resets the hook after each perf child")
+	check(gate_src.contains("\".git\", \"build\", \"docs\", \"tests\""), "sandbox copy excludes .git, build and test output folders")
+	check(gate_src.contains("failed_blank_or_uniform") and gate_src.contains("get_texture().get_image()"), "shots use viewport texture and fail blank images")
+	check(gate_src.contains("force_full_gpu_path_for_tools") == false and gate_src.contains("Core.set_stock_high_hook"), "gate sets the stock High flag through the core helper")
+	DirAccess.remove_absolute(out_path)
+	var sd2 := DirAccess.open(shots_path)
+	if sd2 != null:
+		for f in sd2.get_files():
+			DirAccess.remove_absolute(shots_path.path_join(f))
+	DirAccess.remove_absolute(shots_path)
