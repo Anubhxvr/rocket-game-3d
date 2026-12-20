@@ -129,6 +129,7 @@ var _active_phase_name: String = "pad"
 var _phase_checkpoints: Dictionary = {}
 var _pending_result: Dictionary = {}
 var _mission_flags: Dictionary = {}
+var _phase_flags_scratch: Dictionary = {}
 var _objectives_done: Dictionary = {}
 var _flight_failure: Dictionary = {}
 var _assist_after_retry: bool = false
@@ -1678,7 +1679,9 @@ func _physics_process(delta: float) -> void:
 			_orbit_deorbit_auto = false
 			orbit_session_now.set_warp(100000.0)
 
+	var _pf_track := PerfFlightCounters.start()
 	_update_flight_tracking()
+	PerfFlightCounters.add_usec("flight_tracking", _pf_track)
 	# Update HUD timers
 	if hud_controller and staging_manager:
 		hud_controller.mission_elapsed = staging_manager.mission_elapsed_time
@@ -2607,14 +2610,16 @@ func _mission_has_phase(phase: String) -> bool:
 
 
 func _current_named_phase() -> String:
-	PerfFlightCounters.add_alloc("flight_tracking", 1)
 	var mission := _current_mission()
 	var mid := str(mission.get("id", selected_mission_id))
 	var mtype := FlightSnapshotScript.mission_type_for(mid, mission)
 	var orbit_session_now = get_orbit_session()
 	var orbit_phase := str(orbit_session_now.phase) if orbit_session_now != null else ""
 	var elapsed := float(staging_manager.mission_elapsed_time) if staging_manager != null else 0.0
-	var flags := _mission_flags.duplicate(true)
+	var flags := _phase_flags_scratch
+	flags.clear()
+	for fk in _mission_flags.keys():
+		flags[fk] = _mission_flags[fk]
 	flags["max_q"] = _maxq_triggered or bool(flags.get("max_q", false))
 	flags["liftoff"] = elapsed > 0.0 or bool(flags.get("liftoff", false))
 	var staged := is_instance_valid(current_ship) or is_instance_valid(current_booster)
