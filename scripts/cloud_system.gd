@@ -177,7 +177,6 @@ func set_tier(p_tier: int) -> void:
 	update_altitude(altitude_m)
 
 func _process(delta: float) -> void:
-	var _pf_t0 := PerfFlightCounters.start()
 	_elapsed += delta
 	for mat in _shell_materials:
 		if mat != null:
@@ -199,7 +198,6 @@ func _process(delta: float) -> void:
 			update_sun(d, c)
 	if _pending_sun and _sun_cooldown <= 0.0:
 		_flush_sun()
-	PerfFlightCounters.add_usec("cloud_system", _pf_t0)
 
 func sync_sun_from_light() -> void:
 	if _sun_light == null or not is_instance_valid(_sun_light):

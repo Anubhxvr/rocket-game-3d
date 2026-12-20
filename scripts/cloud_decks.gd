@@ -234,7 +234,6 @@ func _build_group(group_name: String, group_decks: Array, counts: Array, seed_ba
 func update_camera(cam_pos: Vector3, elapsed: float) -> void:
 	if _groups.is_empty():
 		return
-	var _pf_t0 := PerfFlightCounters.start()
 	var half := TILE_M * 0.5
 	var margin := float(CloudDBScript.DECK_VISIBLE_MARGIN_M)
 	update_count += 1
@@ -276,7 +275,6 @@ func update_camera(cam_pos: Vector3, elapsed: float) -> void:
 		if any_visible:
 			# Force the MultiMesh AABB to cover the wrapped instances around the camera.
 			mmi.custom_aabb = AABB(Vector3(cam_pos.x - half, cam_pos.y - 20000.0, cam_pos.z - half), Vector3(TILE_M, 40000.0, TILE_M))
-	PerfFlightCounters.add_usec("cloud_deck", _pf_t0)
 
 func apply_sun(sun_dir: Vector3, sun_color: Color, elapsed: float) -> void:
 	var col := Vector3(sun_color.r, sun_color.g, sun_color.b)
