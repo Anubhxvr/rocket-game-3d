@@ -211,6 +211,11 @@ var _r20_results: Control = null
 var _launch_screen: LoadingScreen = null
 var _launch_runner: LoadingRunner = null
 var _launch_job_done: bool = false
+# Round 37: one captured menu state and one restore path for every launch.
+var _launch_context: Dictionary = {}
+var _launch_restore_count: int = 0
+var _launch_campaign_step: int = 0
+var _launch_restore_calls: Dictionary = {}
 
 func _ready() -> void:
 	var n: Node = self
@@ -578,6 +583,9 @@ func show_title(visible_state: bool) -> void:
 		if hud_pre != null and is_instance_valid(hud_pre):
 			hud_pre.visible = not visible_state
 		return
+	if visible_state:
+		# Round 37: returning to the menu always runs the single restore path.
+		_restore_menu_after_launch(true, true, "return_to_menu")
 	_controls_paused_game = false
 	_campaign_open = false
 	if _campaign_view != null:
@@ -1525,6 +1533,10 @@ func _start_launch_staged() -> void:
 	scr.set_loading("Preparing launch", 0.0)
 	_launch_screen = scr
 	_launch_job_done = false
+	# Round 37: capture the menu once, then stop drawing title, menus and world
+	# behind the opaque loader. The loader is the last child and stays on top.
+	_enter_launch_hidden_state()
+	LoadingTrace.mark("loader_shown", {"visible": scr.visible, "z_index": scr.z_index, "title_visible": bool($TitleScreen.visible), "world_visible": _world_is_visible()})
 	var jobs: Array = [
 		{"id": "launch_audio", "label": "Preparing launch", "weight": 1.0, "start": Callable(self, "_launch_job_prepare"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
 		{"id": "launch_world", "label": "Loading mission world", "weight": 2.0, "start": Callable(self, "_launch_job_world"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
@@ -1575,6 +1587,8 @@ func _on_launch_loading_finished(ok: bool, scr: LoadingScreen, runner: LoadingRu
 		return
 	if ok:
 		LoadingTrace.mark("mission_ready", {"active": bool(game_manager.is_game_active) if is_instance_valid(game_manager) else false})
+		# Reveal the launched world before the opaque loader closes.
+		_set_world_visible_for_menu(true)
 		scr.visible = false
 		scr.queue_free()
 		if is_instance_valid(runner):
@@ -1583,22 +1597,31 @@ func _on_launch_loading_finished(ok: bool, scr: LoadingScreen, runner: LoadingRu
 			_launch_screen = null
 		if _launch_runner == runner:
 			_launch_runner = null
+		_launch_context = {}
 		await get_tree().process_frame
 		# Round 37: mark the first frame drawn after the loader closes.
 		if DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 		LoadingTrace.mark("flight_first_frame")
+	else:
+		# Failure and timeout: restore the menu under the error loader. Keep
+		# the context so TRY AGAIN can relaunch from the same origin.
+		var fail_reason := "launch_timeout" if str(runner.error_detail).contains("took too long") else "failed_launch"
+		_restore_menu_after_launch(false, false, fail_reason)
 
 func _on_launch_retry(scr: LoadingScreen, runner: LoadingRunner) -> void:
-	if is_instance_valid(scr):
-		scr.queue_free()
-	if is_instance_valid(runner):
-		runner.queue_free()
-	_launch_screen = null
-	_launch_runner = null
-	_start_launch_staged.call_deferred()
-	_launch_runner = null
-	call_deferred("_on_launch_pressed")
+	var ctx: Dictionary = _launch_context.duplicate(true)
+	_launch_screen = scr
+	_launch_runner = runner
+	_restore_menu_after_launch(true, true, "retry")
+	_retry_launch_from_context.call_deferred(ctx)
+
+func _retry_launch_from_context(ctx: Dictionary) -> void:
+	var step := int(ctx.get("campaign_step", 0))
+	if step > 0 and _campaign_open:
+		_on_campaign_card_pressed(step)
+	else:
+		_on_launch_pressed()
 
 func _on_resume_pressed() -> void:
 	if is_instance_valid(game_manager) and game_manager.has_method("toggle_pause"):
@@ -2497,6 +2520,99 @@ func _hide_overlays_for_flight() -> void:
 	if title_scene != null and title_scene.has_method("set_active"):
 		title_scene.set_active(false)
 
+func _world_is_visible() -> bool:
+	if is_instance_valid(game_manager) and game_manager.has_method("_world_visible_for_menu"):
+		return bool(game_manager.call("_world_visible_for_menu"))
+	var w := get_node_or_null("../World") as Node3D
+	return w != null and w.visible
+
+func _set_world_visible_for_menu(vis: bool) -> void:
+	if is_instance_valid(game_manager) and game_manager.has_method("_set_world_visible"):
+		game_manager.call("_set_world_visible", vis)
+
+func _capture_launch_context() -> Dictionary:
+	var ctx := {
+		"campaign_step": _launch_campaign_step if _campaign_open else 0,
+		"title_screen": bool($TitleScreen.visible),
+		"pause_menu": bool($PauseMenu.visible),
+		"results_screen": bool($ResultsScreen.visible),
+		"controls_panel": bool($ControlsPanel.visible),
+		"settings_panel": settings_panel != null and settings_panel.visible,
+		"mission_control": _mission_control != null and is_instance_valid(_mission_control) and _mission_control.visible,
+		"campaign_view": _campaign_view != null and is_instance_valid(_campaign_view) and _campaign_view.visible,
+		"tech_tree": _tech_tree_ui != null and is_instance_valid(_tech_tree_ui) and _tech_tree_ui.visible,
+		"interplanetary": _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible,
+		"builder": _builder != null and is_instance_valid(_builder) and _builder.visible,
+		"mc_open": _mc_open,
+		"campaign_open": _campaign_open,
+		"title_scene_active": title_scene != null and bool(title_scene.get("_active")),
+		"title_scene_paused": title_scene != null and bool(title_scene.get("_backdrop_paused")),
+	}
+	_launch_campaign_step = 0
+	return ctx
+
+func _enter_launch_hidden_state() -> void:
+	if _launch_context.is_empty():
+		_launch_context = _capture_launch_context()
+	_hide_overlays_for_flight()
+	_set_world_visible_for_menu(false)
+
+## Round 37 single restore path for retry, failure, timeout and return to menu.
+func _restore_menu_after_launch(close_loader: bool = true, clear_context: bool = true, reason: String = "restore") -> void:
+	var ctx: Dictionary = _launch_context
+	if ctx.is_empty():
+		ctx = {
+			"title_screen": true, "pause_menu": false, "results_screen": false,
+			"controls_panel": false, "settings_panel": false,
+			"mission_control": false, "campaign_view": false, "tech_tree": false,
+			"interplanetary": false, "builder": false, "mc_open": false,
+			"campaign_open": false, "title_scene_active": true, "title_scene_paused": false,
+		}
+	if close_loader:
+		if _launch_screen != null and is_instance_valid(_launch_screen):
+			_launch_screen.visible = false
+			_launch_screen.queue_free()
+		if _launch_runner != null and is_instance_valid(_launch_runner):
+			_launch_runner.queue_free()
+		_launch_screen = null
+		_launch_runner = null
+	var title_node := get_node_or_null("TitleScreen") as Control
+	if title_node != null:
+		title_node.visible = bool(ctx.get("title_screen", true))
+	var pause_node := get_node_or_null("PauseMenu") as Control
+	if pause_node != null:
+		pause_node.visible = bool(ctx.get("pause_menu", false))
+	var results_node := get_node_or_null("ResultsScreen") as Control
+	if results_node != null:
+		results_node.visible = bool(ctx.get("results_screen", false))
+	var controls_node := get_node_or_null("ControlsPanel") as Control
+	if controls_node != null:
+		controls_node.visible = bool(ctx.get("controls_panel", false))
+	if settings_panel != null:
+		settings_panel.visible = bool(ctx.get("settings_panel", false))
+	if _mission_control != null and is_instance_valid(_mission_control):
+		_mission_control.visible = bool(ctx.get("mission_control", false))
+	if _campaign_view != null and is_instance_valid(_campaign_view):
+		_campaign_view.visible = bool(ctx.get("campaign_view", false))
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		_tech_tree_ui.visible = bool(ctx.get("tech_tree", false))
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
+		_interplanetary_ui.visible = bool(ctx.get("interplanetary", false))
+	if _builder != null and is_instance_valid(_builder):
+		_builder.visible = bool(ctx.get("builder", false))
+	_mc_open = bool(ctx.get("mc_open", false))
+	_campaign_open = bool(ctx.get("campaign_open", false))
+	if title_scene != null and title_scene.has_method("set_active"):
+		var active: bool = bool(ctx.get("title_scene_active", true))
+		title_scene.set_active(active)
+		if title_scene.has_method("set_active_backdrop_paused"):
+			title_scene.set_active_backdrop_paused(bool(ctx.get("title_scene_paused", false)) if active else false)
+	_set_world_visible_for_menu(true)
+	_launch_restore_count += 1
+	_launch_restore_calls[reason] = int(_launch_restore_calls.get(reason, 0)) + 1
+	if clear_context:
+		_launch_context = {}
+
 func _on_planet_pressed(planet_id: String) -> void:
 	if not PlanetCatalogScript.has_planet(planet_id):
 		return
@@ -2888,6 +3004,7 @@ func _on_campaign_card_pressed(step_num: int) -> void:
 	_refresh_all()
 	# Round 29: campaign FLY launches on the same press. Blocked launches keep
 	# the campaign open and show the reason in the shared top lane.
+	_launch_campaign_step = step_num
 	_on_launch_pressed()
 
 

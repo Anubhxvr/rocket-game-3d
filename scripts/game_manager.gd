@@ -1800,6 +1800,10 @@ func _set_world_visible(vis: bool) -> void:
 	if w != null and is_instance_valid(w):
 		w.visible = vis
 
+func _world_visible_for_menu() -> bool:
+	var w = world_node if world_node else get_node_or_null("../World")
+	return w != null and is_instance_valid(w) and bool(w.visible)
+
 func toggle_orbit_map() -> bool:
 	if hud_controller and hud_controller.has_method("toggle_orbit_map"):
 		var shown: bool = bool(hud_controller.toggle_orbit_map())
