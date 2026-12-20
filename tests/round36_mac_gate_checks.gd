@@ -445,6 +445,9 @@ func _test_dry_run_process() -> void:
 		if br.process_start_to_title_ms != null or br.title_to_first_playable_ms != null or bool(br.ok):
 			startup_null = false
 	check(startup_null and j.startup.median_process_start_to_title_ms == null and j.startup.median_title_to_first_playable_ms == null, "dry-run startup values and medians are null")
+	check(str(j.startup.get("launch_path", "")) == "campaign_fly", "dry-run startup names the real Campaign FLY path")
+	check(j.startup.get("median_launch_request_to_mission_ready_ms", "missing") == null and j.startup.get("median_launch_stack_spawns", "missing") == null and j.startup.get("median_cloud_shell_rebuilds", "missing") == null, "dry-run default launch medians are null")
+	check(j.startup.get("median_loader_process_waits", "missing") == null and j.startup.get("median_loader_post_draw_waits", "missing") == null, "dry-run loader wait medians are null")
 	var shots: Array = j.screenshots.shots
 	check(shots.size() == 33 and str(j.screenshots.capture_method).contains("viewport texture"), "dry-run JSON has 33 planned viewport shots")
 	var shot_ok := true
@@ -508,6 +511,10 @@ func _test_dry_run_process() -> void:
 	check(gate_src.contains("\"argv\": imp_argv") and gate_src.contains("\"argv\": run.argv") and gate_src.contains("\"argv\": sr.argv") and gate_src.contains("\"argv\": prun.argv"), "every stage entry carries its argv")
 	check(gate_src.contains("\"elapsed_sec\": run.elapsed_sec") and gate_src.contains("\"elapsed_sec\": sr.elapsed_sec") and gate_src.contains("\"elapsed_sec\": prun.elapsed_sec") and gate_src.contains("\"elapsed_sec\": imp.elapsed_sec"), "every stage entry carries real elapsed seconds")
 	check(not gate_src.contains("_arg(") and not gate_src.contains("--run-id=%d"), "gate has no second argument parser for children")
+	check(gate_src.contains("_on_campaign_title_pressed()") and gate_src.contains("btn_primary.pressed.emit()"), "startup child uses the real Campaign to FLY path")
+	check(not gate_src.contains("menu._on_launch_pressed()"), "startup child no longer calls the direct title launch handler")
+	check(gate_src.contains("campaign_fly_request") and gate_src.contains("loader_before_stack_spawn") and gate_src.contains("loader_before_world_prepare"), "startup child records the loader-before-heavy-work trace marks")
+	check(gate_src.contains("launch_request_to_mission_ready_ms") and gate_src.contains("median_launch_request_to_mission_ready_ms") and gate_src.contains("median_launch_stack_spawns") and gate_src.contains("median_cloud_shell_rebuilds"), "gate result and startup summary carry the round 37 launch fields")
 	check(gate_src.contains("failed_blank_or_uniform") and gate_src.contains("get_texture().get_image()"), "shots use viewport texture and fail blank images")
 	check(gate_src.contains("failed = failed_shots != 0") and gate_src.contains("result[\"ok\"] = failed_shots == 0"), "a failed or blank shot makes the screenshot stage fail")
 	check(gate_src.contains("force_full_gpu_path_for_tools") == false and gate_src.contains("Core.set_stock_high_hook"), "gate sets the stock High flag through the core helper")

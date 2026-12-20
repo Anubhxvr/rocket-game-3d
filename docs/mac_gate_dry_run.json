@@ -1,0 +1,1630 @@
+{
+	"date": "2026-12-20",
+	"dry_run_checks": {
+		"arguments_valid": true,
+		"errors": [],
+		"output_readback_ok": true,
+		"output_write_ok": true,
+		"scenes": [
+			{
+				"error": "",
+				"instantiated": true,
+				"loaded": true,
+				"nodes": {
+					"CloudSystem": true,
+					"GameManager": true,
+					"UI/HUD": true,
+					"UI/Menu": true,
+					"WorldEnvironment": true
+				},
+				"path": "res://scenes/main.tscn"
+			},
+			{
+				"error": "",
+				"instantiated": true,
+				"loaded": true,
+				"nodes": {
+					".": true
+				},
+				"path": "res://scenes/boot.tscn"
+			},
+			{
+				"error": "",
+				"instantiated": true,
+				"loaded": true,
+				"nodes": {
+					"AgencySet": true
+				},
+				"path": "res://scenes/space_agency.tscn"
+			}
+		],
+		"screenshot_folder_write_ok": true,
+		"screenshots_expected": 33,
+		"tier_count": 4,
+		"tier_ids": [
+			"low",
+			"balanced",
+			"high",
+			"high_intel"
+		]
+	},
+	"errors": [],
+	"evidence_scope": {
+		"mac_run_proven": false,
+		"metal_code_proven": false,
+		"note": "DRY RUN: plumbing only. It proves no Metal, GPU counter, pixel or startup number.",
+		"real_gpu_counters": false,
+		"real_pixels": false,
+		"real_renderer": false
+	},
+	"generated_at": "2026-12-20T11:48:45Z",
+	"limits": {
+		"import": 300,
+		"normal": 180,
+		"screenshots": 420,
+		"startup": 90,
+		"whole_command": 3000
+	},
+	"method": {
+		"adaptive_scaling": "disabled with QualityTier.probe_mode during every perf row",
+		"avg_fps": "frame count divided by total measured time",
+		"benchmark_window": "844x390",
+		"focus": "window moved to foreground before each row; any focus loss makes the row invalid",
+		"instrument_note": "Fixed performance numbers and GPU counters are real only when mode is mac_real.",
+		"median_frame_ms": "middle frame interval",
+		"moments": [
+			{
+				"alt_m": 5.0,
+				"id": "pad",
+				"throttle": 0.0
+			},
+			{
+				"alt_m": 5000.0,
+				"id": "ascent",
+				"throttle": 0.85
+			},
+			{
+				"alt_m": 34000.0,
+				"id": "vacuum",
+				"throttle": 0.85
+			}
+		],
+		"one_percent_low_fps": "1000 divided by the mean of the slowest ceil(1% of frames) frame times",
+		"sample_sec": 20.0,
+		"sandbox": "temporary project copy with its own custom user folder; real user:// is not used",
+		"scripted_flight": {
+			"mission": "earth_coastal_01",
+			"rocket": "Coastal Standard",
+			"source": "same four start steps and hold positions as tools/perf_flight_probe.gd"
+		},
+		"stage_limits_sec": {
+			"import": 300,
+			"normal": 180,
+			"screenshots": 420,
+			"startup": 90,
+			"whole_command": 3000
+		},
+		"vsync": "disabled inside the perf child during measurement",
+		"warmup_sec": 3.0,
+		"worst_frame_ms": "largest measured frame interval"
+	},
+	"mode": "dry_run",
+	"ok": true,
+	"perf": [
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 1,
+				"fxaa": false,
+				"glow": false,
+				"msaa": "disabled",
+				"plume_lod": "off",
+				"plume_segments": 12,
+				"resolution_scale": 0.7,
+				"weak_gpu_path": false
+			},
+			"alt_m": 5.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "pad",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.0,
+			"tier": "low",
+			"tier_label": "Low",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 1,
+				"fxaa": false,
+				"glow": false,
+				"msaa": "disabled",
+				"plume_lod": "off",
+				"plume_segments": 12,
+				"resolution_scale": 0.7,
+				"weak_gpu_path": false
+			},
+			"alt_m": 5000.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "ascent",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.85,
+			"tier": "low",
+			"tier_label": "Low",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 1,
+				"fxaa": false,
+				"glow": false,
+				"msaa": "disabled",
+				"plume_lod": "off",
+				"plume_segments": 12,
+				"resolution_scale": 0.7,
+				"weak_gpu_path": false
+			},
+			"alt_m": 34000.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "vacuum",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.85,
+			"tier": "low",
+			"tier_label": "Low",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 2,
+				"fxaa": false,
+				"glow": true,
+				"msaa": "disabled",
+				"plume_lod": "off",
+				"plume_segments": 16,
+				"resolution_scale": 0.75,
+				"weak_gpu_path": false
+			},
+			"alt_m": 5.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "pad",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.0,
+			"tier": "balanced",
+			"tier_label": "Balanced",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 2,
+				"fxaa": false,
+				"glow": true,
+				"msaa": "disabled",
+				"plume_lod": "off",
+				"plume_segments": 16,
+				"resolution_scale": 0.75,
+				"weak_gpu_path": false
+			},
+			"alt_m": 5000.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "ascent",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.85,
+			"tier": "balanced",
+			"tier_label": "Balanced",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 2,
+				"fxaa": false,
+				"glow": true,
+				"msaa": "disabled",
+				"plume_lod": "off",
+				"plume_segments": 16,
+				"resolution_scale": 0.75,
+				"weak_gpu_path": false
+			},
+			"alt_m": 34000.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "vacuum",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.85,
+			"tier": "balanced",
+			"tier_label": "Balanced",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 2,
+				"fxaa": false,
+				"glow": true,
+				"msaa": "2x",
+				"plume_lod": "off",
+				"plume_segments": 24,
+				"resolution_scale": 1.0,
+				"weak_gpu_path": false
+			},
+			"alt_m": 5.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "pad",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.0,
+			"tier": "high",
+			"tier_label": "High",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 2,
+				"fxaa": false,
+				"glow": true,
+				"msaa": "2x",
+				"plume_lod": "off",
+				"plume_segments": 24,
+				"resolution_scale": 1.0,
+				"weak_gpu_path": false
+			},
+			"alt_m": 5000.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "ascent",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.85,
+			"tier": "high",
+			"tier_label": "High",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 2,
+				"fxaa": false,
+				"glow": true,
+				"msaa": "2x",
+				"plume_lod": "off",
+				"plume_segments": 24,
+				"resolution_scale": 1.0,
+				"weak_gpu_path": false
+			},
+			"alt_m": 34000.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "vacuum",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.85,
+			"tier": "high",
+			"tier_label": "High",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 1,
+				"fxaa": true,
+				"glow": true,
+				"msaa": "disabled",
+				"plume_lod": "on_above_3200m",
+				"plume_segments": 24,
+				"resolution_scale": 0.85,
+				"weak_gpu_path": true
+			},
+			"alt_m": 5.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "pad",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.0,
+			"tier": "high_intel",
+			"tier_label": "High Intel",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 1,
+				"fxaa": true,
+				"glow": true,
+				"msaa": "disabled",
+				"plume_lod": "on_above_3200m",
+				"plume_segments": 24,
+				"resolution_scale": 0.85,
+				"weak_gpu_path": true
+			},
+			"alt_m": 5000.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "ascent",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.85,
+			"tier": "high_intel",
+			"tier_label": "High Intel",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		},
+		{
+			"active_settings": {
+				"aces": true,
+				"cloud_shell_count": 1,
+				"fxaa": true,
+				"glow": true,
+				"msaa": "disabled",
+				"plume_lod": "on_above_3200m",
+				"plume_segments": 24,
+				"resolution_scale": 0.85,
+				"weak_gpu_path": true
+			},
+			"alt_m": 34000.0,
+			"applicable": true,
+			"avg_fps": null,
+			"elapsed_sec": null,
+			"error": "dry_run",
+			"focus": {
+				"always_focused": false,
+				"focus_loss_count": 0,
+				"focused_ratio": null,
+				"focused_samples": 0,
+				"samples": 0
+			},
+			"frames": 0,
+			"gpu_counters": {
+				"available": false,
+				"draw_calls": null,
+				"note": "No real renderer data in this row.",
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable",
+				"video_mem_bytes": null
+			},
+			"median_frame_ms": null,
+			"moment": "vacuum",
+			"one_percent_low_fps": null,
+			"raw": {
+				"draw_calls": [],
+				"frame_times_ms": [],
+				"primitives": [],
+				"video_mem_bytes": []
+			},
+			"real_measurement": false,
+			"sample_sec": 20.0,
+			"throttle": 0.85,
+			"tier": "high_intel",
+			"tier_label": "High Intel",
+			"valid": false,
+			"warmup_sec": 3.0,
+			"window": {
+				"content_scale_size": [
+					844,
+					390
+				],
+				"size": [
+					844,
+					390
+				],
+				"vsync_enabled": false
+			},
+			"worst_frame_ms": null
+		}
+	],
+	"platform": {
+		"adapter_name": "",
+		"adapter_vendor": "",
+		"display_server": "headless",
+		"driver": "none",
+		"godot": "4.7.2-stable (official)",
+		"gpu_path_detected": "full",
+		"headless": true,
+		"os": "Linux",
+		"os_version": "24.04",
+		"processor": "Intel(R) Xeon(R) E-2386G CPU @ 3.50GHz",
+		"renderer_name": "headless_dummy"
+	},
+	"round": 36,
+	"run_id": "2026-12-20_114845_8566",
+	"schema_version": 1,
+	"schemas": {
+		"mac_gate": "e09b7fda58b689c173ece45db7f93fd67ff0b80e1c7bdb86298b3d311980f896",
+		"mac_gate_core": "11716047a4caee2824356b6c6ef89fc53abed733c6bd27b9eab8a4866505de6f"
+	},
+	"screenshots": {
+		"capture_method": "viewport texture, no resize",
+		"captured_count": 0,
+		"failed_count": 0,
+		"folder": "docs/screenshots/mac_gate_2026-12-20_114845/",
+		"profile": "stock High look",
+		"screens": [
+			"title",
+			"mission_control",
+			"campaign",
+			"space_agency_exterior",
+			"high_bay_editor",
+			"flight_pad",
+			"ascent",
+			"vacuum",
+			"map",
+			"results",
+			"settings"
+		],
+		"shots": [
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "title_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/title_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "title",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "title_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/title_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "title",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "title_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/title_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "title",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "mission_control_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/mission_control_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "mission_control",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "mission_control_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/mission_control_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "mission_control",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "mission_control_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/mission_control_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "mission_control",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "campaign_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/campaign_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "campaign",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "campaign_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/campaign_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "campaign",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "campaign_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/campaign_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "campaign",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "space_agency_exterior_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/space_agency_exterior_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "space_agency_exterior",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "space_agency_exterior_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/space_agency_exterior_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "space_agency_exterior",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "space_agency_exterior_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/space_agency_exterior_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "space_agency_exterior",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "high_bay_editor_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/high_bay_editor_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "high_bay_editor",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "high_bay_editor_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/high_bay_editor_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "high_bay_editor",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "high_bay_editor_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/high_bay_editor_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "high_bay_editor",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "flight_pad_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/flight_pad_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "flight_pad",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "flight_pad_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/flight_pad_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "flight_pad",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "flight_pad_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/flight_pad_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "flight_pad",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "ascent_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/ascent_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "ascent",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "ascent_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/ascent_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "ascent",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "ascent_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/ascent_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "ascent",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "vacuum_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/vacuum_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "vacuum",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "vacuum_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/vacuum_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "vacuum",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "vacuum_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/vacuum_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "vacuum",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "map_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/map_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "map",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "map_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/map_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "map",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "map_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/map_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "map",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "results_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/results_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "results",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "results_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/results_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "results",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "results_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/results_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "results",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "settings_844x390.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/settings_844x390.png",
+				"sampled_unique_colors": null,
+				"screen": "settings",
+				"sha256": "",
+				"size": "844x390",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 390,
+				"target_width": 844
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "settings_1280x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/settings_1280x720.png",
+				"sampled_unique_colors": null,
+				"screen": "settings",
+				"sha256": "",
+				"size": "1280x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1280
+			},
+			{
+				"captured": false,
+				"captured_height": null,
+				"captured_width": null,
+				"error": "",
+				"file": "settings_1565x720.png",
+				"mean_luma": null,
+				"path": "docs/screenshots/mac_gate_2026-12-20_114845/settings_1565x720.png",
+				"sampled_unique_colors": null,
+				"screen": "settings",
+				"sha256": "",
+				"size": "1565x720",
+				"status": "planned",
+				"std_luma": null,
+				"target_height": 720,
+				"target_width": 1565
+			}
+		],
+		"sizes": [
+			"844x390",
+			"1280x720",
+			"1565x720"
+		]
+	},
+	"startup": {
+		"launch_path": "campaign_fly",
+		"median_cloud_shell_rebuilds": null,
+		"median_launch_request_to_mission_ready_ms": null,
+		"median_launch_stack_spawns": null,
+		"median_loader_post_draw_waits": null,
+		"median_loader_process_waits": null,
+		"median_process_start_to_title_ms": null,
+		"median_title_to_first_playable_ms": null,
+		"method": "three separate cold child processes with an empty sandbox user profile; process start to drawn title, then the real Campaign FLY path (Campaign step 1 primary button) to the first drawn playable flight frame",
+		"runs": [
+			{
+				"cloud_shell_rebuilds": null,
+				"error": "",
+				"launch_path": "campaign_fly",
+				"launch_request_to_mission_ready_ms": null,
+				"loader_post_draw_waits": null,
+				"loader_process_waits": null,
+				"ok": false,
+				"process_start_to_title_ms": null,
+				"run": 1,
+				"stack_spawn_count": null,
+				"status": "dry_run",
+				"title_to_first_playable_ms": null
+			},
+			{
+				"cloud_shell_rebuilds": null,
+				"error": "",
+				"launch_path": "campaign_fly",
+				"launch_request_to_mission_ready_ms": null,
+				"loader_post_draw_waits": null,
+				"loader_process_waits": null,
+				"ok": false,
+				"process_start_to_title_ms": null,
+				"run": 2,
+				"stack_spawn_count": null,
+				"status": "dry_run",
+				"title_to_first_playable_ms": null
+			},
+			{
+				"cloud_shell_rebuilds": null,
+				"error": "",
+				"launch_path": "campaign_fly",
+				"launch_request_to_mission_ready_ms": null,
+				"loader_post_draw_waits": null,
+				"loader_process_waits": null,
+				"ok": false,
+				"process_start_to_title_ms": null,
+				"run": 3,
+				"stack_spawn_count": null,
+				"status": "dry_run",
+				"title_to_first_playable_ms": null
+			}
+		],
+		"valid_runs": 0
+	},
+	"summary": {
+		"cause_note": "Dry run: no FPS data and no causes.",
+		"dry_run": true,
+		"json_path": "docs/mac_gate_dry_run.json",
+		"likely_causes": [],
+		"note": "DRY RUN only. No FPS, GPU counter, pixel or startup value was measured.",
+		"screenshot_folder": "docs/screenshots/mac_gate_2026-12-20_114845/",
+		"worst_fps": null,
+		"worst_moment": null,
+		"worst_tier": null,
+		"worst_tier_label": null
+	},
+	"tiers": [
+		{
+			"force_full_gpu_path": false,
+			"id": "low",
+			"label": "Low",
+			"meaning": "Low: the lightest look. Smaller 3D image and fewer effects.",
+			"requires_intel": false,
+			"settings": {
+				"aces": true,
+				"cloud_shell_count": 1,
+				"fxaa": false,
+				"glow": false,
+				"msaa": "disabled",
+				"plume_lod": "off",
+				"plume_segments": 12,
+				"resolution_scale": 0.7,
+				"weak_gpu_path": false
+			},
+			"settings_source": "planned_not_measured",
+			"tier": 0
+		},
+		{
+			"force_full_gpu_path": false,
+			"id": "balanced",
+			"label": "Balanced",
+			"meaning": "Balanced: a middle look. Lower 3D scale, no MSAA (edge smoothing), glow on.",
+			"requires_intel": false,
+			"settings": {
+				"aces": true,
+				"cloud_shell_count": 2,
+				"fxaa": false,
+				"glow": true,
+				"msaa": "disabled",
+				"plume_lod": "off",
+				"plume_segments": 16,
+				"resolution_scale": 0.75,
+				"weak_gpu_path": false
+			},
+			"settings_source": "planned_not_measured",
+			"tier": 1
+		},
+		{
+			"force_full_gpu_path": true,
+			"id": "high",
+			"label": "High",
+			"meaning": "Stock High: the full look measured on this Mac, with full 3D scale and MSAA forced on.",
+			"requires_intel": false,
+			"settings": {
+				"aces": true,
+				"cloud_shell_count": 2,
+				"fxaa": false,
+				"glow": true,
+				"msaa": "2x",
+				"plume_lod": "off",
+				"plume_segments": 24,
+				"resolution_scale": 1.0,
+				"weak_gpu_path": false
+			},
+			"settings_source": "planned_not_measured",
+			"tier": 2
+		},
+		{
+			"force_full_gpu_path": false,
+			"id": "high_intel",
+			"label": "High Intel",
+			"meaning": "High Intel: High with the Intel Mac changes. This Mac uses it on its own.",
+			"requires_intel": true,
+			"settings": {
+				"aces": true,
+				"cloud_shell_count": 1,
+				"fxaa": true,
+				"glow": true,
+				"msaa": "disabled",
+				"plume_lod": "on_above_3200m",
+				"plume_segments": 24,
+				"resolution_scale": 0.85,
+				"weak_gpu_path": true
+			},
+			"settings_source": "planned_not_measured",
+			"tier": 2
+		}
+	],
+	"tool": "tools/mac_gate.gd"
+}

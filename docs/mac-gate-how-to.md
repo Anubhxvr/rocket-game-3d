@@ -33,7 +33,8 @@ Send back **the JSON file and the screenshot folder**. You can zip the folder. Y
 - **Median frame** — the middle frame time, in milliseconds. Half the frames are faster, half are slower.
 - **Draw calls and primitives** — what the renderer says it drew each frame. More can cost time.
 - **Video memory** — memory reported by the renderer. It says “unavailable” if macOS does not report it.
-- **Start to title** — launch to the first drawn title screen. **Title to playable** — title to the first drawn playable flight frame.
+- **Start to title** — launch to the first drawn title screen. **Title to playable** — title to the first drawn playable flight frame through the real Campaign FLY path (Campaign step 1 primary button).
+- **Launch request to mission ready** — Campaign FLY press to the `mission_ready` trace mark. The startup report also records stack spawns, cloud shell rebuilds and loader frame waits per cold run.
 - **Settings** — the live scale, edge smoothing, glow, colour mode, cloud shells and engine plume level in that row.
 
 Each row warms up for 3 seconds, then measures for 20 seconds. The tool turns off vertical sync and the Intel automatic scale drop during a row, keeps the window in front, and marks a row invalid if the window loses focus.

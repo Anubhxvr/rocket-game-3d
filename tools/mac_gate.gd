@@ -9,6 +9,7 @@ extends SceneTree
 
 const Core = preload("res://tools/mac_gate_core.gd")
 const QTS = preload("res://scripts/quality_tier.gd")
+const ProgressionScript = preload("res://scripts/progression.gd")
 
 var args: Dictionary = {}
 var _is_child := false
@@ -232,7 +233,10 @@ func _base_result(run_id: String, date_key: String, dry: bool, out_arg: String, 
 	for i in 3:
 		boot_runs.append({
 			"run": i + 1, "ok": false, "status": "dry_run" if dry else "not_measured",
-			"process_start_to_title_ms": null, "title_to_first_playable_ms": null, "error": "",
+			"process_start_to_title_ms": null, "title_to_first_playable_ms": null,
+			"launch_path": "campaign_fly", "launch_request_to_mission_ready_ms": null,
+			"stack_spawn_count": null, "cloud_shell_rebuilds": null, "loader_process_waits": null, "loader_post_draw_waits": null,
+			"error": "",
 		})
 	var folder_display := _display_rel_shots(shots_abs)
 	var shots: Array = []
@@ -293,11 +297,17 @@ func _base_result(run_id: String, date_key: String, dry: bool, out_arg: String, 
 		"tiers": tiers,
 		"perf": perf,
 		"startup": {
-			"method": "three separate cold child processes with an empty sandbox user profile; process start to drawn title, then title to first drawn playable flight frame through the normal title launch handler",
+			"method": "three separate cold child processes with an empty sandbox user profile; process start to drawn title, then the real Campaign FLY path (Campaign step 1 primary button) to the first drawn playable flight frame",
+			"launch_path": "campaign_fly",
 			"runs": boot_runs,
 			"valid_runs": 0,
 			"median_process_start_to_title_ms": null,
 			"median_title_to_first_playable_ms": null,
+			"median_launch_request_to_mission_ready_ms": null,
+			"median_launch_stack_spawns": null,
+			"median_cloud_shell_rebuilds": null,
+			"median_loader_process_waits": null,
+			"median_loader_post_draw_waits": null,
 		},
 		"screenshots": {
 			"folder": folder_display,
@@ -360,6 +370,39 @@ func _wait_seconds(sec: float) -> void:
 	while float(Time.get_ticks_usec() - t0) / 1000000.0 < sec:
 		await process_frame
 
+func _trace_span_ms(start_event: String, end_event: String) -> float:
+	var start_ms := -1.0
+	var end_ms := -1.0
+	for e in LoadingTrace.events:
+		var row: Dictionary = e
+		var en := str(row.get("event", ""))
+		if en == start_event:
+			start_ms = float(row.get("t_ms", -1.0))
+		elif en == end_event and start_ms >= 0.0:
+			end_ms = float(row.get("t_ms", -1.0))
+	if start_ms < 0.0 or end_ms < 0.0:
+		return -1.0
+	return snappedf(maxf(0.0, end_ms - start_ms), 0.01)
+
+func _trace_event_data(event_name: String) -> Dictionary:
+	for e in LoadingTrace.events:
+		var row: Dictionary = e
+		if str(row.get("event", "")) == event_name:
+			var d = row.get("data", {})
+			return d if d is Dictionary else {}
+	return {}
+
+func _trace_since(event_name: String) -> Array:
+	var out: Array = []
+	var seen := false
+	for e in LoadingTrace.events:
+		var row: Dictionary = e
+		if not seen and str(row.get("event", "")) == event_name:
+			seen = true
+		if seen:
+			out.append((row as Dictionary).duplicate(true))
+	return out
+
 func _child_boot() -> void:
 	var out_abs := _abs_path(str(args.out))
 	var launch_wall := float(args.launch_wall)
@@ -368,6 +411,12 @@ func _child_boot() -> void:
 		"run": run_no, "ok": false, "error": "", "status": "failed",
 		"user_data_dir": OS.get_user_data_dir(),
 		"process_start_to_title_ms": null, "title_to_first_playable_ms": null,
+		"launch_path": "campaign_fly", "campaign_step": null, "campaign_mission": "",
+		"launch_request_to_mission_ready_ms": null,
+		"stack_spawn_count": null, "cloud_shell_rebuilds": null, "cloud_shell_skips": null,
+		"loader_process_waits": null, "loader_post_draw_waits": null,
+		"loader_visible_before_world_prepare": null, "loader_visible_before_stack_spawn": null,
+		"launch_trace": [],
 		"title_wall": null, "platform": OS.get_name(), "display_server": DisplayServer.get_name(),
 	}
 	var boot: Node = null
@@ -396,23 +445,53 @@ func _child_boot() -> void:
 		if menu == null or gm == null:
 			failed_reason = "main scene missing menu or GameManager"
 		else:
-			menu._on_launch_pressed()
-			var wait_started := Time.get_ticks_usec()
-			var playable := false
-			while Time.get_ticks_usec() - wait_started < 45000000:
-				var launch_done: bool = bool(gm.is_game_active) and menu.get("_launch_screen") == null
-				if launch_done:
-					playable = true
-					break
-				await process_frame
-			if playable:
-				await RenderingServer.frame_post_draw
-				var play_mono := Time.get_ticks_usec()
-				result["title_to_first_playable_ms"] = snappedf(maxf(0.0, float(play_mono - title_mono) / 1000.0), 0.01)
-				result["ok"] = true
-				result["status"] = "ok"
+			# Real player path: Title -> Campaign -> step 1 primary FLY button.
+			menu._on_campaign_title_pressed()
+			await _frames(2)
+			var r22 = menu.get("_r22_campaign")
+			if r22 == null or r22.get("btn_primary") == null:
+				failed_reason = "Campaign screen missing the FLY button"
 			else:
-				failed_reason = "launch did not reach a playable frame"
+				if r22.has_method("_select_step"):
+					r22._select_step(1)
+				var step_no := int(r22.get("selected_step"))
+				var view: Dictionary = ProgressionScript.step_view(step_no)
+				result["campaign_step"] = step_no
+				result["campaign_mission"] = str(view.get("mission_id", ""))
+				LoadingTrace.mark("campaign_fly_request")
+				r22.btn_primary.pressed.emit()
+				if menu.get("_launch_screen") == null:
+					failed_reason = "Campaign FLY did not open the launch loader (step=%d playable=%s)" % [step_no, str(view.get("playable", false))]
+				else:
+					var wait_started := Time.get_ticks_usec()
+					var playable := false
+					while Time.get_ticks_usec() - wait_started < 45000000:
+						var launch_done: bool = bool(gm.is_game_active) and menu.get("_launch_screen") == null
+						if launch_done:
+							playable = true
+							break
+						await process_frame
+					if playable:
+						await RenderingServer.frame_post_draw
+						var play_mono := Time.get_ticks_usec()
+						result["title_to_first_playable_ms"] = snappedf(maxf(0.0, float(play_mono - title_mono) / 1000.0), 0.01)
+						var span := _trace_span_ms("campaign_fly_request", "mission_ready")
+						result["launch_request_to_mission_ready_ms"] = span if span >= 0.0 else null
+						result["stack_spawn_count"] = int(gm.get("stack_spawn_count")) if gm.get("stack_spawn_count") != null else null
+						var cs = gm.get("cloud_system")
+						if cs != null and is_instance_valid(cs):
+							result["cloud_shell_rebuilds"] = int(cs.get("shell_rebuild_count")) if cs.get("shell_rebuild_count") != null else null
+							result["cloud_shell_skips"] = int(cs.get("shell_skip_count")) if cs.get("shell_skip_count") != null else null
+						var mr := _trace_event_data("mission_ready")
+						result["loader_process_waits"] = mr.get("loader_process_waits", null)
+						result["loader_post_draw_waits"] = mr.get("loader_post_draw_waits", null)
+						result["loader_visible_before_world_prepare"] = _trace_event_data("loader_before_world_prepare").get("loader_visible", null)
+						result["loader_visible_before_stack_spawn"] = _trace_event_data("loader_before_stack_spawn").get("loader_visible", null)
+						result["launch_trace"] = _trace_since("campaign_fly_request")
+						result["ok"] = true
+						result["status"] = "ok"
+					else:
+						failed_reason = "launch did not reach a playable frame"
 	else:
 		failed_reason = "boot failed: " + str(boot.screen.error_detail if boot.screen != null else "unknown")
 	result["error"] = "" if bool(result.ok) else failed_reason
@@ -1085,6 +1164,11 @@ func _whole_guard_hit() -> bool:
 func _startup_summary(runs: Array) -> Dictionary:
 	var start_vals: Array = []
 	var play_vals: Array = []
+	var launch_vals: Array = []
+	var stack_vals: Array = []
+	var cloud_vals: Array = []
+	var wait_vals: Array = []
+	var draw_vals: Array = []
 	var ok_runs := 0
 	for r in runs:
 		if r is Dictionary and bool(r.get("ok", false)):
@@ -1093,12 +1177,28 @@ func _startup_summary(runs: Array) -> Dictionary:
 				start_vals.append(float(r.process_start_to_title_ms))
 			if r.get("title_to_first_playable_ms") != null:
 				play_vals.append(float(r.title_to_first_playable_ms))
+			if r.get("launch_request_to_mission_ready_ms") != null:
+				launch_vals.append(float(r.launch_request_to_mission_ready_ms))
+			if r.get("stack_spawn_count") != null:
+				stack_vals.append(float(r.stack_spawn_count))
+			if r.get("cloud_shell_rebuilds") != null:
+				cloud_vals.append(float(r.cloud_shell_rebuilds))
+			if r.get("loader_process_waits") != null:
+				wait_vals.append(float(r.loader_process_waits))
+			if r.get("loader_post_draw_waits") != null:
+				draw_vals.append(float(r.loader_post_draw_waits))
 	return {
-		"method": "three separate cold child processes with an empty sandbox user profile; process start to drawn title, then title to first drawn playable flight frame through the normal title launch handler",
+		"method": "three separate cold child processes with an empty sandbox user profile; process start to drawn title, then the real Campaign FLY path (Campaign step 1 primary button) to the first drawn playable flight frame",
+		"launch_path": "campaign_fly",
 		"runs": runs,
 		"valid_runs": ok_runs,
 		"median_process_start_to_title_ms": _median_exact(start_vals, 3),
 		"median_title_to_first_playable_ms": _median_exact(play_vals, 3),
+		"median_launch_request_to_mission_ready_ms": _median_exact(launch_vals, 3),
+		"median_launch_stack_spawns": _median_exact(stack_vals, 3),
+		"median_cloud_shell_rebuilds": _median_exact(cloud_vals, 3),
+		"median_loader_process_waits": _median_exact(wait_vals, 3),
+		"median_loader_post_draw_waits": _median_exact(draw_vals, 3),
 		"note": "Median is null unless all three cold runs are valid.",
 	}
 
