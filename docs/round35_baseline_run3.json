@@ -1,0 +1,347 @@
+{
+	"fixed_fps": 60,
+	"frames_per_moment": 60,
+	"godot": "4.7.2-stable (official)",
+	"gpu_counter_note": "RenderingServer draw calls and primitives are real only on a renderer with a GPU. Structural counts are mesh inventory in the active tree and are not GPU counters.",
+	"gpu_counters_available": false,
+	"headless": true,
+	"platform": "Linux",
+	"renderer": "headless_dummy",
+	"round": 35,
+	"rows": [
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 0.8,
+				"hud_update": 3.6
+			},
+			"alt_m": 5.0,
+			"frames": 60,
+			"moment": "pad",
+			"paths_us": {
+				"cloud_deck": 90.07,
+				"cloud_system": 149.75,
+				"exhaust": 233.2,
+				"flight_sim": 78.25,
+				"hud_draw": 79.57,
+				"hud_update": 133.35
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 141,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 41776
+			},
+			"tier": "Low",
+			"tree": {
+				"mesh_instance_3d_visible": 140,
+				"multimesh_instance_3d_visible": 1,
+				"node_count": 1162
+			}
+		},
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 0.8,
+				"hud_update": 3.6
+			},
+			"alt_m": 5000.0,
+			"frames": 60,
+			"moment": "ascent",
+			"paths_us": {
+				"cloud_deck": 56.95,
+				"cloud_system": 151.67,
+				"exhaust": 277.37,
+				"flight_sim": 63.88,
+				"hud_draw": 78.9,
+				"hud_update": 26.13
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 143,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 50176
+			},
+			"tier": "Low",
+			"tree": {
+				"mesh_instance_3d_visible": 141,
+				"multimesh_instance_3d_visible": 2,
+				"node_count": 1162
+			}
+		},
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 1.0,
+				"hud_update": 3.6
+			},
+			"alt_m": 34000.0,
+			"frames": 60,
+			"moment": "vacuum",
+			"paths_us": {
+				"cloud_deck": 4.18,
+				"cloud_system": 41.83,
+				"exhaust": 238.67,
+				"flight_sim": 72.95,
+				"hud_draw": 55.08,
+				"hud_update": 25.43
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 145,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 54372
+			},
+			"tier": "Low",
+			"tree": {
+				"mesh_instance_3d_visible": 144,
+				"multimesh_instance_3d_visible": 1,
+				"node_count": 1162
+			}
+		},
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 0.8,
+				"hud_update": 3.6
+			},
+			"alt_m": 5.0,
+			"frames": 60,
+			"moment": "pad",
+			"paths_us": {
+				"cloud_deck": 119.68,
+				"cloud_system": 168.8,
+				"exhaust": 261.8,
+				"flight_sim": 58.37,
+				"globe": 16.67,
+				"hud_draw": 59.63,
+				"hud_update": 116.62
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 193,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 47272
+			},
+			"tier": "Balanced",
+			"tree": {
+				"mesh_instance_3d_visible": 191,
+				"multimesh_instance_3d_visible": 2,
+				"node_count": 1167
+			}
+		},
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 0.8,
+				"hud_update": 3.6
+			},
+			"alt_m": 5000.0,
+			"frames": 60,
+			"moment": "ascent",
+			"paths_us": {
+				"cloud_deck": 79.88,
+				"cloud_system": 159.67,
+				"exhaust": 798.13,
+				"flight_sim": 95.18,
+				"globe": 19.48,
+				"hud_draw": 53.1,
+				"hud_update": 30.52
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 226,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 90484
+			},
+			"tier": "Balanced",
+			"tree": {
+				"mesh_instance_3d_visible": 225,
+				"multimesh_instance_3d_visible": 1,
+				"node_count": 1167
+			}
+		},
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 1.0,
+				"hud_update": 3.6
+			},
+			"alt_m": 34000.0,
+			"frames": 60,
+			"moment": "vacuum",
+			"paths_us": {
+				"cloud_deck": 19.88,
+				"cloud_system": 99.4,
+				"exhaust": 1118.78,
+				"flight_sim": 169.8,
+				"globe": 25.35,
+				"hud_draw": 83.25,
+				"hud_update": 68.9
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 229,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 98880
+			},
+			"tier": "Balanced",
+			"tree": {
+				"mesh_instance_3d_visible": 229,
+				"multimesh_instance_3d_visible": 0,
+				"node_count": 1167
+			}
+		},
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 0.8,
+				"hud_update": 3.6
+			},
+			"alt_m": 5.0,
+			"frames": 60,
+			"moment": "pad",
+			"paths_us": {
+				"cloud_deck": 119.43,
+				"cloud_system": 169.07,
+				"exhaust": 198.32,
+				"flight_sim": 66.95,
+				"globe": 18.1,
+				"hud_draw": 59.15,
+				"hud_update": 114.12
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 193,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 75864
+			},
+			"tier": "High",
+			"tree": {
+				"mesh_instance_3d_visible": 191,
+				"multimesh_instance_3d_visible": 2,
+				"node_count": 1168
+			}
+		},
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 0.8,
+				"hud_update": 3.6
+			},
+			"alt_m": 5000.0,
+			"frames": 60,
+			"moment": "ascent",
+			"paths_us": {
+				"cloud_deck": 494.38,
+				"cloud_system": 601.18,
+				"exhaust": 2196.8,
+				"flight_sim": 160.6,
+				"globe": 62.73,
+				"hud_draw": 59.68,
+				"hud_update": 192.82
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 262,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 135536
+			},
+			"tier": "High",
+			"tree": {
+				"mesh_instance_3d_visible": 260,
+				"multimesh_instance_3d_visible": 2,
+				"node_count": 1168
+			}
+		},
+		{
+			"allocs_per_frame": {
+				"exhaust": 2.0,
+				"flight_tracking": 1.0,
+				"hud_draw": 1.0,
+				"hud_update": 3.6
+			},
+			"alt_m": 34000.0,
+			"frames": 60,
+			"moment": "vacuum",
+			"paths_us": {
+				"cloud_deck": 12.35,
+				"cloud_system": 78.52,
+				"exhaust": 1171.75,
+				"flight_sim": 106.38,
+				"globe": 21.47,
+				"hud_draw": 75.02,
+				"hud_update": 44.83
+			},
+			"rendering_info": {
+				"draw_calls": null,
+				"objects": null,
+				"primitives": null,
+				"source": "unavailable_headless_dummy_renderer"
+			},
+			"structural": {
+				"draw_units": 264,
+				"note": "Visible mesh inventory in the active tree. Not RenderingServer counters.",
+				"primitives": 143904
+			},
+			"tier": "High",
+			"tree": {
+				"mesh_instance_3d_visible": 264,
+				"multimesh_instance_3d_visible": 0,
+				"node_count": 1168
+			}
+		}
+	],
+	"window": [
+		844,
+		390
+	]
+}

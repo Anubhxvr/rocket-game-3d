@@ -565,6 +565,7 @@ func next_action_text() -> String:
 	return ""
 
 func telemetry() -> Dictionary:
+	PerfFlightCounters.add_alloc("hud_update", 9)
 	var d := {
 		"alt_m": 0.0, "speed_mps": 0.0, "agl_m": 0.0, "vs_mps": 0.0,
 		"stage_index": flight_stage_index, "stage_total": flight_stage_total, "stage_name": "STACK",
@@ -868,7 +869,9 @@ func apply_tier(_tier: int) -> void:
 # ---------------------------------------------------------------- frame update
 
 func _process(delta: float) -> void:
+	var _pf_t0 := PerfFlightCounters.start()
 	if not visible:
+		PerfFlightCounters.add_usec("hud_update", _pf_t0)
 		return
 	if is_instance_valid(game_manager):
 		if game_manager.staging_manager != null:
@@ -890,6 +893,7 @@ func _process(delta: float) -> void:
 		if bool(game_manager.get("results_active")):
 			if visible:
 				hide_for_results()
+			PerfFlightCounters.add_usec("hud_update", _pf_t0)
 			return
 	_liftoff_timer = maxf(0.0, _liftoff_timer - delta)
 	_map_pulse = maxf(0.0, _map_pulse - delta)
@@ -953,3 +957,4 @@ func _process(delta: float) -> void:
 			toast_view.queue_redraw()
 		if pause_layer.visible and pause_sheet != null:
 			pause_sheet.queue_redraw()
+	PerfFlightCounters.add_usec("hud_update", _pf_t0)

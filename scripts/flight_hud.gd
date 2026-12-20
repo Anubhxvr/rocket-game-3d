@@ -101,6 +101,7 @@ func _top_rects() -> Dictionary:
 	return out
 
 func _build_controls() -> void:
+	PerfFlightCounters.add_alloc("hud_draw", 1)
 	controls.clear()
 	if hud == null:
 		return
@@ -154,6 +155,7 @@ func _popover_rect() -> Rect2:
 	return Rect2(vp.x - 24.0 - 232.0, 66, 232, 88)
 
 func _box(r: Rect2, bg: Color = T.A_HUD_SURFACE, border: Color = T.A_HUD_BORDER, radius: int = T.A_HUD_RADIUS, bw: int = 1) -> void:
+	PerfFlightCounters.add_alloc("hud_draw", 1)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
@@ -179,10 +181,12 @@ func _type_sizes() -> Array:
 	return T.A_HUD_PHONE if phone else T.A_HUD_DESKTOP
 
 func _draw() -> void:
+	var _pf_t0 := PerfFlightCounters.start()
 	draw_count += 1
 	text_items.clear()
 	_typed_text.clear()
 	if hud == null:
+		PerfFlightCounters.add_usec("hud_draw", _pf_t0)
 		return
 	_build_controls()
 	var ts: Array = _type_sizes()
@@ -219,6 +223,7 @@ func _draw() -> void:
 	# Data drawer (Advanced only), on top of HUD.
 	if hud.is_advanced() and hud.data_drawer_open and not hud.countdown_active():
 		_draw_data_drawer(ts)
+	PerfFlightCounters.add_usec("hud_draw", _pf_t0)
 
 func _scrim(top: bool) -> void:
 	var px: float = T.A_HUD_SCRIM_PX

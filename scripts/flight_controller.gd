@@ -273,6 +273,7 @@ func _setup_internal_sensors() -> void:
 		add_child(ground_ray)
 
 func _physics_process(delta: float) -> void:
+	var _pf_t0 := PerfFlightCounters.start()
 	cloud_sim_time += delta
 	_update_contact(delta)
 	_update_telemetry(delta)
@@ -280,6 +281,7 @@ func _physics_process(delta: float) -> void:
 	_update_fuel_and_mass(delta)
 	_update_landing_gear(delta)
 	_apply_physics_forces(delta)
+	PerfFlightCounters.add_usec("flight_sim", _pf_t0)
 
 func _process(delta: float) -> void:
 	_update_visual_effects(delta)

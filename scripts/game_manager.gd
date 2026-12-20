@@ -1200,9 +1200,11 @@ func apply_planet_visual_tier(p_tier: int) -> void:
 func _update_planet_visual(delta: float) -> void:
 	if planet_visual == null or not is_instance_valid(planet_visual):
 		return
+	var _pf_t0 := PerfFlightCounters.start()
 	_planet_visual_time += delta
 	planet_visual.set_time(_planet_visual_time)
 	planet_visual.set_sun_dir(_scene_sun_dir())
+	PerfFlightCounters.add_usec("globe", _pf_t0)
 
 ## Round 23: true only when the curved ground patch covers the full horizon.
 ## Hand off to the globe before the ground edge ends (4% safety margin).
@@ -2605,6 +2607,7 @@ func _mission_has_phase(phase: String) -> bool:
 
 
 func _current_named_phase() -> String:
+	PerfFlightCounters.add_alloc("flight_tracking", 1)
 	var mission := _current_mission()
 	var mid := str(mission.get("id", selected_mission_id))
 	var mtype := FlightSnapshotScript.mission_type_for(mid, mission)

@@ -1426,6 +1426,7 @@ static func set_plume_tessellation(body: RigidBody3D, segments: int) -> void:
 # ------------------------------------------------------------------ update
 
 static func _sorted_by_radius(sockets: Array) -> Array:
+	PerfFlightCounters.add_alloc("exhaust", 1)
 	var out: Array = []
 	for s in sockets:
 		out.append(s)
@@ -1436,6 +1437,7 @@ static func _sorted_by_radius(sockets: Array) -> Array:
 	return out
 
 static func _active_indices(body: RigidBody3D, sockets: Array, engine_on: bool) -> Dictionary:
+	PerfFlightCounters.add_alloc("exhaust", 2)
 	var active: Dictionary = {}
 	var count := sockets.size()
 	var is_booster: bool = str(body.get("vehicle_name")) == "Booster"
@@ -1484,6 +1486,7 @@ static func _active_indices(body: RigidBody3D, sockets: Array, engine_on: bool) 
 	return {"active": active, "entry_burn": false}
 
 static func update_visuals(body: RigidBody3D, delta: float) -> void:
+	var _pf_t0 := PerfFlightCounters.start()
 	var dt := maxf(delta, 0.0)
 	var tier: int = int(body.get("visual_tier")) if body.get("visual_tier") != null else TIER_HIGH
 	var alt: float = float(body.altitude_asl)
@@ -1818,3 +1821,4 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 		var vent_on := float(body.staging_vent_timer) > 0.0 and tier != TIER_LOW
 		vent.visible = vent_on
 		vent.emitting = vent_on
+	PerfFlightCounters.add_usec("exhaust", _pf_t0)
