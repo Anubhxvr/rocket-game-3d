@@ -1,0 +1,1058 @@
+{
+  "round": 35,
+  "date": "2026-12-20",
+  "base_main": "a5edab541b73157dd690bd31e626c8fae00e7d00",
+  "scope": "CPU-side and draw-inventory work only. No physics, RocketMath, ComboTable, part stats, MissionDefs, XP, trial split, ceilings, save schema or visual setting changed. No production deploy.",
+  "tier_definition": {
+    "Low": "Low preset",
+    "Balanced": "Balanced preset",
+    "High": "Stock full High (this VM: 1.0 scale, MSAA, two shells, additive plumes)",
+    "HighIntel": "Separate Mac Intel High path (0.85 scale, FXAA, one shell below 65 km, plume LOD, radiance 128). Not changed or measured headless; do not read stock High rows as Intel High."
+  },
+  "environment": {
+    "godot": "4.7.2-stable (official)",
+    "platform": "Linux",
+    "renderer": "headless_dummy",
+    "window": [
+      844,
+      390
+    ],
+    "fixed_fps": 60,
+    "frames_per_moment": 60,
+    "runs": 3
+  },
+  "gpu_counters": {
+    "available_headless": false,
+    "note": "Headless uses dummy renderer. rendering_info draw_calls/primitives are null. structural counts are mesh inventory and are never called GPU counters.",
+    "mac_command": "godot --path . --fixed-fps 60 --script tools/perf_flight_probe.gd -- --tier=all --frames=60 --out=docs/round35_mac_probe.json"
+  },
+  "baseline_table": [
+    {
+      "tier": "Low",
+      "moment": "pad",
+      "paths_us": {
+        "cloud_deck": 85.0,
+        "cloud_system": 149.8,
+        "exhaust": 233.2,
+        "flight_sim": 80.7,
+        "hud_draw": 74.0,
+        "hud_update": 133.3
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 0.8,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 141,
+        "primitives": 41776,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Low",
+      "moment": "ascent",
+      "paths_us": {
+        "cloud_deck": 51.1,
+        "cloud_system": 94.8,
+        "exhaust": 277.4,
+        "flight_sim": 64.3,
+        "hud_draw": 77.1,
+        "hud_update": 25.0
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 0.8,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 143,
+        "primitives": 50176,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Low",
+      "moment": "vacuum",
+      "paths_us": {
+        "cloud_deck": 4.4,
+        "cloud_system": 41.8,
+        "exhaust": 255.8,
+        "flight_sim": 73.0,
+        "hud_draw": 55.1,
+        "hud_update": 25.4
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 1.0,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 145,
+        "primitives": 54372,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Balanced",
+      "moment": "pad",
+      "paths_us": {
+        "cloud_deck": 126.8,
+        "cloud_system": 168.8,
+        "exhaust": 200.8,
+        "flight_sim": 58.4,
+        "globe": 16.7,
+        "hud_draw": 59.6,
+        "hud_update": 127.9
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 0.8,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 193,
+        "primitives": 47272,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Balanced",
+      "moment": "ascent",
+      "paths_us": {
+        "cloud_deck": 81.2,
+        "cloud_system": 159.7,
+        "exhaust": 815.6,
+        "flight_sim": 95.2,
+        "globe": 19.5,
+        "hud_draw": 54.0,
+        "hud_update": 30.5
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 0.8,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 226,
+        "primitives": 90484,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Balanced",
+      "moment": "vacuum",
+      "paths_us": {
+        "cloud_deck": 17.2,
+        "cloud_system": 99.4,
+        "exhaust": 917.4,
+        "flight_sim": 169.8,
+        "globe": 22.8,
+        "hud_draw": 83.2,
+        "hud_update": 63.8
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 1.0,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 229,
+        "primitives": 98880,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "High",
+      "moment": "pad",
+      "paths_us": {
+        "cloud_deck": 114.6,
+        "cloud_system": 148.8,
+        "exhaust": 161.7,
+        "flight_sim": 51.9,
+        "globe": 14.0,
+        "hud_draw": 44.2,
+        "hud_update": 101.6
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 0.8,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 193,
+        "primitives": 75864,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "High",
+      "moment": "ascent",
+      "paths_us": {
+        "cloud_deck": 107.5,
+        "cloud_system": 161.7,
+        "exhaust": 1167.0,
+        "flight_sim": 84.0,
+        "globe": 16.8,
+        "hud_draw": 45.5,
+        "hud_update": 24.1
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 0.8,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 262,
+        "primitives": 135536,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "High",
+      "moment": "vacuum",
+      "paths_us": {
+        "cloud_deck": 12.3,
+        "cloud_system": 78.5,
+        "exhaust": 1171.8,
+        "flight_sim": 106.4,
+        "globe": 21.5,
+        "hud_draw": 75.0,
+        "hud_update": 43.0
+      },
+      "allocs_per_frame": {
+        "exhaust": 2.0,
+        "flight_tracking": 1.0,
+        "hud_draw": 1.0,
+        "hud_update": 3.6
+      },
+      "structural": {
+        "draw_units": 264,
+        "primitives": 143904,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    }
+  ],
+  "final_table": [
+    {
+      "tier": "Low",
+      "moment": "pad",
+      "paths_us": {
+        "exhaust": 146.5,
+        "flight_sim": 45.0,
+        "flight_tracking": 107.9,
+        "hud_draw": 40.3,
+        "hud_update": 94.0
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 141,
+        "primitives": 41776,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Low",
+      "moment": "ascent",
+      "paths_us": {
+        "exhaust": 284.9,
+        "flight_sim": 60.5,
+        "flight_tracking": 116.8,
+        "hud_draw": 42.8,
+        "hud_update": 27.7
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 143,
+        "primitives": 50176,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Low",
+      "moment": "vacuum",
+      "paths_us": {
+        "exhaust": 321.1,
+        "flight_sim": 67.5,
+        "flight_tracking": 324.0,
+        "hud_draw": 83.5,
+        "hud_update": 20.3
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 145,
+        "primitives": 54372,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Balanced",
+      "moment": "pad",
+      "paths_us": {
+        "exhaust": 180.7,
+        "flight_sim": 57.1,
+        "flight_tracking": 149.3,
+        "globe": 13.9,
+        "hud_draw": 64.8,
+        "hud_update": 101.3
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 193,
+        "primitives": 47272,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Balanced",
+      "moment": "ascent",
+      "paths_us": {
+        "exhaust": 708.6,
+        "flight_sim": 74.7,
+        "flight_tracking": 163.1,
+        "globe": 17.6,
+        "hud_draw": 44.7,
+        "hud_update": 27.4
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 226,
+        "primitives": 90484,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "Balanced",
+      "moment": "vacuum",
+      "paths_us": {
+        "exhaust": 657.0,
+        "flight_sim": 86.4,
+        "flight_tracking": 371.1,
+        "globe": 21.3,
+        "hud_draw": 62.3,
+        "hud_update": 31.3
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 229,
+        "primitives": 98880,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "High",
+      "moment": "pad",
+      "paths_us": {
+        "exhaust": 296.0,
+        "flight_sim": 59.7,
+        "flight_tracking": 138.2,
+        "globe": 16.2,
+        "hud_draw": 52.1,
+        "hud_update": 135.0
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 193,
+        "primitives": 75864,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "High",
+      "moment": "ascent",
+      "paths_us": {
+        "exhaust": 1297.3,
+        "flight_sim": 117.6,
+        "flight_tracking": 168.9,
+        "globe": 20.0,
+        "hud_draw": 50.5,
+        "hud_update": 32.5
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 262,
+        "primitives": 135536,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    },
+    {
+      "tier": "High",
+      "moment": "vacuum",
+      "paths_us": {
+        "exhaust": 1110.3,
+        "flight_sim": 95.2,
+        "flight_tracking": 371.8,
+        "globe": 17.6,
+        "hud_draw": 54.9,
+        "hud_update": 28.8
+      },
+      "allocs_per_frame": {
+        "hud_draw": 0.2,
+        "hud_update": 1.8
+      },
+      "structural": {
+        "draw_units": 264,
+        "primitives": 143904,
+        "note": "Structural visible-mesh inventory, not GPU counters."
+      },
+      "rendering_info": {
+        "draw_calls": null,
+        "primitives": null,
+        "source": "unavailable_headless_dummy_renderer"
+      }
+    }
+  ],
+  "structural_ceiling_table": {
+    "Low/pad": {
+      "draw_units": 141,
+      "primitives": 41776,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    },
+    "Low/ascent": {
+      "draw_units": 143,
+      "primitives": 50176,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    },
+    "Low/vacuum": {
+      "draw_units": 145,
+      "primitives": 54372,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    },
+    "Balanced/pad": {
+      "draw_units": 193,
+      "primitives": 47272,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    },
+    "Balanced/ascent": {
+      "draw_units": 226,
+      "primitives": 90484,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    },
+    "Balanced/vacuum": {
+      "draw_units": 229,
+      "primitives": 98880,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    },
+    "High/pad": {
+      "draw_units": 193,
+      "primitives": 75864,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    },
+    "High/ascent": {
+      "draw_units": 262,
+      "primitives": 135536,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    },
+    "High/vacuum": {
+      "draw_units": 264,
+      "primitives": 143904,
+      "note": "Structural visible-mesh inventory, not GPU counters."
+    }
+  },
+  "cuts": [
+    {
+      "step": 1,
+      "name": "HUD telemetry and StyleBoxFlat cache",
+      "result": "kept",
+      "measure": "logical allocations per frame",
+      "gain": "hud_update 3.6 -> 1.8; hud_draw 0.8 -> 0.2; CPU medians mixed by host noise; exact allocation reduction 50% and 75%"
+    },
+    {
+      "step": 2,
+      "name": "Cloud deck / cloud system change-gated uniform and audio writes (cloud files later restored byte-identical for round 16b hash)",
+      "result": "reverted",
+      "measure": "cloud_deck and cloud_system CPU medians, 3 runs",
+      "gain": "no stable >=5% gain: cloud_deck median -7.5% (3/9 rows >=5%), cloud_system median -19.9% (3/9 rows); host timing noise dominated"
+    },
+    {
+      "step": 3,
+      "name": "Plume CPU update: reuse active maps, cache sorted sockets and node refs, skip unchanged hull writes",
+      "result": "kept",
+      "measure": "logical allocations in exhaust path per frame",
+      "gain": "2.0 -> 0.0; CPU medians mostly lower, no shader or geometry change"
+    },
+    {
+      "step": 4,
+      "name": "Merge additive per-engine plume draws",
+      "result": "reverted / not kept",
+      "measure": "draw units",
+      "gain": "0 draw units saved; existing round 6 checks require separate visible PlumeCore nodes and headless cannot prove real-renderer pixel sameness. No Mac visual trace, so the merge was not applied."
+    },
+    {
+      "step": 5,
+      "name": "Extra off-screen/far cloud and prop culling",
+      "result": "not kept",
+      "measure": "draw units",
+      "gain": "0; visible clouds still contribute, existing single meshes already frustum cull, and rebuilding cloud MultiMesh per frame adds CPU with no draw-call cut"
+    },
+    {
+      "step": 6,
+      "name": "Reuse flight phase flags dictionary",
+      "result": "kept",
+      "measure": "logical allocations in flight tracking per frame",
+      "gain": "1.0 -> 0.0; phase inputs and results unchanged"
+    }
+  ],
+  "warnings": "Crash, out-of-fuel, low-TWR and all existing warning detection still run every frame. Only redraw stays at 12.5 Hz. New test sets a real stack condition and asserts the warning on the same call.",
+  "new_test": {
+    "file": "tests/round35_perf_checks.gd",
+    "result": "PASS",
+    "checks": 35,
+    "failures": 0,
+    "wall_sec": 13,
+    "under_30s": true,
+    "note": "Pins structural mesh ceilings, HUD cache, same-call warnings, hidden deck skip and zero-allocation plume update. Structural counts, not GPU counters."
+  },
+  "flight_numbers": {
+    "result": "PASS",
+    "checks": 214,
+    "failures": 0
+  },
+  "boot": {
+    "method": "tools/measure_round14c_loading.gd headless, fresh XDG per run",
+    "before_round34_ms": 3225.137,
+    "after_runs_ms": [
+      3527.746,
+      3494.188,
+      3611.695
+    ],
+    "after_median_ms": 3527.746,
+    "gate_ms": 3225.0,
+    "gate_pass": false,
+    "note": "Gate failed by 302.7 ms. No boot code or BOOT_RESOURCES changed; host variance is high."
+  },
+  "full_suite": {
+    "repo": "/workspace/chats/1943bdafdaf4f80ffc69906b",
+    "tests": 66,
+    "wall_sec": 2046.27,
+    "pass": 65,
+    "fail": 1,
+    "results": [
+      {
+        "test": "builder_checks.gd",
+        "exit": 0,
+        "sec": 16.58,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nBUILDER_CHECKS PASS failures=[]"
+      },
+      {
+        "test": "camera_checks.gd",
+        "exit": 0,
+        "sec": 27.75,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "contracts.gd",
+        "exit": 0,
+        "sec": 39.48,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "edge_contracts.gd",
+        "exit": 0,
+        "sec": 1.7,
+        "tail": "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nEDGE_INERTIA Booster mass=380000.0 com=(0.0, 30.0, 0.0) inv_diag=(0.00000000631192, 0.00000025990897, 0.00000000631192)\nEDGE_INERTIA Ship mass=400000.0 com=(0.0, 20.0, 0.0) inv_diag=(0.00000001863643, 0.00000024691352, 0.00000001863643)\nEDGE_INERTIA Stack mass=1450000.0 com=(0.0, 46.55172, 0.0) inv_diag=(0.00000000076356, 0.00000006811408, 0.00000000076356)\nEDGE_CONTRACTS PASS failures=[]"
+      },
+      {
+        "test": "flight_numbers_checks.gd",
+        "exit": 0,
+        "sec": 3.85,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nFLIGHT_NUMBERS_CHECKS PASS checks=214 failures=[] build_ms=1344.634 load_ms=35.619 maxpay=39645.7421875 maxdv0=13102.59375"
+      },
+      {
+        "test": "hud_checks.gd",
+        "exit": 0,
+        "sec": 28.03,
+        "tail": "WARNING: 48 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "menu_checks.gd",
+        "exit": 0,
+        "sec": 138.98,
+        "tail": "WARNING: 108 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "orbit_checks.gd",
+        "exit": 0,
+        "sec": 381.11,
+        "tail": "WARNING: 36 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "orbit_math_checks.gd",
+        "exit": 0,
+        "sec": 1.02,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nORBIT_MATH_CHECKS PASS passed=68 failures=0 []"
+      },
+      {
+        "test": "orbit_return_checks.gd",
+        "exit": 0,
+        "sec": 278.44,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "orbit_session_checks.gd",
+        "exit": 0,
+        "sec": 57.95,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nORBIT_SESSION_CHECKS PASS passed=74 failures=0 []"
+      },
+      {
+        "test": "perf_checks.gd",
+        "exit": 0,
+        "sec": 42.04,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "planet_missions_checks.gd",
+        "exit": 0,
+        "sec": 1362.56,
+        "tail": "WARNING: 118 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "planet_theme_checks.gd",
+        "exit": 0,
+        "sec": 21.52,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "profile_checks.gd",
+        "exit": 0,
+        "sec": 0.58,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nPROFILE_CHECKS PASS failures=[]"
+      },
+      {
+        "test": "qa_round4b_checks.gd",
+        "exit": 0,
+        "sec": 83.16,
+        "tail": "WARNING: 144 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "regression.gd",
+        "exit": 0,
+        "sec": 397.03,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "rocket_design_checks.gd",
+        "exit": 0,
+        "sec": 0.6,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROCKET_DESIGN_CHECKS PASS checks=800 failures=[]"
+      },
+      {
+        "test": "rocket_spec_checks.gd",
+        "exit": 0,
+        "sec": 0.61,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROCKET_SPEC_CHECKS PASS checks=374 failures=[]"
+      },
+      {
+        "test": "round10_interplanetary_checks.gd",
+        "exit": 0,
+        "sec": 42.44,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round11_ui_feel_checks.gd",
+        "exit": 0,
+        "sec": 31.16,
+        "tail": "   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 4 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 2 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round11b_content_checks.gd",
+        "exit": 0,
+        "sec": 193.27,
+        "tail": "WARNING: 70 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round12_flight_safety_checks.gd",
+        "exit": 0,
+        "sec": 81.04,
+        "tail": "WARNING: 174 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round13_ui_kit_checks.gd",
+        "exit": 0,
+        "sec": 219.63,
+        "tail": "WARNING: 219 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 3 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round14_ui_screens_checks.gd",
+        "exit": 0,
+        "sec": 103.21,
+        "tail": "WARNING: 170 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round14b_ui_layout_checks.gd",
+        "exit": 0,
+        "sec": 131.05,
+        "tail": "WARNING: 268 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round14c_loading_checks.gd",
+        "exit": 0,
+        "sec": 15.89,
+        "tail": "WARNING: 96 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 8 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round14d_ui_depth_checks.gd",
+        "exit": 0,
+        "sec": 29.49,
+        "tail": "WARNING: 36 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round14e_startup_checks.gd",
+        "exit": 0,
+        "sec": 32.71,
+        "tail": "WARNING: 96 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 8 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round14f_real_layout_checks.gd",
+        "exit": 0,
+        "sec": 186.66,
+        "tail": "WARNING: 332 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round15_cloud_core_checks.gd",
+        "exit": 0,
+        "sec": 84.0,
+        "tail": "WARNING: 48 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round16_cloud_flight_checks.gd",
+        "exit": 0,
+        "sec": 949.34,
+        "tail": "WARNING: 70 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round16b_planet_checks.gd",
+        "exit": 0,
+        "sec": 13.54,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND16B_PLANET_CHECKS PASS checks=901 failures=[]"
+      },
+      {
+        "test": "round16b_wiring_checks.gd",
+        "exit": 0,
+        "sec": 9.03,
+        "tail": "WARNING: 54 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 8 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.",
+        "rerun_alone": "PASS after restoring protected cloud files"
+      },
+      {
+        "test": "round17_contact_checks.gd",
+        "exit": 0,
+        "sec": 30.37,
+        "tail": "ROUND17_CONTACT_CHECKS PASS checks=756 failures=[] sections=9\nWARNING: 29 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 6 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 10 RID allocations of type 'P10JoltBody3D' were leaked at exit."
+      },
+      {
+        "test": "round18_title_look_checks.gd",
+        "exit": 0,
+        "sec": 49.66,
+        "tail": "WARNING: 90 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round20_hud_checks.gd",
+        "exit": 0,
+        "sec": 21.3,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round21_menu_look_checks.gd",
+        "exit": 0,
+        "sec": 97.27,
+        "tail": "   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 3 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round22_menu_look_checks.gd",
+        "exit": 0,
+        "sec": 202.4,
+        "tail": "WARNING: 84 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round23_perf_lod_checks.gd",
+        "exit": 0,
+        "sec": 28.55,
+        "tail": "WARNING: 36 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round24_craft_rails_fleet_checks.gd",
+        "exit": 0,
+        "sec": 1.45,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND24_CRAFT_RAILS_FLEET_CHECKS PASS checks=58 failures=[]"
+      },
+      {
+        "test": "round24_craft_save_checks.gd",
+        "exit": 0,
+        "sec": 1.18,
+        "tail": "   GDScript backtrace (most recent call first):\n       [0] _parse_text (res://scripts/craft_store.gd:253)\n       [1] read_path (res://scripts/craft_store.gd:277)\n       [2] load_manual_or_latest (res://scripts/craft_store.gd:349)\n       [3] run (res://tests/round24_craft_save_checks.gd:145)\nROUND24_CRAFT_SAVE_CHECKS PASS checks=61 failures=[]"
+      },
+      {
+        "test": "round24_craft_ui_checks.gd",
+        "exit": 0,
+        "sec": 1.82,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND24_CRAFT_UI_CHECKS PASS checks=150 failures=[]"
+      },
+      {
+        "test": "round25_time_skip_checks.gd",
+        "exit": 0,
+        "sec": 34.31,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND25_TIME_SKIP_CHECKS PASS checks=309 failures=[]"
+      },
+      {
+        "test": "round26_docking_checks.gd",
+        "exit": 0,
+        "sec": 2.13,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND26_DOCKING_CHECKS: 184 checks, 0 failures"
+      },
+      {
+        "test": "round27_transfer_planet_checks.gd",
+        "exit": 0,
+        "sec": 1.9,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND27_TRANSFER_PLANET_CHECKS: 252 checks, 0 failures"
+      },
+      {
+        "test": "round28_hangar_editor_checks.gd",
+        "exit": 0,
+        "sec": 4.58,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND28_HANGAR_EDITOR_CHECKS: 192 checks, 0 failures"
+      },
+      {
+        "test": "round29_fixes_checks.gd",
+        "exit": 0,
+        "sec": 239.32,
+        "tail": "WARNING: 135 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 4 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round2_checks.gd",
+        "exit": 0,
+        "sec": 39.88,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round32_editor_touch_checks.gd",
+        "exit": 0,
+        "sec": 7.04,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND32_EDITOR_TOUCH_CHECKS: 584 checks, 0 failures"
+      },
+      {
+        "test": "round33_part_catalog_checks.gd",
+        "exit": 0,
+        "sec": 6.4,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nROUND33_PART_CATALOG_CHECKS PASS checks=756 failures=[]"
+      },
+      {
+        "test": "round34_agency_checks.gd",
+        "exit": 0,
+        "sec": 32.61,
+        "tail": "AGENCY_SET_LOW={\"draw_calls\":9,\"lights\":1,\"meshes\":9,\"primitives\":88,\"shader_noise\":\"none\",\"shadow_lights\":0,\"shadow_lights_total_scene\":1,\"tier\":\"Low\",\"tier_id\":0}\nROUND34_AGENCY_CHECKS PASS checks=436 failures=[] agency_load_ms=0.084\nWARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)"
+      },
+      {
+        "test": "round35_perf_checks.gd",
+        "exit": 0,
+        "sec": 25.84,
+        "tail": "WARNING: 36 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round3_checks.gd",
+        "exit": 1,
+        "sec": 0.64,
+        "tail": "ERROR: macOS export zip missing\n   at: push_error (core/variant/variant_utility.cpp:1023)\n   GDScript backtrace (most recent call first):\n       [0] check (res://tests/round3_checks.gd:13)\n       [1] run (res://tests/round3_checks.gd:71)\nROUND3_CHECKS FAIL failures=[\"macOS export zip missing\"]"
+      },
+      {
+        "test": "round6_visuals_checks.gd",
+        "exit": 0,
+        "sec": 32.01,
+        "tail": "WARNING: 36 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round7_ui_checks.gd",
+        "exit": 0,
+        "sec": 37.36,
+        "tail": "WARNING: 60 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round8_checks.gd",
+        "exit": 0,
+        "sec": 48.77,
+        "tail": "WARNING: 66 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "round9_builder_checks.gd",
+        "exit": 0,
+        "sec": 704.88,
+        "tail": "   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 3 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 2 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "scenario_sweep.gd",
+        "exit": 0,
+        "sec": 132.15,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "settings_checks.gd",
+        "exit": 0,
+        "sec": 0.71,
+        "tail": "ERROR: ConfigFile parse error at user://settings.cfg:0: Unexpected EOF while parsing simple tag.\n   at: _parse (core/io/config_file.cpp:293)\n   GDScript backtrace (most recent call first):\n       [0] load_settings (res://scripts/settings_store.gd:112)\n       [1] run (res://tests/settings_checks.gd:79)\nSETTINGS_CHECKS PASS failures=[]"
+      },
+      {
+        "test": "staging_checks.gd",
+        "exit": 0,
+        "sec": 47.17,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "test_mission_simulation.gd",
+        "exit": 0,
+        "sec": 381.81,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "touch_checks.gd",
+        "exit": 0,
+        "sec": 25.41,
+        "tail": "WARNING: 50 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "visual_checks.gd",
+        "exit": 0,
+        "sec": 31.93,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "world_checks.gd",
+        "exit": 0,
+        "sec": 29.12,
+        "tail": "WARNING: 30 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n   at: cleanup (core/object/object.cpp:2536)\nERROR: 1 resources still in use at exit (run with --verbose for details).\n   at: clear (core/io/resource.cpp:822)\nERROR: 2 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.\nERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit."
+      },
+      {
+        "test": "worlds_checks.gd",
+        "exit": 0,
+        "sec": 0.7,
+        "tail": "libfontconfig.so.1: cannot open shared object file: No such file or directory\nGodot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nWORLDS_CHECKS PASS checks=1078 failures=[]"
+      }
+    ],
+    "initial_pass": 64,
+    "initial_fail": 2,
+    "only_failure": "round3_checks.gd: missing macOS export zip (environment only)",
+    "under_2000s": false,
+    "note": "Initial full run 2046.27 s, 64/66. round16b_wiring failed because probe timers changed protected cloud files; files restored and test rerun PASS alone. Only round3 fails, known missing zip."
+  },
+  "device_only_unverified": [
+    "Real Mac/iPhone 17 FPS for Low, Balanced and stock High; HighIntel is a separate weaker path.",
+    "Real Mac visual check of exhaust in ascent and in vacuum after the plume CPU cut (geometry and shader unchanged, but only a real renderer can confirm pixels).",
+    "RenderingServer draw calls and primitives from tools/perf_flight_probe.gd on a real renderer at 844x390, and comparison with these structural counts.",
+    "GPU fill rate, thermal throttling and real frame time; headless CPU cuts do not prove 30 FPS."
+  ]
+}
