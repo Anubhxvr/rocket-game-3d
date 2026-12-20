@@ -241,6 +241,11 @@ func _restore_fleet_after_boot() -> void:
 		await get_tree().create_timer(boot_restore_delay_s, true, false, true).timeout
 	if fleet_restore_done:
 		return
+	# A flight that started before the timer owns the live vehicle; do not replace it.
+	if is_game_active or (staging_manager != null and int(staging_manager.current_state) != StagingManagerScript.MissionState.PRELAUNCH):
+		fleet_restore_done = true
+		last_fleet_restore = {"ok": false, "reason": "flight_in_progress"}
+		return
 	restore_fleet_boot_state()
 
 func _connect_audio_captions() -> void:
