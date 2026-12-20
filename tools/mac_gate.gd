@@ -19,19 +19,6 @@ func _initialize() -> void:
 	_run_started_ms = Time.get_ticks_msec()
 	call_deferred("_start")
 
-func _arg(key: String, fallback: String = "") -> String:
-	for a in OS.get_cmdline_user_args():
-		var s := str(a)
-		if s.begins_with(key + "="):
-			return s.substr(key.length() + 1)
-	return fallback
-
-func _has_arg(flag: String) -> bool:
-	for a in OS.get_cmdline_user_args():
-		if str(a) == flag:
-			return true
-	return false
-
 func _abs_path(p: String) -> String:
 	if p.begins_with("res://") or p.begins_with("user://"):
 		return ProjectSettings.globalize_path(p)
@@ -91,7 +78,8 @@ func _start() -> void:
 		await _run_child()
 		return
 	var date_key := _now_date()
-	var run_id := "%s_%s_%d" % [date_key, _now_time_key(), OS.get_process_id()]
+	var time_key := _now_time_key()
+	var run_id := "%s_%s_%d" % [date_key, time_key, OS.get_process_id()]
 	if str(args.run_id) != "":
 		run_id = str(args.run_id)
 	var dry: bool = bool(args.dry_run)
@@ -100,7 +88,7 @@ func _start() -> void:
 		out_arg = "res://docs/mac_gate_dry_run.json" if dry else Core.default_report_res(date_key)
 	var shots_arg := str(args.screenshots_dir)
 	if shots_arg == "":
-		shots_arg = Core.default_shots_res(date_key, run_id)
+		shots_arg = Core.default_shots_res(date_key, time_key)
 	shots_arg = _abs_path(shots_arg)
 	if not shots_arg.ends_with("/"):
 		shots_arg += "/"
@@ -375,7 +363,7 @@ func _wait_seconds(sec: float) -> void:
 func _child_boot() -> void:
 	var out_abs := _abs_path(str(args.out))
 	var launch_wall := float(args.launch_wall)
-	var run_no := int(_arg("--run", "1"))
+	var run_no := int(args.run)
 	var result := {
 		"run": run_no, "ok": false, "error": "", "status": "failed",
 		"user_data_dir": OS.get_user_data_dir(),
@@ -972,16 +960,17 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	var import_mode := str(copy_info.get("import_mode", "full_import"))
 	# The import stage always runs. With a copied cache Godot only fills gaps.
 	print("MAC_GATE stage 2/18 import assets in the temporary copy (mode=%s, limit %d s)" % [import_mode, Core.IMPORT_LIMIT_SEC])
-	var imp := await _run_raw_process(["--headless", "--path", sandbox_root, "--import"], Core.IMPORT_LIMIT_SEC)
+	var imp_argv: Array = ["--headless", "--path", sandbox_root, "--import"]
+	var imp := await _run_raw_process(imp_argv, Core.IMPORT_LIMIT_SEC)
 	result.stage_runs.append({
 		"stage": "sandbox_import", "ok": bool(imp.ok), "overrun": bool(imp.overrun),
-		"elapsed_sec": imp.elapsed_sec, "error": imp.error,
+		"elapsed_sec": imp.elapsed_sec, "error": imp.error, "argv": imp_argv,
 		"import_mode": import_mode, "import_limit_sec": Core.IMPORT_LIMIT_SEC,
 		"cache_files": int(copy_info.get("cache_files", 0)),
 	})
 	if not bool(imp.ok):
 		printerr("MAC_GATE_IMPORT_FAILED " + str(imp.error) + " — stopped instead of running on a half copy.")
-		_fail_coordinator(result, out_abs, shots_abs, "sandbox_import", str(imp.error), sandbox_root, sandbox_id)
+		_fail_coordinator(result, out_abs, shots_abs, "sandbox_import", str(imp.error), sandbox_root, sandbox_id, result.stage_runs)
 		return
 	var tmp_results := sandbox_root.get_base_dir().path_join("aether_mac_gate_results_" + run_id)
 	DirAccess.make_dir_recursive_absolute(tmp_results)
@@ -994,8 +983,8 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 		_clear_sandbox_user(sandbox_id)
 		var res_path := tmp_results.path_join("boot_%d.json" % (i + 1))
 		print("MAC_GATE stage %d/18 startup cold run %d/3 (limit %d s)" % [3 + i, i + 1, Core.STARTUP_LIMIT_SEC])
-		var run := await _run_child_stage("boot_%d" % (i + 1), ["--role=boot-child", "--run=%d" % (i + 1), "--out=" + res_path], Core.STARTUP_LIMIT_SEC, sandbox_root, sandbox_id)
-		result.stage_runs.append({"stage": "startup_%d" % (i + 1), "ok": bool(run.ok), "overrun": bool(run.overrun), "elapsed_sec": run.elapsed_sec, "error": run.error})
+		var run := await _run_child_stage("boot_%d" % (i + 1), "boot-child", res_path, {"run": i + 1}, Core.STARTUP_LIMIT_SEC, sandbox_root, sandbox_id)
+		result.stage_runs.append({"stage": "startup_%d" % (i + 1), "ok": bool(run.ok), "overrun": bool(run.overrun), "elapsed_sec": run.elapsed_sec, "error": run.error, "argv": run.argv})
 		var br: Dictionary = run.data if run.data is Dictionary and not (run.data as Dictionary).is_empty() else {}
 		if br.is_empty():
 			br = {"run": i + 1, "ok": false, "status": "overrun" if bool(run.overrun) else "failed", "process_start_to_title_ms": null, "title_to_first_playable_ms": null, "error": run.error, "title_wall": null}
@@ -1006,13 +995,13 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	_clear_sandbox_user(sandbox_id)
 	# Screenshots stage.
 	var shots_res_path := tmp_results.path_join("shots.json")
-	print("MAC_GATE stage 6/18 screenshots (33 shots, limit %d s)" % Core.STAGE_LIMIT_SEC)
+	print("MAC_GATE stage 6/18 screenshots (33 shots, limit %d s)" % Core.SHOTS_LIMIT_SEC)
 	if _whole_guard_hit():
 		errors.append("screenshots skipped: whole command time guard")
 		result.screenshots = _failed_shots_result(result.screenshots, "skipped_whole_guard")
 	else:
-		var sr := await _run_child_stage("screenshots", ["--role=shot-child", "--out=" + shots_res_path, "--screenshots-dir=" + shots_abs], Core.STAGE_LIMIT_SEC, sandbox_root, sandbox_id)
-		result.stage_runs.append({"stage": "screenshots", "ok": bool(sr.ok), "overrun": bool(sr.overrun), "elapsed_sec": sr.elapsed_sec, "error": sr.error})
+		var sr := await _run_child_stage("screenshots", "shot-child", shots_res_path, {"screenshots_dir": shots_abs}, Core.SHOTS_LIMIT_SEC, sandbox_root, sandbox_id)
+		result.stage_runs.append({"stage": "screenshots", "ok": bool(sr.ok), "overrun": bool(sr.overrun), "elapsed_sec": sr.elapsed_sec, "error": sr.error, "argv": sr.argv})
 		if sr.data is Dictionary and (sr.data as Dictionary).has("shots"):
 			result.screenshots.shots = (sr.data as Dictionary).shots
 			result.screenshots.captured_count = (result.screenshots.shots as Array).size() - _failed_shot_count(result.screenshots.shots)
@@ -1021,7 +1010,7 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 			result.screenshots = _failed_shots_result(result.screenshots, str(sr.error))
 		if not bool(sr.ok):
 			errors.append("screenshots: " + str(sr.error))
-	# Twelve perf children: one tier and one moment per stage, each under 60 s.
+	# Twelve perf children: one tier and one moment per stage, each under 180 s.
 	var perf_lookup := {}
 	var live_tier_settings := {}
 	var stage_no := 7
@@ -1035,10 +1024,10 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 			_clear_sandbox_user(sandbox_id)
 			var pres_path := tmp_results.path_join("perf_%s_%s.json" % [str(t.id), str(m.id)])
 			print("MAC_GATE stage %d/18 frame capture %s / %s (limit %d s)" % [stage_no, str(t.label), str(m.id), Core.STAGE_LIMIT_SEC])
-			var prun := await _run_child_stage("perf_%s_%s" % [str(t.id), str(m.id)], ["--role=perf-child", "--tier=" + str(t.id), "--moment=" + str(m.id), "--out=" + pres_path], Core.STAGE_LIMIT_SEC, sandbox_root, sandbox_id)
+			var prun := await _run_child_stage("perf_%s_%s" % [str(t.id), str(m.id)], "perf-child", pres_path, {"tier": str(t.id), "moment": str(m.id)}, Core.STAGE_LIMIT_SEC, sandbox_root, sandbox_id)
 			# Reset the tools-only hook in the coordinator too, even if the child failed or was killed.
 			Core.reset_stock_high_hook_after_stage(not bool(prun.ok), str(prun.error))
-			result.stage_runs.append({"stage": "perf_%s_%s" % [str(t.id), str(m.id)], "ok": bool(prun.ok), "overrun": bool(prun.overrun), "elapsed_sec": prun.elapsed_sec, "error": prun.error})
+			result.stage_runs.append({"stage": "perf_%s_%s" % [str(t.id), str(m.id)], "ok": bool(prun.ok), "overrun": bool(prun.overrun), "elapsed_sec": prun.elapsed_sec, "error": prun.error, "argv": prun.argv})
 			var pd: Dictionary = prun.data if prun.data is Dictionary else {}
 			if pd.is_empty():
 				perf_lookup[key] = _null_row(t, m, str(prun.error), true)
@@ -1154,10 +1143,12 @@ func _print_paths_and_done(result: Dictionary, out_abs: String, shots_abs: Strin
 	var ok := bool(result.get("ok", errs.is_empty()))
 	print("MAC_GATE_DONE ok=%s errors=%d" % ["true" if ok else "false", errs.size()])
 
-func _fail_coordinator(result: Dictionary, out_abs: String, shots_abs: String, failed_stage: String, reason: String, sandbox_root: String = "", sandbox_id: String = "") -> void:
+func _fail_coordinator(result: Dictionary, out_abs: String, shots_abs: String, failed_stage: String, reason: String, sandbox_root: String = "", sandbox_id: String = "", stage_runs: Array = []) -> void:
 	if sandbox_root != "":
 		_cleanup_sandbox(sandbox_root, sandbox_id)
 	var small := Core.build_failure_result(str(result.get("run_id", "")), str(result.get("generated_at", "")), failed_stage, reason)
+	if not stage_runs.is_empty():
+		small["stage_runs"] = stage_runs
 	if not _write_json(out_abs, small):
 		printerr("MAC_GATE_WRITE_FAILED " + out_abs)
 	print("MAC_GATE_FAILED stage=%s reason=%s" % [failed_stage, reason])
@@ -1185,18 +1176,17 @@ func _run_raw_process(cmd_args: Array, limit_sec: float) -> Dictionary:
 		return {"ok": false, "overrun": true, "elapsed_sec": snappedf(elapsed, 0.01), "error": "stage overran the %d s limit and was killed" % int(limit_sec)}
 	return {"ok": code == 0, "overrun": false, "elapsed_sec": snappedf(elapsed, 0.01), "error": "" if code == 0 else "process exited with code %d" % code, "exit_code": code}
 
-func _run_child_stage(stage: String, extra_args: Array, limit_sec: float, sandbox_root: String, sandbox_id: String) -> Dictionary:
-	var result_path := ""
-	for a in extra_args:
-		if str(a).begins_with("--out="):
-			result_path = str(a).substr(6)
-	var launch_wall := Time.get_unix_time_from_system()
-	var full: Array = ["--path", sandbox_root, "--script", "res://tools/mac_gate.gd", "--", "--launch-wall=%.6f" % launch_wall, "--sandbox-id=" + sandbox_id]
-	full.append_array(extra_args)
+func _run_child_stage(stage: String, role: String, result_path: String, extra: Dictionary, limit_sec: float, sandbox_root: String, sandbox_id: String) -> Dictionary:
+	var opts: Dictionary = extra.duplicate()
+	opts["launch_wall"] = Time.get_unix_time_from_system()
+	opts["sandbox_id"] = sandbox_id
+	var user_args: Array = Core.child_args(role, result_path, opts)
+	var full: Array = ["--path", sandbox_root, "--script", "res://tools/mac_gate.gd", "--"]
+	full.append_array(user_args)
 	var pid := OS.create_process(OS.get_executable_path(), PackedStringArray(full))
 	if pid <= 0:
 		Core.reset_stock_high_hook_after_stage(true, "could not start child")
-		return {"ok": false, "overrun": false, "elapsed_sec": 0.0, "error": "could not start child process", "data": {}}
+		return {"ok": false, "overrun": false, "elapsed_sec": 0.0, "error": "could not start child process", "data": {}, "argv": user_args}
 	var t0 := Time.get_ticks_msec()
 	var overrun := false
 	while OS.is_process_running(pid):
@@ -1211,13 +1201,13 @@ func _run_child_stage(stage: String, extra_args: Array, limit_sec: float, sandbo
 	var data := _read_json(result_path) if result_path != "" else {}
 	if overrun:
 		Core.reset_stock_high_hook_after_stage(true, "stage overrun")
-		return {"ok": false, "overrun": true, "elapsed_sec": snappedf(elapsed, 0.01), "error": "stage overran the %d s limit and was killed" % int(limit_sec), "data": data, "exit_code": code}
+		return {"ok": false, "overrun": true, "elapsed_sec": snappedf(elapsed, 0.01), "error": "stage overran the %d s limit and was killed" % int(limit_sec), "data": data, "exit_code": code, "argv": user_args}
 	var err := ""
 	if code != 0:
 		err = str(data.get("error", "")) if data is Dictionary else ""
 		if err == "":
 			err = "child exited with code %d" % code
-	return {"ok": code == 0, "overrun": false, "elapsed_sec": snappedf(elapsed, 0.01), "error": err, "data": data, "exit_code": code}
+	return {"ok": code == 0, "overrun": false, "elapsed_sec": snappedf(elapsed, 0.01), "error": err, "data": data, "exit_code": code, "argv": user_args}
 
 func _dir_size_bytes(path_abs: String, excludes: Array) -> int:
 	var total := 0

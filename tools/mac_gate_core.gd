@@ -14,11 +14,14 @@ static func reset_stock_high_hook_after_stage(failed: bool, reason: String = "")
 	return {"failed": failed, "reason": reason, "hook_reset": not QualityTierScript.force_full_gpu_path_for_tools}
 
 const ROUND := 36
-const STAGE_LIMIT_SEC := 60
+## One perf child boots a real window, warms up for 3 s and samples for 20 s.
+const STAGE_LIMIT_SEC := 180
 const STARTUP_LIMIT_SEC := 90
+## The screenshots child captures 33 shots in one process.
+const SHOTS_LIMIT_SEC := 420
 ## Setup stages copy the project and fill the import cache. They get their own limit.
 const IMPORT_LIMIT_SEC := 300
-const WHOLE_LIMIT_SEC := 1200
+const WHOLE_LIMIT_SEC := 3000
 const WARMUP_SEC := 3.0
 const SAMPLE_SEC := 20.0
 const BENCH_SIZE := [844, 390]
@@ -75,6 +78,7 @@ static func stage_limits() -> Dictionary:
 	return {
 		"normal": STAGE_LIMIT_SEC,
 		"startup": STARTUP_LIMIT_SEC,
+		"screenshots": SHOTS_LIMIT_SEC,
 		"import": IMPORT_LIMIT_SEC,
 		"whole_command": WHOLE_LIMIT_SEC,
 	}
@@ -82,7 +86,29 @@ static func stage_limits() -> Dictionary:
 static func stage_limit_for(stage_name: String) -> int:
 	if stage_name == "sandbox_import" or stage_name == "prepare_copy":
 		return IMPORT_LIMIT_SEC
-	return STARTUP_LIMIT_SEC if stage_name.begins_with("boot") else STAGE_LIMIT_SEC
+	if stage_name.begins_with("boot"):
+		return STARTUP_LIMIT_SEC
+	if stage_name.begins_with("screenshots"):
+		return SHOTS_LIMIT_SEC
+	return STAGE_LIMIT_SEC
+
+## Builds the exact user arguments (after "--") for every child role. The
+## coordinator launches children with this list and the checks feed the same
+## list to parse_args, so the two sides cannot drift apart again.
+static func child_args(role: String, out_path: String, extra: Dictionary = {}) -> Array:
+	var a: Array = []
+	a.append("--launch-wall=%.6f" % float(extra.get("launch_wall", 0.0)))
+	a.append("--sandbox-id=" + str(extra.get("sandbox_id", "")))
+	a.append("--role=" + role)
+	if role == "boot-child":
+		a.append("--run=%d" % int(extra.get("run", 1)))
+	elif role == "shot-child":
+		a.append("--screenshots-dir=" + str(extra.get("screenshots_dir", "")))
+	elif role == "perf-child":
+		a.append("--tier=" + str(extra.get("tier", "")))
+		a.append("--moment=" + str(extra.get("moment", "")))
+	a.append("--out=" + out_path)
+	return a
 
 static func import_cache_dir(project_root: String) -> String:
 	return project_root.path_join(".godot").path_join("imported")
@@ -172,7 +198,7 @@ static func parse_args(args: PackedStringArray, project_root: String = "") -> Di
 	var out := {
 		"ok": true, "error": "", "dry_run": false, "out": "",
 		"screenshots_dir": "", "role": "coordinator", "tier": "", "moment": "",
-		"run_id": "", "launch_wall": 0.0, "sandbox_id": "", "root": project_root,
+		"run_id": "", "run": 1, "launch_wall": 0.0, "sandbox_id": "", "root": project_root,
 	}
 	var role_seen := false
 	for a in args:
@@ -192,6 +218,13 @@ static func parse_args(args: PackedStringArray, project_root: String = "") -> Di
 			out.moment = s.substr(9)
 		elif s.begins_with("--run-id="):
 			out.run_id = s.substr(9)
+		elif s.begins_with("--run="):
+			var rv := s.substr(6)
+			if not rv.is_valid_int() or int(rv) < 1:
+				out.ok = false
+				out.error = "--run needs a positive integer."
+				return out
+			out.run = int(rv)
 		elif s.begins_with("--launch-wall="):
 			out.launch_wall = float(s.substr(14)) if s.substr(14).is_valid_float() else 0.0
 		elif s.begins_with("--sandbox-id="):

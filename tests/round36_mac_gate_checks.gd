@@ -26,6 +26,8 @@ func _run_all() -> void:
 	_test_causes()
 	_test_tier_hook()
 	_test_import_cache_rules()
+	_test_child_argv_contract()
+	await _test_child_process_parser()
 	await _test_dry_run_process()
 	await _test_failure_process()
 	var ok := failures.is_empty()
@@ -69,17 +71,18 @@ func _test_matrix() -> void:
 		for m in CoreScript.MOMENTS:
 			applied += 1
 		check(applied == 3, "three moments per tier")
-	check(CoreScript.STAGE_LIMIT_SEC == 60, "stage hard limit 60 s")
+	check(CoreScript.STAGE_LIMIT_SEC == 180, "perf child hard limit 180 s")
 	check(CoreScript.STARTUP_LIMIT_SEC == 90, "startup hard limit 90 s")
+	check(CoreScript.SHOTS_LIMIT_SEC == 420, "screenshots child hard limit 420 s")
 	check(CoreScript.IMPORT_LIMIT_SEC == 300, "import setup limit 300 s")
-	check(CoreScript.WHOLE_LIMIT_SEC == 1200, "whole command guard 1200 s so slow setup still leaves room for a real run")
+	check(CoreScript.WHOLE_LIMIT_SEC == 3000, "whole command guard 3000 s so long children still leave room for a real run")
 	check(str(CoreScript.moment_by_id("vacuum").id) == "vacuum" and CoreScript.moment_by_id("bad").is_empty(), "moment lookup validates child args")
 	check(CoreScript.WARMUP_SEC == 3.0 and CoreScript.SAMPLE_SEC == 20.0, "warm-up 3 s and sample 20 s")
 	check(CoreScript.BENCH_SIZE == [844, 390], "benchmark window 844x390")
-	check(CoreScript.stage_limit_for("boot_1") == 90 and CoreScript.stage_limit_for("perf_low") == 60 and CoreScript.stage_limit_for("screenshots") == 60, "stage limits: boot 90 s, other stages 60 s")
+	check(CoreScript.stage_limit_for("boot_1") == 90 and CoreScript.stage_limit_for("perf_low") == 180 and CoreScript.stage_limit_for("screenshots") == 420, "stage limits: boot 90 s, perf 180 s, screenshots 420 s")
 	check(CoreScript.stage_limit_for("sandbox_import") == 300 and CoreScript.stage_limit_for("prepare_copy") == 300, "import and copy setup stages use 300 s")
 	var lim: Dictionary = CoreScript.stage_limits()
-	check(int(lim.normal) == 60 and int(lim.startup) == 90 and int(lim.import) == 300 and int(lim.whole_command) == 1200, "recorded limit table has every limit")
+	check(int(lim.normal) == 180 and int(lim.startup) == 90 and int(lim.screenshots) == 420 and int(lim.import) == 300 and int(lim.whole_command) == 3000, "recorded limit table has every limit")
 	check(CoreScript.is_blank_or_uniform(0.0, 12) and CoreScript.is_blank_or_uniform(0.5, 2), "blank or uniform image stats fail")
 	check(not CoreScript.is_blank_or_uniform(0.1, 40), "real image stats pass")
 
@@ -99,13 +102,29 @@ func _test_args_and_paths() -> void:
 	check(bool(dok.ok) and str(dok.moment) == "pad", "perf child tier and moment accepted")
 	var e: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=coordinator"]), "/tmp/p")
 	check(not bool(e.ok), "coordinator role cannot be passed by user")
-	var f: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=boot-child", "--out=/tmp/x", "--launch-wall=1.5"]), "/tmp/p")
-	check(bool(f.ok) and str(f.role) == "boot-child" and is_equal_approx(float(f.launch_wall), 1.5), "boot child args accepted")
+	var f: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=boot-child", "--out=/tmp/x", "--launch-wall=1.5", "--run=2"]), "/tmp/p")
+	check(bool(f.ok) and str(f.role) == "boot-child" and is_equal_approx(float(f.launch_wall), 1.5) and int(f.run) == 2, "boot child args including --run accepted")
+	var fr: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=boot-child", "--out=/tmp/x", "--run=abc"]), "/tmp/p")
+	check(not bool(fr.ok) and str(fr.error).contains("--run"), "bad --run value rejected")
+	var fz: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=boot-child", "--out=/tmp/x", "--run=0"]), "/tmp/p")
+	check(not bool(fz.ok), "--run=0 rejected")
+	var rid: Dictionary = CoreScript.parse_args(PackedStringArray(["--run-id=custom_run"]), "/tmp/p")
+	check(bool(rid.ok) and str(rid.run_id) == "custom_run", "coordinator run id keeps its own --run-id name")
 	var r: String = str(CoreScript.default_report_res("2026-12-20"))
 	check(r == "res://docs/mac_gate_2026-12-20.json", "dated report path")
 	check(CoreScript.is_date_key("2026-12-20") and not CoreScript.is_date_key("2026-13-40") and not CoreScript.is_date_key("bad"), "date key validation")
 	var s: String = str(CoreScript.default_shots_res("2026-12-20", "143012"))
 	check(s == "res://docs/screenshots/mac_gate_2026-12-20_143012/", "one screenshot folder per run")
+	# The coordinator builds run_id as date_time_pid; the folder must use only date and time.
+	var sim_date := "2026-12-20"
+	var sim_time := "143012"
+	var sim_run_id := "%s_%s_%d" % [sim_date, sim_time, 20443]
+	var sim_folder: String = str(CoreScript.default_shots_res(sim_date, sim_time))
+	check(sim_folder == "res://docs/screenshots/mac_gate_2026-12-20_143012/", "folder uses date and time only")
+	check(not sim_folder.contains(sim_date + "_" + sim_date) and not sim_folder.contains(sim_time + "_" + sim_time), "folder does not repeat the date")
+	var gate_src_paths := FileAccess.get_file_as_string("res://tools/mac_gate.gd")
+	check(gate_src_paths.contains("var time_key := _now_time_key()") and gate_src_paths.contains("Core.default_shots_res(date_key, time_key)"), "coordinator passes the time key to the screenshot folder")
+	check(not gate_src_paths.contains("Core.default_shots_res(date_key, run_id)"), "coordinator does not pass run_id to the screenshot folder")
 	var missing: Array = CoreScript.missing_fields({})
 	check(missing.has("perf") and missing.has("summary") and missing.has("screenshots"), "schema checker reports missing fields")
 
@@ -247,7 +266,12 @@ func _test_import_cache_rules() -> void:
 	var f: Dictionary = CoreScript.build_failure_result("run_1", "2026-12-20T00:00:00Z", "sandbox_import", "stage overran the 300 s limit and was killed")
 	check(bool(f.has("ok")) and bool(f.ok) == false, "failure report has ok false")
 	check(str(f.failed_stage) == "sandbox_import" and str(f.reason).contains("300 s"), "failure report names stage and reason")
-	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 1200 and int(f.limits.normal) == 60 and int(f.limits.startup) == 90, "failure report carries all limits")
+	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 3000 and int(f.limits.normal) == 180 and int(f.limits.startup) == 90 and int(f.limits.screenshots) == 420, "failure report carries all limits")
+	var root2 := "/tmp/round36_child_argv_%d" % pid
+	_rm_tree(root2)
+	DirAccess.make_dir_recursive_absolute(root2)
+	check(CoreScript.child_args("boot-child", root2 + "/b.json", {"run": 3, "launch_wall": 1.5, "sandbox_id": "S"}).has("--run=3"), "child argv builder emits the boot run number")
+	_rm_tree(root2)
 	_rm_tree(root)
 
 func _rm_tree(path_abs: String) -> void:
@@ -301,7 +325,7 @@ func _test_failure_process() -> void:
 		var j: Dictionary = parsed
 		check(j.get("ok", true) == false, "failed-run JSON has ok false")
 		check(str(j.get("failed_stage", "")) == "dry_run" and str(j.get("reason", "")) != "", "failed-run JSON has failed stage and reason")
-		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 1200, "failed-run JSON carries the limits")
+		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 3000 and int(j.get("limits", {}).get("screenshots", 0)) == 420 and int(j.get("limits", {}).get("normal", 0)) == 180, "failed-run JSON carries the limits")
 		check((j.get("errors", []) as Array).size() == 1, "failed-run JSON carries the error")
 	check(not DirAccess.dir_exists_absolute(bad_shots), "failed run creates no screenshot folder")
 	DirAccess.remove_absolute(out_path)
@@ -313,6 +337,62 @@ func _run_tool(extra: Array) -> Dictionary:
 	a.append_array(extra)
 	var code := OS.execute(OS.get_executable_path(), PackedStringArray(a), out, true)
 	return {"code": code, "out": "\n".join(out)}
+
+func _check_child_argv(label: String, role: String, out_path: String, extra: Dictionary) -> Dictionary:
+	var opts: Dictionary = extra.duplicate()
+	opts["launch_wall"] = 1766233200.125
+	opts["sandbox_id"] = "AetherMacGateSandbox_test"
+	var argv: Array = CoreScript.child_args(role, out_path, opts)
+	var parsed: Dictionary = CoreScript.parse_args(PackedStringArray(argv), "/tmp/p")
+	check(bool(parsed.ok), "%s child argv accepted by parser: %s (%s)" % [role, label, str(parsed.error)])
+	check(str(parsed.role) == role and str(parsed.out) == out_path, "%s child argv keeps role and out: %s" % [role, label])
+	check(is_equal_approx(float(parsed.launch_wall), 1766233200.125) and str(parsed.sandbox_id) == "AetherMacGateSandbox_test", "%s child argv keeps launch time and sandbox: %s" % [role, label])
+	if role == "boot-child":
+		check(int(parsed.run) == int(opts.run), "boot child argv carries run %d" % int(opts.run))
+	elif role == "shot-child":
+		check(str(parsed.screenshots_dir) == str(opts.screenshots_dir), "shot child argv carries screenshots dir")
+	elif role == "perf-child":
+		check(str(parsed.tier) == str(opts.tier) and str(parsed.moment) == str(opts.moment), "perf child argv carries tier and moment: " + label)
+	return parsed
+
+func _test_child_argv_contract() -> void:
+	# Every child stage the coordinator can start: boot x3, screenshots, 12 perf rows.
+	var accepted_roles := {}
+	for i in 3:
+		var p: Dictionary = _check_child_argv("run_%d" % (i + 1), "boot-child", "/tmp/r36_boot_%d.json" % (i + 1), {"run": i + 1})
+		if bool(p.ok):
+			accepted_roles["boot-child"] = true
+	var sp: Dictionary = _check_child_argv("all_shots", "shot-child", "/tmp/r36_shots.json", {"screenshots_dir": "/tmp/r36_shots/"})
+	if bool(sp.ok):
+		accepted_roles["shot-child"] = true
+	for t in CoreScript.TIERS:
+		for m in CoreScript.MOMENTS:
+			var label := "%s_%s" % [str(t.id), str(m.id)]
+			var pp: Dictionary = _check_child_argv(label, "perf-child", "/tmp/r36_perf_%s.json" % label, {"tier": str(t.id), "moment": str(m.id)})
+			if bool(pp.ok):
+				accepted_roles["perf-child"] = true
+	check(accepted_roles.size() == 3, "all three child roles pass the argv contract")
+	# The argv builder must not emit the old rejected name.
+	var boot_argv: Array = CoreScript.child_args("boot-child", "/tmp/x.json", {"run": 1})
+	check(boot_argv.has("--run=1") and not boot_argv.has("--run-id=1"), "boot argv uses the --run name only")
+	var gate_src := FileAccess.get_file_as_string("res://tools/mac_gate.gd")
+	check(gate_src.contains("--run=%d") == false, "coordinator does not hard-code a second boot run flag")
+
+func _test_child_process_parser() -> void:
+	var pid := OS.get_process_id()
+	var out_path := "/tmp/round36_child_parser_%d.json" % pid
+	DirAccess.remove_absolute(out_path)
+	var cases: Array = [
+		["boot", CoreScript.child_args("boot-child", out_path, {"run": 1, "launch_wall": 1.0, "sandbox_id": "AetherMacGateSandbox_test"})],
+		["shots", CoreScript.child_args("shot-child", out_path, {"screenshots_dir": "/tmp/round36_child_parser_shots_%d/" % pid, "launch_wall": 1.0, "sandbox_id": "AetherMacGateSandbox_test"})],
+		["perf", CoreScript.child_args("perf-child", out_path, {"tier": "low", "moment": "pad", "launch_wall": 1.0, "sandbox_id": "AetherMacGateSandbox_test"})],
+	]
+	for c in cases:
+		var r: Dictionary = _run_tool(c[1])
+		var txt := str(r.out)
+		check(not txt.contains("MAC_GATE_ARG_ERROR"), "%s child argv reaches the parser without an arg error" % str(c[0]))
+		check(txt.contains("MAC_GATE_CHILD_NEEDS_REAL_MAC_RENDERER") and int(r.code) == 2, "%s child parses argv then stops for the headless renderer check" % str(c[0]))
+	check(not FileAccess.file_exists(out_path), "headless child writes no result file")
 
 func _test_dry_run_process() -> void:
 	var pid := OS.get_process_id()
@@ -423,6 +503,11 @@ func _test_dry_run_process() -> void:
 	check(gate_src.contains("\"cache_copied\"") and gate_src.contains("\".godot/imported\"") == false or gate_src.contains("Core.import_cache_dir"), "cache path comes from the core helper")
 	check(CoreScript.import_mode_for("res://") == "cache_copied" or CoreScript.import_mode_for("res://") == "full_import", "source tree reports a valid import mode")
 	check(gate_src.contains("Core.IMPORT_LIMIT_SEC") and gate_src.contains("Core.stage_limits()"), "gate uses import limit and records the limit table")
+	check(gate_src.contains("Core.SHOTS_LIMIT_SEC") and gate_src.contains("Core.STAGE_LIMIT_SEC") and gate_src.contains("Core.STARTUP_LIMIT_SEC"), "gate uses the startup, perf and screenshot limits")
+	check(gate_src.contains("Core.child_args(") and gate_src.count("\"argv\": ") >= 4, "coordinator builds every child argv from the core helper and records it per stage")
+	check(gate_src.contains("\"argv\": imp_argv") and gate_src.contains("\"argv\": run.argv") and gate_src.contains("\"argv\": sr.argv") and gate_src.contains("\"argv\": prun.argv"), "every stage entry carries its argv")
+	check(gate_src.contains("\"elapsed_sec\": run.elapsed_sec") and gate_src.contains("\"elapsed_sec\": sr.elapsed_sec") and gate_src.contains("\"elapsed_sec\": prun.elapsed_sec") and gate_src.contains("\"elapsed_sec\": imp.elapsed_sec"), "every stage entry carries real elapsed seconds")
+	check(not gate_src.contains("_arg(") and not gate_src.contains("--run-id=%d"), "gate has no second argument parser for children")
 	check(gate_src.contains("failed_blank_or_uniform") and gate_src.contains("get_texture().get_image()"), "shots use viewport texture and fail blank images")
 	check(gate_src.contains("failed = failed_shots != 0") and gate_src.contains("result[\"ok\"] = failed_shots == 0"), "a failed or blank shot makes the screenshot stage fail")
 	check(gate_src.contains("force_full_gpu_path_for_tools") == false and gate_src.contains("Core.set_stock_high_hook"), "gate sets the stock High flag through the core helper")
