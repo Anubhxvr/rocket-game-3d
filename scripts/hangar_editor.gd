@@ -15,6 +15,17 @@ const UiDepth = preload("res://scripts/ui_depth.gd")
 
 signal closed
 signal legacy_builder_requested
+signal launch_requested
+
+# Round 34: Agency hosts this same editor and scene. Standalone tests keep the
+# existing layout and USE path with agency_mode = false.
+var agency_mode: bool = false
+var interaction_enabled: bool = true
+var safe_area_world: Rect2 = Rect2()
+var agency_board_height: float = 0.0
+var board_layout_callback: Callable = Callable()
+var refresh_callback: Callable = Callable()
+var last_safe_rect: Rect2 = Rect2()
 
 const VOID := Color("05070C")
 const INK := Color("0A111C")
@@ -128,6 +139,21 @@ func _init() -> void:
 
 func setup(gm) -> void:
 	game_manager = gm
+
+func set_agency_mode(on: bool) -> void:
+	agency_mode = on
+	if btn_use != null:
+		btn_use.text = "LAUNCH" if on else "USE"
+	if _built:
+		apply_layout(_vp)
+		_refresh_all()
+
+func _layout_safe_rect(vp: Vector2) -> Rect2:
+	var full := Rect2(0, 0, vp.x, vp.y)
+	if safe_area_world.size.x > 1.0 and safe_area_world.size.y > 1.0:
+		full = safe_area_world.intersection(Rect2(0, 0, vp.x, vp.y))
+	last_safe_rect = full
+	return full
 
 func open_editor(preload_design = null) -> void:
 	if model == null:
@@ -248,7 +274,7 @@ func _build_top_bar() -> void:
 	top_bar.add_child(btn_save)
 	btn_use = Button.new()
 	btn_use.name = "BtnHangarUse"
-	btn_use.text = "USE"
+	btn_use.text = "LAUNCH" if agency_mode else "USE"
 	_primary(btn_use)
 	btn_use.pressed.connect(_on_use)
 	top_bar.add_child(btn_use)
@@ -531,6 +557,8 @@ func refresh_from_entitlements() -> void:
 func _refresh_all() -> void:
 	if not _built:
 		return
+	if refresh_callback.is_valid():
+		refresh_callback.call()
 	_advanced = UiDepth.is_advanced()
 	_sync_advanced_visibility()
 	_refresh_chips()
@@ -855,17 +883,19 @@ func apply_layout(vp: Vector2) -> void:
 	_compact = vp.x <= 900.0 or vp.y <= 480.0
 	if not _built:
 		return
-	var W := vp.x
-	var H := vp.y
-	var top_h := 48.0
-	var left_w := 160.0 if not _compact else 152.0
-	var right_w := 284.0 if not _compact else 252.0
-	var gap := 8.0
+	var safe := _layout_safe_rect(vp)
 	if container != null:
 		container.position = Vector2.ZERO
 		container.size = vp
 	if ui != null:
-		ui.size = vp
+		ui.position = safe.position
+		ui.size = safe.size
+	var W := safe.size.x
+	var H := safe.size.y
+	var top_h := 44.0 if agency_mode else 48.0
+	var left_w := 160.0 if not _compact else 152.0
+	var right_w := 284.0 if not _compact else 252.0
+	var gap := 8.0
 	# Top bar.
 	top_bar.position = Vector2.ZERO
 	top_bar.size = Vector2(W, top_h)
@@ -883,33 +913,35 @@ func apply_layout(vp: Vector2) -> void:
 	var bw_undo: float = 58.0 if compact_btn else 70.0
 	var bw_save: float = 54.0 if compact_btn else 68.0
 	var bw_remove: float = 76.0 if compact_btn else 92.0
-	var bw_use: float = 56.0 if compact_btn else 72.0
+	var bw_use: float = (88.0 if compact_btn else 96.0) if agency_mode else (56.0 if compact_btn else 72.0)
 	var bw_legacy: float = 104.0 if compact_btn else 128.0
 	var gap_btn: float = 4.0 if compact_btn else 6.0
 	var show_legacy: bool = _advanced and btn_legacy != null
 	var top_font: int = 10 if compact_btn else 12
+	var btn_y: float = 0.0 if agency_mode else 2.0
+	var btn_h: float = 44.0 if agency_mode else (top_h - 4.0)
 	for b in [btn_back, btn_undo, btn_save, btn_remove, btn_use, btn_legacy]:
 		if b != null:
 			(b as Button).add_theme_font_size_override("font_size", top_font)
 	var right_x := W - 6.0
-	btn_use.position = Vector2(right_x - bw_use, 2.0)
-	btn_use.size = Vector2(bw_use, top_h - 4.0)
+	btn_use.position = Vector2(right_x - bw_use, btn_y)
+	btn_use.size = Vector2(bw_use, btn_h)
 	right_x -= bw_use + gap_btn
-	btn_save.position = Vector2(right_x - bw_save, 2.0)
-	btn_save.size = Vector2(bw_save, top_h - 4.0)
+	btn_save.position = Vector2(right_x - bw_save, btn_y)
+	btn_save.size = Vector2(bw_save, btn_h)
 	right_x -= bw_save + gap_btn
-	btn_remove.position = Vector2(right_x - bw_remove, 2.0)
-	btn_remove.size = Vector2(bw_remove, top_h - 4.0)
+	btn_remove.position = Vector2(right_x - bw_remove, btn_y)
+	btn_remove.size = Vector2(bw_remove, btn_h)
 	right_x -= bw_remove + gap_btn
-	btn_undo.position = Vector2(right_x - bw_undo, 2.0)
-	btn_undo.size = Vector2(bw_undo, top_h - 4.0)
+	btn_undo.position = Vector2(right_x - bw_undo, btn_y)
+	btn_undo.size = Vector2(bw_undo, btn_h)
 	right_x -= bw_undo + gap_btn
-	btn_back.position = Vector2(right_x - bw_back, 2.0)
-	btn_back.size = Vector2(bw_back, top_h - 4.0)
+	btn_back.position = Vector2(right_x - bw_back, btn_y)
+	btn_back.size = Vector2(bw_back, btn_h)
 	right_x -= bw_back + gap_btn
 	if show_legacy:
-		btn_legacy.position = Vector2(right_x - bw_legacy, 2.0)
-		btn_legacy.size = Vector2(bw_legacy, top_h - 4.0)
+		btn_legacy.position = Vector2(right_x - bw_legacy, btn_y)
+		btn_legacy.size = Vector2(bw_legacy, btn_h)
 		right_x -= bw_legacy + gap_btn
 	else:
 		btn_legacy.position = Vector2(-500, 0)
@@ -1023,6 +1055,10 @@ func apply_layout(vp: Vector2) -> void:
 			adv_undo_label.position = Vector2(8, adv_h - 20.0)
 			adv_undo_label.size = Vector2(hw - 16.0, 18.0)
 			adv_undo_label.add_theme_font_size_override("font_size", adv_font)
+	# Round 34: mission board sits at the top of the free stage. Its callback
+	# reports the used height so hot-spots stay clear of it.
+	if board_layout_callback.is_valid():
+		board_layout_callback.call()
 	# Hotspots follow projected coaxial slot positions.
 	_refresh_hotspot_positions()
 
@@ -1143,14 +1179,18 @@ func stage_free_rect() -> Rect2:
 	var top := 0.0
 	if top_bar != null:
 		top = top_bar.size.y + 4.0
-	var right := _vp.x - 4.0
+	if agency_mode and agency_board_height > 0.0:
+		top += agency_board_height + 4.0
+	var layout_w: float = (ui.size.x if ui != null and ui.size.x > 1.0 else _vp.x)
+	var layout_h: float = (ui.size.y if ui != null and ui.size.y > 1.0 else _vp.y)
+	var right := layout_w - 4.0
 	if options_sheet != null and options_sheet.visible:
 		right = minf(right, options_sheet.position.x - 4.0)
 	if specs_card != null and specs_card.visible:
 		right = minf(right, specs_card.position.x - 4.0)
 	if stats_panel != null and stats_panel.visible:
 		right = minf(right, stats_panel.position.x - 4.0)
-	var bottom := _vp.y - 4.0
+	var bottom := layout_h - 4.0
 	if hint_bar != null:
 		bottom = minf(bottom, hint_bar.position.y - 4.0)
 	if advanced_panel != null and advanced_panel.visible:
@@ -1323,6 +1363,8 @@ func _on_hotspot_gui(event: InputEvent, slot: String) -> void:
 func _process(delta: float) -> void:
 	if not visible or not _built:
 		return
+	if not interaction_enabled:
+		return
 	if _hold_down and _hold_slot != "" and not _hold_fired:
 		_hold_ms += delta * 1000.0
 		if _hold_ms >= ModelScript.LONG_PRESS_MS:
@@ -1394,7 +1436,12 @@ func _on_use() -> void:
 	if game_manager != null and game_manager.has_method("set_rocket_design"):
 		game_manager.set_rocket_design(DesignScript.from_dict(model.design.to_dict()))
 	last_ui_event = "use"
-	status_label.text = "Using " + str(model.design.design_name)
+	status_label.text = ("Launching " if agency_mode else "Using ") + str(model.design.design_name)
+	if agency_mode:
+		if refresh_callback.is_valid():
+			refresh_callback.call()
+		launch_requested.emit()
+		return
 	_close_editor()
 
 func _on_back() -> void:
@@ -1415,7 +1462,7 @@ func _close_editor() -> void:
 # ------------------------------------------------------------------ drag and drop
 
 func _input(event: InputEvent) -> void:
-	if not visible or not _built:
+	if not visible or not _built or not interaction_enabled:
 		return
 	if event is InputEventScreenTouch:
 		_handle_touch(event as InputEventScreenTouch)

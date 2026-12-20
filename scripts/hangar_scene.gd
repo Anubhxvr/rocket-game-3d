@@ -46,6 +46,9 @@ var _rocket_serial: int = 0
 var _cam_yaw: float = 0.0
 var _cam_pitch: float = 0.0
 var _cam_zoom: float = 1.0
+# Round 34: Agency hosts the same scene inside the high-bay set.
+var agency_mode: bool = false
+var agency_set: Node3D = null
 
 func build(design, tier: int = 2) -> void:
 	if _built:
@@ -292,8 +295,32 @@ func _build_rocket(design) -> void:
 func update_design(design) -> void:
 	stage_height = maxf(30.0, design.stack_height_m() if design != null and design.has_method("stack_height_m") else stage_height)
 	_build_rocket(design)
+	if agency_mode and agency_set != null and is_instance_valid(agency_set) and absf(stage_height - float(agency_set.stage_h)) > 8.0:
+		agency_set.build_for(self, int(agency_set.tier))
 	_frame_camera()
 	_reposition_attachments()
+
+func set_agency_mode(on: bool) -> void:
+	agency_mode = on
+	if tower != null and is_instance_valid(tower):
+		tower.visible = not on
+	if not on:
+		agency_set = null
+
+func set_agency_set(set_node) -> void:
+	agency_set = set_node
+
+## The normal editor framing, independent of temporary orbit offsets.
+func base_camera_pose() -> Dictionary:
+	var H := stage_height
+	return {"position": Vector3(H * 0.15, H * 0.55, H * 1.8), "target": Vector3(-H * 0.06, H * 0.45, 0.0)}
+
+func set_camera_pose(pos: Vector3, target: Vector3) -> void:
+	if camera == null:
+		return
+	camera.position = pos
+	if pos.distance_to(target) > 0.01:
+		camera.look_at(target, Vector3.UP)
 
 func _reposition_attachments() -> void:
 	# Rings stay anchored to coaxial attachment points at current rocket height.
