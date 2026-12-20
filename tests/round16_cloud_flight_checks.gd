@@ -38,7 +38,7 @@ const EXPECTED_ATLASES := [
 const PROTECTED_HASHES := {
 	"scripts/rocket_math.gd": "892e0ce6bf7cc1239efddc24f76a65f488eb212c2af5f02a331276ddb14383f4",
 	"scripts/combo_table.gd": "491d747c854f9009564a3744eac3957a9036461d4ffb91cc848dd19ad97016d4",
-	"scripts/rocket_design.gd": "be646f4d2189793bb7371ec0a3b893956456c9c1ef403400a953b9c39f14e6d1",
+	"scripts/rocket_design.gd": "0e36d1a83c76ac507bf2b8c0e4c717942ba09f337eec8d84b53baec8a3969e2e",
 	"scripts/mission_defs.gd": "7a6398a5b75ef663fb959a9446eb891e5dad3836bcbe47d5e1e16912c98654c9",
 	"scripts/campaign_ladder.gd": "491323f38ffefbce02d071cfa2e510a64b6082c2dbfb34808d35ac4b07ad37e1",
 	"scripts/save_store.gd": "8ccaf35fb2d0719134813f7a8fd4d97b8f13f73824c1a06b4276fdf30480a213",

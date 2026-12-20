@@ -1,0 +1,127 @@
+{
+  "round": 38,
+  "base_main": "f5c34fb33697072f50efe8020b695b944869e42d",
+  "godot": "4.7.2-stable",
+  "scope": "Hangar usability (real part pictures and drag follower, legal stacking, 844x390 layout, calmer bay look, on-demand rendering), starter campaign rocket fix with real RocketMath, Mac gate limits. No gameplay balance, mission requirement, save format or deploy changes.",
+  "steps_pushed_to_main": [
+    {
+      "commit": "a0175c2",
+      "subject": "Round 38 step 1: raise Mac gate limits (stage 420 s, startup 240 s, shots 900 s, import 300 s, whole 3600 s)",
+      "checks": "round36_mac_gate_checks PASS 333/0"
+    },
+    {
+      "commit": "dc12b85",
+      "subject": "Round 38 step 2: starter Coastal Standard ship engine Vacuum Nine (vacuum_9) so Earth Orbit is reachable with real RocketMath",
+      "checks": "flight_numbers_checks PASS 214/0, rocket_design_checks PASS 800/0, round29_fixes_checks PASS 301/0, round37_launch_load_checks PASS 85/0"
+    },
+    {
+      "commit": "dd083d4",
+      "subject": "Round 38 hangar: real part pictures and drag follower, model-only stacking legality, 844x390 top bar and hotspot grid, calmer bay look, on-demand viewport",
+      "checks": "round38 251/0, round28 192/0, round32 584/0, round34 436/0, round29 301/0, round33 756/0, round36 333/0"
+    }
+  ],
+  "part_pictures": {
+    "source": "Existing pre-rendered real part thumbnails in assets/ui/parts/<part_id>.png. No runtime 3D thumbnail rendering. All 40 catalog design ids plus stainless exist (41 assets).",
+    "available_thumbnails": 41,
+    "loaded_lazily_at_open": 2,
+    "first_load_ms": 0.484,
+    "open_build_ms_headless": 48.814,
+    "tile_icon": "Shows the fitted variant picture; swapping Booster Tank to Heavy Booster Tank changes the texture to assets/ui/parts/heavy_1300.png. Picture cache hit reloads nothing.",
+    "drag_follower": "48x48 px icon in a 56 px plate plus a 10 px part-name label, follows the finger above-left and clamps inside 844x390; texture is the dragged part's own picture; hides on release. Ring pulse and editor processing run only during drag.",
+    "visual_check": "Not viewed on a display here (headless Linux VM). Assets are the pre-rendered part thumbnails; shape/colour on screen unverified."
+  },
+  "stacking": {
+    "rule": "Pure helper in scripts/hangar_editor_model.gd: can_place_on_socket(), legal_snap_slots(), placement_slot(). Own socket plus same-stage host table; stages never cross. Dragged part always fills its own slot, host part kept.",
+    "hosts": {
+      "booster_engine": ["booster_engine", "booster_tank"],
+      "booster_tank": ["booster_engine", "booster_tank"],
+      "fins": ["booster_tank", "fins"],
+      "ship_engine": ["ship_engine", "ship_tank"],
+      "ship_tank": ["ship_engine", "ship_tank"],
+      "nose": ["ship_tank", "nose"]
+    },
+    "drop_path_tests": "All through real InputEventScreenTouch/ScreenDrag press -> drag -> release on the real tile to socket screen points in tests/round38_hangar_round_checks.gd: tank on engine (booster tank on engine socket, engine kept), tank on tank, booster and ship engine below tank, nose above ship tank, and stage boundary: booster tank on ship nose socket invalid, ship tank and ship engine on booster engine socket invalid (design unchanged)."
+  },
+  "layout_844x390": {
+    "agency_mode": true,
+    "title_rect": "P(8,0) S(92,44)",
+    "rocket_name_rect": "P(108,0) S(192,44)",
+    "launch_rect": "P(748,0) S(88,44)",
+    "checks": "No overlap title/name/MENU/top buttons/panels; LAUNCH and every visible button inside 844x390 and >= 44 px; six 44 px hotspots in a 2x3 grid inside free stage, clear of panels and each other; title/name text fit measured with theme fonts. Standalone USE bar checked too.",
+    "hotspot_grid": "Moved off the rocket to top-left of the free stage; alpha reduced (0.36 normal, 0.86 hover)."
+  },
+  "bay_look": {
+    "changes": "Agency mode hides outdoor sun, cuts ambient/fog, disables glow, changes sky horizon from orange to cool blue-grey; bay work light and fill reduced, cool tint; wall material less metallic/glossier; light strip emission lowered. Analytical change only; visual not viewed."
+  },
+  "campaign_step1": {
+    "problem": "Starter Coastal Standard used vector_3 ship engine: total delta-v ~6874 m/s, below the real Earth Orbit need MARGIN * 9327.0896 = 9793.4441 m/s; step 2 was unreachable.",
+    "change": "scripts/rocket_design.gd default_design() and presets() Coastal Standard ship engine vector_3 -> vacuum_9. No mission definition or requirement was edited or lowered.",
+    "real_rocketmath": {
+      "ids": ["raptor_cluster", "standard_850", "vacuum_9", "standard_300", "starship_nose", "grid_fins"],
+      "dv1_ideal_ms": 3337.2101,
+      "dv2_100t_ms": 4000.5216,
+      "dv2_0kg_ms": 7218.0647,
+      "total_full_tanks_0kg_ms": 10555.2748,
+      "orbit_available_after_reserve_ms": 9866.7519,
+      "orbit_required_margin_ms": 9793.4441,
+      "orbit_budget_ms": 9327.0896,
+      "margin": 1.05,
+      "twr_earth": 1.4625,
+      "evaluate_mission_earth_orbit": 0,
+      "evaluate_mission_earth_coastal_01": 0
+    },
+    "loader_and_flight": "tests/round37_launch_load_checks.gd (PASS 85/0) drives the real Campaign FLY launch through the loader to an active flight; tests/round29_fixes_checks.gd (PASS 301/0) checks the starter passes Earth Orbit; tests/round38_hangar_round_checks.gd checks real RocketMath codes and unchanged orbit requirement.",
+    "protected_hash_tests": "Intentional rocket_design.gd preset change updated the protected hash in round14d, round14e, round16b_planet, round16b_wiring, round17 and round16_cloud_flight; no check removed or weakened."
+  },
+  "optimisation": {
+    "method": "Same script /tmp/measure_hangar.gd, same scene (HangarScene default High tier) and 844x390, 300 frames, headless --fixed-fps 60 so frames run uncapped and measure work rather than 60 Hz engine pacing. Three runs each: baseline worktree at dc12b85 vs final dd083d4.",
+    "uncapped_frame_cpu_ms_before": {"mean_runs": [0.0121, 0.0095, 0.0095], "median": 0.0090, "p95": 0.0110},
+    "uncapped_frame_cpu_ms_after": {"mean_runs": [0.0064, 0.0063, 0.0068], "median": 0.0060, "p95": 0.0070},
+    "gain": "Mean of run means 0.01037 -> 0.00650 ms (-37.3%); median 0.0090 -> 0.0060 ms (-33.3%); p95 0.0110 -> 0.0070 ms (-36.4%).",
+    "paced_wall_frame_ms": "6.8985 before / 6.899 after: unchanged because headless process_frame is paced at ~60 Hz; not used as the gain figure.",
+    "changes": "SubViewport UPDATE_ONCE while idle and UPDATE_ALWAYS only during drag (woken on refresh/camera moves); ring pulse set_process(false) when rings hidden; editor _process off while idle; textures reused; tile icons come from cached PNGs instead of procedural per-pixel icons.",
+    "limitation": "Headless CPU numbers, not a real Mac GPU/Metal frame measurement."
+  },
+  "suite": {
+    "roster": "69 scripts = prior 68-script roster + new round38_hangar_round_checks (helper scripts audio.gd, native_mission.gd, visual_capture.gd, test_runner.gd excluded). No test disabled.",
+    "initial_4_worker_run": {"wall_sec": 1466, "pass": 60, "scripts": 69},
+    "initial_failures_and_cause": {
+      "round14d_ui_depth_checks": "protected rocket_design.gd hash for intentional preset fix; test hash updated, solo PASS 69/0",
+      "round14e_startup_checks": "same protected hash; updated, solo PASS (107 checks)",
+      "round16b_planet_checks": "same protected hash + numpy missing in system python; updated, solo in venv PASS 901/0",
+      "round16b_wiring_checks": "same protected hash; updated, solo PASS 197/0",
+      "round17_contact_checks": "same protected hash + numpy/Pillow missing in system python; updated, solo in venv PASS 756/0",
+      "round16_cloud_flight_checks": "same protected hash + 420 s suite timeout under load; updated, solo PASS 703/0 in 582 s",
+      "planet_missions_checks": "420 s suite timeout under load; solo PASS 12/12 in 749 s",
+      "round9_builder_checks": "420 s suite timeout under load; solo PASS sections 9/9 checks 3141 in 619 s",
+      "round3_checks": "environment only: macOS export zip absent (known baseline); no export templates here"
+    },
+    "solo_reruns": {"wall_sec_3_workers": 774, "passed": 8, "failed_environment_only": 1},
+    "final_state": "68/69 pass on final code; only round3_checks fails, environment-only missing macOS export zip. Initial full run 1466 s + solo reruns 774 s.",
+    "key_pass_counts": {
+      "round38_hangar_round_checks": "251/0",
+      "round28_hangar_editor_checks": "192/0",
+      "round32_editor_touch_checks": "584/0",
+      "round34_agency_checks": "436/0",
+      "round29_fixes_checks": "301/0",
+      "round37_launch_load_checks": "85/0",
+      "round36_mac_gate_checks": "333/0",
+      "flight_numbers_checks": "214/0",
+      "rocket_design_checks": "800/0",
+      "round33_part_catalog_checks": "756/0",
+      "round14d_ui_depth_checks": "69/0",
+      "round16b_planet_checks": "901/0",
+      "round17_contact_checks": "756/0",
+      "round16_cloud_flight_checks": "703/0",
+      "planet_missions_checks": "12/12",
+      "round9_builder_checks": "3141/0"
+    }
+  },
+  "mac_command": "/Applications/Godot.app/Contents/MacOS/Godot --path . --script tools/mac_gate.gd",
+  "unverified": [
+    "Real Mac Metal frame time / FPS for the hangar before and after (headless CPU measurement only).",
+    "Real Mac and phone visual check of bay look, drag follower, part picture fidelity, and 844x390 hooking with real safe-area insets.",
+    "Real Mac run of tools/mac_gate.gd; limits raised and plumbing checks pass headless only.",
+    "round3_checks needs a macOS export zip and export templates not present on this VM."
+  ]
+}
