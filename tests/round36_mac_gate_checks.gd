@@ -326,6 +326,7 @@ func _test_dry_run_process() -> void:
 	check(gate_src.contains("reset_stock_high_hook_after_stage"), "coordinator resets the hook after each perf child")
 	check(gate_src.contains("\".git\", \"build\", \"docs\", \"tests\""), "sandbox copy excludes .git, build and test output folders")
 	check(gate_src.contains("failed_blank_or_uniform") and gate_src.contains("get_texture().get_image()"), "shots use viewport texture and fail blank images")
+	check(gate_src.contains("failed = failed_shots != 0") and gate_src.contains("result[\"ok\"] = failed_shots == 0"), "a failed or blank shot makes the screenshot stage fail")
 	check(gate_src.contains("force_full_gpu_path_for_tools") == false and gate_src.contains("Core.set_stock_high_hook"), "gate sets the stock High flag through the core helper")
 	DirAccess.remove_absolute(out_path)
 	var sd2 := DirAccess.open(shots_path)

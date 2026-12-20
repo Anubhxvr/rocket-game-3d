@@ -1,0 +1,489 @@
+{
+  "round": 36,
+  "date": "2026-12-20",
+  "base_main": "2613eb1f4f9faf3ef3545a06ae7a9ff77041fdf7",
+  "scope": "Tools, tests and docs only. One approved tools-only inert flag in scripts/quality_tier.gd. No change to physics, RocketMath, ComboTable, part stats, missions, XP, trial split, ceilings, save schema, settings writes or visuals. No production deploy.",
+  "steps": [
+    {
+      "step": 1,
+      "sha": "2e34baf54dd81dbe88da81078907836938e9df7d",
+      "what": "pure gate rules and first checks"
+    },
+    {
+      "step": 2,
+      "sha": "6f40627de6d18121c7cb7222b909254e5e284d9c",
+      "what": "approved inert QualityTier hook and guard checks"
+    },
+    {
+      "step": 3,
+      "sha": "498957c586c741afc92da7ad4da625602c5dc5ca",
+      "what": "full gate, dry-run checks and how-to"
+    },
+    {
+      "step": 4,
+      "what": "screenshot failure exit, final checks and closeout docs; SHA in final report"
+    }
+  ],
+  "new_test": {
+    "file": "tests/round36_mac_gate_checks.gd",
+    "result": "PASS",
+    "checks": 206,
+    "failures": 0,
+    "under_60s": true,
+    "note": "Runs the headless dry-run child, schema checks, null FPS checks, no PNG check, rejected args, headless real-mode refusal, inert hook guards and pure statistics/cause fixtures."
+  },
+  "dry_run": {
+    "command": "godot --headless --path . --script tools/mac_gate.gd -- --dry-run --out=docs/mac_gate_dry_run.json",
+    "proves": "argument/path/tier/scene/schema/output plumbing only",
+    "does_not_prove": "Metal, real GPU counters, pixels, startup timings or real FPS"
+  },
+  "full_suite": {
+    "tests": 67,
+    "workers": 2,
+    "wall_sec": 1902.0,
+    "budget_sec": 2150,
+    "first_pass_pass": 60,
+    "first_pass_fail": 7,
+    "pass": 66,
+    "fail": 1,
+    "final_failures": [
+      "round3_checks.gd"
+    ],
+    "note": "Six environment-only failures reran alone PASS after restoring generated import sidecars; two of those used the existing local /tmp/r24venv numpy+Pillow. round3_checks stays the known missing-zip environment failure.",
+    "results": [
+      {
+        "test": "builder_checks.gd",
+        "exit": 0,
+        "sec": 6.0,
+        "tail": ""
+      },
+      {
+        "test": "camera_checks.gd",
+        "exit": 0,
+        "sec": 10.0,
+        "tail": ""
+      },
+      {
+        "test": "contracts.gd",
+        "exit": 0,
+        "sec": 14.0,
+        "tail": ""
+      },
+      {
+        "test": "edge_contracts.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "flight_numbers_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "hud_checks.gd",
+        "exit": 0,
+        "sec": 12.0,
+        "tail": ""
+      },
+      {
+        "test": "menu_checks.gd",
+        "exit": 0,
+        "sec": 54.0,
+        "tail": ""
+      },
+      {
+        "test": "orbit_checks.gd",
+        "exit": 0,
+        "sec": 135.0,
+        "tail": ""
+      },
+      {
+        "test": "orbit_math_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "orbit_return_checks.gd",
+        "exit": 0,
+        "sec": 101.0,
+        "tail": ""
+      },
+      {
+        "test": "orbit_session_checks.gd",
+        "exit": 0,
+        "sec": 24.0,
+        "tail": ""
+      },
+      {
+        "test": "perf_checks.gd",
+        "exit": 0,
+        "sec": 15.0,
+        "tail": ""
+      },
+      {
+        "test": "planet_missions_checks.gd",
+        "exit": 0,
+        "sec": 706.0,
+        "tail": ""
+      },
+      {
+        "test": "planet_theme_checks.gd",
+        "exit": 0,
+        "sec": 10.0,
+        "tail": ""
+      },
+      {
+        "test": "profile_checks.gd",
+        "exit": 0,
+        "sec": 0.0,
+        "tail": ""
+      },
+      {
+        "test": "qa_round4b_checks.gd",
+        "exit": 0,
+        "sec": 35.0,
+        "tail": ""
+      },
+      {
+        "test": "regression.gd",
+        "exit": 0,
+        "sec": 203.0,
+        "tail": ""
+      },
+      {
+        "test": "rocket_design_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "rocket_spec_checks.gd",
+        "exit": 0,
+        "sec": 0.0,
+        "tail": ""
+      },
+      {
+        "test": "round10_interplanetary_checks.gd",
+        "exit": 0,
+        "sec": 18.0,
+        "tail": ""
+      },
+      {
+        "test": "round11_ui_feel_checks.gd",
+        "exit": 0,
+        "sec": 18.0,
+        "tail": ""
+      },
+      {
+        "test": "round11b_content_checks.gd",
+        "exit": 0,
+        "sec": 116.0,
+        "tail": ""
+      },
+      {
+        "test": "round12_flight_safety_checks.gd",
+        "exit": 0,
+        "sec": 54.0,
+        "tail": ""
+      },
+      {
+        "test": "round13_ui_kit_checks.gd",
+        "exit": 1,
+        "sec": 131.0,
+        "tail": "",
+        "rerun_alone_exit": 0,
+        "rerun_alone_sec": 99.0,
+        "rerun_alone_note": "PASS after restoring import sidecars / local numpy+Pillow"
+      },
+      {
+        "test": "round14_ui_screens_checks.gd",
+        "exit": 0,
+        "sec": 79.0,
+        "tail": ""
+      },
+      {
+        "test": "round14b_ui_layout_checks.gd",
+        "exit": 0,
+        "sec": 69.0,
+        "tail": ""
+      },
+      {
+        "test": "round14c_loading_checks.gd",
+        "exit": 134,
+        "sec": 1.0,
+        "tail": "",
+        "rerun_alone_exit": 0,
+        "rerun_alone_sec": 6.0,
+        "rerun_alone_note": "PASS after restoring import sidecars / local numpy+Pillow"
+      },
+      {
+        "test": "round14d_ui_depth_checks.gd",
+        "exit": 0,
+        "sec": 15.0,
+        "tail": ""
+      },
+      {
+        "test": "round14e_startup_checks.gd",
+        "exit": 134,
+        "sec": 1.0,
+        "tail": "",
+        "rerun_alone_exit": 0,
+        "rerun_alone_sec": 15.0,
+        "rerun_alone_note": "PASS after restoring import sidecars / local numpy+Pillow"
+      },
+      {
+        "test": "round14f_real_layout_checks.gd",
+        "exit": 0,
+        "sec": 85.0,
+        "tail": ""
+      },
+      {
+        "test": "round15_cloud_core_checks.gd",
+        "exit": 0,
+        "sec": 40.0,
+        "tail": ""
+      },
+      {
+        "test": "round16_cloud_flight_checks.gd",
+        "exit": 0,
+        "sec": 458.0,
+        "tail": ""
+      },
+      {
+        "test": "round16b_planet_checks.gd",
+        "exit": 1,
+        "sec": 1.0,
+        "tail": "",
+        "rerun_alone_exit": 0,
+        "rerun_alone_sec": 7.0,
+        "rerun_alone_note": "PASS after restoring import sidecars / local numpy+Pillow"
+      },
+      {
+        "test": "round16b_wiring_checks.gd",
+        "exit": 139,
+        "sec": 1.0,
+        "tail": "",
+        "rerun_alone_exit": 0,
+        "rerun_alone_sec": 3.0,
+        "rerun_alone_note": "PASS after restoring import sidecars / local numpy+Pillow"
+      },
+      {
+        "test": "round17_contact_checks.gd",
+        "exit": 1,
+        "sec": 6.0,
+        "tail": "",
+        "rerun_alone_exit": 0,
+        "rerun_alone_sec": 15.0,
+        "rerun_alone_note": "PASS after restoring import sidecars / local numpy+Pillow"
+      },
+      {
+        "test": "round18_title_look_checks.gd",
+        "exit": 0,
+        "sec": 25.0,
+        "tail": ""
+      },
+      {
+        "test": "round20_hud_checks.gd",
+        "exit": 0,
+        "sec": 10.0,
+        "tail": ""
+      },
+      {
+        "test": "round21_menu_look_checks.gd",
+        "exit": 0,
+        "sec": 43.0,
+        "tail": ""
+      },
+      {
+        "test": "round22_menu_look_checks.gd",
+        "exit": 0,
+        "sec": 96.0,
+        "tail": ""
+      },
+      {
+        "test": "round23_perf_lod_checks.gd",
+        "exit": 0,
+        "sec": 13.0,
+        "tail": ""
+      },
+      {
+        "test": "round24_craft_rails_fleet_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "round24_craft_save_checks.gd",
+        "exit": 0,
+        "sec": 0.0,
+        "tail": ""
+      },
+      {
+        "test": "round24_craft_ui_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "round25_time_skip_checks.gd",
+        "exit": 0,
+        "sec": 18.0,
+        "tail": ""
+      },
+      {
+        "test": "round26_docking_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "round27_transfer_planet_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "round28_hangar_editor_checks.gd",
+        "exit": 0,
+        "sec": 2.0,
+        "tail": ""
+      },
+      {
+        "test": "round29_fixes_checks.gd",
+        "exit": 0,
+        "sec": 131.0,
+        "tail": ""
+      },
+      {
+        "test": "round2_checks.gd",
+        "exit": 0,
+        "sec": 21.0,
+        "tail": ""
+      },
+      {
+        "test": "round32_editor_touch_checks.gd",
+        "exit": 0,
+        "sec": 3.0,
+        "tail": ""
+      },
+      {
+        "test": "round33_part_catalog_checks.gd",
+        "exit": 0,
+        "sec": 4.0,
+        "tail": ""
+      },
+      {
+        "test": "round34_agency_checks.gd",
+        "exit": 0,
+        "sec": 18.0,
+        "tail": ""
+      },
+      {
+        "test": "round35_perf_checks.gd",
+        "exit": 0,
+        "sec": 16.0,
+        "tail": ""
+      },
+      {
+        "test": "round36_mac_gate_checks.gd",
+        "exit": 0,
+        "sec": 5.0,
+        "tail": ""
+      },
+      {
+        "test": "round3_checks.gd",
+        "exit": 1,
+        "sec": 0.0,
+        "tail": "",
+        "known_environment_failure": "macOS export zip missing in this cloud (no build/macOS zip)"
+      },
+      {
+        "test": "round6_visuals_checks.gd",
+        "exit": 0,
+        "sec": 16.0,
+        "tail": ""
+      },
+      {
+        "test": "round7_ui_checks.gd",
+        "exit": 0,
+        "sec": 17.0,
+        "tail": ""
+      },
+      {
+        "test": "round8_checks.gd",
+        "exit": 0,
+        "sec": 24.0,
+        "tail": ""
+      },
+      {
+        "test": "round9_builder_checks.gd",
+        "exit": 0,
+        "sec": 462.0,
+        "tail": ""
+      },
+      {
+        "test": "scenario_sweep.gd",
+        "exit": 0,
+        "sec": 59.0,
+        "tail": ""
+      },
+      {
+        "test": "settings_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      },
+      {
+        "test": "staging_checks.gd",
+        "exit": 0,
+        "sec": 22.0,
+        "tail": ""
+      },
+      {
+        "test": "test_mission_simulation.gd",
+        "exit": 0,
+        "sec": 201.0,
+        "tail": ""
+      },
+      {
+        "test": "touch_checks.gd",
+        "exit": 0,
+        "sec": 12.0,
+        "tail": ""
+      },
+      {
+        "test": "visual_checks.gd",
+        "exit": 0,
+        "sec": 14.0,
+        "tail": ""
+      },
+      {
+        "test": "world_checks.gd",
+        "exit": 0,
+        "sec": 13.0,
+        "tail": ""
+      },
+      {
+        "test": "worlds_checks.gd",
+        "exit": 0,
+        "sec": 1.0,
+        "tail": ""
+      }
+    ]
+  },
+  "mac_only_unproven": [
+    "Metal startup and shader compile on a real Mac",
+    "process start to title and title to first playable timings",
+    "real frame times, average FPS, 1% low, worst and median frame",
+    "RenderingServer draw calls, primitives and video memory on Metal",
+    "live tier settings and stock High versus Intel High on Intel hardware",
+    "viewport texture screenshots, size match and blank-image detection",
+    "stage timeout kill, focus-loss handling and sandbox copy/import on macOS",
+    "screen navigation for all 11 screens without input",
+    "clean-pull run with no build folder and no untracked files"
+  ],
+  "cloud_evidence": "Dry-run and synthetic pure fixtures only. No real renderer code path was executed in the cloud."
+}

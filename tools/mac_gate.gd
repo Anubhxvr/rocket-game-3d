@@ -462,13 +462,14 @@ func _child_shots() -> void:
 		await _child_shot_size(main, menu, gm, int(sz[0]), int(sz[1]), shots_abs, result)
 	root.content_scale_size = old_scale
 	root.content_scale_mode = old_mode
-	result["ok"] = true
-	result["error"] = ""
-	failed = false
-	fail_reason = ""
+	var failed_shots := _failed_shot_count(result.shots)
+	result["ok"] = failed_shots == 0
+	result["error"] = "" if failed_shots == 0 else "%d screenshot(s) failed" % failed_shots
+	failed = failed_shots != 0
+	fail_reason = str(result.error)
 	_reset_hook_cleanup(failed, fail_reason)
 	_write_json(out_abs, result)
-	print("MAC_GATE_CHILD shots ok=%s captured=%d failed=%d" % [str(result.ok), (result.shots as Array).size(), _failed_shot_count(result.shots)])
+	print("MAC_GATE_CHILD shots ok=%s captured=%d failed=%d" % [str(result.ok), (result.shots as Array).size(), failed_shots])
 	if main != null and is_instance_valid(main):
 		main.queue_free()
 	await _frames(2)
