@@ -814,6 +814,7 @@ static func _build_engine_rig(body: RigidBody3D, visuals: Node3D, spec, engine_i
 		core_plume.visible = false
 		_no_shadow(core_plume)
 		socket.add_child(core_plume)
+		socket.set_meta("plume_core_node", core_plume)
 		var afterburn := MeshInstance3D.new()
 		afterburn.name = "PlumeAfterburn"
 		afterburn.mesh = _make_plume_cone(bell_radius * 1.4, 24, 8)
@@ -831,6 +832,7 @@ static func _build_engine_rig(body: RigidBody3D, visuals: Node3D, spec, engine_i
 		afterburn.visible = false
 		_no_shadow(afterburn)
 		socket.add_child(afterburn)
+		socket.set_meta("plume_afterburn_node", afterburn)
 		var diamonds := MeshInstance3D.new()
 		diamonds.name = "PlumeDiamonds"
 		diamonds.mesh = _make_diamond_mesh(5)
@@ -839,6 +841,7 @@ static func _build_engine_rig(body: RigidBody3D, visuals: Node3D, spec, engine_i
 		diamonds.visible = false
 		_no_shadow(diamonds)
 		socket.add_child(diamonds)
+		socket.set_meta("plume_diamonds_node", diamonds)
 		var glow := MeshInstance3D.new()
 		glow.name = "PlumeGlow"
 		var quad := QuadMesh.new()
@@ -851,6 +854,7 @@ static func _build_engine_rig(body: RigidBody3D, visuals: Node3D, spec, engine_i
 		glow.visible = false
 		_no_shadow(glow)
 		socket.add_child(glow)
+		socket.set_meta("plume_glow_node", glow)
 		var anchor := Node3D.new()
 		anchor.name = "PlumeAnchor"
 		anchor.position = Vector3.ZERO
@@ -1436,9 +1440,8 @@ static func _sorted_by_radius(sockets: Array) -> Array:
 		return Vector2(pa.x, pa.z).length_squared() < Vector2(pb.x, pb.z).length_squared())
 	return out
 
-static func _active_indices(body: RigidBody3D, sockets: Array, engine_on: bool) -> Dictionary:
-	PerfFlightCounters.add_alloc("exhaust", 2)
-	var active: Dictionary = {}
+static func _fill_active_indices(body: RigidBody3D, sockets: Array, engine_on: bool, active: Dictionary) -> bool:
+	active.clear()
 	var count := sockets.size()
 	var is_booster: bool = str(body.get("vehicle_name")) == "Booster"
 	var is_ship: bool = str(body.get("vehicle_name")) == "Ship"
@@ -1446,20 +1449,26 @@ static func _active_indices(body: RigidBody3D, sockets: Array, engine_on: bool) 
 	var throttle: float = float(body.current_throttle)
 	if is_booster:
 		if float(body.entry_burn_timer) > 0.0:
-			var sorted := _sorted_by_radius(sockets)
+			var sorted: Array = body.get_meta("engine_sockets_sorted", [])
+			if sorted.size() != sockets.size():
+				sorted = _sorted_by_radius(sockets)
+				body.set_meta("engine_sockets_sorted", sorted)
 			for i in mini(3, sorted.size()):
 				active[int((sorted[i] as Node3D).get_meta("engine_index", i))] = true
-			return {"active": active, "entry_burn": true}
+			return true
 		if engine_on and alt < 3000.0:
 			var want := 13
 			if alt <= 150.0 and throttle <= 0.4:
 				want = 3
 			elif alt <= 500.0 or throttle <= 0.7:
 				want = 5
-			var sorted := _sorted_by_radius(sockets)
+			var sorted: Array = body.get_meta("engine_sockets_sorted", [])
+			if sorted.size() != sockets.size():
+				sorted = _sorted_by_radius(sockets)
+				body.set_meta("engine_sockets_sorted", sorted)
 			for i in mini(want, sorted.size()):
 				active[int((sorted[i] as Node3D).get_meta("engine_index", i))] = true
-			return {"active": active, "entry_burn": false}
+			return false
 	elif is_ship and engine_on:
 		var use_vac := alt > 40000.0 or AtmosphereScript.get_density(alt) < 0.05
 		var has_sl := false
@@ -1480,10 +1489,10 @@ static func _active_indices(body: RigidBody3D, sockets: Array, engine_on: bool) 
 		if active.is_empty():
 			for i in count:
 				active[i] = true
-		return {"active": active, "entry_burn": false}
+		return false
 	for i in count:
 		active[i] = true
-	return {"active": active, "entry_burn": false}
+	return false
 
 static func update_visuals(body: RigidBody3D, delta: float) -> void:
 	var _pf_t0 := PerfFlightCounters.start()
@@ -1542,9 +1551,10 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 			(pivot as Node3D).rotation = gimbal_rot
 
 	var sockets: Array = body.get_meta("engine_sockets", [])
-	var selection := _active_indices(body, sockets, engine_on)
-	var active_map: Dictionary = selection.get("active", {})
-	var is_entry_burn: bool = bool(selection.get("entry_burn", false))
+	if not body.has_meta("plume_active_cache"):
+		body.set_meta("plume_active_cache", {})
+	var active_map: Dictionary = body.get_meta("plume_active_cache")
+	var is_entry_burn: bool = _fill_active_indices(body, sockets, engine_on, active_map)
 	var brightness := plume_brightness(throttle if engine_on else 1.0)
 	var flicker_amp := plume_flicker_amp(alt, false)
 	var flick := 1.0 - flicker_amp + flicker_amp * sin(vtime * 37.0 + alt * 0.001)
@@ -1563,10 +1573,10 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 		var exit_radius := float(socket.get_meta("exit_radius", 0.66))
 		var vac := ring_type == "vac"
 		var active := bool(active_map.get(i, false)) and visual_on and not plume_lod
-		var core := socket.get_node_or_null("PlumeCore") as MeshInstance3D
-		var afterburn := socket.get_node_or_null("PlumeAfterburn") as MeshInstance3D
-		var diamonds := socket.get_node_or_null("PlumeDiamonds") as MeshInstance3D
-		var glow := socket.get_node_or_null("PlumeGlow") as MeshInstance3D
+		var core := socket.get_meta("plume_core_node", null) as MeshInstance3D
+		var afterburn := socket.get_meta("plume_afterburn_node", null) as MeshInstance3D
+		var diamonds := socket.get_meta("plume_diamonds_node", null) as MeshInstance3D
+		var glow := socket.get_meta("plume_glow_node", null) as MeshInstance3D
 		var length := plume_length_for(alt, vac, throttle if engine_on else 1.0)
 		var alpha := plume_alpha_for(alt, vac)
 		var exp_r := plume_expanded_radius(alt, vac)
@@ -1777,12 +1787,18 @@ static func update_visuals(body: RigidBody3D, delta: float) -> void:
 	if heat > 0.2 and dt > 0.0:
 		body.soot_level = minf(1.0, float(body.soot_level) + 0.03 * heat * dt)
 	var hull_mats: Array = body.get_meta("hull_materials", [])
-	for hm in hull_mats:
-		var sm := hm as ShaderMaterial
-		if sm != null:
-			sm.set_shader_parameter("soot", clampf(float(body.soot_level), 0.0, 1.0))
-			sm.set_shader_parameter("heat", heat)
-			sm.set_shader_parameter("tile_glow", heat)
+	var soot_now := clampf(float(body.soot_level), 0.0, 1.0)
+	var last_soot := float(body.get_meta("hull_last_soot", -1.0))
+	var last_heat := float(body.get_meta("hull_last_heat", -1.0))
+	if absf(soot_now - last_soot) > 0.000001 or absf(heat - last_heat) > 0.000001:
+		body.set_meta("hull_last_soot", soot_now)
+		body.set_meta("hull_last_heat", heat)
+		for hm in hull_mats:
+			var sm := hm as ShaderMaterial
+			if sm != null:
+				sm.set_shader_parameter("soot", soot_now)
+				sm.set_shader_parameter("heat", heat)
+				sm.set_shader_parameter("tile_glow", heat)
 
 	# Max-Q collar and puffs.
 	if bool(body.maxq_active):
