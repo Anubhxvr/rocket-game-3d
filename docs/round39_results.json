@@ -1,0 +1,483 @@
+{
+  "round": 39,
+  "base_main": "24aad94a4ba62d3d78accc094d4b13c497216e9a",
+  "godot": "4.7.2-stable",
+  "scope": "One launch flow (Title BUILD ROCKET -> Hangar LAUNCH ROCKET -> Launch Sheet -> loader -> flight; Campaign cards and Mission Control FLY open the same sheet), five owner-reported defects, tests. No deploy, no store work, no spend, no part or physics changes.",
+  "steps_pushed_to_main": [
+    {
+      "commit": "fd27ed2",
+      "subject": "Round 39 step 1: baseline probe (defect rects, menu frame work, launch path ms)",
+      "note": "tools/round39_probe.gd + docs/round39_baseline.json pushed before any fix"
+    },
+    {
+      "commit": "0a1a139",
+      "subject": "Round 39 step 2: one Launch Sheet, five defect fixes, tests"
+    },
+    {
+      "commit": "7e7f5d6",
+      "subject": "Round 39 step 3: Enter on Title opens the Hangar; Round 7/14b/14e/15 checks updated"
+    }
+  ],
+  "launch_flow_paths": {
+    "title": "btn_launch text BUILD ROCKET -> _on_title_build_pressed -> _open_editor('title') (Hangar)",
+    "hangar": "btn_use text LAUNCH in agency -> agency_flow._on_launch_requested -> _on_agency_launch_handoff -> open_launch_sheet(step mission/world, 'hangar')",
+    "campaign": "R22 row select + btn_primary (FLY) -> _on_campaign_card_pressed -> _launch_campaign_mission -> open_launch_sheet(mission, 'campaign'); interplanetary steps keep OPEN PLAN",
+    "mission_control": "R21 btn_fly -> menu._on_launch_pressed -> open_launch_sheet(selected mission/world, 'mission_control')",
+    "sheet": "btn_launch LAUNCH ROCKET -> _on_launch_sheet_launch -> LaunchPlan.evaluate + _current_launch_gate -> _start_launch_staged (loader) -> flight; blocked keeps sheet open with reason + one fix hint + blocked beat"
+  },
+  "campaign_still_reachable": "Title row 'Campaign' (btn_campaign_title) opens Campaign; Title row 'Mission Control' (btn_mission_control_title) opens Mission Control. Proven in tests/round39_launch_flow_checks.gd with real pressed.emit() handlers.",
+  "launch_sheet_844x390": {
+    "grid_panel": [
+      20,
+      56,
+      430,
+      322
+    ],
+    "grid": [
+      30,
+      86,
+      410,
+      282
+    ],
+    "list_height_px": 282,
+    "columns": 3,
+    "rows": 3,
+    "row_height_px": 90,
+    "tile_rects_size": "132 x 90 (min side 90 px >= 44)",
+    "detail_panel": [
+      466,
+      56,
+      358,
+      322
+    ],
+    "world_label": [
+      480,
+      64,
+      330,
+      34
+    ],
+    "mission_label": [
+      480,
+      96,
+      330,
+      18
+    ],
+    "status_label": [
+      480,
+      116,
+      330,
+      16
+    ],
+    "reason_label": [
+      480,
+      136,
+      330,
+      54
+    ],
+    "fix_label": [
+      480,
+      192,
+      330,
+      36
+    ],
+    "advanced_label": [
+      480,
+      230,
+      330,
+      38
+    ],
+    "launch_button": [
+      480,
+      312,
+      330,
+      52
+    ],
+    "launch_button_below_fold_px": 0.0,
+    "back_button": [
+      8,
+      2,
+      92,
+      44
+    ],
+    "simple_default": true,
+    "advanced_shows_dv_only": true,
+    "reachable_worlds_with_default_rocket": 8,
+    "unreachable_example": {
+      "world": "Neptune (one of the 9 tiles)",
+      "status": "CANNOT REACH THIS WORLD",
+      "reason": "The rocket does not have enough fuel to reach Neptune.",
+      "fix": "Fix: Add a tank in the Hangar.",
+      "launch_button": "stays amber, enabled and in view; press keeps sheet open, no loader, blocked beat"
+    }
+  },
+  "defects_before_after_844x390": {
+    "1_campaign_wordmark_over_back": {
+      "before": {
+        "path": "menu._open_campaign('') from Title (tool path)",
+        "brand_visible": true,
+        "brand_rect": [
+          20,
+          8,
+          480,
+          50
+        ],
+        "back_rect": [
+          8,
+          2,
+          92,
+          44
+        ],
+        "shared_pixels": true
+      },
+      "after": {
+        "brand_visible": false,
+        "back_rect": [
+          8,
+          2,
+          92,
+          44
+        ],
+        "shared_pixels": false,
+        "also_fixed": "Title Campaign row path already hid it"
+      }
+    },
+    "2_mc_campaign_strip": {
+      "before": {
+        "tag_box": [
+          352,
+          322,
+          78,
+          56
+        ],
+        "count_box": [
+          434,
+          322,
+          278,
+          56
+        ],
+        "button": [
+          718,
+          328,
+          96,
+          44
+        ],
+        "box_gutters_px": [
+          4,
+          6
+        ],
+        "headless_cross_item_overlaps": 0,
+        "note": "Headless could not reproduce a literal pixel overlap between the separate items; the probe's 1 pair in docs/round39_baseline.json is the button label inside its own button. The strip was rebuilt with measured slots."
+      },
+      "after": {
+        "tag_box": [
+          352,
+          322,
+          62,
+          56
+        ],
+        "tag_ink": [
+          352,
+          342,
+          60,
+          16
+        ],
+        "count_box": [
+          426,
+          322,
+          280,
+          56
+        ],
+        "count_ink": [
+          634,
+          342,
+          72,
+          16
+        ],
+        "button": [
+          718,
+          328,
+          96,
+          44
+        ],
+        "button_ink": [
+          734.5,
+          342,
+          63,
+          16
+        ],
+        "gutter_count_to_button_px": 12.0,
+        "shared_pixel_pairs": 0
+      }
+    },
+    "3_countdown_label_over_nose": {
+      "before": {
+        "label_ink": [
+          355,
+          114,
+          134,
+          14.4
+        ],
+        "nose": [
+          421.82,
+          131.78,
+          14,
+          20.87
+        ],
+        "label_vs_rocket_column_shared_pixels": true,
+        "note": "Label was centred at x=vp.x*0.5 over the rocket column (x 417.8..439.8), 3.4 px above the nose on that frame"
+      },
+      "after": {
+        "pill": [
+          44,
+          52,
+          158,
+          30
+        ],
+        "label_ink": [
+          56,
+          59,
+          134,
+          14.4
+        ],
+        "nose": [
+          421.52,
+          132.21,
+          13.89,
+          20.66
+        ],
+        "pill_vs_nose_shared": false,
+        "pill_vs_rocket_column_shared": false,
+        "pill_end_x": 202.0
+      }
+    },
+    "4_vacuum_sky_edge": {
+      "before": {
+        "below_horizon_cut_rad": 0.06,
+        "below_horizon_band_px": 15.2,
+        "star_under_horizon_cut_rad": 0.03,
+        "star_band_px": 7.6,
+        "cirrus_cut": "raw dir.y"
+      },
+      "after": {
+        "below_horizon_cut_rad": 0.18,
+        "below_horizon_band_px": 45.7,
+        "star_under_horizon_cut_rad": 0.12,
+        "star_band_px": 30.5,
+        "cirrus_cut": "horizon elevation elev = dir.y + dip"
+      },
+      "measured_context": "at 34 km, fov 70 deg -> 254.13 px/rad; ground grid radius 837597.6 m vs horizon 659078.1 m (ratio 1.271); Earth globe sphere already hidden; ground visible",
+      "status": "candidate visual fix; headless cannot render the sky, a real Mac must confirm the look"
+    },
+    "5_small_tap_targets": {
+      "title_rows_before": {
+        "hit": [
+          20,
+          154,
+          480,
+          44
+        ],
+        "visible": [
+          20,
+          156,
+          480,
+          40
+        ],
+        "visible_h": 40
+      },
+      "title_rows_after": {
+        "hit": [
+          20,
+          154,
+          480,
+          44
+        ],
+        "visible": [
+          20,
+          154,
+          480,
+          44
+        ],
+        "visible_h": 44
+      },
+      "pause_before": {
+        "hit": [
+          784,
+          4,
+          44,
+          44
+        ],
+        "visible": [
+          794,
+          10,
+          32,
+          32
+        ]
+      },
+      "pause_after": {
+        "hit": [
+          784,
+          4,
+          44,
+          44
+        ],
+        "visible": [
+          784,
+          4,
+          44,
+          44
+        ]
+      },
+      "all_tap_targets_tested_ge_44": true
+    }
+  },
+  "headless_menu_frame_work_uncapped_fixed_fps_60": {
+    "method": "200 frames per screen, after warm-up, microsecond Time.get_ticks_usec around process_frame; 3 after runs",
+    "before": {
+      "title_mean_ms": 0.4892,
+      "title_median_ms": 0.485,
+      "mission_control_mean_ms": 0.5223,
+      "mission_control_median_ms": 0.5,
+      "campaign_mean_ms": 0.4681,
+      "campaign_median_ms": 0.466
+    },
+    "after_runs": [
+      {
+        "run": 1,
+        "title_mean_ms": 0.4694,
+        "mission_control_mean_ms": 0.4611,
+        "campaign_mean_ms": 0.4948,
+        "launch_sheet_mean_ms": 0.5675
+      },
+      {
+        "run": 2,
+        "title_mean_ms": 0.5533,
+        "mission_control_mean_ms": 0.4845,
+        "campaign_mean_ms": 0.4897,
+        "launch_sheet_mean_ms": 0.7719
+      },
+      {
+        "run": 3,
+        "title_mean_ms": 0.5053,
+        "mission_control_mean_ms": 0.9154,
+        "campaign_mean_ms": 0.5373,
+        "launch_sheet_mean_ms": 0.4598
+      }
+    ],
+    "new_per_frame_work": "Launch Sheet has no _process and no _draw; it redraws only on open/selection/refresh. Flight HUD label uses the same one draw call, pause box same draw calls. No new allocations per frame."
+  },
+  "launch_click_to_mission_ready_ms": {
+    "round37_reference_wall_ms": [
+      40,
+      56,
+      42
+    ],
+    "baseline_probe_campaign_fly_ms": {
+      "launch_click_to_mission_ready": 40.567,
+      "runs_note": "single baseline run (docs/round39_baseline.json)"
+    },
+    "after_probe_title_build_hangar_sheet_launch_ms": [
+      {
+        "run": 1,
+        "click_to_mission_ready": 43.691,
+        "wall_to_active": 44
+      },
+      {
+        "run": 2,
+        "click_to_mission_ready": 34.312,
+        "wall_to_active": 34
+      },
+      {
+        "run": 3,
+        "click_to_mission_ready": 34.679,
+        "wall_to_active": 34
+      }
+    ],
+    "round39_test_real_handler_runs": {
+      "title_hangar_sheet_launch_click_to_mission_ready_ms": 34.36,
+      "title_hangar_sheet_launch_wall_ms": 56.951,
+      "title_hangar_sheet_stack_builds": 1,
+      "cloud_rebuilds": 0,
+      "campaign_sheet_launch_click_to_mission_ready_ms": 33.18,
+      "campaign_sheet_launch_wall_ms": 52.876,
+      "mc_sheet_launch_wall_ms": 52.227
+    }
+  },
+  "tests": {
+    "new": "tests/round39_launch_flow_checks.gd PASS checks=145 failures=0 (real button handlers Title -> Hangar -> Launch Sheet -> Launch -> flying frame; Campaign and Mission Control entries; defect rects; sheet layout; 44 px targets; Simple/Advanced)",
+    "updated": [
+      "tests/round37_launch_load_checks.gd",
+      "tests/round14c_loading_checks.gd",
+      "tests/round34_agency_checks.gd",
+      "tests/round29_fixes_checks.gd",
+      "tests/menu_checks.gd",
+      "tests/round13_ui_kit_checks.gd",
+      "tests/round18_title_look_checks.gd",
+      "tests/round14b_ui_layout_checks.gd",
+      "tests/round14e_startup_checks.gd",
+      "tests/round15_cloud_core_checks.gd",
+      "tests/round7_ui_checks.gd"
+    ],
+    "suite": {
+      "scripts": 70,
+      "first_pass": 61,
+      "wall_s": 1583,
+      "workers": 4,
+      "timeout_s": 420,
+      "failures_first_pass": [
+        {
+          "test": "round3_checks",
+          "rc": 1,
+          "cause": "environment only: macOS export zip missing; not a Round 39 regression"
+        },
+        {
+          "test": "round14b_ui_layout_checks",
+          "rc": 1,
+          "cause": "expected old 'Continue \u00b7' Title label; updated to BUILD ROCKET; solo rerun PASS 3152/0"
+        },
+        {
+          "test": "round14e_startup_checks",
+          "rc": 1,
+          "cause": "expected Enter on Title to start loader directly; updated to Enter -> Hangar -> sheet -> Launch; solo PASS 111/0"
+        },
+        {
+          "test": "round15_cloud_core_checks",
+          "rc": 1,
+          "cause": "expected old cirrus_layer signature; updated to elev argument; solo PASS 569/0"
+        },
+        {
+          "test": "round7_ui_checks",
+          "rc": 1,
+          "cause": "expected old 'Continue \u00b7' Title label; updated; solo PASS (16 s)"
+        },
+        {
+          "test": "round9_builder_checks",
+          "rc": 124,
+          "cause": "420 s timeout under 4-worker load; solo PASS 3141/0 in 430 s"
+        },
+        {
+          "test": "planet_missions_checks",
+          "rc": 124,
+          "cause": "420 s timeout under load; solo PASS in 539 s"
+        },
+        {
+          "test": "round16_cloud_flight_checks",
+          "rc": 124,
+          "cause": "420 s timeout under load; solo PASS in 311 s"
+        },
+        {
+          "test": "regression",
+          "rc": 124,
+          "cause": "420 s timeout under load; solo PASS in 152 s"
+        }
+      ],
+      "solo_after_fixes": "all pass except round3_checks (environment only)"
+    }
+  },
+  "unverified_headless": [
+    "real pixels and fonts of the Launch Sheet on a real Mac",
+    "vacuum sky look after the shader change (defect 4)",
+    "touch feel and Mac frame rate",
+    "Metal renderer behavior"
+  ],
+  "mac_command": "\"/Applications/Godot.app/Contents/MacOS/Godot\" --path . --script tools/mac_gate.gd"
+}
