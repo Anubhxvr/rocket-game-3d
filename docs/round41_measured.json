@@ -127,32 +127,32 @@
 				"targets": 3.0
 			}
 		},
-		"one_change_percent": -13.91,
+		"one_change_percent": -2.64,
 		"targets_1": {
 			"builds_during_frames": 0,
 			"frames": 400,
-			"mean_ms": 0.3624,
-			"median_ms": 0.359,
-			"p95_ms": 0.407,
+			"mean_ms": 0.4138,
+			"median_ms": 0.406,
+			"p95_ms": 0.488,
 			"trial_medians_ms": [
-				0.358,
-				0.359,
-				0.362
+				0.404,
+				0.406,
+				0.406
 			]
 		},
 		"targets_3": {
 			"builds_during_frames": 0,
 			"frames": 400,
-			"mean_ms": 0.3621,
-			"median_ms": 0.359,
-			"p95_ms": 0.405,
+			"mean_ms": 0.3904,
+			"median_ms": 0.384,
+			"p95_ms": 0.46,
 			"trial_medians_ms": [
-				0.357,
-				0.359,
-				0.374
+				0.365,
+				0.384,
+				0.395
 			]
 		},
-		"three_change_percent": -17.66
+		"three_change_percent": -11.93
 	},
 	"shape_accuracy": [
 		{

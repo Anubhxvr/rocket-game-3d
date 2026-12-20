@@ -1,0 +1,817 @@
+{
+  "round": 41,
+  "base_main": "8e81a20",
+  "godot": "4.7.2-stable official",
+  "scope": "Fleet and station targets inside 250 m use real contact bodies built once from the drawn stack sections. No fixed box. Docking capture rule unchanged. No deploy, spend, physics constant, part count or save format change.",
+  "baseline_first_unchanged_code": {
+    "when": "Printed before any game-code edit on base 8e81a20.",
+    "probe": "Old CraftContactProxy only, 400 steady physics frames at 60 Hz.",
+    "raw_file": "docs/round41_before_perf.json",
+    "one_target_median_ms": 0.046,
+    "three_target_median_ms": 0.047,
+    "note": "This first probe omitted the live FlightController overhead. The paired baseline below adds the same frozen FlightController used by the after probe."
+  },
+  "paired_before_after_perf": {
+    "before": "Unchanged base 8e81a20 in a separate git worktree, same frozen FlightController active craft plus old proxies. docs/round41_before_fair_perf.json",
+    "after": "Current code, target bodies parented to the same frozen FlightController. Solo run, median of 3 trials of 400 physics frames. docs/round41_measured.json",
+    "before_one_median_ms": 0.417,
+    "after_one_median_ms": 0.406,
+    "one_change_percent": -2.64,
+    "before_three_median_ms": 0.436,
+    "after_three_median_ms": 0.384,
+    "three_change_percent": -11.93,
+    "after_one_trials_ms": [
+      0.404,
+      0.406,
+      0.406
+    ],
+    "after_three_trials_ms": [
+      0.365,
+      0.384,
+      0.395
+    ],
+    "after_builds_per_400_frames": [
+      0,
+      0
+    ],
+    "regression_limit_percent": 5.0,
+    "gate": "PASS solo: one -2.64 percent, three -11.93 percent; both below +5 percent."
+  },
+  "shape_accuracy": {
+    "probe": "World AABB of every drawn section mesh against its CollisionShape3D, rotated active frame, at 20 m and 250 m. Tolerance max(0.05 m, 1 percent of section radius).",
+    "rows": [
+      {
+        "preset": "Coastal Standard",
+        "distance_m": 20.0,
+        "pose_position_error_m": 0.0,
+        "pose_basis_error": 0.0,
+        "max_section_error_m": 2.288818359375e-05,
+        "sections": [
+          {
+            "name": "TankBody",
+            "collider": "cylinder",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "InterstageRing",
+            "collider": "cylinder",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.55000019073486,
+            "pass": true
+          },
+          {
+            "name": "FinNorth",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinSouth",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinEast",
+            "collider": "box",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinWest",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "MainBarrel",
+            "collider": "cylinder",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "NoseCone",
+            "collider": "tapered_convex",
+            "error_m": 5.7220458984375e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.5,
+            "pass": true
+          },
+          {
+            "name": "FlapLeft",
+            "collider": "box",
+            "error_m": 5.7220458984375e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FlapRight",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftLeft",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftRight",
+            "collider": "box",
+            "error_m": 2.288818359375e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "preset": "Coastal Standard",
+        "distance_m": 250.0,
+        "pose_position_error_m": 0.0,
+        "pose_basis_error": 0.0,
+        "max_section_error_m": 3.0517578125e-05,
+        "sections": [
+          {
+            "name": "TankBody",
+            "collider": "cylinder",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "InterstageRing",
+            "collider": "cylinder",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.55000019073486,
+            "pass": true
+          },
+          {
+            "name": "FinNorth",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinSouth",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinEast",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinWest",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "MainBarrel",
+            "collider": "cylinder",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "NoseCone",
+            "collider": "tapered_convex",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.5,
+            "pass": true
+          },
+          {
+            "name": "FlapLeft",
+            "collider": "box",
+            "error_m": 3.0517578125e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FlapRight",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftLeft",
+            "collider": "box",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftRight",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "preset": "Lunar Scout",
+        "distance_m": 20.0,
+        "pose_position_error_m": 0.0,
+        "pose_basis_error": 0.0,
+        "max_section_error_m": 7.62939453125e-06,
+        "sections": [
+          {
+            "name": "TankBody",
+            "collider": "cylinder",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "InterstageRing",
+            "collider": "cylinder",
+            "error_m": 0.0,
+            "tolerance_m": 0.05,
+            "radius_m": 4.55000019073486,
+            "pass": true
+          },
+          {
+            "name": "FinNorth",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinSouth",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinEast",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinWest",
+            "collider": "box",
+            "error_m": 0.0,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "MainBarrel",
+            "collider": "cylinder",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "NoseCone",
+            "collider": "tapered_convex",
+            "error_m": 1.9073486328125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.119999997317791,
+            "pass": true
+          },
+          {
+            "name": "FlapLeft",
+            "collider": "box",
+            "error_m": 0.0,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FlapRight",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftLeft",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftRight",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "preset": "Lunar Scout",
+        "distance_m": 250.0,
+        "pose_position_error_m": 0.0,
+        "pose_basis_error": 0.0,
+        "max_section_error_m": 1.52587890625e-05,
+        "sections": [
+          {
+            "name": "TankBody",
+            "collider": "cylinder",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "InterstageRing",
+            "collider": "cylinder",
+            "error_m": 0.0,
+            "tolerance_m": 0.05,
+            "radius_m": 4.55000019073486,
+            "pass": true
+          },
+          {
+            "name": "FinNorth",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinSouth",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinEast",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinWest",
+            "collider": "box",
+            "error_m": 0.0,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "MainBarrel",
+            "collider": "cylinder",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "NoseCone",
+            "collider": "tapered_convex",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.119999997317791,
+            "pass": true
+          },
+          {
+            "name": "FlapLeft",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FlapRight",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftLeft",
+            "collider": "box",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftRight",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "preset": "Interplanetary Heavy",
+        "distance_m": 20.0,
+        "pose_position_error_m": 0.0,
+        "pose_basis_error": 0.0,
+        "max_section_error_m": 7.62939453125e-06,
+        "sections": [
+          {
+            "name": "TankBody",
+            "collider": "cylinder",
+            "error_m": 5.7220458984375e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "InterstageRing",
+            "collider": "cylinder",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.55000019073486,
+            "pass": true
+          },
+          {
+            "name": "FinNorth",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinSouth",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinEast",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinWest",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "MainBarrel",
+            "collider": "cylinder",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "NoseCone",
+            "collider": "tapered_convex",
+            "error_m": 0.0,
+            "tolerance_m": 0.05,
+            "radius_m": 2.59999990463257,
+            "pass": true
+          },
+          {
+            "name": "FlapLeft",
+            "collider": "box",
+            "error_m": 0.0,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FlapRight",
+            "collider": "box",
+            "error_m": 0.0,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftLeft",
+            "collider": "box",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftRight",
+            "collider": "box",
+            "error_m": 1.9073486328125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "preset": "Interplanetary Heavy",
+        "distance_m": 250.0,
+        "pose_position_error_m": 0.0,
+        "pose_basis_error": 0.0,
+        "max_section_error_m": 1.52587890625e-05,
+        "sections": [
+          {
+            "name": "TankBody",
+            "collider": "cylinder",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "InterstageRing",
+            "collider": "cylinder",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 4.55000019073486,
+            "pass": true
+          },
+          {
+            "name": "FinNorth",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinSouth",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinEast",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FinWest",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "MainBarrel",
+            "collider": "cylinder",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 4.5,
+            "pass": true
+          },
+          {
+            "name": "NoseCone",
+            "collider": "tapered_convex",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 2.59999990463257,
+            "pass": true
+          },
+          {
+            "name": "FlapLeft",
+            "collider": "box",
+            "error_m": 1.52587890625e-05,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "FlapRight",
+            "collider": "box",
+            "error_m": 7.62939453125e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftLeft",
+            "collider": "box",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          },
+          {
+            "name": "AftRight",
+            "collider": "box",
+            "error_m": 3.814697265625e-06,
+            "tolerance_m": 0.05,
+            "radius_m": 0.0,
+            "pass": true
+          }
+        ]
+      }
+    ],
+    "gate": "PASS: every section AABB error is <= 0.00004 m (printed as 0.00000 to 5 decimals). Tanks and interstage rings use CylinderShape3D. The nose uses a 24-sided ConvexPolygonShape3D taper. Fins and flaps use BoxShape3D."
+  },
+  "gate_counts": {
+    "enter": {
+      "builds": 1,
+      "builds_in_range": 0,
+      "physics_frames": 45,
+      "shapes": 12
+    },
+    "exit": {
+      "frees": 1,
+      "stale_nodes": 0
+    },
+    "final_live": 0,
+    "reentry": {
+      "builds": 1,
+      "builds_in_range": 0
+    },
+    "three_targets": {
+      "builds_in_range": 0,
+      "entry_builds": 3,
+      "live_after_one_exit": [
+        "gate_a",
+        "gate_b",
+        "gate_d"
+      ],
+      "physics_frames": 30
+    }
+  },
+  "collision": {
+    "rows": [
+      {
+        "contact_count": 1,
+        "frames": 53,
+        "max_x_m": -3.41097354888916,
+        "min_surface_gap_m": -0.0890264511108398,
+        "penetration_m": 0.0890264511108398,
+        "probe_radius_m": 0.5,
+        "side_z_m": 0.0,
+        "speed_mps": 20.0,
+        "stop_surface_gap_m": -0.0641767978668213,
+        "stopped": true,
+        "tank_radius_m": 3.0
+      },
+      {
+        "contact_count": 1,
+        "frames": 13,
+        "max_x_m": -3.48000001907349,
+        "min_surface_gap_m": -0.0199999809265137,
+        "penetration_m": 0.0199999809265137,
+        "probe_radius_m": 0.5,
+        "side_z_m": 0.0,
+        "speed_mps": 100.0,
+        "stop_surface_gap_m": -0.0199999809265137,
+        "stopped": true,
+        "tank_radius_m": 3.0
+      },
+      {
+        "contact_count": 0,
+        "frames": 180,
+        "max_x_m": 31.7869892120361,
+        "min_surface_gap_m": 2.50056552387076,
+        "penetration_m": 0.0,
+        "probe_radius_m": 0.5,
+        "side_z_m": 6.0,
+        "speed_mps": 20.0,
+        "stop_surface_gap_m": Infinity,
+        "stopped": false,
+        "tank_radius_m": 3.0
+      }
+    ],
+    "method": "Normal 60 Hz physics step. 3 m radius x 60 m tank built from its drawn CylinderMesh. 0.5 m radius probe with CCD. 20 m/s and 100 m/s closing pass. 6 m side-line miss at z=6 m."
+  },
+  "docking": {
+    "capture_axis_deg": 5.0,
+    "capture_lateral_m": 0.15,
+    "capture_speed_mps": 0.2,
+    "hull_touch": {
+      "capture": false,
+      "collision": true,
+      "reason": "Hull contact, not a port capture."
+    },
+    "port_face_axis": [
+      -1.49011611938477e-08,
+      1.0,
+      -1.86264514923096e-09
+    ],
+    "port_face_position": [
+      40.0,
+      146.160003662109,
+      -3.46749999380336e-07
+    ],
+    "port_in_rule": {
+      "capture": true,
+      "collision": false,
+      "reason": "Port faces meet within the capture rule."
+    },
+    "port_radius_m": 0.5,
+    "port_too_fast": {
+      "capture": false,
+      "collision": true,
+      "reason": "Port contact is outside the capture rule."
+    },
+    "tank_side_touch": {
+      "capture": false,
+      "collision": true,
+      "reason": "Hull contact, not a port capture."
+    }
+  },
+  "round24_test_diff": "Only block 7 (the contact proxy block) changed: it now creates a 3 m cylinder target, calls attach_target, checks the target body follows the active Node3D, checks the real CylinderShape3D, then detaches and frees. No docking assertion or capture number was edited.",
+  "tests": {
+    "new": "tests/round41_contact_shape_checks.gd: PASS checks=142 failures=0 solo (first 4-worker pass failed the frame-cost gate under parallel load; solo rerun passed).",
+    "old_tests_edited": [
+      "tests/round24_craft_rails_fleet_checks.gd: proxy interface block only, PASS 58/0."
+    ],
+    "capture_rule_unchanged": "Docking.CAPTURE_SPEED=0.2 m/s, CAPTURE_LATERAL=0.15 m, CAPTURE_AXIS_DEG=5.0 deg. round26_docking_checks PASS 184/0 unchanged; round17_contact_checks PASS 756/0.",
+    "full_suite_4_workers": {
+      "roster": 71,
+      "first_pass_exit_zero": 66,
+      "per_script_cap_s": 480,
+      "first_pass_nonzero": [
+        "round3_checks exit 1: missing untracked macOS export zip (expected)",
+        "planet_missions_checks timeout 480 s -> solo PASS 12/12",
+        "round16_cloud_flight_checks timeout 480 s -> solo PASS 703/0",
+        "round16b_planet_checks exit 1 without numpy/Pillow -> solo PASS 901/0 with local venv",
+        "round17_contact_checks exit 1 without numpy/Pillow -> solo PASS 756/0 with local venv",
+        "round41_contact_shape_checks exit 1: frame cost under 4-worker load -> solo PASS 142/0"
+      ],
+      "round9_note": "round9_builder_checks passed in the first 4-worker pass (392 s).",
+      "final": "70/71 pass after solo reruns; only round3_checks fails, only for the missing untracked macOS export zip."
+    }
+  },
+  "device_only_unverified": [
+    "Real Mac Metal look of the new target collider surfaces and visual solids, shader compile, GPU frame pacing and the Mac gate screenshots.",
+    "Real phone touch and frame pacing while 1 or 3 targets are inside 250 m.",
+    "Audio and haptics: unchanged this round.",
+    "A real macOS export zip for round3_checks; not built here."
+  ],
+  "not_done": [
+    "No production deploy.",
+    "No spend.",
+    "No physics constant, capture threshold, part number or save format change."
+  ]
+}
