@@ -24,7 +24,7 @@ func near(a: float, b: float, tol: float = 0.001) -> bool:
 
 func expected_twr() -> Dictionary:
 	return {
-		"Coastal Standard": [1.468, 8.889, 0.581, 3.097, 1.225, 4.042, 10.356],
+		"Coastal Standard": [1.463, 8.854, 0.579, 4.710, 1.863, 6.124, 15.334],
 		"Lunar Scout": [1.509, 9.133, 0.597, 7.449, 2.947, 11.734, 16.474],
 		"Interplanetary Heavy": [1.792, 10.849, 0.709, 4.644, 1.837, 6.012, 14.651],
 		"Cargo Hauler": [1.880, 11.380, 0.744, 2.608, 1.032, 2.850, 17.663],
@@ -37,7 +37,7 @@ func expected_twr() -> Dictionary:
 
 func expected_dv() -> Dictionary:
 	return {
-		"Coastal Standard": [72.0, 28.0, 1250.0, 3360.7, 3709.0, 6874.2, 10234.9, 0.0],
+		"Coastal Standard": [72.0, 33.0, 1255.0, 3337.2, 4000.5, 7218.1, 10555.3, 1.0],
 		"Lunar Scout": [34.5, 23.8, 608.3, 3123.4, 2738.7, 6388.3, 9511.8, 0.0],
 		"Interplanetary Heavy": [178.0, 39.2, 2617.2, 4719.6, 3900.6, 6834.1, 11553.7, 21.5],
 		"Cargo Hauler": [122.0, 73.2, 2495.2, 2244.1, 5777.0, 7535.7, 9779.9, 0.0],
@@ -191,7 +191,7 @@ func run() -> void:
 			hop_zero += 1
 	check(hop_zero == 12, "Titan Ultra 12/12 hops")
 	var cap_expect := {
-		"Coastal Standard": [false, 3, 11, false],
+		"Coastal Standard": [true, 4, 11, false],
 		"Lunar Scout": [false, 3, 11, false],
 		"Interplanetary Heavy": [true, 5, 11, true],
 		"Cargo Hauler": [false, 3, 10, false],

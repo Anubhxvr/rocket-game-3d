@@ -243,7 +243,7 @@ static func default_design() -> RocketDesign:
 	design.design_name = "Coastal Standard"
 	design.booster_engine_id = "raptor_cluster"
 	design.booster_tank_id = "standard_850"
-	design.ship_engine_id = "vector_3"
+	design.ship_engine_id = "vacuum_9"
 	design.ship_tank_id = "standard_300"
 	design.nose_id = "starship_nose"
 	design.fins_id = "grid_fins"
@@ -266,7 +266,7 @@ static func _preset(name: String, be: String, bt: String, se: String, st: String
 
 static func presets() -> Array:
 	return [
-		_preset("Coastal Standard", "raptor_cluster", "standard_850", "vector_3", "standard_300", "starship_nose", "grid_fins", "stainless"),
+		_preset("Coastal Standard", "raptor_cluster", "standard_850", "vacuum_9", "standard_300", "starship_nose", "grid_fins", "stainless"),
 		_preset("Lunar Scout", "kestrel_light", "scout_400", "vacuum_9", "short_150", "needle_nose", "delta_fins", "arctic_white"),
 		_preset("Interplanetary Heavy", "titan_cluster", "orbital_1800", "vacuum_9", "standard_300", "cargo_blunt", "heavy_fins", "solar_flare"),
 		_preset("Cargo Hauler", "titan_cluster", "heavy_1300", "titan_ship", "xl_1000", "cargo_blunt", "heavy_fins", "arctic_white"),

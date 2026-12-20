@@ -359,12 +359,16 @@ func _section_stack_once() -> void:
 	check(int(gm.stack_spawn_count) == locked_before, "locked campaign step builds no stack")
 	EntitlementsScript.set_dev_full_game_unlocked(true)
 
-	# Playable but launch-blocked step (Orbit with Coastal Standard) keeps preview.
+	# Playable but launch-blocked step (Orbit with Cargo Hauler) keeps preview.
 	await _prep_campaign_launch()
 	menu = _main_nodes()[0]
 	gm = _main_nodes()[1]
 	gm.select_mission("earth_coastal_01")
-	gm.set_rocket_design(load("res://scripts/rocket_design.gd").default_design())
+	var blocked_design = load("res://scripts/rocket_design.gd").default_design()
+	for preset in load("res://scripts/rocket_design.gd").presets():
+		if str(preset.design_name) == "Cargo Hauler":
+			blocked_design = preset
+	gm.set_rocket_design(blocked_design)
 	await _frames(3)
 	r22 = menu._r22_campaign
 	r22.rows[1].pressed.emit()

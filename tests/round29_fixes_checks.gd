@@ -434,15 +434,22 @@ func _test_scene_flow() -> void:
 	if menu._hangar_editor != null and is_instance_valid(menu._hangar_editor):
 		menu._hangar_editor._close_editor()
 		await _frames(3)
-	# Round 31: real mission block for Earth Orbit with Coastal Standard has no
-	# "rocket"/"builder" words but a rocket change fixes it, so Builder shows.
+	# Round 38: the starter rocket now makes Earth Orbit with real RocketMath.
 	menu.show_title(false)
 	gm.select_mission("earth_orbit_01")
 	gm.set_rocket_design(RocketDesignScript.default_design())
+	check(str(gm.get_mission_block_reason()) == "", "Starter Coastal Standard reaches Earth Orbit: " + str(gm.get_mission_block_reason()))
+	# Round 31: a real mission block (Cargo Hauler on Earth Orbit) has no
+	# "rocket"/"builder" words but a rocket change fixes it, so Builder shows.
+	var blocked_design: RocketDesign = RocketDesignScript.default_design()
+	for preset in RocketDesignScript.presets():
+		if str(preset.design_name) == "Cargo Hauler":
+			blocked_design = preset
+	gm.set_rocket_design(blocked_design)
 	menu._open_mission_control()
 	await _frames(4)
 	var real_reason: String = str(gm.get_mission_block_reason())
-	check(real_reason != "" and real_reason.contains("Coastal Standard"), "real Earth Orbit Coastal Standard mission block exists: " + real_reason)
+	check(real_reason != "" and real_reason.contains("Cargo Hauler"), "real Earth Orbit Cargo Hauler mission block exists: " + real_reason)
 	check(not real_reason.to_lower().contains("rocket") and not real_reason.to_lower().contains("builder"), "real mission block has no rocket/builder keyword: " + real_reason)
 	menu.show_launch_blocked(real_reason)
 	await _frames(2)
