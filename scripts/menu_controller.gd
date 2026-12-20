@@ -17,6 +17,7 @@ const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
 const HangarEditorScript = preload("res://scripts/hangar_editor.gd")
+const SpaceAgencyScene = preload("res://scenes/space_agency.tscn")
 const InterplanetaryUIScript = preload("res://scripts/interplanetary_ui.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const TouchControlsScript = preload("res://scripts/touch_controls.gd")
@@ -152,6 +153,7 @@ var _lbl_rocket_compat: Label = null
 # Builder overlay state
 var _builder: RocketBuilder = null
 var _hangar_editor: Control = null
+var _agency: Control = null
 var _builder_return_screen: String = "title"
 # Round 10 interplanetary fleet overlay (hidden until opened from Mission Control).
 var _interplanetary_ui: Control = null
@@ -1981,17 +1983,60 @@ func _ensure_hangar_editor() -> void:
 			_hangar_editor.visible = false
 		_open_builder(_builder_return_screen))
 
+## Round 34: one Agency scene hosts the one existing HangarEditor and HangarScene.
+func _ensure_agency() -> void:
+	if _agency != null and is_instance_valid(_agency):
+		return
+	_ensure_hangar_editor()
+	if _hangar_editor == null:
+		return
+	_agency = SpaceAgencyScene.instantiate() as Control
+	if _agency == null:
+		return
+	_agency.name = "SpaceAgency"
+	add_child(_agency)
+	_agency.setup(_hangar_editor, game_manager if is_instance_valid(game_manager) else null, Callable(self, "_on_agency_launch_handoff"))
+
+func _agency_step_for_context(return_screen: String = "") -> int:
+	if _campaign_open and _campaign_focus_mission_id != "":
+		var st_c: Dictionary = CampaignLadderScript.get_step_by_mission(_campaign_focus_mission_id)
+		if not st_c.is_empty():
+			return int(st_c.get("step", 0))
+	if is_instance_valid(game_manager) and game_manager.has_method("get_selected_mission_id"):
+		var st_s: Dictionary = CampaignLadderScript.get_step_by_mission(str(game_manager.get_selected_mission_id()))
+		if not st_s.is_empty():
+			return int(st_s.get("step", 0))
+	var summary: Dictionary = ProgressionScript.campaign_summary()
+	var st_n: Dictionary = CampaignLadderScript.get_step_by_mission(str(summary.get("next_mission_id", "")))
+	if not st_n.is_empty():
+		return int(st_n.get("step", 0))
+	return 0
+
 func _open_editor(return_screen: String) -> void:
 	if _legacy_builder_flag():
 		_open_builder(return_screen)
 		return
 	_builder_return_screen = return_screen
-	_ensure_hangar_editor()
-	if _hangar_editor == null:
+	var focus_step: int = _agency_step_for_context(return_screen)
+	_ensure_agency()
+	if _agency == null:
 		return
-	if _hangar_editor.get_parent() == self:
-		move_child(_hangar_editor, get_child_count() - 1)
-	_hangar_editor.open_editor()
+	if _agency.get_parent() == self:
+		move_child(_agency, get_child_count() - 1)
+	_agency.enter_agency(return_screen, focus_step)
+
+func _on_agency_launch_handoff(step_num: int) -> void:
+	# Launch goes through the same gates and preflight as today. Interplanetary
+	# campaign steps keep their existing plan-preview path, never a fake flight.
+	var st: Dictionary = CampaignLadderScript.get_step(step_num)
+	if not st.is_empty() and bool(st.get("interplanetary", false)):
+		_on_campaign_card_pressed(step_num)
+		return
+	if not st.is_empty() and is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
+		var mid := str(st.get("mission_id", ""))
+		if MissionCatalogScript.get_ids().has(mid):
+			game_manager.select_mission(mid)
+	call_deferred("_on_launch_pressed")
 
 func open_legacy_builder(return_screen: String = "title") -> void:
 	_open_builder(return_screen)
@@ -2065,6 +2110,8 @@ func _on_interplanetary_closed() -> void:
 		_layout_responsive()
 
 func _on_builder_closed() -> void:
+	if _agency != null and is_instance_valid(_agency):
+		_agency.close_for_launch()
 	_refresh_all()
 	if title_scene != null and title_scene.has_method("set_active"):
 		title_scene.set_active(true)
@@ -2077,6 +2124,10 @@ func _on_builder_closed() -> void:
 		if hud != null and is_instance_valid(hud):
 			hud.visible = false
 		_refresh_mission_control()
+	elif _builder_return_screen == "campaign":
+		show_title(true)
+		_open_mission_control()
+		_open_campaign(_campaign_focus_mission_id)
 	else:
 		show_title(true)
 
