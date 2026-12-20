@@ -11,6 +11,7 @@ const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
 const LoadingRunnerScript = preload("res://scripts/loading_runner.gd")
 const LoadingTraceScript = preload("res://scripts/loading_trace.gd")
 const QualityTierScript = preload("res://scripts/quality_tier.gd")
+const CloudSystemScript = preload("res://scripts/cloud_system.gd")
 
 var checks: int = 0
 var failures: Array[String] = []
@@ -90,6 +91,7 @@ func _section_paint_once() -> void:
 	await _frames(1)
 
 
+
 func _wait_boot(boot, max_sec: float = 120.0) -> bool:
 	var t0 := Time.get_ticks_msec()
 	while not boot.boot_ok and not (boot.screen != null and boot.screen.error_active):
@@ -112,6 +114,23 @@ func _boot_main() -> bool:
 		return false
 	_main = boot.main_node
 	_main.set_meta("round37_boot", boot)
+	var menu = _main.get_node("UI/Menu")
+	var deferred_done := false
+	for i in 180:
+		if bool(menu._hidden_prebuild_done):
+			deferred_done = true
+			break
+		await process_frame
+	check(deferred_done, "deferred hidden-screen prebuild finished after title_visible")
+	check(menu._mission_control != null and menu._campaign_view != null, "deferred prebuild built Mission Control and Campaign")
+	check(menu._r21_mc != null and menu._r22_campaign != null and menu._r18_title != null, "deferred prebuild built R21, R22 and R18 pieces")
+	var names: Array = []
+	for e in LoadingTraceScript.events:
+		names.append(str((e as Dictionary).get("event", "")))
+	var begin_i := names.find("deferred_hidden_begin")
+	var done_i := names.find("deferred_hidden_done")
+	var title_i := names.find("title_visible")
+	check(begin_i > title_i and done_i > begin_i, "deferred prebuild trace runs after title_visible")
 	return true
 
 func _main_nodes() -> Array:
@@ -119,7 +138,7 @@ func _main_nodes() -> Array:
 	var gm = _main.get_node("GameManager")
 	return [menu, gm]
 
-func _prep_campaign_launch() -> void:
+func _prep_campaign_launch(fresh: bool = false) -> void:
 	var pair := _main_nodes()
 	var menu = pair[0]
 	var gm = pair[1]
@@ -127,11 +146,15 @@ func _prep_campaign_launch() -> void:
 		gm.return_to_menu()
 		await _frames(4)
 	EntitlementsScript.set_dev_full_game_unlocked(true)
-	SaveStoreScript.reset()
-	SaveStoreScript.dev_unlock_all_nodes()
-	ProgressionScript.sync_profile()
-	gm.select_mission("earth_coastal_01")
-	gm.set_rocket_design(load("res://scripts/rocket_design.gd").default_design())
+	if fresh:
+		SaveStoreScript.reset()
+		SaveStoreScript.dev_unlock_all_nodes()
+		ProgressionScript.sync_profile()
+	if str(gm.get_selected_mission_id()) != "earth_coastal_01":
+		gm.select_mission("earth_coastal_01")
+	var default_design = load("res://scripts/rocket_design.gd").default_design()
+	if str(gm.get_rocket_design().design_name) != str(default_design.design_name):
+		gm.set_rocket_design(default_design)
 	menu.clear_launch_blocked()
 	menu.show_title(true)
 	await _frames(3)
@@ -163,7 +186,7 @@ func _wait_launch_done(menu, gm, max_frames: int = 120) -> bool:
 	return false
 
 func _section_hidden_and_restore() -> void:
-	await _prep_campaign_launch()
+	await _prep_campaign_launch(true)
 	var pair := _main_nodes()
 	var menu = pair[0]
 	var gm = pair[1]
@@ -174,7 +197,10 @@ func _section_hidden_and_restore() -> void:
 	if r22 == null or r22.btn_primary == null:
 		return
 	# 1. Loader appears above hidden title, campaign and world.
+	var refresh_before := int(menu.refresh_all_count)
 	r22.btn_primary.pressed.emit()
+	check(int(menu.refresh_all_count) == refresh_before, "valid Campaign FLY skips the full menu refresh")
+	check(str(gm.get_selected_mission_id()) == "earth_coastal_01", "valid Campaign FLY selects the mission before the loader")
 	var scr = menu.get("_launch_screen")
 	var runner = menu.get("_launch_runner")
 	check(scr != null and is_instance_valid(scr) and scr.visible, "launch loader exists and is visible at FLY press")
@@ -238,6 +264,23 @@ func _section_hidden_and_restore() -> void:
 	await _frames(1)
 	var active := await _wait_launch_done(menu, gm)
 	check(active, "retry relaunched and reached active flight")
+	var spawn_idx := -1
+	var spawn_visible := false
+	var world_idx := -1
+	var world_visible := false
+	var names_retry: Array = []
+	for e in LoadingTraceScript.events:
+		var ed: Dictionary = e
+		names_retry.append(str(ed.get("event", "")))
+		if str(ed.get("event", "")) == "loader_before_stack_spawn":
+			spawn_idx = names_retry.size() - 1
+			spawn_visible = bool((ed.get("data", {}) as Dictionary).get("loader_visible", false))
+		if str(ed.get("event", "")) == "loader_before_world_prepare":
+			world_idx = names_retry.size() - 1
+			world_visible = bool((ed.get("data", {}) as Dictionary).get("loader_visible", false))
+	check(spawn_idx >= 0 and spawn_visible, "launch loader exists and is visible before the stack spawn call")
+	check(world_idx >= 0 and world_visible, "launch loader exists and is visible before the world prepare call")
+	check(world_idx < spawn_idx and spawn_idx < names_retry.find("mission_ready"), "loader mark precedes stack spawn and mission_ready")
 	var clicks_after: int = LoadingTraceScript.events.filter(func(e): return str((e as Dictionary).get("event", "")) == "launch_click").size()
 	check(int(menu._launch_restore_calls.get("retry", 0)) == retry_before + 1, "retry runs the single restore path once")
 	check(clicks_after == clicks_before + 1, "retry uses the Campaign launch path again before=%d after=%d" % [clicks_before, clicks_after])
@@ -299,8 +342,7 @@ func _section_stack_once() -> void:
 		await _frames(3)
 
 	# Locked campaign step: no loader, no flight, no stack build.
-	EntitlementsScript.set_dev_full_game_unlocked(false)
-	await _prep_campaign_launch()
+	await _prep_campaign_launch(true)
 	EntitlementsScript.set_dev_full_game_unlocked(false)
 	menu = _main_nodes()[0]
 	gm = _main_nodes()[1]
@@ -349,11 +391,63 @@ func _section_stack_once() -> void:
 	gm.return_to_menu()
 	await _frames(5)
 
+func _section_cloud_idempotent() -> void:
+	var cs = CloudSystemScript.new()
+	cs.name = "Round37CloudProbe"
+	root.add_child(cs)
+	await _frames(1)
+	cs.set_tier(QualityTierScript.Tier.HIGH)
+	var earth_r: float = 6371000.0
+	var earth_c := Vector3(0.0, -earth_r, 0.0)
+	cs.attach_planet("earth", earth_c, earth_r)
+	check(cs.shell_rebuild_count == 1, "first attach_planet rebuilds shells")
+	check(cs.shell_skip_count == 0, "first attach_planet is not a skip")
+	var node0 = cs.get_shell_node(0)
+	var mat0 = cs.get_shell_material(0)
+	cs.attach_planet("earth", earth_c, earth_r)
+	check(cs.shell_rebuild_count == 1, "unchanged attach_planet rebuilds no shells")
+	check(cs.shell_skip_count == 1, "unchanged attach_planet records one skip")
+	check(cs.get_shell_node(0) == node0 and cs.get_shell_material(0) == mat0, "unchanged attach keeps the exact shell nodes and materials")
+	cs.attach_planet("earth", earth_c, earth_r + 500.0)
+	check(cs.shell_rebuild_count == 2, "changed radius fully rebuilds shells")
+	check(cs.get_shell_node(0) != node0, "changed radius creates new shell nodes")
+	var mars_r: float = 3389500.0
+	var mars_c := Vector3(0.0, -mars_r, 0.0)
+	cs.attach_planet("mars", mars_c, mars_r)
+	check(cs.shell_rebuild_count == 3 and str(cs.world_id) == "mars", "changed planet fully rebuilds shells")
+	var mars_node = cs.get_shell_node(0)
+	cs.set_tier(QualityTierScript.Tier.LOW)
+	cs.attach_planet("mars", mars_c, mars_r)
+	check(cs.shell_rebuild_count == 4, "changed tier fully rebuilds shells on next attach")
+	check(cs.get_shell_node(0) != mars_node, "changed tier creates new shell nodes")
+	check(cs.active_shell_count() == 1, "changed tier applies Low shell layers after rebuild")
+	cs.queue_free()
+	await _frames(1)
+
+	# Real Campaign FLY on the same Earth world does not rebuild the cloud shell.
+	await _prep_campaign_launch()
+	var menu = _main_nodes()[0]
+	var gm = _main_nodes()[1]
+	var scene_clouds = gm.cloud_system
+	check(scene_clouds != null and is_instance_valid(scene_clouds), "main scene cloud system exists")
+	var shell_before = scene_clouds.get_shell_node(0)
+	var rebuilds_before := int(scene_clouds.shell_rebuild_count)
+	var skips_before := int(scene_clouds.shell_skip_count)
+	menu._r22_campaign.btn_primary.pressed.emit()
+	var active := await _wait_launch_done(menu, gm)
+	check(active, "cloud check campaign launch reached active flight")
+	check(int(scene_clouds.shell_rebuild_count) == rebuilds_before, "same-world Campaign FLY runs zero extra cloud shell rebuilds, got %d" % (int(scene_clouds.shell_rebuild_count) - rebuilds_before))
+	check(int(scene_clouds.shell_skip_count) >= skips_before + 1, "unchanged flight attach call skips the cloud shell rebuild")
+	check(scene_clouds.get_shell_node(0) == shell_before, "same-world Campaign FLY keeps the exact shell node")
+	gm.return_to_menu()
+	await _frames(5)
+
 func run() -> void:
 	await _section_paint_once()
 	if await _boot_main():
 		await _section_hidden_and_restore()
 		await _section_stack_once()
+		await _section_cloud_idempotent()
 	print("ROUND37_LAUNCH_LOAD_CHECKS %s checks=%d failures=%d" % ["PASS" if failures.is_empty() else "FAIL", checks, failures.size()])
 	for f in failures:
 		print("FAIL: " + f)

@@ -216,6 +216,11 @@ var _launch_context: Dictionary = {}
 var _launch_restore_count: int = 0
 var _launch_campaign_step: int = 0
 var _launch_restore_calls: Dictionary = {}
+var refresh_all_count: int = 0
+var _hidden_prebuild_stage: int = -1
+var _hidden_prebuild_running: bool = false
+var _hidden_prebuild_done: bool = false
+var _hidden_prebuild_cancelled: int = 0
 
 func _ready() -> void:
 	var n: Node = self
@@ -265,6 +270,8 @@ func boot_screens() -> void:
 		var t2: int = Time.get_ticks_usec()
 		_ensure_round13_ui()
 		_mark_boot_substep("boot_round13_ui", t2)
+		if not staged:
+			_hidden_prebuild_done = true
 	# Round 14c: the Builder is created on first open, not hidden at boot.
 	var t3: int = Time.get_ticks_usec()
 	_connect_game_signals()
@@ -293,21 +300,112 @@ func _is_staged_boot() -> bool:
 		n = n.get_parent()
 	return false
 
-func _ensure_hidden_screens_built() -> void:
-	if _mission_control != null:
+## Round 37 step 5: build hidden Mission Control/Campaign pieces in small
+## deferred steps after title_visible, so opening the Campaign later is cheap.
+## Any open screen or launch cancels the deferred work; sync fallback resumes.
+func schedule_deferred_hidden_prebuild() -> void:
+	if _hidden_prebuild_done or _hidden_prebuild_running:
 		return
-	_build_mission_control()
+	_hidden_prebuild_running = true
+	call_deferred("_deferred_hidden_prebuild_begin")
+
+func _deferred_hidden_prebuild_begin() -> void:
+	if not _hidden_prebuild_running:
+		return
+	for i in 2:
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+	if not _hidden_prebuild_running or _hidden_prebuild_done:
+		return
+	LoadingTrace.mark("deferred_hidden_begin")
+	_hidden_prebuild_stage = 0
+	_deferred_hidden_prebuild_step()
+
+func _deferred_hidden_prebuild_should_abort() -> bool:
+	if _launch_screen != null or _campaign_open or _mc_open:
+		return true
+	if is_instance_valid(game_manager) and bool(game_manager.get("is_game_active")):
+		return true
+	if _builder != null and is_instance_valid(_builder) and _builder.visible:
+		return true
+	if _agency != null and is_instance_valid(_agency) and _agency.visible:
+		return true
+	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible:
+		return true
+	if has_node("TitleScreen") and not bool($TitleScreen.visible):
+		return true
+	return false
+
+func _cancel_deferred_hidden_prebuild(reason: String) -> void:
+	if not _hidden_prebuild_running and _hidden_prebuild_stage < 0:
+		return
+	_hidden_prebuild_running = false
+	_hidden_prebuild_cancelled += 1
+	LoadingTrace.mark("deferred_hidden_abort", {"reason": reason, "stage": _hidden_prebuild_stage})
+
+func _deferred_hidden_prebuild_step() -> void:
+	if not _hidden_prebuild_running or _hidden_prebuild_done:
+		return
+	if not is_inside_tree() or _deferred_hidden_prebuild_should_abort():
+		_cancel_deferred_hidden_prebuild("open_screen_or_launch")
+		return
+	var stage := _hidden_prebuild_stage
+	if stage == 0:
+		if _mission_control == null:
+			_build_mission_control()
+	elif stage == 1:
+		if _r13 == null:
+			_r13 = Round13UIScript.new(self)
+		if _mission_control != null:
+			_r13.build_mission_control(_mission_control)
+		if _campaign_view != null:
+			_r13.build_campaign(_campaign_view)
+	elif stage == 2:
+		_ensure_round12_ui()
+	elif stage == 3:
+		_ensure_round21_mc()
+	elif stage == 4:
+		_ensure_round22_campaign()
+	elif stage == 5:
+		_ensure_round18_title()
+		_connect_game_signals()
+		_sync_from_game_manager()
+	_hidden_prebuild_stage = stage + 1
+	if _hidden_prebuild_stage >= 6:
+		_hidden_prebuild_running = false
+		_hidden_prebuild_done = true
+		LoadingTrace.mark("deferred_hidden_done", {"pieces": 6})
+		return
+	call_deferred("_deferred_hidden_prebuild_step")
+
+func _ensure_hidden_screens_built() -> void:
+	if _hidden_prebuild_done:
+		return
+	if _hidden_prebuild_running or _hidden_prebuild_stage >= 0:
+		_cancel_deferred_hidden_prebuild("sync_build")
+	var stage := _hidden_prebuild_stage
+	if _mission_control == null:
+		_build_mission_control()
 	if _r13 == null:
 		_r13 = Round13UIScript.new(self)
-	_r13.build_mission_control(_mission_control)
-	if _campaign_view != null:
-		_r13.build_campaign(_campaign_view)
-	_ensure_round12_ui()
-	_ensure_round21_mc()
-	_ensure_round22_campaign()
-	_ensure_round18_title()
-	_connect_game_signals()
-	_sync_from_game_manager()
+	if stage < 1:
+		_r13.build_mission_control(_mission_control)
+		if _campaign_view != null:
+			_r13.build_campaign(_campaign_view)
+	if stage < 2:
+		_ensure_round12_ui()
+	if stage < 3:
+		_ensure_round21_mc()
+	if stage < 4:
+		_ensure_round22_campaign()
+	if stage < 5:
+		_ensure_round18_title()
+		_connect_game_signals()
+		_sync_from_game_manager()
+	_hidden_prebuild_stage = 6
+	_hidden_prebuild_running = false
+	_hidden_prebuild_done = true
 
 func _ensure_results_screen_built() -> void:
 	if _r13 == null:
@@ -1490,34 +1588,48 @@ func _on_campaign_mc_pressed() -> void:
 	_play_ui("ui.tap")
 	_open_campaign("")
 
-func _on_launch_pressed() -> void:
+## Round 37 step 5: shared ordered launch gates. Return {} when launch is valid.
+func _current_launch_gate() -> Dictionary:
 	if not is_instance_valid(game_manager) or not game_manager.has_method("start_mission"):
-		_hide_overlays_for_flight()
-		return
+		return {"kind": "unavailable", "reason": ""}
 	# Round 24: fleet full blocks the player launch, not building.
 	if game_manager.has_method("get_fleet_launch_block_reason"):
 		var fleet_block: String = str(game_manager.get_fleet_launch_block_reason())
 		if fleet_block != "":
-			show_launch_blocked(fleet_block)
-			var hud_b := _hud_node()
-			if hud_b != null and hud_b.has_method("play_beat"):
-				hud_b.play_beat("blocked")
-			return
+			return {"kind": "fleet", "reason": fleet_block}
 	# Base launch guard (entitlement, incomplete stack, locked parts, TWR) first:
 	# start_mission shows that calm reason and beat itself.
-	if game_manager.has_method("get_launch_block_reason") and str(game_manager.get_launch_block_reason()) != "":
-		game_manager.start_mission()
-		return
+	if game_manager.has_method("get_launch_block_reason"):
+		var base_block: String = str(game_manager.get_launch_block_reason())
+		if base_block != "":
+			return {"kind": "base", "reason": base_block}
 	# Mission capability gate: block the Launch button when the rocket cannot
 	# complete the selected mission, with the MissionDefs reason.
 	if game_manager.has_method("get_mission_block_reason"):
 		var mission_block: String = str(game_manager.get_mission_block_reason())
 		if mission_block != "":
-			show_launch_blocked(mission_block)
-			var hud_node := _hud_node()
-			if hud_node != null and hud_node.has_method("play_beat"):
-				hud_node.play_beat("blocked")
-			return
+			return {"kind": "mission", "reason": mission_block}
+	return {}
+
+func _show_launch_gate_block(gate: Dictionary) -> void:
+	var kind := str(gate.get("kind", ""))
+	if kind == "unavailable":
+		_hide_overlays_for_flight()
+		return
+	if kind == "base":
+		game_manager.start_mission()
+		return
+	if kind == "fleet" or kind == "mission":
+		show_launch_blocked(str(gate.get("reason", "")))
+		var hud_node := _hud_node()
+		if hud_node != null and hud_node.has_method("play_beat"):
+			hud_node.play_beat("blocked")
+
+func _on_launch_pressed() -> void:
+	var gate := _current_launch_gate()
+	if not gate.is_empty():
+		_show_launch_gate_block(gate)
+		return
 	# Round 14c: gates passed. Run the same mission steps under the loading screen.
 	_start_launch_staged()
 
@@ -1562,12 +1674,16 @@ func _launch_job_prepare() -> void:
 
 func _launch_job_world() -> void:
 	_launch_job_done = false
+	var loader_visible: bool = _launch_screen != null and is_instance_valid(_launch_screen) and _launch_screen.visible
+	LoadingTrace.mark("loader_before_world_prepare", {"loader_visible": loader_visible})
 	if is_instance_valid(game_manager) and game_manager.has_method("start_mission_prepare_world"):
 		game_manager.start_mission_prepare_world()
 	_launch_job_done = true
 
 func _launch_job_spawn() -> void:
 	_launch_job_done = false
+	var loader_visible: bool = _launch_screen != null and is_instance_valid(_launch_screen) and _launch_screen.visible
+	LoadingTrace.mark("loader_before_stack_spawn", {"loader_visible": loader_visible})
 	if is_instance_valid(game_manager) and game_manager.has_method("start_mission_spawn_stack"):
 		game_manager.start_mission_spawn_stack()
 	_launch_job_done = true
@@ -1586,7 +1702,11 @@ func _on_launch_loading_finished(ok: bool, scr: LoadingScreen, runner: LoadingRu
 	if not is_instance_valid(scr):
 		return
 	if ok:
-		LoadingTrace.mark("mission_ready", {"active": bool(game_manager.is_game_active) if is_instance_valid(game_manager) else false})
+		LoadingTrace.mark("mission_ready", {
+			"active": bool(game_manager.is_game_active) if is_instance_valid(game_manager) else false,
+			"loader_process_waits": runner.process_wait_count if is_instance_valid(runner) else -1,
+			"loader_post_draw_waits": runner.post_draw_wait_count if is_instance_valid(runner) else -1,
+		})
 		# Reveal the launched world before the opaque loader closes.
 		_set_world_visible_for_menu(true)
 		scr.visible = false
@@ -2062,11 +2182,9 @@ func _on_agency_launch_handoff(step_num: int) -> void:
 	if not st.is_empty() and is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
 		var mid := str(st.get("mission_id", ""))
 		if MissionCatalogScript.get_ids().has(mid):
-			# Round 37: no preview stack on a launch hand-off.
-			if game_manager.has_method("select_mission_for_launch"):
-				game_manager.select_mission_for_launch(mid)
-			else:
-				game_manager.select_mission(mid)
+			# Round 37 step 5: same loader-first campaign launch path.
+			_launch_campaign_mission(mid, step_num)
+		return
 	call_deferred("_finish_agency_handoff_launch")
 
 func _finish_agency_handoff_launch() -> void:
@@ -3006,31 +3124,45 @@ func _on_campaign_card_pressed(step_num: int) -> void:
 	if bool(view.get("interplanetary", false)):
 		_open_interplanetary_preview(mid)
 		return
-	if is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
-		# Round 37: a launch uses the launch-only selection so the flight stack
-		# is built once. Other callers keep the visible preview.
-		var selected_ok := false
-		if game_manager.has_method("select_mission_for_launch"):
-			selected_ok = bool(game_manager.select_mission_for_launch(mid))
-		else:
-			selected_ok = bool(game_manager.select_mission(mid))
-		if not selected_ok:
-			return
+	_launch_campaign_mission(mid, step_num)
+
+## Round 37 step 5: one Campaign launch path. Cheap mission ID selection makes
+## the gates exact; valid launches show the loader before world/stack work and
+## skip the full refresh. Blocked launches keep the legacy preview behavior.
+func _launch_campaign_mission(mid: String, step_num: int) -> void:
+	if not is_instance_valid(game_manager) or not game_manager.has_method("select_mission"):
+		return
+	var selected_ok := false
+	if game_manager.has_method("prepare_launch_selection"):
+		selected_ok = bool(game_manager.prepare_launch_selection(mid))
+	elif game_manager.has_method("select_mission_for_launch"):
+		selected_ok = bool(game_manager.select_mission_for_launch(mid))
+	else:
+		selected_ok = bool(game_manager.select_mission(mid))
+	if not selected_ok:
+		return
 	_mc_selected_mission_id = mid
 	var mission := MissionCatalogScript.get_mission(mid)
 	_mc_planet_id = str(mission.get("planet_id", _mc_planet_id))
-	_refresh_all()
-	# Round 29: campaign FLY launches on the same press. Blocked launches keep
-	# the campaign open and show the reason in the shared top lane.
-	_launch_campaign_step = step_num
-	_on_launch_pressed()
-	if _launch_screen == null and is_instance_valid(game_manager) and not bool(game_manager.is_game_active):
-		# A launch gate blocked after selection skipped the preview. Restore the
-		# existing visible preview and refreshed card state.
-		if game_manager.has_method("ensure_selected_preview"):
-			game_manager.ensure_selected_preview()
+	var gate := _current_launch_gate()
+	if not gate.is_empty():
+		# Legacy blocked path: full preview environment without a stack, signal
+		# refresh, gate message, then restore the visible preview stack.
+		if game_manager.has_method("apply_selected_preview_environment"):
+			game_manager.apply_selected_preview_environment()
 		_refresh_all()
-		_launch_campaign_step = 0
+		_launch_campaign_step = step_num
+		_on_launch_pressed()
+		if _launch_screen == null and is_instance_valid(game_manager) and not bool(game_manager.is_game_active):
+			if game_manager.has_method("ensure_selected_preview"):
+				game_manager.ensure_selected_preview()
+			_refresh_all()
+			_launch_campaign_step = 0
+		return
+	# Valid launch: loader first, no full refresh. World and stack jobs run after
+	# the loader paint wait.
+	_launch_campaign_step = step_num
+	_start_launch_staged()
 
 
 func _leave_results_to_menu() -> void:
@@ -3070,6 +3202,7 @@ func _open_campaign_from_results(focus_mission_id: String = "") -> void:
 func _refresh_all() -> void:
 	if not is_node_ready():
 		return
+	refresh_all_count += 1
 	_refresh_title()
 	_refresh_resume_cards()
 	if _mission_control != null:

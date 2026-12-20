@@ -804,14 +804,15 @@ func can_launch_selected() -> bool:
 ## Round 37: stack_spawn_count proves one stack build per launch.
 var stack_spawn_count: int = 0
 
-func select_mission(mission_id: String, spawn_preview: bool = true) -> bool:
+func select_mission(mission_id: String, spawn_preview: bool = true, apply_environment: bool = true, notify: bool = true) -> bool:
 	if not MissionCatalogScript.get_ids().has(mission_id) or not ContentDBScript.has_id(ContentDBScript.KIND_MISSION, mission_id):
 		return false
 	selected_mission_id = mission_id
 	ProfileScript.set_selected_mission_id(mission_id)
 	SaveStoreScript.set_selected_mission_id(mission_id)
-	mission_changed.emit(mission_id)
-	if not is_game_active:
+	if notify:
+		mission_changed.emit(mission_id)
+	if not is_game_active and apply_environment:
 		_apply_preview_environment()
 		if spawn_preview and stack_scene:
 			_spawn_initial_stack()
@@ -822,6 +823,11 @@ func select_mission(mission_id: String, spawn_preview: bool = true) -> bool:
 func select_mission_for_launch(mission_id: String) -> bool:
 	return select_mission(mission_id, false)
 
+## Round 37 step 5: select the mission ID for gate checks before the loader is
+## shown. World/cloud work stays in the launch world job after the paint wait.
+func prepare_launch_selection(mission_id: String) -> bool:
+	return select_mission(mission_id, false, false, false)
+
 ## Used only when a launch gate blocks after launch selection skipped the preview.
 func ensure_selected_preview() -> void:
 	if is_game_active:
@@ -829,6 +835,12 @@ func ensure_selected_preview() -> void:
 	_apply_preview_environment()
 	if stack_scene:
 		_spawn_initial_stack()
+
+## Round 37 step 5: blocked launch restores the legacy full preview selection.
+func apply_selected_preview_environment() -> void:
+	if is_game_active:
+		return
+	_apply_preview_environment()
 
 func set_rocket_design(design) -> void:
 	if design == null:

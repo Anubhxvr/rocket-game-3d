@@ -373,6 +373,9 @@ func _on_runner_finished(ok: bool) -> void:
 		LoadingTrace.mark("title_visible")
 		if screen != null and is_instance_valid(screen):
 			screen.visible = false
+		# Round 37 step 5: prebuild hidden screens after the title is visible.
+		if _menu != null and is_instance_valid(_menu) and _menu.has_method("schedule_deferred_hidden_prebuild"):
+			_menu.schedule_deferred_hidden_prebuild()
 	else:
 		LoadingTrace.mark("boot_failed", {"step": runner.error_step if runner != null else "", "detail": runner.error_detail if runner != null else ""})
 	boot_ok = ok
