@@ -22,6 +22,11 @@ var weak_gpu: bool = false
 var sun_dir: Vector3 = Vector3(0.0, 0.5, 0.8).normalized()
 var sun_color: Color = Color.WHITE
 var sun_apply_count: int = 0
+## Round 37: count real shell rebuilds. Unchanged attach_planet calls skip.
+var shell_rebuild_count: int = 0
+var shell_skip_count: int = 0
+var _shells_attached: bool = false
+var _built_tier: int = -1
 var decks: CloudDecks = null
 var flight: CloudFlight = null
 var _overlay: Node = null
@@ -81,10 +86,22 @@ func bind_scene(world_node: Node3D, environment_world: WorldEnvironment, sun_lig
 
 ## Seam: attach the active world's shells around the planet centre.
 func attach_planet(p_world_id: String, p_center: Vector3, p_radius: float) -> void:
-	world_id = p_world_id if CloudDBScript.has_world(p_world_id) else DEFAULT_WORLD
+	var next_world: String = p_world_id if CloudDBScript.has_world(p_world_id) else DEFAULT_WORLD
+	var next_radius: float = maxf(p_radius, 1.0)
+	# Round 37: rebuild only when world, centre, radius or tier really changes.
+	if _shells_attached and next_world == world_id and p_center.is_equal_approx(center) and is_equal_approx(next_radius, planet_radius) and tier == _built_tier:
+		shell_skip_count += 1
+		update_altitude(altitude_m)
+		if _sun_light != null and is_instance_valid(_sun_light):
+			sync_sun_from_light()
+		else:
+			_flush_sun()
+		return
+	world_id = next_world
 	center = p_center
-	planet_radius = maxf(p_radius, 1.0)
+	planet_radius = next_radius
 	_ensure_root()
+	shell_rebuild_count += 1
 	_clear_shells()
 	var row := CloudDBScript.get_world(world_id)
 	var shells: Array = row.get("shells", [])
@@ -113,6 +130,8 @@ func attach_planet(p_world_id: String, p_center: Vector3, p_radius: float) -> vo
 		_shell_root.add_child(mi)
 		_shell_nodes.append(mi)
 		_shell_materials.append(mat)
+	_shells_attached = true
+	_built_tier = tier
 	_apply_tier_layers()
 	if flight != null:
 		flight.reset()
