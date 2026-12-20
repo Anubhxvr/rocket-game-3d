@@ -1,0 +1,161 @@
+extends SceneTree
+## Round 36 Mac evidence gate checks. Pure rules first; later steps add the
+## dry-run child process and the tier-hook guards.
+
+const CoreScript = preload("res://tools/mac_gate_core.gd")
+
+var checks: int = 0
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, msg: String) -> void:
+	checks += 1
+	if not ok:
+		failures.append(msg)
+		push_error("R36_CHECK: " + msg)
+
+func run() -> void:
+	_test_matrix()
+	_test_args_and_paths()
+	_test_stats()
+	_test_causes()
+	var ok := failures.is_empty()
+	print("ROUND36_MAC_GATE_CHECKS %s checks=%d failures=%d" % ["PASS" if ok else "FAIL", checks, failures.size()])
+	quit(0 if ok else 1)
+
+func _test_matrix() -> void:
+	check(CoreScript.ROUND == 36, "round is 36")
+	check(CoreScript.TIERS.size() == 4, "four tiers")
+	var ids: Array = []
+	for t in CoreScript.TIERS:
+		ids.append(str(t.id))
+	check(ids == ["low", "balanced", "high", "high_intel"], "tier order Low, Balanced, stock High, Intel High")
+	check(bool(CoreScript.tier_by_id("high").force_full), "stock High forces the full GPU path")
+	check(not bool(CoreScript.tier_by_id("high_intel").force_full), "Intel High uses detected hardware path")
+	check(bool(CoreScript.tier_by_id("high_intel").requires_intel), "Intel High requires an Intel Mac")
+	check(float(CoreScript.tier_by_id("high").planned_settings.resolution_scale) == 1.0, "stock High scale 1.0")
+	check(str(CoreScript.tier_by_id("high").planned_settings.msaa) == "2x", "stock High uses MSAA 2x")
+	check(is_equal_approx(float(CoreScript.tier_by_id("high_intel").planned_settings.resolution_scale), 0.85), "Intel High scale 0.85")
+	check(bool(CoreScript.tier_by_id("high_intel").planned_settings.fxaa), "Intel High uses FXAA")
+	check(int(CoreScript.tier_by_id("high_intel").planned_settings.cloud_shell_count) == 1, "Intel High starts with one shell")
+	check(CoreScript.MOMENTS.size() == 3, "three moments")
+	check(str(CoreScript.MOMENTS[0].id) == "pad" and float(CoreScript.MOMENTS[0].alt_m) == 5.0 and float(CoreScript.MOMENTS[0].throttle) == 0.0, "pad is 5 m at zero throttle")
+	check(str(CoreScript.MOMENTS[1].id) == "ascent" and float(CoreScript.MOMENTS[1].alt_m) == 5000.0 and is_equal_approx(float(CoreScript.MOMENTS[1].throttle), 0.85), "ascent is 5 km at 0.85 throttle")
+	check(str(CoreScript.MOMENTS[2].id) == "vacuum" and float(CoreScript.MOMENTS[2].alt_m) == 34000.0 and is_equal_approx(float(CoreScript.MOMENTS[2].throttle), 0.85), "vacuum is 34 km at 0.85 throttle")
+	check(CoreScript.SCREENS.size() == 11, "eleven screens")
+	check(CoreScript.SHOT_SIZES.size() == 3, "three screenshot sizes")
+	check(CoreScript.SHOT_SIZES[0] == [844, 390] and CoreScript.SHOT_SIZES[1] == [1280, 720] and CoreScript.SHOT_SIZES[2] == [1565, 720], "screenshot sizes exact")
+	var shots: Array = CoreScript.screenshot_entries("res://docs/screenshots/run/")
+	check(shots.size() == 33, "33 screenshot entries")
+	var names := {}
+	for s in shots:
+		names[str(s.file)] = true
+		check(int(s.target_width) > 0 and int(s.target_height) > 0, "shot target size present: " + str(s.file))
+		check(str(s.path) == "res://docs/screenshots/run/" + str(s.file), "shot path stable: " + str(s.file))
+	check(names.size() == 33, "all screenshot names unique")
+	check(names.has("flight_pad_844x390.png") and names.has("high_bay_editor_1565x720.png"), "stable screenshot names")
+	check(not names.has("tech_tree_844x390.png"), "old screen not in the gate list")
+	for t in CoreScript.TIERS:
+		var applied: int = 0
+		for m in CoreScript.MOMENTS:
+			applied += 1
+		check(applied == 3, "three moments per tier")
+	check(CoreScript.STAGE_LIMIT_SEC == 60, "stage hard limit 60 s")
+	check(CoreScript.STARTUP_LIMIT_SEC == 90, "startup hard limit 90 s")
+	check(CoreScript.WHOLE_LIMIT_SEC == 840, "whole command guard inside 15 minutes")
+	check(CoreScript.WARMUP_SEC == 3.0 and CoreScript.SAMPLE_SEC == 20.0, "warm-up 3 s and sample 20 s")
+	check(CoreScript.BENCH_SIZE == [844, 390], "benchmark window 844x390")
+
+func _test_args_and_paths() -> void:
+	var a: Dictionary = CoreScript.parse_args(PackedStringArray(["--dry-run", "--out=docs/x.json"]), "/tmp/p")
+	check(bool(a.ok) and bool(a.dry_run), "dry-run and out accepted")
+	check(str(a.out) == "res://docs/x.json", "relative output becomes res path")
+	var b: Dictionary = CoreScript.parse_args(PackedStringArray(["--nope"]), "/tmp/p")
+	check(not bool(b.ok) and str(b.error).contains("Unknown argument"), "unknown argument rejected")
+	var c: Dictionary = CoreScript.parse_args(PackedStringArray(["--out=../escape.json"]), "/tmp/p")
+	check(not bool(c.ok) and str(c.error).contains(".."), "escape path rejected")
+	var d: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=perf-child", "--tier=bogus", "--out=/tmp/x"]), "/tmp/p")
+	check(not bool(d.ok) and str(d.error).contains("valid --tier"), "child needs valid tier")
+	var e: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=coordinator"]), "/tmp/p")
+	check(not bool(e.ok), "coordinator role cannot be passed by user")
+	var f: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=boot-child", "--out=/tmp/x", "--launch-wall=1.5"]), "/tmp/p")
+	check(bool(f.ok) and str(f.role) == "boot-child" and is_equal_approx(float(f.launch_wall), 1.5), "boot child args accepted")
+	var r: String = str(CoreScript.default_report_res("2026-12-20"))
+	check(r == "res://docs/mac_gate_2026-12-20.json", "dated report path")
+	check(CoreScript.is_date_key("2026-12-20") and not CoreScript.is_date_key("2026-13-40") and not CoreScript.is_date_key("bad"), "date key validation")
+	var s: String = str(CoreScript.default_shots_res("2026-12-20", "143012"))
+	check(s == "res://docs/screenshots/mac_gate_2026-12-20_143012/", "one screenshot folder per run")
+	var missing: Array = CoreScript.missing_fields({})
+	check(missing.has("perf") and missing.has("summary") and missing.has("screenshots"), "schema checker reports missing fields")
+
+func _test_stats() -> void:
+	var empty: Dictionary = CoreScript.compute_perf_stats([])
+	check(empty.avg_fps == null and empty.one_percent_low_fps == null and empty.worst_frame_ms == null and empty.median_frame_ms == null, "empty times give null stats")
+	# 100 frames: 99 at 10 ms, 1 at 100 ms. Slowest 1% is exactly the one 100 ms frame.
+	var times: Array = []
+	for i in 99:
+		times.append(10.0)
+	times.append(100.0)
+	var st: Dictionary = CoreScript.compute_perf_stats(times)
+	check(is_equal_approx(float(st.avg_fps), snappedf(1000.0 * 100.0 / 1090.0, 0.01)), "average FPS uses total frame time")
+	check(is_equal_approx(float(st.one_percent_low_fps), 10.0), "1% low inverts mean slowest 1% interval")
+	check(is_equal_approx(float(st.worst_frame_ms), 100.0), "worst frame is max interval")
+	check(is_equal_approx(float(st.median_frame_ms), 10.0), "median frame time")
+	check(int(st.frames) == 100 and int(st.one_percent_sample_count) == 1, "frame and slow sample counts")
+	var odd: Dictionary = CoreScript.compute_perf_stats([20.0, 10.0, 30.0])
+	check(is_equal_approx(float(odd.median_frame_ms), 20.0), "odd median")
+	var even: Dictionary = CoreScript.compute_perf_stats([10.0, 40.0, 20.0, 30.0])
+	check(is_equal_approx(float(even.median_frame_ms), 25.0), "even median")
+	check(CoreScript.compute_perf_stats([0.0, -1.0])["avg_fps"] == null, "non-positive frame times are ignored")
+
+func _mk(tier: String, label: String, moment: String, fps: float, settings: Dictionary, draws = null, prims = null) -> Dictionary:
+	return {
+		"tier": tier, "tier_label": label, "moment": moment, "avg_fps": fps, "valid": true,
+		"frames": 100, "throttle": 0.0 if moment == "pad" else 0.85,
+		"active_settings": settings,
+		"gpu_counters": {"draw_calls": {"mean": draws}, "primitives": {"mean": prims}},
+	}
+
+func _test_causes() -> void:
+	var low_s: Dictionary = CoreScript.tier_by_id("low").planned_settings
+	var bal_s: Dictionary = CoreScript.tier_by_id("balanced").planned_settings
+	var hi_s: Dictionary = CoreScript.tier_by_id("high").planned_settings
+	var intel_s: Dictionary = CoreScript.tier_by_id("high_intel").planned_settings
+	var rows: Array = [
+		_mk("low", "Low", "vacuum", 40.0, low_s, 80, 20000),
+		_mk("balanced", "Balanced", "vacuum", 25.0, bal_s, 120, 50000),
+		_mk("high", "High", "vacuum", 5.0, hi_s, 300, 150000),
+		_mk("high_intel", "High Intel", "vacuum", 20.0, intel_s, 150, 70000),
+	]
+	var w: Dictionary = CoreScript.worst_row(rows)
+	check(str(w.tier) == "high" and str(w.moment) == "vacuum", "worst row is lowest average FPS")
+	var causes: Array = CoreScript.build_causes(rows)
+	check(causes.size() == 3, "summary always returns three causes with data")
+	check(str(causes[0].id) == "msaa_resolution_fill_rate", "MSAA and scale ranked first when stock High trails Intel High")
+	check(str(causes[0].confidence) == "likely", "large MSAA gap is labelled likely")
+	check(not str(causes[0].note).contains("proves"), "cause note does not claim proof")
+	var flat: Array = []
+	for t in CoreScript.TIERS:
+		flat.append(_mk(str(t.id), str(t.label), "pad", 17.0 + float(flat.size()), t.planned_settings, 200, 90000))
+	flat[0].avg_fps = 17.0
+	flat[1].avg_fps = 17.5
+	flat[2].avg_fps = 18.0
+	flat[3].avg_fps = 18.5
+	var fc: Array = CoreScript.build_causes(flat)
+	check(fc.size() == 3, "flat data still gives three causes")
+	var ids: Array = []
+	for c in fc:
+		ids.append(str(c.id))
+	check(ids.has("cpu_or_thermal_limit"), "flat FPS across tiers raises the CPU or thermal candidate")
+	var sparse: Array = [_mk("low", "Low", "pad", 12.0, low_s)]
+	var sc: Array = CoreScript.build_causes(sparse)
+	check(sc.size() == 3, "single row still gives three clearly weak candidates")
+	check(str(sc[0].confidence) == "weak", "sparse evidence is weak")
+	var dry: Dictionary = CoreScript.build_summary(rows, "docs/x.json", "shots/", false, true)
+	check(dry.worst_fps == null and (dry.likely_causes as Array).is_empty(), "dry summary has null FPS and no causes")
+	var real_sum: Dictionary = CoreScript.build_summary(rows, "docs/x.json", "shots/", true, false)
+	check(is_equal_approx(float(real_sum.worst_fps), 5.0) and str(real_sum.worst_tier) == "high", "real summary reports worst row")
+	check((real_sum.likely_causes as Array).size() == 3, "real summary reports three causes")
+	check(str(real_sum.json_path) == "docs/x.json" and str(real_sum.screenshot_folder) == "shots/", "summary carries output paths")
