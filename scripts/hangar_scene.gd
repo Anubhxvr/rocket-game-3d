@@ -18,10 +18,10 @@ const C_GRAVEL := Color("A8A49C")
 const C_TANK := Color("E6E6E2")
 const C_ORANGE := Color("E2661E")
 const C_HAZARD := Color("F2C230")
-const C_SKY_TOP := Color("0B1B3A")
-const C_SKY_MID := Color("6FA8DC")
-const C_SKY_LOW := Color("F08A4B")
-const C_SUN := Color("FFD1A0")
+const C_SKY_TOP := Color("0A1730")
+const C_SKY_MID := Color("5E7FA6")
+const C_SKY_LOW := Color("7C8FA6")
+const C_SUN := Color("FFE3C4")
 
 var camera: Camera3D = null
 var rocket_root: Node3D = null
@@ -49,6 +49,8 @@ var _cam_zoom: float = 1.0
 # Round 34: Agency hosts the same scene inside the high-bay set.
 var agency_mode: bool = false
 var agency_set: Node3D = null
+var _env: Environment = null
+var _sun: DirectionalLight3D = null
 
 func build(design, tier: int = 2) -> void:
 	if _built:
@@ -115,25 +117,28 @@ func _build_environment() -> void:
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("6C8EBF")
-	env.ambient_light_energy = 0.42 if _tier == 2 else 0.5
+	env.ambient_light_color = Color("7393BA")
+	env.ambient_light_energy = 0.38 if _tier == 2 else 0.46
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES if _tier == 2 else Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = _tier == 2
-	env.glow_intensity = 0.2
+	env.glow_intensity = 0.12
 	env.fog_enabled = true
-	env.fog_light_color = Color("8CA2BE")
-	env.fog_density = 0.0016
-	env.fog_sky_affect = 0.15
+	env.fog_light_color = Color("7F93AB")
+	env.fog_density = 0.0010
+	env.fog_sky_affect = 0.12
 	we.environment = env
+	_env = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.name = "HangarSun"
 	sun.rotation_degrees = Vector3(-10.0, -32.0, 0.0)
 	sun.light_color = C_SUN
-	sun.light_energy = 1.9 if _tier == 2 else 1.5
+	sun.light_energy = 1.6 if _tier == 2 else 1.3
 	sun.shadow_enabled = _tier == 2
 	sun.directional_shadow_max_distance = 420.0
 	add_child(sun)
+	_sun = sun
+	_apply_look()
 
 func _build_ground_and_pad() -> void:
 	var ground := MeshInstance3D.new()
@@ -249,17 +254,20 @@ func orbit_by(delta_px: Vector2) -> void:
 	_cam_yaw = a.x
 	_cam_pitch = a.y
 	_frame_camera()
+	_wake_draw()
 
 ## Distance scale: factor above 1 moves the camera away.
 func zoom_by(factor: float) -> void:
 	_cam_zoom = Model.zoom_after(_cam_zoom, factor)
 	_frame_camera()
+	_wake_draw()
 
 func reset_camera() -> void:
 	_cam_yaw = 0.0
 	_cam_pitch = 0.0
 	_cam_zoom = 1.0
 	_frame_camera()
+	_wake_draw()
 
 func camera_orbit_state() -> Dictionary:
 	return {"yaw": _cam_yaw, "pitch": _cam_pitch, "zoom": _cam_zoom}
@@ -292,6 +300,25 @@ func _build_rocket(design) -> void:
 	# Keep High look. Balanced only for Low/Balanced tiers.
 	Visuals.apply_tier(rocket, _tier if _tier < 2 else Visuals.TIER_HIGH)
 
+func _apply_look() -> void:
+	# Round 38: the agency high bay is lit by its own cool work lights. Hide
+	# the outdoor sun, cut ambient and fog, and turn glow off there so the
+	# walls do not wash out and the sky does not bleed orange/pink through.
+	if _env != null:
+		_env.ambient_light_energy = (0.26 if _tier == 2 else 0.34) if agency_mode else (0.38 if _tier == 2 else 0.46)
+		_env.glow_enabled = (_tier == 2) and not agency_mode
+		_env.fog_density = 0.00035 if agency_mode else 0.0010
+		_env.fog_light_color = Color("52657A") if agency_mode else Color("7F93AB")
+	if _sun != null:
+		_sun.visible = not agency_mode
+
+func _wake_draw() -> void:
+	if not _built:
+		return
+	var vp := get_viewport() as SubViewport
+	if vp != null and vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
 func update_design(design) -> void:
 	stage_height = maxf(30.0, design.stack_height_m() if design != null and design.has_method("stack_height_m") else stage_height)
 	_build_rocket(design)
@@ -299,6 +326,7 @@ func update_design(design) -> void:
 		agency_set.build_for(self, int(agency_set.tier))
 	_frame_camera()
 	_reposition_attachments()
+	_wake_draw()
 
 func set_agency_mode(on: bool) -> void:
 	agency_mode = on
@@ -306,6 +334,8 @@ func set_agency_mode(on: bool) -> void:
 		tower.visible = not on
 	if not on:
 		agency_set = null
+	_apply_look()
+	_wake_draw()
 
 func set_agency_set(set_node) -> void:
 	agency_set = set_node
@@ -321,6 +351,7 @@ func set_camera_pose(pos: Vector3, target: Vector3) -> void:
 	camera.position = pos
 	if pos.distance_to(target) > 0.01:
 		camera.look_at(target, Vector3.UP)
+	_wake_draw()
 
 func _reposition_attachments() -> void:
 	# Rings stay anchored to coaxial attachment points at current rocket height.
@@ -437,10 +468,16 @@ func _build_attach_rings() -> void:
 	set_attach_rings_visible(false)
 
 func set_attach_rings_visible(on: bool) -> void:
+	# Ring pulse only runs while a drag is active; idle hangar does no per-frame
+	# ring work.
+	set_process(on)
 	for raw in ring_nodes:
 		var node := (raw as Dictionary).get("node") as Node3D
 		if node != null:
 			node.visible = on
+			if not on:
+				node.scale = Vector3.ONE
+	_wake_draw()
 
 func highlight_attach_ring(slot: String) -> void:
 	for raw in ring_nodes:
@@ -508,6 +545,7 @@ func _process(_delta: float) -> void:
 	if camera == null:
 		return
 	for raw in ring_nodes:
+		# pulsing only; process is enabled only while rings are visible
 		var e: Dictionary = raw
 		var node := e.get("node") as Node3D
 		if node != null and node.visible:

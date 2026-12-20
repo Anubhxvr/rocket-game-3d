@@ -92,6 +92,11 @@ var grip_label: Label = null
 var specs_labels: Dictionary = {}
 var stats_labels: Dictionary = {}
 var _icon_cache: Dictionary = {}
+var _part_picture_cache: Dictionary = {}
+var _picture_load_ms: float = 0.0
+var drag_picture: Control = null
+var drag_picture_icon: TextureRect = null
+var drag_picture_label: Label = null
 var _built: bool = false
 var _vp: Vector2 = Vector2(1280, 720)
 var _compact: bool = true
@@ -106,6 +111,7 @@ var _drag_snap: int = -1
 var _drag_closer_frames: int = 0
 var _drag_candidates: Array = []
 var _drag_slots: Array = []
+var _drag_destinations: Array = []
 var _drag_slot_names: Array = []
 var _suppress_family: String = ""
 var _hold_slot: String = ""
@@ -194,6 +200,8 @@ func _build() -> void:
 	_build_hint_bar()
 	_build_advanced_rows()
 	_build_hotspots()
+	_build_drag_picture()
+	set_process(false)
 	_vp = Vector2(1280, 720)
 	apply_layout(_vp)
 
@@ -209,7 +217,9 @@ func _build_3d() -> void:
 	viewport.own_world_3d = true
 	viewport.handle_input_locally = false
 	viewport.size = Vector2i(1280, 720)
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# Round 38: draw on demand. UPDATE_ONCE is woken by edits, camera moves and
+	# drags instead of re-rendering the same hangar every frame while idle.
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	viewport.msaa_3d = Viewport.MSAA_2X if int(QualityTier.current_tier) == 2 else Viewport.MSAA_DISABLED
 	container.add_child(viewport)
 	scene = SceneScript.new()
@@ -485,9 +495,9 @@ func _build_hotspots() -> void:
 		b.add_theme_font_size_override("font_size", 18)
 		b.add_theme_color_override("font_color", TEXT1)
 		b.add_theme_color_override("font_hover_color", AMBER)
-		b.add_theme_stylebox_override("normal", Kit.flat_box(Color(0.04, 0.07, 0.11, 0.55), 22, true, 0.0, 0.0))
-		b.add_theme_stylebox_override("hover", Kit.flat_box(Color(0.07, 0.11, 0.17, 0.9), 22, true, 0.0, 0.0))
-		b.add_theme_stylebox_override("pressed", Kit.flat_box(Color(0.07, 0.11, 0.17, 0.9), 22, true, 0.0, 0.0))
+		b.add_theme_stylebox_override("normal", Kit.flat_box(Color(0.04, 0.07, 0.11, 0.36), 22, true, 0.0, 0.0))
+		b.add_theme_stylebox_override("hover", Kit.flat_box(Color(0.07, 0.11, 0.17, 0.86), 22, true, 0.0, 0.0))
+		b.add_theme_stylebox_override("pressed", Kit.flat_box(Color(0.07, 0.11, 0.17, 0.86), 22, true, 0.0, 0.0))
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		ui.add_child(b)
 		var slot_name: String = slot
@@ -495,6 +505,83 @@ func _build_hotspots() -> void:
 		# finger tap/hold is owned by the touch handler and never handled twice.
 		b.gui_input.connect(_on_hotspot_gui.bind(slot_name))
 		hotspot_buttons[slot] = b
+
+func _build_drag_picture() -> void:
+	# Round 38: the dragged part's own picture follows the finger. Built once,
+	# textures come from the cached real part thumbnails.
+	drag_picture = Control.new()
+	drag_picture.name = "HangarDragPicture"
+	drag_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag_picture.size = Vector2(120, 78)
+	drag_picture.visible = false
+	drag_picture.z_index = 90
+	ui.add_child(drag_picture)
+	var plate := Panel.new()
+	plate.name = "PicturePlate"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.position = Vector2(32, 0)
+	plate.size = Vector2(56, 56)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.05, 0.08, 0.95)
+	sb.border_color = AMBER
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
+	plate.add_theme_stylebox_override("panel", sb)
+	drag_picture.add_child(plate)
+	drag_picture_icon = TextureRect.new()
+	drag_picture_icon.name = "DragPictureIcon"
+	drag_picture_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag_picture_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	drag_picture_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	drag_picture_icon.position = Vector2(4, 4)
+	drag_picture_icon.size = Vector2(48, 48)
+	plate.add_child(drag_picture_icon)
+	drag_picture_label = _new_label("DragPictureLabel", "", 10, TEXT1, T.a_body_font(true))
+	drag_picture_label.position = Vector2(0, 57)
+	drag_picture_label.size = Vector2(120, 20)
+	drag_picture_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	drag_picture_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.9))
+	drag_picture_label.add_theme_constant_override("outline_size", 4)
+	drag_picture.add_child(drag_picture_label)
+
+## Real pre-rendered part picture (assets/ui/parts/<part_id>.png). Loaded once
+## per part id and cached. The procedural family icon is only a fallback for
+## a missing asset.
+func _part_picture(part_id: String, family: String) -> Texture2D:
+	var key := str(part_id)
+	if key != "" and _part_picture_cache.has(key):
+		return _part_picture_cache[key]
+	var tex: Texture2D = null
+	var path := "res://assets/ui/parts/%s.png" % key
+	if key != "" and ResourceLoader.exists(path):
+		var t0 := Time.get_ticks_usec()
+		tex = load(path) as Texture2D
+		_picture_load_ms += float(Time.get_ticks_usec() - t0) / 1000.0
+	if tex == null:
+		tex = _make_part_icon(family)
+	if key != "":
+		_part_picture_cache[key] = tex
+	return tex
+
+func get_picture_stats() -> Dictionary:
+	var available := 0
+	for id in Catalog.get_design_part_ids():
+		if ResourceLoader.exists("res://assets/ui/parts/%s.png" % str(id)):
+			available += 1
+	if ResourceLoader.exists("res://assets/ui/parts/stainless.png") and not Catalog.get_design_part_ids().has("stainless"):
+		available += 1
+	return {"available": available, "loaded": _part_picture_cache.size(), "load_ms": _picture_load_ms}
+
+func _set_viewport_mode(mode: int) -> void:
+	if viewport != null:
+		viewport.render_target_update_mode = mode
+
+func _wake_viewport() -> void:
+	# Keep live rendering during a drag; otherwise request one frame only.
+	_set_viewport_mode(SubViewport.UPDATE_ALWAYS if _drag_active else SubViewport.UPDATE_ONCE)
+
+func _sync_process_state() -> void:
+	set_process(_drag_active or _hold_down)
 
 func _make_part_icon(family: String) -> Texture2D:
 	if _icon_cache.has(family):
@@ -580,6 +667,7 @@ func _refresh_all() -> void:
 	_refresh_hotspots()
 	if scene != null and model != null:
 		scene.update_design(model.design)
+	_wake_viewport()
 
 func _sync_advanced_visibility() -> void:
 	if advanced_panel != null:
@@ -636,7 +724,10 @@ func _refresh_tiles() -> void:
 		tile.add_child(bar)
 		var icon := TextureRect.new()
 		icon.name = "Icon"
-		icon.texture = _make_part_icon(str(family))
+		var shown_id := model.design.get_slot_id(str(family))
+		if shown_id == "":
+			shown_id = str(Catalog.get_default_id(str(fam.get("category", family))))
+		icon.texture = _part_picture(shown_id, str(family))
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -644,22 +735,22 @@ func _refresh_tiles() -> void:
 		icon.size = Vector2(44, 44)
 		tile.add_child(icon)
 		var name_lbl := _new_label("Name", str(fam.get("name", family)), 10, TEXT1, T.a_body_font(true))
-		name_lbl.position = Vector2(52, 6)
-		name_lbl.size = Vector2(70, 20)
+		name_lbl.position = Vector2(52, 5)
+		name_lbl.size = Vector2(78, 18)
 		name_lbl.add_theme_font_size_override("font_size", 10)
 		name_lbl.tooltip_text = str(fam.get("name", family))
 		tile.add_child(name_lbl)
-		var role_lbl := _new_label("Role", str(fam.get("role", "")), 7, TEXT2, T.a_body_font(true))
-		role_lbl.position = Vector2(52, 28)
-		role_lbl.size = Vector2(70, 14)
-		role_lbl.add_theme_font_size_override("font_size", 7)
+		var role_lbl := _new_label("Role", str(fam.get("short_role", "")), 10, TEXT2, T.a_body_font(true))
+		role_lbl.position = Vector2(52, 23)
+		role_lbl.size = Vector2(78, 16)
+		role_lbl.add_theme_font_size_override("font_size", 10)
 		role_lbl.tooltip_text = str(fam.get("role", ""))
 		tile.add_child(role_lbl)
 		var menu_btn := Button.new()
 		menu_btn.name = "BtnTileMenu"
 		menu_btn.text = "☰"
 		menu_btn.focus_mode = Control.FOCUS_NONE
-		menu_btn.position = Vector2(84, 42)
+		menu_btn.position = Vector2(88, 42)
 		menu_btn.size = Vector2(44, 44)
 		menu_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		menu_btn.add_theme_font_size_override("font_size", 17)
@@ -905,8 +996,9 @@ func apply_layout(vp: Vector2) -> void:
 		top_line.size = Vector2(W, 1.0)
 	var x := 8.0
 	lbl_title.position = Vector2(x, 0)
-	lbl_title.size = Vector2(70, top_h)
-	x += 72.0
+	lbl_title.size = Vector2(92, top_h)
+	lbl_title.tooltip_text = "Hangar"
+	x += 100.0
 	# Compact top bar: keep every label readable and each target >= 44 px.
 	var compact_btn := _compact
 	var bw_back: float = 62.0 if compact_btn else 76.0
@@ -923,7 +1015,7 @@ func apply_layout(vp: Vector2) -> void:
 	for b in [btn_back, btn_undo, btn_save, btn_remove, btn_use, btn_legacy]:
 		if b != null:
 			(b as Button).add_theme_font_size_override("font_size", top_font)
-	var right_x := W - 6.0
+	var right_x := W - 8.0
 	btn_use.position = Vector2(right_x - bw_use, btn_y)
 	btn_use.size = Vector2(bw_use, btn_h)
 	right_x -= bw_use + gap_btn
@@ -946,7 +1038,7 @@ func apply_layout(vp: Vector2) -> void:
 	else:
 		btn_legacy.position = Vector2(-500, 0)
 	lbl_design.position = Vector2(x, 0)
-	lbl_design.size = Vector2(maxf(40.0, minf(150.0, right_x - x - 8.0)), top_h)
+	lbl_design.size = Vector2(maxf(60.0, minf(192.0, right_x - x - 8.0)), top_h)
 	lbl_design.tooltip_text = str(model.design.design_name)
 	lbl_design.clip_text = true
 	status_label.position = Vector2(x + lbl_design.size.x + 6.0, 0)
@@ -959,6 +1051,7 @@ func apply_layout(vp: Vector2) -> void:
 	if ptitle != null:
 		ptitle.position = Vector2(8, 2)
 		ptitle.size = Vector2(130, 14)
+		ptitle.add_theme_font_size_override("font_size", 11)
 	# 2 x 2 category chips, 44 px targets.
 	var cw := (left_w - 16.0 - 4.0) * 0.5
 	var chip_ids := ["engines", "tanks", "boosters", "utility"]
@@ -1158,11 +1251,11 @@ func _layout_tile(tile: Button, w: float) -> void:
 		icon.position = Vector2(4, 22)
 		icon.size = Vector2(44, 44)
 	if nm != null:
-		nm.position = Vector2(52, 6)
-		nm.size = Vector2(maxf(30.0, w - 56.0), 20)
+		nm.position = Vector2(52, 5)
+		nm.size = Vector2(maxf(30.0, w - 56.0), 18)
 	if role != null:
-		role.position = Vector2(52, 28)
-		role.size = Vector2(maxf(30.0, w - 56.0), 14)
+		role.position = Vector2(52, 23)
+		role.size = Vector2(maxf(30.0, w - 56.0), 16)
 	if menu != null:
 		# 44x44 target at the bottom-right of the 88 px row.
 		menu.position = Vector2(w - 46.0, ModelScript.PART_ROW_MIN_H - 46.0)
@@ -1206,38 +1299,30 @@ func _hotspot_free(rect: Rect2, placed: Array) -> bool:
 func _refresh_hotspot_positions() -> void:
 	if scene == null or hotspot_buttons.is_empty():
 		return
-	var poses: Dictionary = scene.slot_screen_positions()
+	# Round 38: the six 44 px edit buttons sit in a compact 2 x 3 grid at the
+	# top-left of the free stage, clear of the rocket, mission board and panels.
+	# They no longer cover the rocket or each other at 844x390.
 	var free: Rect2 = stage_free_rect()
 	var size: float = ModelScript.TARGET_MIN_PX
-	var half: float = size * 0.5
 	var step: float = size + 4.0
-	var placed: Array = []
-	# Deterministic socket order (1..6). Each target is clamped into the free
-	# stage, then nudged to the nearest spot that overlaps no other target.
-	for slot in ModelScript.SOCKET_ORDER:
+	var max_x := maxf(free.position.x, free.end.x - size)
+	var max_y := maxf(free.position.y, free.end.y - size)
+	for i in ModelScript.SOCKET_ORDER.size():
+		var slot := str(ModelScript.SOCKET_ORDER[i])
 		if not hotspot_buttons.has(slot):
 			continue
 		var b := hotspot_buttons[slot] as Button
-		var uv: Vector2 = poses.get(slot, Vector2(0.5, 0.5))
-		var want := Vector2(uv.x * _vp.x - half, uv.y * _vp.y - half)
-		var chosen := Rect2()
-		var found := false
-		for off in [Vector2.ZERO, Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1), Vector2(0, 2), Vector2(1, 1), Vector2(-1, 1), Vector2(0, -2), Vector2(2, 0), Vector2(-2, 0), Vector2(1, 2), Vector2(-1, 2), Vector2(0, 3)]:
-			var p := Vector2(
-				clampf(want.x + (off as Vector2).x * step, free.position.x, maxf(free.position.x, free.end.x - size)),
-				clampf(want.y + (off as Vector2).y * step, free.position.y, maxf(free.position.y, free.end.y - size)))
-			var rect := Rect2(p, Vector2(size, size))
-			if _hotspot_free(rect, placed):
-				chosen = rect
-				found = true
-				break
-		if not found:
-			chosen = Rect2(Vector2(
-				clampf(want.x, free.position.x, maxf(free.position.x, free.end.x - size)),
-				clampf(want.y, free.position.y, maxf(free.position.y, free.end.y - size))), Vector2(size, size))
-		b.position = chosen.position
+		var col := i % 2
+		var row := int(i / 2)
+		var p := Vector2(
+			clampf(free.position.x + float(col) * step, free.position.x, max_x),
+			clampf(free.position.y + float(row) * step, free.position.y, max_y))
+		# Keep left grid when the free rect is very short.
+		if row > 0 and free.position.y + float(row) * step > max_y:
+			var alt_row := maxi(0, int((free.end.y - free.position.y) / step) - 1)
+			p.y = clampf(free.position.y + float(alt_row) * step, free.position.y, max_y)
+		b.position = p
 		b.size = Vector2(size, size)
-		placed.append(chosen)
 
 # ------------------------------------------------------------------ actions
 
@@ -1320,9 +1405,11 @@ func _on_hotspot_down(slot: String) -> void:
 	_hold_down = true
 	_hold_ms = 0.0
 	_hold_fired = false
+	_sync_process_state()
 
 func _on_hotspot_up(slot: String) -> void:
 	_hold_down = false
+	_sync_process_state()
 	if _hold_fired:
 		_hold_fired = false
 		return
@@ -1452,7 +1539,10 @@ func _close_editor() -> void:
 	visible = false
 	_drag_active = false
 	_press_family = ""
+	if drag_picture != null:
+		drag_picture.visible = false
 	_reset_touch_state()
+	_sync_process_state()
 	if scene != null and scene.ghost != null:
 		scene.ghost.visible = false
 		if scene.has_method("set_attach_rings_visible"):
@@ -1751,19 +1841,36 @@ func _begin_drag(family: String, part_id: String) -> void:
 	_drag_closer_frames = 0
 	_drag_candidates.clear()
 	_drag_slots.clear()
-	var kind := str((ModelScript.FAMILIES.get(family, {}) as Dictionary).get("kind", ""))
-	var all_slots := ["booster_engine", "booster_tank", "ship_engine", "ship_tank", "nose", "fins"]
+	_drag_destinations.clear()
+	# Round 38: the model legality helper is the only snap rule.
 	var poses: Dictionary = scene.slot_screen_positions()
-	for slot in all_slots:
-		var sk := str((ModelScript.FAMILIES.get(slot, {}) as Dictionary).get("kind", ""))
-		if sk != kind:
-			continue
-		_drag_slots.append(slot)
+	for slot in ModelScript.legal_snap_slots(family):
+		var dest: String = ModelScript.placement_slot(family, str(slot))
+		_drag_slots.append(str(slot))
+		_drag_destinations.append(dest)
 		_drag_candidates.append(Vector2((poses.get(slot, Vector2(0.5, 0.5)) as Vector2).x * _vp.x, (poses.get(slot, Vector2(0.5, 0.5)) as Vector2).y * _vp.y))
 	scene.set_attach_rings_visible(true)
 	scene.set_ghost(family, part_id, true, "free")
+	# Drag picture is the dragged part's own picture plus a small name label.
+	if drag_picture != null:
+		drag_picture_icon.texture = _part_picture(part_id, family)
+		var category := str((ModelScript.FAMILIES.get(family, {}) as Dictionary).get("category", family))
+		var pname := str(Catalog.get_part(category, part_id).get("name", (ModelScript.FAMILIES.get(family, {}) as Dictionary).get("name", family)))
+		drag_picture_label.text = pname.substr(0, 22)
+		drag_picture.visible = true
+	_set_viewport_mode(SubViewport.UPDATE_ALWAYS)
+	_sync_process_state()
 	last_ui_event = "drag_start:" + family
 	_update_drag(_drag_pointer if _drag_pointer != Vector2.ZERO else _press_pos)
+
+func _update_drag_picture(pointer: Vector2) -> void:
+	if drag_picture == null:
+		return
+	# Float above-left of the finger; clamp inside the logical viewport.
+	var p := pointer - Vector2(60.0, 82.0)
+	p.x = clampf(p.x, 2.0, maxf(2.0, _vp.x - drag_picture.size.x - 2.0))
+	p.y = clampf(p.y, 2.0, maxf(2.0, _vp.y - drag_picture.size.y - 2.0))
+	drag_picture.position = p
 
 func _update_drag(pointer: Vector2) -> void:
 	if not _drag_active:
@@ -1773,27 +1880,32 @@ func _update_drag(pointer: Vector2) -> void:
 	_drag_snap = int(step.get("index", -1))
 	_drag_closer_frames = int(step.get("frames", 0))
 	var target_slot := ""
+	var dest_slot := ""
 	if _drag_snap >= 0 and _drag_snap < _drag_slots.size():
 		target_slot = str(_drag_slots[_drag_snap])
+		dest_slot = str(_drag_destinations[_drag_snap])
 	var state := "free"
 	if target_slot != "":
 		state = "valid"
 	scene.highlight_attach_ring(target_slot)
 	scene.set_ghost(_drag_family, _drag_part_id, true, state)
 	var ndc := Vector2(clampf(pointer.x / maxf(1.0, _vp.x), 0.0, 1.0), clampf(pointer.y / maxf(1.0, _vp.y), 0.0, 1.0))
-	if target_slot != "":
-		# Magnet: ghost sits on the real 3D coaxial point.
-		scene.ghost.position = scene.slot_world_pos(target_slot)
+	if dest_slot != "":
+		# Magnet: ghost sits on the destination slot's real 3D coaxial point.
+		scene.ghost.position = scene.slot_world_pos(dest_slot)
 	else:
 		scene.move_ghost(ndc)
+	_update_drag_picture(pointer)
 
 func _finish_drag(pointer: Vector2) -> void:
 	if not _drag_active:
 		return
 	_update_drag(pointer)
 	var target_slot := ""
+	var dest_slot := ""
 	if _drag_snap >= 0 and _drag_snap < _drag_slots.size():
 		target_slot = str(_drag_slots[_drag_snap])
+		dest_slot = str(_drag_destinations[_drag_snap])
 	var family := _drag_family
 	var pid := _drag_part_id
 	_drag_active = false
@@ -1801,17 +1913,17 @@ func _finish_drag(pointer: Vector2) -> void:
 	_press_family = ""
 	_press_pos = Vector2.ZERO
 	_drag_part_id = ""
+	if drag_picture != null:
+		drag_picture.visible = false
 	scene.set_attach_rings_visible(false)
 	scene.highlight_attach_ring("")
-	if target_slot != "":
-		# The snapped slot decides the stage. Use dragged variant if it fits,
-		# otherwise that slot category's matching option (same family).
-		var category := str((ModelScript.FAMILIES.get(target_slot, {}) as Dictionary).get("category", ""))
+	_sync_process_state()
+	if target_slot != "" and dest_slot != "":
 		var place_id := pid
-		if Catalog.get_part(category, place_id).is_empty():
-			place_id = str(Catalog.get_default_id(category))
-		var res: Dictionary = model.place_at_slot(target_slot, place_id)
-		last_ui_event = "drop:" + target_slot
+		if Catalog.get_part(dest_slot, place_id).is_empty():
+			place_id = str(Catalog.get_default_id(dest_slot))
+		var res: Dictionary = model.place_at_slot(dest_slot, place_id)
+		last_ui_event = "drop:" + dest_slot
 		if bool(res.get("ok", false)):
 			status_label.text = "Placed on " + str((ModelScript.FAMILIES.get(target_slot, {}) as Dictionary).get("name", "rocket")).to_lower()
 		model.options_family = ""
@@ -1822,6 +1934,7 @@ func _finish_drag(pointer: Vector2) -> void:
 		last_ui_event = "drop_invalid"
 		status_label.text = "Not near an attach point"
 		# Free drop is a no-op: ghost flies back to the panel in 150 ms.
+		_set_viewport_mode(SubViewport.UPDATE_ALWAYS)
 		var start: Vector3 = scene.ghost.position
 		var tw := create_tween()
 		tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -1829,6 +1942,7 @@ func _finish_drag(pointer: Vector2) -> void:
 		tw.tween_callback(func() -> void:
 			if not _drag_active:
 				scene.set_ghost(family, pid, false)
+				_wake_viewport()
 		)
 
 # ------------------------------------------------------------------ public read API (tests)
@@ -1839,6 +1953,11 @@ func is_dragging() -> bool:
 func get_drag_snap_slot() -> String:
 	if _drag_snap >= 0 and _drag_snap < _drag_slots.size():
 		return str(_drag_slots[_drag_snap])
+	return ""
+
+func get_drag_destination_slot() -> String:
+	if _drag_snap >= 0 and _drag_snap < _drag_destinations.size():
+		return str(_drag_destinations[_drag_snap])
 	return ""
 
 func get_layout_rects() -> Dictionary:

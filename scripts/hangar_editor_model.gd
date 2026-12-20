@@ -66,12 +66,33 @@ const HANGAR_BLUE := Color("6FB8FF")
 const HANGAR_GREEN := Color("5EE6A0")
 
 const FAMILIES := {
-	"booster_engine": {"category": "booster_engine", "name": "Booster Engine", "role": "SEA-LEVEL LIFTER", "color": HANGAR_ORANGE, "slot": "booster_engine", "kind": "engine"},
-	"ship_engine": {"category": "ship_engine", "name": "Ship Engine", "role": "VACUUM ENGINE", "color": HANGAR_BLUE, "slot": "ship_engine", "kind": "engine"},
-	"booster_tank": {"category": "booster_tank", "name": "Booster Tank", "role": "FIRST-STAGE TANK", "color": TANK_ROLE, "slot": "booster_tank", "kind": "tank"},
-	"ship_tank": {"category": "ship_tank", "name": "Ship Tank", "role": "UPPER-STAGE TANK", "color": TANK_ROLE, "slot": "ship_tank", "kind": "tank"},
-	"nose": {"category": "nose", "name": "Nose Cone", "role": "NOSE SHAPE", "color": TANK_ROLE, "slot": "nose", "kind": "utility"},
-	"fins": {"category": "fins", "name": "Fins", "role": "CONTROL SURFACE", "color": HANGAR_GREEN, "slot": "fins", "kind": "utility"},
+	"booster_engine": {"category": "booster_engine", "name": "Booster Engine", "role": "SEA-LEVEL LIFTER", "short_role": "SEA-LEVEL", "color": HANGAR_ORANGE, "slot": "booster_engine", "kind": "engine"},
+	"ship_engine": {"category": "ship_engine", "name": "Ship Engine", "role": "VACUUM ENGINE", "short_role": "VACUUM", "color": HANGAR_BLUE, "slot": "ship_engine", "kind": "engine"},
+	"booster_tank": {"category": "booster_tank", "name": "Booster Tank", "role": "FIRST-STAGE TANK", "short_role": "STAGE 1 TANK", "color": TANK_ROLE, "slot": "booster_tank", "kind": "tank"},
+	"ship_tank": {"category": "ship_tank", "name": "Ship Tank", "role": "UPPER-STAGE TANK", "short_role": "STAGE 2 TANK", "color": TANK_ROLE, "slot": "ship_tank", "kind": "tank"},
+	"nose": {"category": "nose", "name": "Nose Cone", "role": "NOSE SHAPE", "short_role": "NOSE", "color": TANK_ROLE, "slot": "nose", "kind": "utility"},
+	"fins": {"category": "fins", "name": "Fins", "role": "CONTROL SURFACE", "short_role": "FINS", "color": HANGAR_GREEN, "slot": "fins", "kind": "utility"},
+}
+
+## Round 38 stacking rules. A dragged part may use its own socket, or the
+## socket of the part it legally sits on/under. Stages never cross: booster
+## parts use only booster sockets, ship parts use only ship sockets. This
+## table is the only snap legality rule.
+const PART_STAGE := {
+	"booster_engine": 0, "booster_tank": 0, "fins": 0,
+	"ship_engine": 1, "ship_tank": 1, "nose": 1,
+}
+const SOCKET_STAGE := {
+	"booster_engine": 0, "booster_tank": 0, "fins": 0,
+	"ship_engine": 1, "ship_tank": 1, "nose": 1,
+}
+const SOCKET_HOSTS := {
+	"booster_engine": ["booster_engine", "booster_tank"],
+	"booster_tank": ["booster_engine", "booster_tank"],
+	"fins": ["booster_tank", "fins"],
+	"ship_engine": ["ship_engine", "ship_tank"],
+	"ship_tank": ["ship_engine", "ship_tank"],
+	"nose": ["ship_tank", "nose"],
 }
 
 var design: RocketDesign = null
@@ -192,6 +213,40 @@ static func gesture_map_line() -> String:
 
 static func socket_number(slot: String) -> int:
 	return SOCKET_ORDER.find(slot) + 1
+
+static func part_stage(family: String) -> int:
+	return int(PART_STAGE.get(family, -1))
+
+static func socket_stage(slot: String) -> int:
+	return int(SOCKET_STAGE.get(slot, -1))
+
+## The one legality rule for snapping a dragged part family to a socket.
+## First-stage parts never cross onto ship sockets and ship parts never cross
+## onto first-stage sockets. Within one stage only the table above applies.
+static func can_place_on_socket(family: String, socket: String) -> bool:
+	if not FAMILIES.has(family) or not SOCKET_ORDER.has(socket):
+		return false
+	if family == socket:
+		return true
+	if part_stage(family) < 0 or part_stage(family) != socket_stage(socket):
+		return false
+	return (SOCKET_HOSTS.get(family, []) as Array).has(socket)
+
+## Every socket a dragged family can legally use, in canonical socket order.
+static func legal_snap_slots(family: String) -> Array:
+	var out: Array = []
+	for slot in SOCKET_ORDER:
+		if can_place_on_socket(family, str(slot)):
+			out.append(str(slot))
+	return out
+
+## The slot that receives the dragged part after a legal socket snap. Each
+## family owns one design slot; a cross-kind snap still fills the dragged
+## part's own slot, so it never replaces the host part.
+static func placement_slot(family: String, socket: String) -> String:
+	if not can_place_on_socket(family, socket):
+		return ""
+	return family
 
 static func socket_numbers_text() -> String:
 	var out: Array = []

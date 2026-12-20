@@ -204,7 +204,7 @@ func _test_ui() -> void:
 	check(tile.find_child("BtnTileMenu", true, false) != null, "tile has a 3-line options button")
 	var icon := tile.find_child("Icon", true, false) as TextureRect
 	check(icon != null and icon.texture != null, "tile has a rendered icon")
-	check((tile.find_child("Role", true, false) as Label).text == "FIRST-STAGE TANK", "tile shows role text")
+	check((tile.find_child("Role", true, false) as Label).text == "STAGE 1 TANK", "tile shows role text")
 	# Three-line button opens the options sheet with variants and a Drag out grip.
 	var menu_btn := tile.find_child("BtnTileMenu", true, false) as Button
 	menu_btn.pressed.emit()

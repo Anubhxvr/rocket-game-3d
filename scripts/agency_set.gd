@@ -104,7 +104,7 @@ func _make_materials() -> void:
 		m.albedo_color = C_LAMP
 		m.emission_enabled = true
 		m.emission = C_LAMP
-		m.emission_energy_multiplier = 1.4 if tier == TIER_HIGH else 0.9
+		m.emission_energy_multiplier = 0.85 if tier == TIER_HIGH else 0.55
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if tier == TIER_LOW else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		_materials[key] = m
 
@@ -190,8 +190,8 @@ func _build_high() -> void:
 	bay.name = "AgencyHighBay"
 	add_child(bay)
 	var floor_mat := _mat(C_FLOOR)
-	var wall_mat := _mat(C_SHELL)
-	var dark_mat := _mat(C_SHELL_DARK)
+	var wall_mat := _mat(C_SHELL, 0.15, 0.85)
+	var dark_mat := _mat(C_SHELL_DARK, 0.1, 0.9)
 	# Shelter shell: floor, back wall, two side walls and roof slab.
 	_box(bay, "BayFloor", Vector3(0, 0.02, H * 0.55), Vector3(H * 2.9, 0.12, H * 3.7), floor_mat, false)
 	_box(bay, "BayBackWall", Vector3(0, H * 0.82, -H * 1.28), Vector3(H * 2.9, H * 1.64, H * 0.14), wall_mat)
@@ -228,8 +228,8 @@ func _build_high() -> void:
 	_multibox(bay, "AgencyLightStrips", strips, Vector3(H * 0.34, H * 0.035, H * 0.12), _lamp_mat(), false)
 	var work := SpotLight3D.new()
 	work.name = "AgencyWorkLight"
-	work.light_color = Color("FFD6A0")
-	work.light_energy = 3.2
+	work.light_color = Color("E4EEFF")
+	work.light_energy = 1.6
 	work.spot_range = H * 2.6
 	work.spot_angle = 38.0
 	work.shadow_enabled = true
@@ -241,7 +241,7 @@ func _build_high() -> void:
 	var fill := OmniLight3D.new()
 	fill.name = "AgencyFillLight"
 	fill.light_color = Color("B8D4F2")
-	fill.light_energy = 1.1
+	fill.light_energy = 0.55
 	fill.omni_range = H * 2.8
 	fill.shadow_enabled = false
 	fill.position = Vector3(0, H * 0.95, H * 2.0)
@@ -271,7 +271,7 @@ func _build_low() -> void:
 	bay.name = "AgencyHighBay"
 	add_child(bay)
 	var floor_mat := _mat(C_FLOOR)
-	var wall_mat := _mat(C_SHELL)
+	var wall_mat := _mat(C_SHELL, 0.15, 0.85)
 	_box(bay, "BayFloor", Vector3(0, 0.02, H * 0.55), Vector3(H * 2.9, 0.12, H * 3.7), floor_mat, false)
 	_box(bay, "BayBackWall", Vector3(0, H * 0.82, -H * 1.28), Vector3(H * 2.9, H * 1.64, H * 0.14), wall_mat, false)
 	_box(bay, "BayLeftWall", Vector3(-H * 1.43, H * 0.82, H * 0.55), Vector3(H * 0.12, H * 1.64, H * 3.7), wall_mat, false)
@@ -281,8 +281,8 @@ func _build_low() -> void:
 	_box(bay, "AgencyLightStrips", Vector3(0, H * 1.54, H * 1.10), Vector3(H * 1.0, H * 0.035, H * 0.12), _lamp_mat(), false)
 	var fill := OmniLight3D.new()
 	fill.name = "AgencyFillLight"
-	fill.light_color = Color("FFE0B8")
-	fill.light_energy = 1.2
+	fill.light_color = Color("D6E4F5")
+	fill.light_energy = 0.7
 	fill.omni_range = H * 2.8
 	fill.shadow_enabled = false
 	fill.position = Vector3(0, H * 1.05, H * 1.2)
