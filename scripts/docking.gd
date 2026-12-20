@@ -356,6 +356,17 @@ static func can_capture(rel_speed: float, lateral_offset: float, axis_error_deg:
 	return rel_speed <= CAPTURE_SPEED + 1e-9 and lateral_offset <= CAPTURE_LATERAL + 1e-9 and axis_error_deg <= CAPTURE_AXIS_DEG + 1e-9
 
 
+## Round 41: a physical touch is a capture only when both faces are open
+## ports and the existing terminal rule passes. Hull, fin and tank-side touch
+## is a collision, even when the speed and angle numbers would pass.
+static func contact_outcome(face_a: String, face_b: String, rel_speed: float, lateral_offset: float, axis_error_deg: float) -> Dictionary:
+	if face_a != "port" or face_b != "port":
+		return {"capture": false, "collision": true, "reason": "Hull contact, not a port capture."}
+	if can_capture(rel_speed, lateral_offset, axis_error_deg):
+		return {"capture": true, "collision": false, "reason": "Port faces meet within the capture rule."}
+	return {"capture": false, "collision": true, "reason": "Port contact is outside the capture rule."}
+
+
 static func _terminal_defaults(st: Dictionary = {}) -> Dictionary:
 	var d := {
 		"distance": 100.0, "closing_speed": 0.0, "lateral_offset": 0.0,

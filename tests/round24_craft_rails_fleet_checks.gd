@@ -157,26 +157,42 @@ func run() -> void:
 	check(booster.mode == "landed" and boosters_sit(booster) == 1.0 and f2.auto_land_offer().is_empty(), "auto-land must resolve a landed record and clear offer")
 	check(str(f2.save_events[-1].reason) == "auto_land", "auto-land must autosave")
 
-	# 7. Contact proxy within 250 m follows the active craft with no engines/aero.
+	# 7. Round 41 interface: a real target body attaches inside 250 m.
 	check(Proxy.within_range(Vector3.ZERO, Vector3(249.0, 0, 0)), "249 m must count as within 250 m")
 	check(not Proxy.within_range(Vector3.ZERO, Vector3(251.0, 0, 0)), "251 m must be outside 250 m")
 	var active_node := Node3D.new()
 	active_node.position = Vector3(10, 20, 30)
 	root.add_child(active_node)
+	var target_body := RigidBody3D.new()
+	target_body.freeze = true
+	var target_visuals := Node3D.new()
+	target_visuals.name = "Visuals"
+	target_body.add_child(target_visuals)
+	var tank_mesh := MeshInstance3D.new()
+	tank_mesh.name = "TankBody"
+	var tank_cylinder := CylinderMesh.new()
+	tank_cylinder.top_radius = 3.0
+	tank_cylinder.bottom_radius = 3.0
+	tank_cylinder.height = 20.0
+	tank_mesh.mesh = tank_cylinder
+	target_visuals.add_child(tank_mesh)
+	root.add_child(target_body)
 	var proxy = Proxy.new()
 	proxy.name = "TestProxy"
 	root.add_child(proxy)
-	check(proxy.attach_to(active_node, "c_0099", Vector3(5, 0, 0)), "proxy attach failed")
+	check(proxy.attach_target(active_node, target_body, "c_0099", Vector3(5, 0, 0)), "real target attach failed")
 	await physics_frame
-	check(proxy.global_position.distance_to(Vector3(15, 20, 30)) < 0.01, "proxy must move with active craft: " + str(proxy.global_position))
-	check(proxy.gravity_scale == 0.0 and proxy.freeze and not proxy.has_engines and not proxy.has_aero and not proxy.has_flight_controller, "proxy must be passive with no engines/aero")
-	check(proxy.get_node_or_null("ProxyShape") is CollisionShape3D, "proxy must have a collider")
+	check(target_body.global_position.distance_to(Vector3(15, 20, 30)) < 0.01, "target body must move with active craft: " + str(target_body.global_position))
+	check(not proxy.has_engines and not proxy.has_aero and not proxy.has_flight_controller and proxy.shape_count == 1, "contact target must be passive with its real shapes")
+	var tank_shape := target_body.get_node_or_null("Contact_TankBody_0") as CollisionShape3D
+	check(tank_shape != null and tank_shape.shape is CylinderShape3D and absf((tank_shape.shape as CylinderShape3D).radius - 3.0) < 0.001, "target collider must be the drawn cylinder, not a box")
 	active_node.position = Vector3(40, 20, 30)
 	await physics_frame
-	check(proxy.global_position.distance_to(Vector3(45, 20, 30)) < 0.01, "proxy must follow active craft movement")
+	check(target_body.global_position.distance_to(Vector3(45, 20, 30)) < 0.01, "target body must follow active craft movement")
 	proxy.detach_proxy()
 	check(not proxy.proxy_active and proxy.active_body == null, "proxy detach failed")
 	proxy.queue_free()
+	target_body.queue_free()
 	active_node.queue_free()
 
 	Store.delete_all()

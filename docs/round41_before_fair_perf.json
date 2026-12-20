@@ -1,0 +1,21 @@
+{
+	"base_commit": "8e81a20",
+	"godot": "4.7.2-stable (official)",
+	"one": {
+		"collision_shapes": 1,
+		"frames": 400,
+		"mean_ms": 0.4198,
+		"median_ms": 0.417,
+		"p95_ms": 0.473,
+		"targets": 1
+	},
+	"probe": "unchanged base worktree: same frozen FlightController active craft + old CraftContactProxy, 400 steady physics frames, 60 Hz",
+	"three": {
+		"collision_shapes": 3,
+		"frames": 400,
+		"mean_ms": 0.4482,
+		"median_ms": 0.436,
+		"p95_ms": 0.558,
+		"targets": 3
+	}
+}

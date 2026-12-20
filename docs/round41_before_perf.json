@@ -1,0 +1,21 @@
+{
+	"base_commit": "8e81a20",
+	"godot": "4.7.2-stable (official)",
+	"one": {
+		"collision_shapes": 1,
+		"frames": 400,
+		"mean_ms": 0.0474,
+		"median_ms": 0.046,
+		"p95_ms": 0.076,
+		"targets": 1
+	},
+	"probe": "old CraftContactProxy, 400 steady physics frames, 60 Hz",
+	"three": {
+		"collision_shapes": 3,
+		"frames": 400,
+		"mean_ms": 0.0475,
+		"median_ms": 0.047,
+		"p95_ms": 0.073,
+		"targets": 3
+	}
+}

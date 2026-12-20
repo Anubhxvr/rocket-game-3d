@@ -96,6 +96,11 @@ var craft_contact_proxy = null
 var docking_session: Dictionary = {}
 var docking_proxy_vehicle: Node3D = null
 var docking_proxy_kind: String = "none"
+# Round 41: one real contact body per target inside 250 m, keyed by craft id.
+var contact_targets: Dictionary = {}
+var contact_build_count: int = 0
+var contact_free_count: int = 0
+var _docking_proxy_id: String = ""
 var docking_manual_input: Dictionary = {}
 var _fleet_soi_key: String = ""
 var _fleet_sync_accum: float = 0.0
@@ -505,47 +510,106 @@ func _active_orbit_state() -> Dictionary:
 	return CraftRailsScript.state_for_craft(active, current_fleet_time())
 
 
-## Small passive proxy inside 250 m: use the saved design when it exists,
-## otherwise a simple passive collider box. Far targets get no proxy.
+## Round 41: the docking target now uses the same real-body registry as every
+## other fleet or station target inside 250 m. There is no fallback box.
 func _spawn_docking_target_proxy(record: Dictionary, local_offset: Vector3 = Vector3.ZERO) -> bool:
-	_detach_docking_proxy()
-	if selected_vehicle == null or not is_instance_valid(selected_vehicle):
-		docking_proxy_kind = "none"
+	var target_id := str(record.get("id", ""))
+	if target_id == "":
+		_detach_docking_proxy()
 		return false
-	var design_data = record.get("design", null)
-	if design_data is Dictionary and not (design_data as Dictionary).is_empty() and stack_scene != null:
-		var saved_design = RocketDesignScript.from_dict(design_data)
-		var host_proxy: Node = world_node if world_node != null else get_parent()
-		var proxy = _apply_live_vehicle_design(saved_design, {
-			"proxy": true,
-			"name": "DockingTargetProxy",
-			"vehicle_name": str(record.get("name", "Target")),
-			"host": host_proxy,
-			"global_transform": selected_vehicle.global_transform * Transform3D(Basis.IDENTITY, local_offset),
-		})
-		if proxy != null and proxy is Node3D:
-			docking_proxy_vehicle = proxy
-			docking_proxy_kind = "saved_design"
+	if _docking_proxy_id != "" and _docking_proxy_id != target_id:
+		remove_contact_target(_docking_proxy_id)
+	_docking_proxy_id = target_id
+	var ok := sync_contact_target(target_id, record, local_offset)
+	if not ok:
+		_docking_proxy_id = ""
+	docking_proxy_kind = "real_body" if ok else "none"
+	return ok
+
+
+## Enter, keep or leave the 250 m gate. One build per encounter; a target
+## already in range only updates its local offset.
+func sync_contact_target(target_id: String, record: Dictionary, local_offset: Vector3 = Vector3.ZERO) -> bool:
+	if target_id == "":
+		return false
+	if local_offset.length() > CraftContactProxyScript.TARGET_RANGE_M:
+		remove_contact_target(target_id)
+		return false
+	if selected_vehicle == null or not is_instance_valid(selected_vehicle):
+		return false
+	if contact_targets.has(target_id):
+		var held: Dictionary = contact_targets[target_id]
+		var held_proxy = held.get("proxy", null)
+		var held_body = held.get("body", null)
+		if held_proxy != null and is_instance_valid(held_proxy) and held_body != null and is_instance_valid(held_body):
+			held_proxy.local_offset = local_offset
+			held_proxy._sync_transform()
 			return true
-	if craft_contact_proxy == null or not is_instance_valid(craft_contact_proxy):
-		craft_contact_proxy = CraftContactProxyScript.new()
-		craft_contact_proxy.name = "CraftContactProxy"
-		var host2: Node = world_node if world_node != null else get_parent()
-		if host2 != null:
-			host2.add_child(craft_contact_proxy)
-	if craft_contact_proxy != null and craft_contact_proxy.attach_to(selected_vehicle, str(record.get("id", "")), local_offset):
-		docking_proxy_kind = "passive_box"
-		return true
-	docking_proxy_kind = "none"
-	return false
+		contact_targets.erase(target_id)
+	if stack_scene == null:
+		_ensure_vehicle_scenes()
+	var design_data = record.get("design", null)
+	if not (design_data is Dictionary) or (design_data as Dictionary).is_empty() or stack_scene == null:
+		return false
+	var design = RocketDesignScript.from_dict(design_data)
+	var host: Node = world_node if world_node != null else get_parent()
+	var body = _apply_live_vehicle_design(design, {
+		"proxy": true,
+		"name": "ContactTarget_" + target_id,
+		"vehicle_name": str(record.get("name", "Target")),
+		"host": host,
+		"global_transform": selected_vehicle.global_transform * Transform3D(Basis.IDENTITY, local_offset),
+	})
+	if body == null or not is_instance_valid(body) or not (body is RigidBody3D):
+		return false
+	body.collision_layer = 0
+	body.collision_mask = 0
+	var proxy = CraftContactProxyScript.new()
+	proxy.name = "ContactProxy_" + target_id
+	host.add_child(proxy)
+	if not proxy.attach_target(selected_vehicle, body, target_id, local_offset):
+		proxy.queue_free()
+		body.queue_free()
+		return false
+	contact_targets[target_id] = {"proxy": proxy, "body": body}
+	contact_build_count += 1
+	docking_proxy_vehicle = body
+	var shape_names: Array = []
+	for raw in body.get_children():
+		if raw is CollisionShape3D:
+			shape_names.append(str(raw.name))
+	body.set_meta("contact_id", target_id)
+	body.set_meta("contact_visual_transform", body.global_transform)
+	return true
+
+
+func remove_contact_target(target_id: String) -> bool:
+	if target_id == "" or not contact_targets.has(target_id):
+		return false
+	var held: Dictionary = contact_targets[target_id]
+	contact_targets.erase(target_id)
+	var proxy = held.get("proxy", null)
+	var body = held.get("body", null)
+	if proxy != null and is_instance_valid(proxy):
+		proxy.detach_proxy()
+		proxy.queue_free()
+	if body != null and is_instance_valid(body):
+		if docking_proxy_vehicle == body:
+			docking_proxy_vehicle = null
+		body.queue_free()
+	contact_free_count += 1
+	if _docking_proxy_id == target_id:
+		_docking_proxy_id = ""
+	return true
 
 
 func _detach_docking_proxy() -> void:
+	for id in contact_targets.keys():
+		remove_contact_target(str(id))
+	_docking_proxy_id = ""
 	if docking_proxy_vehicle != null and is_instance_valid(docking_proxy_vehicle):
 		docking_proxy_vehicle.queue_free()
 	docking_proxy_vehicle = null
-	if craft_contact_proxy != null and is_instance_valid(craft_contact_proxy) and craft_contact_proxy.has_method("detach_proxy"):
-		craft_contact_proxy.detach_proxy()
 	docking_proxy_kind = "none"
 
 
@@ -799,20 +863,22 @@ func accept_auto_land_offer(booster_id: String = "") -> bool:
 	return ok
 
 
+## Legacy distance helper. It no longer creates a box. A target inside range
+## must already have its real design body in contact_targets.
 func sync_craft_contact_proxy(active_pos: Vector3, target_pos: Vector3, target_id: String = "", local_offset: Vector3 = Vector3.ZERO) -> bool:
 	if not CraftContactProxyScript.within_range(active_pos, target_pos, 250.0):
-		if craft_contact_proxy != null and is_instance_valid(craft_contact_proxy):
-			craft_contact_proxy.detach_proxy()
+		if target_id != "":
+			remove_contact_target(target_id)
 		return false
-	if selected_vehicle == null or not is_instance_valid(selected_vehicle):
+	if not contact_targets.has(target_id):
 		return false
-	if craft_contact_proxy == null or not is_instance_valid(craft_contact_proxy):
-		craft_contact_proxy = CraftContactProxyScript.new()
-		craft_contact_proxy.name = "CraftContactProxy"
-		var host: Node = world_node if world_node != null else get_parent()
-		if host != null:
-			host.add_child(craft_contact_proxy)
-	return bool(craft_contact_proxy.attach_to(selected_vehicle, target_id, local_offset))
+	var held: Dictionary = contact_targets[target_id]
+	var proxy = held.get("proxy", null)
+	if proxy == null or not is_instance_valid(proxy):
+		return false
+	proxy.local_offset = local_offset
+	proxy._sync_transform()
+	return true
 
 
 func _sync_fleet_orbit() -> void:

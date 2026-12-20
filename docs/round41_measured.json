@@ -1,0 +1,1449 @@
+{
+	"checks": 142,
+	"collision": [
+		{
+			"contact_count": 1,
+			"frames": 53,
+			"max_x_m": -3.41097354888916,
+			"min_surface_gap_m": -0.0890264511108398,
+			"penetration_m": 0.0890264511108398,
+			"probe_radius_m": 0.5,
+			"side_z_m": 0.0,
+			"speed_mps": 20.0,
+			"stop_surface_gap_m": -0.0641767978668213,
+			"stopped": true,
+			"tank_radius_m": 3.0
+		},
+		{
+			"contact_count": 1,
+			"frames": 13,
+			"max_x_m": -3.48000001907349,
+			"min_surface_gap_m": -0.0199999809265137,
+			"penetration_m": 0.0199999809265137,
+			"probe_radius_m": 0.5,
+			"side_z_m": 0.0,
+			"speed_mps": 100.0,
+			"stop_surface_gap_m": -0.0199999809265137,
+			"stopped": true,
+			"tank_radius_m": 3.0
+		},
+		{
+			"contact_count": 0,
+			"frames": 180,
+			"max_x_m": 31.7869892120361,
+			"min_surface_gap_m": 2.50056552387076,
+			"penetration_m": 0.0,
+			"probe_radius_m": 0.5,
+			"side_z_m": 6.0,
+			"speed_mps": 20.0,
+			"stop_surface_gap_m": 1e99999,
+			"stopped": false,
+			"tank_radius_m": 3.0
+		}
+	],
+	"docking": {
+		"capture_axis_deg": 5.0,
+		"capture_lateral_m": 0.15,
+		"capture_speed_mps": 0.2,
+		"hull_touch": {
+			"capture": false,
+			"collision": true,
+			"reason": "Hull contact, not a port capture."
+		},
+		"port_face_axis": [
+			-0.0000000149011611938477,
+			1.0,
+			-0.00000000186264514923096
+		],
+		"port_face_position": [
+			40.0,
+			146.160003662109,
+			-0.000000346749999380336
+		],
+		"port_in_rule": {
+			"capture": true,
+			"collision": false,
+			"reason": "Port faces meet within the capture rule."
+		},
+		"port_radius_m": 0.5,
+		"port_too_fast": {
+			"capture": false,
+			"collision": true,
+			"reason": "Port contact is outside the capture rule."
+		},
+		"tank_side_touch": {
+			"capture": false,
+			"collision": true,
+			"reason": "Hull contact, not a port capture."
+		}
+	},
+	"failures": [],
+	"gate_counts": {
+		"enter": {
+			"builds": 1,
+			"builds_in_range": 0,
+			"physics_frames": 45,
+			"shapes": 12
+		},
+		"exit": {
+			"frees": 1,
+			"stale_nodes": 0
+		},
+		"final_live": 0,
+		"reentry": {
+			"builds": 1,
+			"builds_in_range": 0
+		},
+		"three_targets": {
+			"builds_in_range": 0,
+			"entry_builds": 3,
+			"live_after_one_exit": [
+				"gate_a",
+				"gate_b",
+				"gate_d"
+			],
+			"physics_frames": 30
+		}
+	},
+	"performance": {
+		"before": {
+			"base_commit": "8e81a20",
+			"godot": "4.7.2-stable (official)",
+			"one": {
+				"collision_shapes": 1.0,
+				"frames": 400.0,
+				"mean_ms": 0.4198,
+				"median_ms": 0.417,
+				"p95_ms": 0.473,
+				"targets": 1.0
+			},
+			"probe": "unchanged base worktree: same frozen FlightController active craft + old CraftContactProxy, 400 steady physics frames, 60 Hz",
+			"three": {
+				"collision_shapes": 3.0,
+				"frames": 400.0,
+				"mean_ms": 0.4482,
+				"median_ms": 0.436,
+				"p95_ms": 0.558,
+				"targets": 3.0
+			}
+		},
+		"one_change_percent": -13.91,
+		"targets_1": {
+			"builds_during_frames": 0,
+			"frames": 400,
+			"mean_ms": 0.3624,
+			"median_ms": 0.359,
+			"p95_ms": 0.407,
+			"trial_medians_ms": [
+				0.358,
+				0.359,
+				0.362
+			]
+		},
+		"targets_3": {
+			"builds_during_frames": 0,
+			"frames": 400,
+			"mean_ms": 0.3621,
+			"median_ms": 0.359,
+			"p95_ms": 0.405,
+			"trial_medians_ms": [
+				0.357,
+				0.359,
+				0.374
+			]
+		},
+		"three_change_percent": -17.66
+	},
+	"shape_accuracy": [
+		{
+			"collider_types": [
+				"TankBody:cylinder",
+				"InterstageRing:cylinder",
+				"FinNorth:box",
+				"FinSouth:box",
+				"FinEast:box",
+				"FinWest:box",
+				"MainBarrel:cylinder",
+				"NoseCone:tapered_convex",
+				"FlapLeft:box",
+				"FlapRight:box",
+				"AftLeft:box",
+				"AftRight:box"
+			],
+			"distance_m": 20.0,
+			"max_section_error_m": 0.00002288818359375,
+			"pose_basis_error": 0.0,
+			"pose_position_error_m": 0.0,
+			"preset": "Coastal Standard",
+			"sections": [
+				{
+					"collider_aabb": [
+						"(13.4146, 25.05209, -13.12466)",
+						"(22.4146, 93.59608, -4.124659)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "cylinder",
+					"name": "TankBody",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(13.41459, 25.05208, -13.12466)",
+						"(22.41459, 93.59608, -4.124662)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(13.3646, 89.56409, -13.17466)",
+						"(22.4646, 93.59608, -4.074658)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "cylinder",
+					"name": "InterstageRing",
+					"pass": true,
+					"radius": 4.55000019073486,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(13.36459, 89.56408, -13.17466)",
+						"(22.4646, 93.59608, -4.074662)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(17.3146, 89.46328, -4.574659)",
+						"(18.5146, 89.66488, -1.074659)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinNorth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(17.31459, 89.46329, -4.574662)",
+						"(18.5146, 89.66489, -1.074662)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(17.3146, 89.46328, -16.17466)",
+						"(18.5146, 89.66488, -12.67466)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinSouth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(17.31459, 89.46329, -16.17466)",
+						"(18.5146, 89.66489, -12.67466)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(21.9646, 89.46329, -9.224659)",
+						"(25.4646, 89.66489, -8.024658)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "box",
+					"name": "FinEast",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(21.9646, 89.46329, -9.224663)",
+						"(25.4646, 89.66489, -8.024662)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(10.3646, 89.46328, -9.224659)",
+						"(13.8646, 89.66488, -8.024658)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinWest",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(10.36459, 89.46329, -9.224663)",
+						"(13.86459, 89.66489, -8.024662)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(13.4146, 95.99607, -13.12466)",
+						"(22.4146, 125.9961, -4.124659)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "cylinder",
+					"name": "MainBarrel",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(13.41459, 95.99608, -13.12466)",
+						"(22.41459, 125.9961, -4.124662)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(13.4146, 125.9961, -13.12466)",
+						"(22.4146, 143.9961, -4.124657)"
+					],
+					"error_m": 0.0000057220458984375,
+					"kind": "tapered_convex",
+					"name": "NoseCone",
+					"pass": true,
+					"radius": 0.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(13.41459, 125.9961, -13.12466)",
+						"(22.41459, 143.9961, -4.124662)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(17.3146, 137.8473, -5.724661)",
+						"(18.5146, 138.0489, -1.924661)"
+					],
+					"error_m": 0.0000057220458984375,
+					"kind": "box",
+					"name": "FlapLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(17.31459, 137.8473, -5.724662)",
+						"(18.5146, 138.0489, -1.924662)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(17.3146, 137.8473, -15.32466)",
+						"(18.5146, 138.0489, -11.52466)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FlapRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(17.31459, 137.8473, -15.32466)",
+						"(18.5146, 138.0489, -11.52466)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(17.1646, 100.5009, -6.02466)",
+						"(18.6646, 100.8033, -0.82466)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "AftLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(17.16459, 100.5009, -6.024662)",
+						"(18.66459, 100.8033, -0.824663)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(17.1646, 100.5009, -16.42466)",
+						"(18.6646, 100.8033, -11.22466)"
+					],
+					"error_m": 0.00002288818359375,
+					"kind": "box",
+					"name": "AftRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(17.16459, 100.5009, -16.42466)",
+						"(18.66459, 100.8033, -11.22466)"
+					]
+				}
+			]
+		},
+		{
+			"collider_types": [
+				"TankBody:cylinder",
+				"InterstageRing:cylinder",
+				"FinNorth:box",
+				"FinSouth:box",
+				"FinEast:box",
+				"FinWest:box",
+				"MainBarrel:cylinder",
+				"NoseCone:tapered_convex",
+				"FlapLeft:box",
+				"FlapRight:box",
+				"AftLeft:box",
+				"AftRight:box"
+			],
+			"distance_m": 250.0,
+			"max_section_error_m": 0.000030517578125,
+			"pose_basis_error": 0.0,
+			"pose_position_error_m": 0.0,
+			"preset": "Coastal Standard",
+			"sections": [
+				{
+					"collider_aabb": [
+						"(234.6764, -9.635599, -79.86565)",
+						"(258.0804, 60.00843, -60.58154)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "cylinder",
+					"name": "TankBody",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(234.6764, -9.635599, -79.86564)",
+						"(258.0804, 60.00844, -60.58153)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(245.5707, 53.5483, -73.02354)",
+						"(258.1457, 60.0223, -60.51519)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "cylinder",
+					"name": "InterstageRing",
+					"pass": true,
+					"radius": 4.55000019073486,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(245.5707, 53.5483, -73.02354)",
+						"(258.1457, 60.0223, -60.51518)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(252.6251, 53.36937, -63.62654)",
+						"(255.1723, 54.28884, -59.95195)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinNorth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(252.6251, 53.36938, -63.62653)",
+						"(255.1723, 54.28885, -59.95194)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(247.8591, 55.33188, -74.01855)",
+						"(250.4063, 56.25135, -70.34396)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinSouth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(247.8591, 55.33189, -74.01855)",
+						"(250.4063, 56.25137, -70.34396)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(254.8798, 53.79323, -70.78938)",
+						"(258.5421, 54.57243, -68.18343)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinEast",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(254.8798, 53.79324, -70.78937)",
+						"(258.5421, 54.57243, -68.18343)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(244.4893, 55.04829, -65.78707)",
+						"(248.1516, 55.82749, -63.18113)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinWest",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(244.4893, 55.04831, -65.78706)",
+						"(248.1516, 55.82751, -63.18112)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(246.7288, 59.86314, -72.26839)",
+						"(263.5847, 91.74837, -57.11189)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "cylinder",
+					"name": "MainBarrel",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(246.7288, 59.86314, -72.26839)",
+						"(263.5847, 91.74837, -57.11188)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(251.8253, 89.25198, -69.05574)",
+						"(266.6426, 109.3817, -55.1843)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "tapered_convex",
+					"name": "NoseCone",
+					"pass": true,
+					"radius": 0.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(251.8253, 89.25198, -69.05574)",
+						"(266.6426, 109.3817, -55.18429)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(260.3724, 100.9115, -59.47543)",
+						"(263.0428, 101.8817, -55.53208)"
+					],
+					"error_m": 0.000030517578125,
+					"kind": "box",
+					"name": "FlapLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(260.3724, 100.9115, -59.47543)",
+						"(263.0428, 101.8817, -55.53208)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(256.4281, 102.5357, -68.07572)",
+						"(259.0985, 103.5059, -64.13236)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FlapRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(256.4281, 102.5357, -68.07571)",
+						"(259.0985, 103.5059, -64.13235)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(253.7702, 64.1236, -63.80823)",
+						"(257.3016, 65.46188, -58.47051)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "box",
+					"name": "AftLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(253.7702, 64.1236, -63.80823)",
+						"(257.3016, 65.46188, -58.4705)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(249.4972, 65.88309, -73.12521)",
+						"(253.0286, 67.22137, -67.78748)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "AftRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(249.4972, 65.88309, -73.1252)",
+						"(253.0287, 67.22137, -67.78748)"
+					]
+				}
+			]
+		},
+		{
+			"collider_types": [
+				"TankBody:cylinder",
+				"InterstageRing:cylinder",
+				"FinNorth:box",
+				"FinSouth:box",
+				"FinEast:box",
+				"FinWest:box",
+				"MainBarrel:cylinder",
+				"NoseCone:tapered_convex",
+				"FlapLeft:box",
+				"FlapRight:box",
+				"AftLeft:box",
+				"AftRight:box"
+			],
+			"distance_m": 20.0,
+			"max_section_error_m": 0.00000762939453125,
+			"pose_basis_error": 0.0,
+			"pose_position_error_m": 0.0,
+			"preset": "Lunar Scout",
+			"sections": [
+				{
+					"collider_aabb": [
+						"(22.53014, 12.80027, 12.0388)",
+						"(44.34669, 73.29065, 30.32228)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "cylinder",
+					"name": "TankBody",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(22.53014, 12.80026, 12.0388)",
+						"(44.34669, 73.29064, 30.32228)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(31.91861, 67.30073, 17.93168)",
+						"(44.41202, 73.30453, 30.38864)"
+					],
+					"error_m": 0.0,
+					"kind": "cylinder",
+					"name": "InterstageRing",
+					"pass": true,
+					"radius": 4.55000019073486,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(31.91861, 67.30073, 17.93168)",
+						"(44.41202, 73.30453, 30.38864)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(37.90534, 63.68329, 26.01083)",
+						"(40.08891, 64.43121, 28.89897)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinNorth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(37.90534, 63.6833, 26.01083)",
+						"(40.08891, 64.43122, 28.89897)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(34.33085, 65.15517, 18.21683)",
+						"(36.51441, 65.90309, 21.10496)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinSouth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(34.33085, 65.15517, 18.21683)",
+						"(36.51441, 65.9031, 21.10496)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(39.66905, 63.99203, 20.56901)",
+						"(42.54355, 64.65305, 22.79505)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinEast",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(39.66905, 63.99204, 20.56901)",
+						"(42.54355, 64.65305, 22.79505)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(31.8762, 64.93334, 24.32074)",
+						"(34.7507, 65.59435, 26.54678)"
+					],
+					"error_m": 0.0,
+					"kind": "box",
+					"name": "FinWest",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(31.8762, 64.93334, 24.32074)",
+						"(34.7507, 65.59435, 26.54678)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(32.99509, 73.14536, 18.63543)",
+						"(47.81236, 93.27505, 32.50687)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "cylinder",
+					"name": "MainBarrel",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(32.99509, 73.14536, 18.63543)",
+						"(47.81236, 93.27505, 32.50688)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(36.05303, 90.77865, 20.56302)",
+						"(51.88961, 116.7861, 35.07699)"
+					],
+					"error_m": 0.0000019073486328125,
+					"kind": "tapered_convex",
+					"name": "NoseCone",
+					"pass": true,
+					"radius": 0.119999997317791,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(36.05303, 90.77865, 20.56301)",
+						"(51.88961, 116.7861, 35.07699)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(45.4459, 109.3164, 30.21475)",
+						"(47.7219, 110.1024, 33.30445)"
+					],
+					"error_m": 0.0,
+					"kind": "box",
+					"name": "FlapLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(45.4459, 109.3164, 30.21475)",
+						"(47.7219, 110.1024, 33.30445)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(42.4877, 110.5345, 23.76454)",
+						"(44.7637, 111.3205, 26.85424)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FlapRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(42.4877, 110.5345, 23.76454)",
+						"(44.7637, 111.3205, 26.85424)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(39.6298, 76.93045, 26.42525)",
+						"(42.62101, 78.01352, 30.59449)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "AftLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(39.62979, 76.93046, 26.42525)",
+						"(42.621, 78.01353, 30.5945)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(36.42507, 78.25008, 19.43752)",
+						"(39.41628, 79.33315, 23.60676)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "AftRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(36.42507, 78.25008, 19.43752)",
+						"(39.41628, 79.33315, 23.60677)"
+					]
+				}
+			]
+		},
+		{
+			"collider_types": [
+				"TankBody:cylinder",
+				"InterstageRing:cylinder",
+				"FinNorth:box",
+				"FinSouth:box",
+				"FinEast:box",
+				"FinWest:box",
+				"MainBarrel:cylinder",
+				"NoseCone:tapered_convex",
+				"FlapLeft:box",
+				"FlapRight:box",
+				"AftLeft:box",
+				"AftRight:box"
+			],
+			"distance_m": 250.0,
+			"max_section_error_m": 0.0000152587890625,
+			"pose_basis_error": 0.0,
+			"pose_position_error_m": 0.0,
+			"preset": "Lunar Scout",
+			"sections": [
+				{
+					"collider_aabb": [
+						"(162.0882, -17.08799, -168.3227)",
+						"(183.9047, 43.4024, -150.0392)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "cylinder",
+					"name": "TankBody",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(162.0882, -17.08799, -168.3227)",
+						"(183.9047, 43.40239, -150.0392)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(171.4766, 37.41248, -162.4298)",
+						"(183.97, 43.41626, -149.9728)"
+					],
+					"error_m": 0.0,
+					"kind": "cylinder",
+					"name": "InterstageRing",
+					"pass": true,
+					"radius": 4.55000019073486,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(171.4766, 37.41248, -162.4298)",
+						"(183.97, 43.41626, -149.9728)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(177.4633, 33.79505, -154.3506)",
+						"(179.6469, 34.54297, -151.4625)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinNorth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(177.4633, 33.79504, -154.3506)",
+						"(179.6469, 34.54296, -151.4625)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(173.8888, 35.26693, -162.1447)",
+						"(176.0724, 36.01485, -159.2565)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinSouth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(173.8888, 35.26693, -162.1446)",
+						"(176.0724, 36.01485, -159.2565)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(179.2271, 34.10379, -159.7925)",
+						"(182.1016, 34.7648, -157.5664)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinEast",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(179.2271, 34.10379, -159.7924)",
+						"(182.1016, 34.7648, -157.5664)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(171.4342, 35.04509, -156.0407)",
+						"(174.3087, 35.7061, -153.8147)"
+					],
+					"error_m": 0.0,
+					"kind": "box",
+					"name": "FinWest",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(171.4342, 35.04509, -156.0407)",
+						"(174.3087, 35.7061, -153.8147)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(172.5531, 43.2571, -161.726)",
+						"(187.3704, 63.38681, -147.8546)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "cylinder",
+					"name": "MainBarrel",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(172.5531, 43.2571, -161.726)",
+						"(187.3704, 63.3868, -147.8546)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(175.6111, 60.8904, -159.7984)",
+						"(191.4476, 86.89787, -145.2844)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "tapered_convex",
+					"name": "NoseCone",
+					"pass": true,
+					"radius": 0.119999997317791,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(175.6111, 60.8904, -159.7984)",
+						"(191.4476, 86.89787, -145.2844)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(185.0039, 79.42816, -150.1467)",
+						"(187.2799, 80.21414, -147.057)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FlapLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(185.0039, 79.42817, -150.1467)",
+						"(187.2799, 80.21415, -147.057)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(182.0457, 80.64629, -156.5969)",
+						"(184.3217, 81.43227, -153.5072)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FlapRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(182.0457, 80.64628, -156.5969)",
+						"(184.3217, 81.43226, -153.5072)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(179.1878, 47.04221, -153.9362)",
+						"(182.179, 48.12529, -149.767)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "box",
+					"name": "AftLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(179.1878, 47.04221, -153.9362)",
+						"(182.179, 48.12529, -149.767)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(175.9831, 48.36182, -160.924)",
+						"(178.9743, 49.4449, -156.7547)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "AftRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(175.9831, 48.36183, -160.9239)",
+						"(178.9743, 49.4449, -156.7547)"
+					]
+				}
+			]
+		},
+		{
+			"collider_types": [
+				"TankBody:cylinder",
+				"InterstageRing:cylinder",
+				"FinNorth:box",
+				"FinSouth:box",
+				"FinEast:box",
+				"FinWest:box",
+				"MainBarrel:cylinder",
+				"NoseCone:tapered_convex",
+				"FlapLeft:box",
+				"FlapRight:box",
+				"AftLeft:box",
+				"AftRight:box"
+			],
+			"distance_m": 20.0,
+			"max_section_error_m": 0.00000762939453125,
+			"pose_basis_error": 0.0,
+			"pose_position_error_m": 0.0,
+			"preset": "Interplanetary Heavy",
+			"sections": [
+				{
+					"collider_aabb": [
+						"(22.08619, 10.24024, 11.75895)",
+						"(43.70113, 69.56805, 29.91534)"
+					],
+					"error_m": 0.0000057220458984375,
+					"kind": "cylinder",
+					"name": "TankBody",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(22.08619, 10.24024, 11.75895)",
+						"(43.70112, 69.56805, 29.91534)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(31.30022, 63.73489, 17.54189)",
+						"(43.76645, 69.58193, 29.9817)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "cylinder",
+					"name": "InterstageRing",
+					"pass": true,
+					"radius": 4.55000019073486,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(31.30022, 63.73488, 17.54189)",
+						"(43.76645, 69.58192, 29.9817)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(38.99762, 64.54551, 27.98902)",
+						"(41.89882, 65.58166, 32.44406)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinNorth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(38.99762, 64.54552, 27.98903)",
+						"(41.89882, 65.58167, 32.44407)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(33.04013, 66.99865, 14.99901)",
+						"(35.94133, 68.0348, 19.45405)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinSouth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(33.04013, 66.99866, 14.99901)",
+						"(35.94133, 68.03481, 19.45405)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(41.74318, 65.08448, 19.10518)",
+						"(46.18385, 65.92699, 22.08502)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinEast",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(41.74318, 65.08449, 19.10518)",
+						"(46.18385, 65.927, 22.08502)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(28.7551, 66.65331, 25.35806)",
+						"(33.19577, 67.49583, 28.33789)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FinWest",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(28.7551, 66.65332, 25.35806)",
+						"(33.19577, 67.49583, 28.3379)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(32.34953, 69.42276, 18.22849)",
+						"(49.20542, 101.308, 33.38499)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "cylinder",
+					"name": "MainBarrel",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(32.34953, 69.42276, 18.22849)",
+						"(49.20542, 101.308, 33.385)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(37.4461, 98.8116, 21.44114)",
+						"(50.90427, 111.1043, 34.45588)"
+					],
+					"error_m": 0.0,
+					"kind": "tapered_convex",
+					"name": "NoseCone",
+					"pass": true,
+					"radius": 2.59999990463257,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(37.4461, 98.8116, 21.44114)",
+						"(50.90427, 111.1043, 34.45588)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(45.09776, 103.3068, 30.91877)",
+						"(48.15305, 104.4064, 35.70976)"
+					],
+					"error_m": 0.0,
+					"kind": "box",
+					"name": "FlapLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(45.09776, 103.3068, 30.91877)",
+						"(48.15305, 104.4064, 35.70976)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(40.16743, 105.337, 20.16841)",
+						"(43.22271, 106.4366, 24.9594)"
+					],
+					"error_m": 0.0,
+					"kind": "box",
+					"name": "FlapRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(40.16743, 105.337, 20.16841)",
+						"(43.22271, 106.4366, 24.9594)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(39.4718, 72.27964, 27.15359)",
+						"(43.52922, 73.79084, 33.65079)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "box",
+					"name": "AftLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(39.47179, 72.27964, 27.15359)",
+						"(43.52921, 73.79084, 33.6508)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(34.1306, 74.47901, 15.50738)",
+						"(38.18802, 75.99021, 22.00458)"
+					],
+					"error_m": 0.0000019073486328125,
+					"kind": "box",
+					"name": "AftRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(34.1306, 74.47901, 15.50738)",
+						"(38.18802, 75.99021, 22.00458)"
+					]
+				}
+			]
+		},
+		{
+			"collider_types": [
+				"TankBody:cylinder",
+				"InterstageRing:cylinder",
+				"FinNorth:box",
+				"FinSouth:box",
+				"FinEast:box",
+				"FinWest:box",
+				"MainBarrel:cylinder",
+				"NoseCone:tapered_convex",
+				"FlapLeft:box",
+				"FlapRight:box",
+				"AftLeft:box",
+				"AftRight:box"
+			],
+			"distance_m": 250.0,
+			"max_section_error_m": 0.0000152587890625,
+			"pose_basis_error": 0.0,
+			"pose_position_error_m": 0.0,
+			"preset": "Interplanetary Heavy",
+			"sections": [
+				{
+					"collider_aabb": [
+						"(161.6442, -19.64801, -168.6025)",
+						"(183.2591, 39.67981, -150.4461)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "cylinder",
+					"name": "TankBody",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(161.6442, -19.64802, -168.6025)",
+						"(183.2591, 39.6798, -150.4461)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(170.8582, 33.84663, -162.8196)",
+						"(183.3245, 39.69367, -150.3797)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "cylinder",
+					"name": "InterstageRing",
+					"pass": true,
+					"radius": 4.55000019073486,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(170.8582, 33.84663, -162.8196)",
+						"(183.3245, 39.69367, -150.3797)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(178.5556, 34.65726, -152.3724)",
+						"(181.4568, 35.69341, -147.9174)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinNorth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(178.5556, 34.65726, -152.3724)",
+						"(181.4568, 35.69342, -147.9174)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(172.5981, 37.1104, -165.3625)",
+						"(175.4994, 38.14655, -160.9074)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinSouth",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(172.5981, 37.1104, -165.3624)",
+						"(175.4994, 38.14656, -160.9074)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(181.3012, 35.19623, -161.2563)",
+						"(185.7419, 36.03875, -158.2764)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinEast",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(181.3012, 35.19623, -161.2563)",
+						"(185.7419, 36.03875, -158.2764)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(168.3131, 36.76507, -155.0034)",
+						"(172.7538, 37.60759, -152.0235)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FinWest",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(168.3131, 36.76507, -155.0034)",
+						"(172.7538, 37.60759, -152.0235)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(171.9075, 39.53451, -162.133)",
+						"(188.7634, 71.41975, -146.9764)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "cylinder",
+					"name": "MainBarrel",
+					"pass": true,
+					"radius": 4.5,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(171.9075, 39.5345, -162.133)",
+						"(188.7634, 71.41975, -146.9764)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(177.0041, 68.92335, -158.9203)",
+						"(190.4623, 81.21603, -145.9056)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "tapered_convex",
+					"name": "NoseCone",
+					"pass": true,
+					"radius": 2.59999990463257,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(177.0041, 68.92335, -158.9203)",
+						"(190.4623, 81.21603, -145.9055)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(184.6558, 73.4186, -149.4427)",
+						"(187.7111, 74.5182, -144.6517)"
+					],
+					"error_m": 0.0000152587890625,
+					"kind": "box",
+					"name": "FlapLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(184.6558, 73.41859, -149.4427)",
+						"(187.7111, 74.51819, -144.6517)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(179.7254, 75.44878, -160.193)",
+						"(182.7807, 76.54838, -155.4021)"
+					],
+					"error_m": 0.00000762939453125,
+					"kind": "box",
+					"name": "FlapRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(179.7254, 75.44878, -160.193)",
+						"(182.7807, 76.54837, -155.4021)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(179.0298, 42.3914, -153.2079)",
+						"(183.0872, 43.90259, -146.7106)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "box",
+					"name": "AftLeft",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(179.0298, 42.39139, -153.2079)",
+						"(183.0872, 43.90258, -146.7106)"
+					]
+				},
+				{
+					"collider_aabb": [
+						"(173.6886, 44.59077, -164.8541)",
+						"(177.746, 46.10196, -158.3569)"
+					],
+					"error_m": 0.000003814697265625,
+					"kind": "box",
+					"name": "AftRight",
+					"pass": true,
+					"radius": 0.0,
+					"tolerance_m": 0.05,
+					"visual_aabb": [
+						"(173.6886, 44.59076, -164.8541)",
+						"(177.746, 46.10196, -158.3569)"
+					]
+				}
+			]
+		}
+	]
+}
