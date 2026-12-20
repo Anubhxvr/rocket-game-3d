@@ -2,6 +2,17 @@ extends RefCounted
 ## Pure rules for the round 36 Mac evidence gate.
 ## No scene access, no renderer access and no file writes live here.
 
+const QualityTierScript = preload("res://scripts/quality_tier.gd")
+
+## The gate is the only writer of the tools-only stock High flag. Every tier
+## stage calls this cleanup, including a failed stage or a killed child.
+static func set_stock_high_hook(enabled: bool) -> void:
+	QualityTierScript.force_full_gpu_path_for_tools = enabled
+
+static func reset_stock_high_hook_after_stage(failed: bool, reason: String = "") -> Dictionary:
+	QualityTierScript.force_full_gpu_path_for_tools = false
+	return {"failed": failed, "reason": reason, "hook_reset": not QualityTierScript.force_full_gpu_path_for_tools}
+
 const ROUND := 36
 const STAGE_LIMIT_SEC := 60
 const STARTUP_LIMIT_SEC := 90

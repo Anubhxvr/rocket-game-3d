@@ -53,6 +53,9 @@ static var last_shadow_atlas_size: int = 2048
 static var applied_count: int = 0
 static var _renderer_logged: bool = false
 static var slow_intel_mode: bool = false
+# Tools only (round 36 Mac gate): force stock High for measurement on an Intel Mac.
+# Default false. Never written by settings, saves or any screen. The gate clears it.
+static var force_full_gpu_path_for_tools: bool = false
 static var probe_mode: bool = false
 static var adaptive_scale_index: int = 0
 static var adaptive_sample_accum: float = 0.0
@@ -76,6 +79,8 @@ static func gpu_path_for(platform: String, vendor: String, adapter_name: String,
 	return "full"
 
 static func detect_gpu_path() -> String:
+	if force_full_gpu_path_for_tools:
+		return "full"
 	if is_web() or OS.get_name() != "macOS":
 		return "full"
 	return gpu_path_for(OS.get_name(), RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name(), false)

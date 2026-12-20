@@ -21,6 +21,7 @@ func run() -> void:
 	_test_args_and_paths()
 	_test_stats()
 	_test_causes()
+	_test_tier_hook()
 	var ok := failures.is_empty()
 	print("ROUND36_MAC_GATE_CHECKS %s checks=%d failures=%d" % ["PASS" if ok else "FAIL", checks, failures.size()])
 	quit(0 if ok else 1)
@@ -159,3 +160,47 @@ func _test_causes() -> void:
 	check(is_equal_approx(float(real_sum.worst_fps), 5.0) and str(real_sum.worst_tier) == "high", "real summary reports worst row")
 	check((real_sum.likely_causes as Array).size() == 3, "real summary reports three causes")
 	check(str(real_sum.json_path) == "docs/x.json" and str(real_sum.screenshot_folder) == "shots/", "summary carries output paths")
+
+
+func _test_tier_hook() -> void:
+	var QTS = load("res://scripts/quality_tier.gd")
+	check(QTS.force_full_gpu_path_for_tools == false, "tools-only hook defaults to false")
+	var before: String = QTS.detect_gpu_path()
+	check(before == "full", "normal detection is unchanged on this headless Linux host")
+	check(QTS.gpu_path_for("macOS", "Intel", "Intel Iris Plus") == "intel", "normal Intel Mac detection is unchanged")
+	check(QTS.gpu_path_for("macOS", "Apple", "M5") == "full", "normal Apple Silicon detection is unchanged")
+	var core = load("res://tools/mac_gate_core.gd")
+	core.set_stock_high_hook(true)
+	check(QTS.force_full_gpu_path_for_tools == true, "gate helper can set the hook for stock High")
+	check(QTS.detect_gpu_path() == "full", "hook forces the full path")
+	core.reset_stock_high_hook_after_stage(true, "simulated stage failure")
+	check(QTS.force_full_gpu_path_for_tools == false, "hook resets after a failed stage")
+	check(QTS.detect_gpu_path() == before, "detection returns to normal after reset")
+	check(QTS.force_full_gpu_path_for_tools == false, "hook stays false after reset")
+	var writers: Array = []
+	var bad_reads: Array = []
+	var dir := DirAccess.open("res://scripts")
+	if dir != null:
+		for f in dir.get_files():
+			if not f.ends_with(".gd"):
+				continue
+			var src := FileAccess.get_file_as_string("res://scripts/" + f)
+			if src.contains("force_full_gpu_path_for_tools"):
+				if f != "quality_tier.gd":
+					writers.append(f)
+				if src.contains("force_full_gpu_path_for_tools = true") or src.contains("force_full_gpu_path_for_tools=true"):
+					writers.append(f)
+				if f != "quality_tier.gd":
+					bad_reads.append(f)
+	check(writers.is_empty(), "no game script writes the tools-only hook: " + str(writers))
+	check(bad_reads.is_empty(), "only QualityTier reads the tools-only hook: " + str(bad_reads))
+	var qsrc := FileAccess.get_file_as_string("res://scripts/quality_tier.gd")
+	check(qsrc.contains("static var force_full_gpu_path_for_tools: bool = false"), "hook declaration stays default false")
+	var ref_count := qsrc.count("force_full_gpu_path_for_tools")
+	check(ref_count == 2, "QualityTier only declares and reads the hook")
+	check(not qsrc.contains("force_full_gpu_path_for_tools =") and not qsrc.contains("force_full_gpu_path_for_tools="), "QualityTier has no assignment to the hook")
+	var settings_src := FileAccess.get_file_as_string("res://scripts/settings_store.gd")
+	var save_src := FileAccess.get_file_as_string("res://scripts/save_store.gd")
+	check(not settings_src.contains("force_full_gpu_path_for_tools") and not save_src.contains("force_full_gpu_path_for_tools"), "settings and saves never touch the hook")
+	var gate_src := FileAccess.get_file_as_string("res://tools/mac_gate_core.gd")
+	check(gate_src.contains("reset_stock_high_hook_after_stage"), "failed-stage reset helper lives in the gate rules")
