@@ -158,11 +158,11 @@ func run() -> void:
 	menu._close_mission_control_to_title()
 	await _frames(3)
 	# Real Title Campaign button path
+	_out["title_campaign_button_present"] = menu.btn_campaign_title != null and menu.btn_campaign_title.is_visible_in_tree() and menu.btn_campaign_title.text != ""
 	menu._on_campaign_title_pressed()
 	await _frames(8)
 	var brand_vis_btn: bool = r18 != null and r18.brand != null and bool(r18.brand.is_visible_in_tree())
 	_out["campaign_topbar_brand_visible_button_path"] = brand_vis_btn
-	_out["title_campaign_button_present"] = menu.btn_campaign_title != null and menu.btn_campaign_title.is_visible_in_tree()
 	menu._close_campaign_view()
 	await _frames(2)
 	menu._close_mission_control_to_title()
@@ -184,6 +184,8 @@ func run() -> void:
 		var btn_tw: float = btn_f.get_string_size(r21.btn_campaign.text, HORIZONTAL_ALIGNMENT_LEFT, -1, r21.btn_campaign.get_theme_font_size("font_size")).x if btn_f != null else 0.0
 		var tag_ink := Rect2(tag_r.position, Vector2(tag_tw, tag_r.size.y))
 		var count_ink := Rect2(count_r.position, Vector2(count_tw, count_r.size.y))
+		if int(r21.lbl_campaign_count.horizontal_alignment) == int(HORIZONTAL_ALIGNMENT_RIGHT):
+			count_ink = Rect2(Vector2(count_r.end.x - count_tw, count_r.position.y), Vector2(count_tw, count_r.size.y))
 		var btn_ink := Rect2(btn_r.position + Vector2((btn_r.size.x - btn_tw) * 0.5, 0.0), Vector2(btn_tw, btn_r.size.y))
 		_out["mc_strip_before"] = {
 			"panel": _r(r21.campaign_panel.get_global_rect()),

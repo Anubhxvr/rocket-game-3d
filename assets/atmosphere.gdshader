@@ -122,8 +122,8 @@ float intersect_shell(vec3 dir, float radius_cam, float shell_radius, out float 
 	return t;
 }
 
-vec4 cirrus_layer(vec3 dir, vec3 sdir, float fade, float high_mode) {
-	if (fade <= 0.001 || dir.y <= 0.001) {
+vec4 cirrus_layer(vec3 dir, vec3 sdir, float fade, float high_mode, float elev) {
+	if (fade <= 0.001 || elev <= 0.001) {
 		return vec4(0.0);
 	}
 	float az = atan(dir.x, -dir.z);
@@ -149,7 +149,7 @@ vec4 cirrus_layer(vec3 dir, vec3 sdir, float fade, float high_mode) {
 	float s4 = s2 * s2;
 	float s8 = s4 * s4;
 	float warm = clamp(s8 * 0.8 + s4 * 0.14, 0.0, 1.0);
-	float horizon_fade = smoothstep(0.0, 0.16, dir.y);
+	float horizon_fade = smoothstep(0.0, 0.16, elev);
 	float alpha = clamp(streak * (0.65 + 0.55 * warm) * cirrus_strength * fade * horizon_fade, 0.0, 0.5);
 	vec3 col = mix(cirrus_color, cirrus_warm_color, warm);
 	return vec4(col, alpha);
@@ -162,13 +162,21 @@ void sky() {
 		light_dir = normalize(LIGHT0_DIRECTION);
 	}
 	float cirrus_fade = clamp(1.0 - smoothstep(cirrus_fade_alt - 7000.0, cirrus_fade_alt, altitude), 0.0, 1.0);
+	// Round 39 defect 4: sky cuts follow the true horizon elevation (dir.y + dip)
+	// so no layer starts or stops on a straight line in vacuum.
+	float dip_early = 0.0;
+	if (planet_radius > 0.0) {
+		float hr_dip = max(altitude, 0.0) / planet_radius;
+		dip_early = sqrt(max(2.0 * hr_dip + hr_dip * hr_dip, 0.0));
+	}
+	float elev = dir.y + dip_early;
 	float l0_mode = cirrus_mode;
 	if (l0_mode < 0.5 && cloud_cirrus > 0.5) {
 		l0_mode = 1.0;
 	}
 	if (AT_HALF_RES_PASS) {
 		if (l0_mode > 0.5 && l0_mode < 1.5) {
-			vec4 hc = cirrus_layer(dir, light_dir, cirrus_fade, 1.0);
+			vec4 hc = cirrus_layer(dir, light_dir, cirrus_fade, 1.0, elev);
 			COLOR = hc.rgb;
 			ALPHA = hc.a;
 		} else {
@@ -181,14 +189,7 @@ void sky() {
 	float rel = surface_density > 0.0 ? exp(-h / H) : 0.0;
 	float density = surface_density * rel;
 	float atmo = surface_density > 0.0 ? 1.0 : 0.0;
-	// True horizon dip from altitude: horizon sits at local elevation -dip and bends
-	// with the camera projection, so the limb follows the curved ground silhouette.
-	float dip = 0.0;
-	if (planet_radius > 0.0) {
-		float hr = h / planet_radius;
-		dip = sqrt(max(2.0 * hr + hr * hr, 0.0));
-	}
-	float elev = dir.y + dip;
+	// Horizon elevation (dir.y + dip) is computed above, before the half-res pass.
 
 	// --- Gradient: surface blue -> deep blue -> black space ---
 	vec3 deep = mix(zenith_color, deep_blue, smoothstep(0.55, 0.06, rel));
@@ -209,7 +210,7 @@ void sky() {
 
 	// Below the true horizon: fade quickly to space so the curved ground owns the view.
 	if (elev < 0.0) {
-		col = mix(col, below_color, smoothstep(0.0, 0.06, -elev));
+		col = mix(col, below_color, smoothstep(0.0, 0.18, -elev));
 	}
 
 	// --- Sun disc (0.5 degrees diameter), glow and sunset tint ---
@@ -246,7 +247,7 @@ void sky() {
 
 	// --- Stars: fade in as air density drops; airless worlds always show stars ---
 	float star_vis = max(star_surface, 1.0 - smoothstep(0.00006, 0.0007, density));
-	if (star_vis > 0.001 && elev > -0.03) {
+	if (star_vis > 0.001 && elev > -0.12) {
 		vec3 sdir = dir * 380.0;
 		vec3 scell = floor(sdir);
 		float sh = fract(sin(dot(scell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
@@ -254,7 +255,7 @@ void sky() {
 		vec3 sf = fract(sdir) - 0.5;
 		float score = max(0.0, 1.0 - length(sf) * 1.55);
 		float star = big * score * score * score * (0.6 + 1.5 * fract(sh * 97.3));
-		col += star_color * star * star_vis * smoothstep(-0.03, 0.08, elev);
+		col += star_color * star * star_vis * smoothstep(-0.12, 0.08, elev);
 	}
 
 	// --- Clouds: analytic sphere-intersected 3D noise layer ---
@@ -296,11 +297,11 @@ void sky() {
 
 	// Layer 0: High blends the half-res cirrus; Balanced samples baked cirrus once.
 	if (l0_mode > 1.5) {
-		vec4 bc = cirrus_layer(dir, light_dir, cirrus_fade, 0.0);
+		vec4 bc = cirrus_layer(dir, light_dir, cirrus_fade, 0.0, elev);
 		col = mix(col, bc.rgb, bc.a * 0.75);
 	} else if (l0_mode > 0.5 && l0_mode < 1.5) {
 		if (AT_CUBEMAP_PASS) {
-			vec4 hc2 = cirrus_layer(dir, light_dir, cirrus_fade, 1.0);
+			vec4 hc2 = cirrus_layer(dir, light_dir, cirrus_fade, 1.0, elev);
 			col = mix(col, hc2.rgb, hc2.a * 0.55);
 		} else {
 			col += HALF_RES_COLOR.rgb * HALF_RES_COLOR.a;

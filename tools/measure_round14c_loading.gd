@@ -74,8 +74,12 @@ func run() -> void:
 		var main: Node = _boot.main_node
 		var menu = main.get_node("UI/Menu")
 		var gm = main.get_node("GameManager")
-		LoadingTrace.mark("launch_click")
 		menu._on_launch_pressed()
+		await _frames(1)
+		var _sheet = menu.get("_launch_sheet")
+		if _sheet != null and is_instance_valid(_sheet) and bool(_sheet.visible):
+			LoadingTrace.mark("launch_click")
+			_sheet.btn_launch.pressed.emit()
 		var t1 := Time.get_ticks_msec()
 		while (not gm.is_game_active or menu._launch_screen != null) and Time.get_ticks_msec() - t1 < 30000:
 			await process_frame

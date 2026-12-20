@@ -288,8 +288,22 @@ func _test_scene_flow() -> void:
 	check(menu.btn_launch.visible and not menu._resume_btn_title.visible, "title shows Start Mission with no saved flight")
 	check(gm.can_launch_selected(), "Coastal Standard passes launch guard after unlock: " + str(gm.get_launch_block_reason()))
 	menu.btn_launch.pressed.emit()
+	await _frames(2)
+	var a29 = menu.get("_agency")
+	if a29 != null and a29.has_method("skip_transition"):
+		a29.skip_transition()
+	await _frames(2)
+	var la29 = a29.launch_button() if a29 != null and a29.has_method("launch_button") else null
+	check(la29 != null, "Title BUILD ROCKET opens the Hangar with LAUNCH")
+	if la29 != null:
+		la29.pressed.emit()
+	await _frames(2)
+	var s29 = menu.get("_launch_sheet")
+	check(s29 != null and is_instance_valid(s29) and s29.visible, "Hangar LAUNCH opens the Launch Sheet")
+	if s29 != null:
+		s29.btn_launch.pressed.emit()
 	var started: bool = await _wait_game_active(gm)
-	check(started, "Coastal Standard launches on first press without rebuild")
+	check(started, "Coastal Standard launches with no rebuild after the Launch Sheet")
 	if started:
 		check(str(gm.get_selected_mission_id()) == "earth_coastal_01", "first-press launch keeps Coastal mission")
 	# (1c) Pause autosaves, then Discard flight confirm clears the slot and Continue returns.
@@ -487,8 +501,14 @@ func _test_scene_flow() -> void:
 		check(r22.top_bar.lbl_chip.text == "0 of 15 done", "campaign count reads 0 of 15 done: " + r22.top_bar.lbl_chip.text)
 		check(r22.btn_primary != null and r22.btn_primary.text == "FLY" and not r22.btn_primary.disabled, "campaign step 1 FLY is enabled")
 		r22.btn_primary.pressed.emit()
+		await _frames(2)
+		var cs29 = menu.get("_launch_sheet")
+		check(cs29 != null and is_instance_valid(cs29) and cs29.visible and str(cs29.selected_planet) == "earth", "campaign FLY opens the Launch Sheet on Earth")
+		check(not bool(gm.is_game_active), "campaign FLY starts no flight before the sheet Launch")
+		if cs29 != null:
+			cs29.btn_launch.pressed.emit()
 		var camp_started: bool = await _wait_game_active(gm)
-		check(camp_started, "campaign step 1 launches on the FLY press")
+		check(camp_started, "campaign step 1 launches from the Launch Sheet")
 		gm.return_to_menu()
 		await _frames(6)
 	# Locked campaign press reports in the lane, stays on campaign, and only dev off causes it.

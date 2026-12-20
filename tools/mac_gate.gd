@@ -460,8 +460,13 @@ func _child_boot() -> void:
 				result["campaign_mission"] = str(view.get("mission_id", ""))
 				LoadingTrace.mark("campaign_fly_request")
 				r22.btn_primary.pressed.emit()
+				await _frames(2)
+				# Round 39: FLY opens the Launch Sheet for this world; its amber button loads.
+				var sheet_gate = menu.get("_launch_sheet")
+				if sheet_gate != null and is_instance_valid(sheet_gate) and bool(sheet_gate.visible):
+					sheet_gate.btn_launch.pressed.emit()
 				if menu.get("_launch_screen") == null:
-					failed_reason = "Campaign FLY did not open the launch loader (step=%d playable=%s)" % [step_no, str(view.get("playable", false))]
+					failed_reason = "Campaign FLY -> Launch Sheet Launch did not open the launch loader (step=%d playable=%s)" % [step_no, str(view.get("playable", false))]
 				else:
 					var wait_started := Time.get_ticks_usec()
 					var playable := false

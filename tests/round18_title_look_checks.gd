@@ -232,8 +232,7 @@ func _section_title(vp: Vector2, key: String) -> void:
 		check(is_equal_approx(primary.size.y, primary_h) and primary.size.y >= 43.5, key + "/title: primary height %.1f != %.0f" % [primary.size.y, primary_h])
 		check(is_equal_approx(primary.size.x, col.size.x - (T.A_MARGIN_C if compact else T.A_MARGIN_W) * 2.0), key + "/title: primary is not full column width")
 		check(_rect_in_view(primary, vp), key + "/title: primary outside viewport")
-		check(r18.btn_launch.text.begins_with("Continue · "), key + "/title: primary copy must start with Continue · : " + r18.btn_launch.text)
-		check(r18.btn_launch.text.contains("Earth Orbit"), key + "/title: primary must name Earth Orbit")
+		check(r18.btn_launch.text == "BUILD ROCKET", key + "/title: primary copy must be BUILD ROCKET: " + r18.btn_launch.text)
 		check(r18.btn_launch.get_theme_font_size("font_size") == (12 if compact else 14), key + "/title: primary button font size wrong")
 		var nrm := r18.btn_launch.get_theme_stylebox("normal") as StyleBoxFlat
 		check(nrm != null and nrm.bg_color.is_equal_approx(T.A_AMBER) and nrm.shadow_size == 12 and nrm.shadow_offset == Vector2(0, 4), key + "/title: primary normal style wrong")
@@ -246,7 +245,7 @@ func _section_title(vp: Vector2, key: String) -> void:
 		check(dbl != null and dbl.bg_color.is_equal_approx(T.A_SLATE_PLUS) and dbl.border_width_left == 1, key + "/title: primary disabled style wrong")
 		check(foc != null and foc.border_width_left == 2 and not foc.draw_center, key + "/title: primary focus ring wrong")
 		check(r18.btn_launch.focus_mode == Control.FOCUS_ALL, key + "/title: primary cannot take keyboard focus")
-	# Rows: five quiet rows, 44/48 hit, 40/48 visible, icon + label, Slate hover.
+	# Rows: five quiet rows, 44/48 hit, 44/48 visible (Round 39), icon + label, Slate hover.
 	check(r18.rows.size() == 5, key + "/title: expected 5 rows, got %d" % r18.rows.size())
 	var expected_labels := ["Campaign", "Mission Control", "Hangar", "Tech Tree", "Free Flight"]
 	var expected_icons := ["flag", "console", "wrench", "branch", "rocket"]
@@ -272,7 +271,7 @@ func _section_title(vp: Vector2, key: String) -> void:
 		check(rh != null and rh.bg_color.is_equal_approx(T.A_SLATE), key + "/title: row %s hover must be Slate" % b.name)
 		if compact:
 			var vis_h: float = r.size.y + rh.expand_margin_top + rh.expand_margin_bottom
-			check(is_equal_approx(vis_h, 40.0), key + "/title: row %s visual height %.1f != 40" % [b.name, vis_h])
+			check(is_equal_approx(vis_h, 44.0), key + "/title: row %s visual height %.1f != 44" % [b.name, vis_h])
 		check(rp != null and rp.bg_color.is_equal_approx(T.A_SLATE_PLUS), key + "/title: row %s pressed must be Slate+" % b.name)
 		check(rd != null and rd.bg_color.a < 0.8, key + "/title: row %s disabled style missing" % b.name)
 		check(rf != null and rf.border_width_left == 2 and not rf.draw_center, key + "/title: row %s focus ring wrong" % b.name)

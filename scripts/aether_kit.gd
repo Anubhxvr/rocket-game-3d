@@ -166,11 +166,7 @@ static func apply_row(btn: Button, compact: bool) -> void:
 	hover.content_margin_right = pad_r
 	var pressed := flat_box(T.A_SLATE_PLUS, T.A_RADIUS_CARD, false, pad_l, 0.0)
 	pressed.content_margin_right = pad_r
-	if compact:
-		# 44 px hit box, 40 px visible surface (2 px inset top and bottom).
-		for sb in [hover, pressed]:
-			(sb as StyleBoxFlat).expand_margin_top = -2.0
-			(sb as StyleBoxFlat).expand_margin_bottom = -2.0
+	# Round 39 defect 5: the visible row surface fills the whole 44 px hit box.
 	var disabled := flat_box(Color(T.A_SLATE_PLUS.r, T.A_SLATE_PLUS.g, T.A_SLATE_PLUS.b, 0.55), T.A_RADIUS_CARD, false, pad_l, 0.0)
 	disabled.content_margin_right = pad_r
 	btn.add_theme_stylebox_override("normal", normal)
@@ -190,7 +186,7 @@ static func apply_row(btn: Button, compact: bool) -> void:
 	btn.add_theme_constant_override("icon_max_width", 24)
 	btn.expand_icon = true
 	btn.set_meta("aether_style", "row")
-	btn.set_meta("visual_row_h", 40.0 if compact else 48.0)
+	btn.set_meta("visual_row_h", 44.0 if compact else 48.0)
 
 static func apply_text_button(btn: Button, radius: int = T.A_RADIUS_CHIP) -> void:
 	if btn == null:

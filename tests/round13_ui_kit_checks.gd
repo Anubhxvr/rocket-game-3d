@@ -347,7 +347,7 @@ func _section_screens() -> void:
 	menu.show_title(true)
 	await _frames(2)
 	# R1 Title: new flat editorial Title replaces the R13 panel/cards.
-	check(menu.btn_launch.text.begins_with("Continue · "), "R1 Continue primary copy changed: " + menu.btn_launch.text)
+	check(menu.btn_launch.text == "BUILD ROCKET", "R1 primary copy changed: " + menu.btn_launch.text)
 	check(not (menu.get_node("TitleScreen/Panel/VBox/Title") as Control).is_visible_in_tree() and not (menu.get_node("TitleScreen/Panel/VBox/Subtitle") as Control).is_visible_in_tree(), "Legacy title labels must stay hidden")
 	check(menu.mission_cards != null and not menu.mission_cards.visible, "Legacy title mission cards must stay hidden")
 	var r18 = menu._r18_title

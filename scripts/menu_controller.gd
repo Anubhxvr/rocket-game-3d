@@ -38,6 +38,8 @@ const Round13UIScript = preload("res://scripts/round13_ui.gd")
 const Round18TitleScript = preload("res://scripts/round18_title.gd")
 const Round21MCScript = preload("res://scripts/ui_kit/aether_mission_control.gd")
 const Round22CampaignScript = preload("res://scripts/ui_kit/aether_campaign.gd")
+const LaunchPlanScript = preload("res://scripts/launch_plan.gd")
+const LaunchSheetScript = preload("res://scripts/ui_kit/aether_launch_sheet.gd")
 const Round22ResultsScript = preload("res://scripts/ui_kit/aether_results.gd")
 const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
 const LoadingRunnerScript = preload("res://scripts/loading_runner.gd")
@@ -205,6 +207,9 @@ var _r13 = null
 var _r18_title = null
 var _r21_mc = null
 var _r22_campaign = null
+# Round 39: one Launch Sheet for every launch entry point.
+var _launch_sheet = null
+var _pending_sheet_mission: String = ""
 var _r22_results = null
 var _r14_pause = null
 var _r20_results: Control = null
@@ -1440,7 +1445,7 @@ func _on_next_step_pressed() -> void:
 
 func _connect_signals() -> void:
 	if btn_launch:
-		btn_launch.pressed.connect(_on_launch_pressed)
+		btn_launch.pressed.connect(_on_title_build_pressed)
 	if btn_controls_title:
 		btn_controls_title.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("title")))
 	if btn_new:
@@ -1625,13 +1630,105 @@ func _show_launch_gate_block(gate: Dictionary) -> void:
 		if hud_node != null and hud_node.has_method("play_beat"):
 			hud_node.play_beat("blocked")
 
-func _on_launch_pressed() -> void:
+## Round 39: the Title primary button (and the legacy Title launch hooks) open
+## the hangar first. The Launch Sheet owns the actual launch step.
+func _on_title_build_pressed() -> void:
+	_play_ui("ui.tap")
+	_open_editor("title")
+
+func _ensure_launch_sheet() -> void:
+	if _launch_sheet != null and is_instance_valid(_launch_sheet):
+		return
+	_launch_sheet = LaunchSheetScript.new(self)
+	if not _launch_sheet.build():
+		_launch_sheet = null
+
+## Open the one Launch Sheet with the world/mission selected.
+## return_screen: title, campaign, mission_control or hangar (only for context).
+func open_launch_sheet(mission_id: String = "", return_screen: String = "title") -> void:
+	_ensure_hidden_screens_built()
+	_ensure_launch_sheet()
+	if _launch_sheet == null or not is_instance_valid(_launch_sheet):
+		return
+	clear_launch_blocked()
+	if _launch_sheet.get_parent() == self:
+		move_child(_launch_sheet, get_child_count() - 1)
+	_launch_sheet.open(mission_id, return_screen)
+	_layout_responsive()
+
+func _close_launch_sheet() -> void:
+	if _launch_sheet == null or not is_instance_valid(_launch_sheet):
+		return
+	_play_ui("ui.back")
+	_launch_sheet.visible = false
+	clear_launch_blocked()
+
+## Round 39: the Launch Sheet's amber button. Re-checks the same gates; a block
+## keeps the sheet open with the plain reason and one fix hint.
+func _on_launch_sheet_launch() -> void:
+	if _launch_sheet == null or not is_instance_valid(_launch_sheet):
+		return
+	if not is_instance_valid(game_manager):
+		return
+	var mid: String = str(_launch_sheet.selected_mission())
+	if mid == "" or not MissionCatalogScript.get_ids().has(mid):
+		return
+	var mission: Dictionary = MissionCatalogScript.get_mission(mid)
+	var design := _current_design_safe()
+	var ev: Dictionary = LaunchPlanScript.evaluate(design, mid, str(mission.get("planet_id", "earth")))
+	if not bool(ev.get("reachable", false)):
+		_sheet_block(str(ev.get("reason", "Your rocket cannot reach this world.")), str(ev.get("fix_hint", "Change the rocket in the Hangar.")))
+		return
+	var selected_ok := false
+	if game_manager.has_method("prepare_launch_selection"):
+		selected_ok = bool(game_manager.prepare_launch_selection(mid))
+	elif game_manager.has_method("select_mission"):
+		selected_ok = bool(game_manager.select_mission(mid))
+	if not selected_ok:
+		_sheet_block("This flight is not open yet.", "Pick another world or finish earlier steps.")
+		return
+	_mc_selected_mission_id = mid
+	_mc_planet_id = str(mission.get("planet_id", _mc_planet_id))
 	var gate := _current_launch_gate()
 	if not gate.is_empty():
-		_show_launch_gate_block(gate)
+		var kind := str(gate.get("kind", ""))
+		var why := str(gate.get("reason", "This launch is blocked."))
+		var fix := LaunchPlanScript.fix_hint(int(ev.get("code", 0)))
+		if kind == "fleet":
+			fix = "Land a craft or free a bay in Mission Control."
+		elif kind == "mission":
+			fix = LaunchPlanScript.fix_hint(int(ev.get("code", 0)))
+		elif kind == "unavailable":
+			why = "The launch system is not ready."
+			fix = "Try again in a moment."
+		_sheet_block(why, fix)
 		return
-	# Round 14c: gates passed. Run the same mission steps under the loading screen.
+	_play_ui("ui.tap")
+	_launch_sheet.visible = false
+	_pending_sheet_mission = mid
+	_launch_context = {}
 	_start_launch_staged()
+
+func _sheet_block(reason: String, fix: String) -> void:
+	if _launch_sheet != null and is_instance_valid(_launch_sheet) and _launch_sheet.visible:
+		_launch_sheet.show_block(reason, fix)
+	show_launch_blocked(reason)
+	var hud_node := _hud_node()
+	if hud_node != null and hud_node.has_method("play_beat"):
+		hud_node.play_beat("blocked")
+
+func _on_launch_pressed() -> void:
+	# Round 39: every launch entry point opens the Launch Sheet for the current
+	# mission/world. The sheet then runs the ordered gates on its amber button.
+	var mid := ""
+	if is_instance_valid(game_manager) and game_manager.has_method("get_selected_mission_id"):
+		mid = str(game_manager.get_selected_mission_id())
+	var ret := "title"
+	if _campaign_open:
+		ret = "campaign"
+	elif _mc_open:
+		ret = "mission_control"
+	open_launch_sheet(mid, ret)
 
 func _start_launch_staged() -> void:
 	if _launch_screen != null and is_instance_valid(_launch_screen):
@@ -1737,11 +1834,22 @@ func _on_launch_retry(scr: LoadingScreen, runner: LoadingRunner) -> void:
 	_retry_launch_from_context.call_deferred(ctx)
 
 func _retry_launch_from_context(ctx: Dictionary) -> void:
+	var sheet_mid := str(ctx.get("launch_sheet_mission", ""))
+	if sheet_mid != "":
+		_relaunch_from_sheet(sheet_mid)
+		return
 	var step := int(ctx.get("campaign_step", 0))
 	if step > 0 and _campaign_open:
 		_on_campaign_card_pressed(step)
 	else:
 		_on_launch_pressed()
+
+func _relaunch_from_sheet(mid: String) -> void:
+	if _launch_sheet != null and is_instance_valid(_launch_sheet):
+		_launch_sheet.visible = false
+	_pending_sheet_mission = mid
+	_launch_context = {}
+	_start_launch_staged()
 
 func _on_resume_pressed() -> void:
 	if is_instance_valid(game_manager) and game_manager.has_method("toggle_pause"):
@@ -2179,13 +2287,14 @@ func _on_agency_launch_handoff(step_num: int) -> void:
 	if not st.is_empty() and bool(st.get("interplanetary", false)):
 		_on_campaign_card_pressed(step_num)
 		return
-	if not st.is_empty() and is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
-		var mid := str(st.get("mission_id", ""))
-		if MissionCatalogScript.get_ids().has(mid):
-			# Round 37 step 5: same loader-first campaign launch path.
-			_launch_campaign_mission(mid, step_num)
-		return
-	call_deferred("_finish_agency_handoff_launch")
+	var mid_h := ""
+	if not st.is_empty():
+		var smid := str(st.get("mission_id", ""))
+		if MissionCatalogScript.get_ids().has(smid):
+			mid_h = smid
+	if mid_h == "" and is_instance_valid(game_manager) and game_manager.has_method("get_selected_mission_id"):
+		mid_h = str(game_manager.get_selected_mission_id())
+	open_launch_sheet(mid_h, "hangar")
 
 func _finish_agency_handoff_launch() -> void:
 	_on_launch_pressed()
@@ -2646,6 +2755,10 @@ func _hide_overlays_for_flight() -> void:
 		_interplanetary_ui.visible = false
 	if _builder != null and is_instance_valid(_builder):
 		_builder.visible = false
+	if _launch_sheet != null and is_instance_valid(_launch_sheet):
+		_launch_sheet.visible = false
+	if _agency != null and is_instance_valid(_agency):
+		_agency.visible = false
 	if title_scene != null and title_scene.has_method("set_active"):
 		title_scene.set_active(false)
 
@@ -2672,12 +2785,16 @@ func _capture_launch_context() -> Dictionary:
 		"tech_tree": _tech_tree_ui != null and is_instance_valid(_tech_tree_ui) and _tech_tree_ui.visible,
 		"interplanetary": _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible,
 		"builder": _builder != null and is_instance_valid(_builder) and _builder.visible,
+		"agency": _agency != null and is_instance_valid(_agency) and _agency.visible,
+		"launch_sheet": _pending_sheet_mission != "",
+		"launch_sheet_mission": _pending_sheet_mission,
 		"mc_open": _mc_open,
 		"campaign_open": _campaign_open,
 		"title_scene_active": title_scene != null and bool(title_scene.get("_active")),
 		"title_scene_paused": title_scene != null and bool(title_scene.get("_backdrop_paused")),
 	}
 	_launch_campaign_step = 0
+	_pending_sheet_mission = ""
 	return ctx
 
 func _enter_launch_hidden_state() -> void:
@@ -2705,9 +2822,22 @@ func _restore_menu_after_launch(close_loader: bool = true, clear_context: bool =
 			_launch_runner.queue_free()
 		_launch_screen = null
 		_launch_runner = null
+	var sheet_restore: bool = bool(ctx.get("launch_sheet", false))
+	if _launch_sheet != null and is_instance_valid(_launch_sheet):
+		if sheet_restore:
+			if _launch_sheet.get_parent() == self:
+				move_child(_launch_sheet, get_child_count() - 1)
+			_launch_sheet.visible = true
+			_launch_sheet.refresh()
+		else:
+			_launch_sheet.visible = false
+	if _agency != null and is_instance_valid(_agency):
+		_agency.visible = bool(ctx.get("agency", false))
 	var title_node := get_node_or_null("TitleScreen") as Control
 	if title_node != null:
 		title_node.visible = bool(ctx.get("title_screen", true))
+		if _r18_title != null and _r18_title.root != null and is_instance_valid(_r18_title.root):
+			_r18_title.root.visible = bool(ctx.get("title_screen", true))
 	var pause_node := get_node_or_null("PauseMenu") as Control
 	if pause_node != null:
 		pause_node.visible = bool(ctx.get("pause_menu", false))
@@ -3050,6 +3180,11 @@ func _open_campaign(focus_mission_id: String = "") -> void:
 	_ensure_hidden_screens_built()
 	if _campaign_view == null:
 		return
+	# Round 39 defect 1: the Campaign screen is full-screen; always hide the Title
+	# (its wordmark drew over the Back button when this was opened directly).
+	$TitleScreen.visible = false
+	if _r18_title != null and _r18_title.root != null and is_instance_valid(_r18_title.root):
+		_r18_title.root.visible = false
 	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
 		_tech_tree_ui.visible = false
 	_campaign_open = true
@@ -3130,6 +3265,7 @@ func _on_campaign_card_pressed(step_num: int) -> void:
 ## the gates exact; valid launches show the loader before world/stack work and
 ## skip the full refresh. Blocked launches keep the legacy preview behavior.
 func _launch_campaign_mission(mid: String, step_num: int) -> void:
+	# Round 39: Campaign cards open the one Launch Sheet with that world selected.
 	if not is_instance_valid(game_manager) or not game_manager.has_method("select_mission"):
 		return
 	var selected_ok := false
@@ -3144,25 +3280,8 @@ func _launch_campaign_mission(mid: String, step_num: int) -> void:
 	_mc_selected_mission_id = mid
 	var mission := MissionCatalogScript.get_mission(mid)
 	_mc_planet_id = str(mission.get("planet_id", _mc_planet_id))
-	var gate := _current_launch_gate()
-	if not gate.is_empty():
-		# Legacy blocked path: full preview environment without a stack, signal
-		# refresh, gate message, then restore the visible preview stack.
-		if game_manager.has_method("apply_selected_preview_environment"):
-			game_manager.apply_selected_preview_environment()
-		_refresh_all()
-		_launch_campaign_step = step_num
-		_on_launch_pressed()
-		if _launch_screen == null and is_instance_valid(game_manager) and not bool(game_manager.is_game_active):
-			if game_manager.has_method("ensure_selected_preview"):
-				game_manager.ensure_selected_preview()
-			_refresh_all()
-			_launch_campaign_step = 0
-		return
-	# Valid launch: loader first, no full refresh. World and stack jobs run after
-	# the loader paint wait.
 	_launch_campaign_step = step_num
-	_start_launch_staged()
+	open_launch_sheet(mid, "campaign")
 
 
 func _leave_results_to_menu() -> void:
@@ -4276,6 +4395,8 @@ func _layout_responsive() -> void:
 		_r21_mc.apply_layout(vp)
 	if _r22_campaign != null and is_instance_valid(_r22_campaign):
 		_r22_campaign.apply_layout(vp)
+	if _launch_sheet != null and is_instance_valid(_launch_sheet):
+		_launch_sheet.apply_layout(vp)
 	if _r22_results != null and is_instance_valid(_r22_results):
 		_r22_results.apply_layout(vp)
 	if _r14_pause != null and is_instance_valid(_r14_pause):

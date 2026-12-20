@@ -243,6 +243,7 @@ func _build_campaign_row() -> void:
 	lbl_campaign_tag = _new_label("R21CampaignTag", "CAMPAIGN", T.a_tracked(T.a_body_font(true), T.A_TYPE_LABEL_C, T.A_TRACK_LABEL_C), T.A_TYPE_LABEL_C, T.A_TEXT2)
 	campaign_panel.add_child(lbl_campaign_tag)
 	lbl_campaign_count = _new_label("R21CampaignCount", "0 / 15", T.a_mono_font(), T.A_TYPE_DATA_C, T.A_TEXT1)
+	lbl_campaign_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	campaign_panel.add_child(lbl_campaign_count)
 	if btn_campaign != null:
 		if btn_campaign.get_parent() != null:
@@ -502,23 +503,63 @@ func apply_layout(vp: Vector2) -> void:
 	if campaign_panel != null:
 		campaign_panel.position = Vector2(right_x, content_y + worlds_h + panel_gap)
 		campaign_panel.size = Vector2(right_w, campaign_h)
+		# Round 39 defect 2: three clear slots (tag | count | button) with 12 px
+		# gutters. The count is right-aligned in its own slot, so no item can
+		# touch or share pixels with its neighbour.
 		var pc: float = 10.0 if compact else 16.0
+		var gutter: float = 12.0
 		var tag_px: int = maxi(10, T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W)
 		var count_px: int = 10 if compact else T.A_TYPE_DATA_W
 		var bw: float = 96.0 if compact else 156.0
-		var tag_w: float = 78.0 if compact else 104.0
 		lbl_campaign_tag.add_theme_font_size_override("font_size", tag_px)
-		lbl_campaign_tag.position = Vector2(pc, 0.0)
-		lbl_campaign_tag.size = Vector2(tag_w, campaign_h)
 		lbl_campaign_count.add_theme_font_size_override("font_size", count_px)
-		lbl_campaign_count.position = Vector2(pc + tag_w + 4.0, 0.0)
-		lbl_campaign_count.size = Vector2(maxf(40.0, right_w - (pc + tag_w + 4.0) - bw - pc - 6.0), campaign_h)
+		var tag_f: Font = lbl_campaign_tag.get_theme_font("font")
+		var tag_tw: float = tag_f.get_string_size(lbl_campaign_tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag_px).x if tag_f != null else 64.0
+		var tag_w: float = clampf(tag_tw + 2.0, 56.0, 110.0 if compact else 140.0)
+		var tag_x: float = pc
+		var count_x: float = tag_x + tag_w + gutter
+		var btn_x: float = right_w - pc - bw
+		var count_w: float = maxf(40.0, btn_x - gutter - count_x)
+		lbl_campaign_tag.position = Vector2(tag_x, 0.0)
+		lbl_campaign_tag.size = Vector2(tag_w, campaign_h)
+		lbl_campaign_count.position = Vector2(count_x, 0.0)
+		lbl_campaign_count.size = Vector2(count_w, campaign_h)
 		if btn_campaign != null:
-			btn_campaign.position = Vector2(right_w - pc - bw, (campaign_h - T.A_CONTROL_MIN) * 0.5)
+			btn_campaign.position = Vector2(btn_x, (campaign_h - T.A_CONTROL_MIN) * 0.5)
 			btn_campaign.size = Vector2(bw, T.A_CONTROL_MIN)
 			btn_campaign.custom_minimum_size = Vector2(44.0, T.A_CONTROL_MIN)
 	_layout_done = true
 	queue_redraw()
+
+## Round 39: measured campaign strip slots and text ink for the no-overlap test.
+func campaign_strip_rects() -> Dictionary:
+	if campaign_panel == null or lbl_campaign_tag == null or lbl_campaign_count == null or btn_campaign == null:
+		return {}
+	var tag_r: Rect2 = lbl_campaign_tag.get_global_rect()
+	var count_r: Rect2 = lbl_campaign_count.get_global_rect()
+	var btn_r: Rect2 = btn_campaign.get_global_rect()
+	var tf: Font = lbl_campaign_tag.get_theme_font("font")
+	var tpx: int = lbl_campaign_tag.get_theme_font_size("font_size")
+	var cf: Font = lbl_campaign_count.get_theme_font("font")
+	var cpx: int = lbl_campaign_count.get_theme_font_size("font_size")
+	var bf: Font = btn_campaign.get_theme_font("font")
+	var bpx: int = btn_campaign.get_theme_font_size("font_size")
+	var tag_tw: float = tf.get_string_size(lbl_campaign_tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tpx).x if tf != null else 0.0
+	var count_tw: float = cf.get_string_size(lbl_campaign_count.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cpx).x if cf != null else 0.0
+	var btn_tw: float = bf.get_string_size(btn_campaign.text, HORIZONTAL_ALIGNMENT_LEFT, -1, bpx).x if bf != null else 0.0
+	var tag_cy: float = tag_r.position.y + tag_r.size.y * 0.5
+	var count_cy: float = count_r.position.y + count_r.size.y * 0.5
+	var btn_cy: float = btn_r.position.y + btn_r.size.y * 0.5
+	var tag_ink := Rect2(tag_r.position.x, tag_cy - 8.0, tag_tw, 16.0)
+	var count_ink := Rect2(count_r.position.x + count_r.size.x - count_tw, count_cy - 8.0, count_tw, 16.0)
+	var btn_ink := Rect2(btn_r.position.x + (btn_r.size.x - btn_tw) * 0.5, btn_cy - 8.0, btn_tw, 16.0)
+	return {
+		"panel": campaign_panel.get_global_rect(),
+		"tag": tag_r, "count": count_r, "button": btn_r,
+		"tag_ink": tag_ink, "count_ink": count_ink, "button_ink": btn_ink,
+		"gap_tag_count_px": count_ink.position.x - tag_ink.end.x,
+		"gap_count_button_px": btn_r.position.x - count_ink.end.x,
+	}
 
 func visible_controls() -> Array:
 	var out: Array = []

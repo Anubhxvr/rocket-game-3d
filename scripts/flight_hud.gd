@@ -79,8 +79,9 @@ func _top_rects() -> Dictionary:
 			"pause": Rect2(788, 4, 40, 44), "pause_v": pause_v,
 		}
 		# Keep all hit targets 44 wide and clear of the safe edge.
+		# Round 39 defect 5: the visible Pause button is the full 44 x 44 target.
 		out["pause"] = Rect2(784, 4, 44, 44)
-		out["pause_v"] = Rect2(794, 10, 32, 32)
+		out["pause_v"] = Rect2(784, 4, 44, 44)
 		out["warp"] = Rect2(736, 4, 44, 44)
 		out["warp_v"] = Rect2(737, 10, 44, 32)
 		out["auto"] = Rect2(680, 4, 52, 44)
@@ -88,7 +89,7 @@ func _top_rects() -> Dictionary:
 	else:
 		var rx: float = vp.x - 24.0
 		var pause_h := Rect2(rx - 44.0, 6, 44, 44)
-		var pause_v2 := Rect2(pause_h.position.x + 6.0, 14, 32, 32)
+		var pause_v2 := pause_h
 		var warp_h := Rect2(pause_h.position.x - 8.0 - 44.0, 6, 44, 44)
 		var auto_h := Rect2(warp_h.position.x - 4.0 - 64.0, 6, 64, 44)
 		out = {
@@ -316,8 +317,21 @@ func _draw_countdown(ts: Array) -> void:
 	var held: bool = hud.countdown_held()
 	_box(hr, T.A_HUD_ORANGE if held else T.A_HUD_SURFACE, T.A_HUD_ORANGE if held else T.A_HUD_BORDER, 12, 1)
 	_txt("HOLD", hr.position.x + hr.size.x * 0.5, hr.position.y + hr.size.y * 0.5 + 5.0, label_px, T.A_HUD_ON_ORANGE if held else T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 0.06)
+	# Round 39 defect 3: the countdown status sits in a pill on the top-left rail,
+	# never over the rocket column in the middle of the screen.
 	var line := "LAUNCH HELD" if held else "AUTOMATIC LAUNCH"
-	_txt(line, vp.x * 0.5, (126.0 if phone else 204.0), label_px, T.A_HUD_ORANGE if held else T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 0.08)
+	var lr: Rect2 = countdown_label_rect(label_px, held)
+	_box(lr, T.A_HUD_SURFACE, T.A_HUD_ORANGE if held else T.A_HUD_BORDER, 12, 1)
+	_txt(line, lr.position.x + 12.0, lr.position.y + lr.size.y * 0.5 + 4.0, label_px, T.A_HUD_ORANGE if held else T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.08)
+
+## Round 39: countdown status pill rect (top-left rail, clear of the rocket).
+func countdown_label_rect(label_px: int = 0, held: bool = false) -> Rect2:
+	var px: int = label_px if label_px > 0 else int(_type_sizes()[0])
+	var line := "LAUNCH HELD" if held else "AUTOMATIC LAUNCH"
+	var tw: float = T.a_hud_text_width(line, px, true, false, 0.08)
+	if phone:
+		return Rect2(44.0, 52.0, tw + 24.0, 30.0)
+	return Rect2(24.0, 76.0, tw + 24.0, 30.0)
 
 func _draw_liftoff(ts: Array) -> void:
 	var hero_px: int = ts[5]

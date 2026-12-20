@@ -375,17 +375,25 @@ func run() -> void:
 	if launch_btn != null:
 		launch_btn.pressed.emit()
 	await process_frame
+	var lsheet = menu.get("_launch_sheet")
+	check(lsheet != null and is_instance_valid(lsheet) and lsheet.visible, "Mission Control Launch opens the Launch Sheet")
+	if lsheet != null:
+		lsheet.btn_launch.pressed.emit()
+	await process_frame
 	check(not gm.is_game_active and mc.visible, "Blocked Mission Control launch started the game or hid Mission Control")
 	check(gm.staging_manager.current_state == state_before_block, "Blocked launch changed staging state")
 	check(menu.is_blocked_beat_active(), "Blocked launch beat did not start")
 	if lbl_block_mc != null:
-		check(lbl_block_mc.visible and lbl_block_mc.text.contains("Coastal Standard") and lbl_block_mc.text.contains("TWR") and lbl_block_mc.text.contains("Jupiter") and lbl_block_mc.text.contains("cannot lift off"), "Mission Control blocked message incomplete: " + lbl_block_mc.text)
+		check(lbl_block_mc.visible and lbl_block_mc.text.contains("Jupiter") and lbl_block_mc.text.contains("too weak"), "Mission Control blocked message incomplete: " + lbl_block_mc.text)
 		check(lbl_block_mc.modulate.a < 1.0, "Blocked message should blink at the start of the beat: alpha=%.2f" % lbl_block_mc.modulate.a)
 	menu._process(0.4)
 	check(not menu.is_blocked_beat_active(), "Blocked launch blink beat did not end after 0.35 s")
 	if lbl_block_mc != null:
 		check(lbl_block_mc.visible and is_equal_approx(lbl_block_mc.modulate.a, 1.0), "Blocked message should stay steady after the blink: alpha=%.2f" % lbl_block_mc.modulate.a)
 		check(_b(launch_btn.get_meta("primary", false)), "Launch button should stay the primary style after the beat")
+	if lsheet != null:
+		menu._close_launch_sheet()
+	await process_frame
 
 	# Title blocked launch: message, blink, then steady; clears on a valid rocket.
 	var back_btn := _find_button(mc, "BtnMissionControlBack")
@@ -400,15 +408,38 @@ func run() -> void:
 	if btn_launch_title2 != null:
 		btn_launch_title2.pressed.emit()
 	await process_frame
-	check(not gm.is_game_active and title_screen.visible, "Blocked title Start button started the game or hid the title")
+	check(not gm.is_game_active, "Title BUILD ROCKET never starts the game")
+	var agency_t = menu.get("_agency")
+	check(agency_t != null and is_instance_valid(agency_t) and agency_t.visible, "Title BUILD ROCKET opens the Hangar")
+	if agency_t != null and agency_t.has_method("skip_transition"):
+		agency_t.skip_transition()
+	await process_frame
+	var hangar_launch = agency_t.launch_button() if agency_t != null and agency_t.has_method("launch_button") else null
+	check(hangar_launch != null and not hangar_launch.disabled, "Hangar LAUNCH button stays live for a blocked rocket")
+	if hangar_launch != null:
+		hangar_launch.pressed.emit()
+	await process_frame
+	var tsheet = menu.get("_launch_sheet")
+	check(tsheet != null and is_instance_valid(tsheet) and tsheet.visible, "Hangar LAUNCH opens the Launch Sheet")
+	if tsheet != null:
+		(tsheet.world_buttons["jupiter"] as Button).pressed.emit()
+	await process_frame
+	var tm: Dictionary = tsheet.measure_rects() if tsheet != null else {}
+	check(tsheet != null and str(tm.get("selected_planet", "")) == "jupiter" and str(tm.get("status_text", "")) == "CANNOT REACH THIS WORLD" and str(tm.get("reason_text", "")).contains("Jupiter"), "Title path sheet shows the plain reason for Jupiter: " + str(tm.get("reason_text", "")) + " / " + str(tm.get("status_text", "")))
+	if tsheet != null:
+		tsheet.btn_launch.pressed.emit()
+	await process_frame
+	check(not gm.is_game_active, "Blocked Launch from the sheet starts no game")
 	check(menu.is_blocked_beat_active(), "Title blocked launch beat did not start")
 	if lbl_block_title != null:
-		check(lbl_block_title.visible and lbl_block_title.text.contains("cannot lift off") and lbl_block_title.text.contains("Coastal Standard"), "Title blocked message incomplete: " + lbl_block_title.text)
+		check(lbl_block_title.visible and lbl_block_title.text.contains("Jupiter") and lbl_block_title.text.contains("too weak"), "Title blocked message incomplete: " + lbl_block_title.text)
 		check(lbl_block_title.modulate.a < 1.0, "Title blocked message should blink at the start")
 	menu._process(0.4)
 	check(not menu.is_blocked_beat_active(), "Title blocked beat did not end")
 	if lbl_block_title != null:
 		check(lbl_block_title.visible and is_equal_approx(lbl_block_title.modulate.a, 1.0), "Title blocked message not steady after blink")
+	menu.show_title(true)
+	await process_frame
 	var titan: RocketDesign = null
 	for preset in RocketDesignScript.presets():
 		if preset is RocketDesign and str(preset.design_name) == "Titan Ultra":
@@ -487,6 +518,11 @@ func run() -> void:
 	launch_btn = _find_button(mc, "BtnLaunchSelected")
 	if launch_btn != null:
 		launch_btn.pressed.emit()
+	await process_frame
+	var gsheet = menu.get("_launch_sheet")
+	check(gsheet != null and is_instance_valid(gsheet) and gsheet.visible, "Mission Control FLY opens the Launch Sheet for the valid launch")
+	if gsheet != null:
+		gsheet.btn_launch.pressed.emit()
 	# Round 14e: the staged launch loader yields a painted frame per step.
 	var _launch_wait := 0
 	while not gm.is_game_active and _launch_wait < 300:

@@ -177,6 +177,13 @@ func _hang_job() -> Dictionary:
 		return {"done": false, "fraction": 0.2, "ok": true, "detail": "no response"}
 	return {"id": "launch_hang", "label": "Preparing launch", "weight": 1.0, "start": start_cb, "poll": poll_cb, "retryable": true}
 
+func _sheet_launch(menu) -> bool:
+	var sheet = menu.get("_launch_sheet")
+	if sheet == null or not is_instance_valid(sheet) or not bool(sheet.visible) or sheet.btn_launch == null:
+		return false
+	sheet.btn_launch.pressed.emit()
+	return true
+
 func _wait_launch_done(menu, gm, max_frames: int = 120) -> bool:
 	for i in max_frames:
 		if bool(gm.is_game_active) and menu.get("_launch_screen") == null:
@@ -199,11 +206,17 @@ func _section_hidden_and_restore() -> void:
 	# 1. Loader appears above hidden title, campaign and world.
 	var refresh_before := int(menu.refresh_all_count)
 	r22.btn_primary.pressed.emit()
+	await _frames(1)
+	var sheet = menu.get("_launch_sheet")
 	check(int(menu.refresh_all_count) == refresh_before, "valid Campaign FLY skips the full menu refresh")
+	check(sheet != null and is_instance_valid(sheet) and bool(sheet.visible), "Round 39: Campaign FLY opens the Launch Sheet")
+	check(sheet != null and str(sheet.selected_planet) == "earth" and str(sheet.selected_mission()) == "earth_coastal_01", "Round 39: Launch Sheet opens with the Campaign world selected")
+	check(menu._launch_screen == null, "Campaign FLY opens no loader before the sheet Launch button")
+	_sheet_launch(menu)
 	check(str(gm.get_selected_mission_id()) == "earth_coastal_01", "valid Campaign FLY selects the mission before the loader")
 	var scr = menu.get("_launch_screen")
 	var runner = menu.get("_launch_runner")
-	check(scr != null and is_instance_valid(scr) and scr.visible, "launch loader exists and is visible at FLY press")
+	check(scr != null and is_instance_valid(scr) and scr.visible, "launch loader exists and is visible at Launch press")
 	check(scr != null and scr.z_index == 1000, "launch loader stays on top of the menu")
 	check(not bool(menu.get_node("TitleScreen").visible), "title screen hidden as soon as loader exists")
 	check(menu.get("_campaign_view") != null and not menu._campaign_view.visible, "campaign hidden as soon as loader exists")
@@ -232,6 +245,8 @@ func _section_hidden_and_restore() -> void:
 	menu = _main_nodes()[0]
 	r22 = menu.get("_r22_campaign")
 	r22.btn_primary.pressed.emit()
+	await _frames(1)
+	_sheet_launch(menu)
 	runner = menu.get("_launch_runner")
 	var timeout_before := int(menu._launch_restore_calls.get("launch_timeout", 0))
 	if runner != null:
@@ -251,6 +266,8 @@ func _section_hidden_and_restore() -> void:
 	gm = _main_nodes()[1]
 	r22 = menu.get("_r22_campaign")
 	r22.btn_primary.pressed.emit()
+	await _frames(1)
+	_sheet_launch(menu)
 	runner = menu.get("_launch_runner")
 	if runner != null:
 		runner.jobs = [_fail_job(), _fail_job(), _fail_job(), _fail_job()]
@@ -302,6 +319,8 @@ func _section_stack_once() -> void:
 	var gm = _main_nodes()[1]
 	var before := int(gm.stack_spawn_count)
 	menu._r22_campaign.btn_primary.pressed.emit()
+	await _frames(1)
+	_sheet_launch(menu)
 	var active := await _wait_launch_done(menu, gm)
 	check(active, "stack-once campaign launch reached active flight")
 	check(int(gm.stack_spawn_count) - before == 1, "valid Campaign FLY builds one rocket stack, got %d" % (int(gm.stack_spawn_count) - before))
@@ -376,12 +395,24 @@ func _section_stack_once() -> void:
 	r22 = menu._r22_campaign
 	var block_before := int(gm.stack_spawn_count)
 	r22.btn_primary.pressed.emit()
-	await _frames(6)
-	check(menu._launch_screen == null and not bool(gm.is_game_active), "blocked FLY step creates no loader and no flight")
-	check(menu.is_campaign_open(), "blocked FLY step keeps Campaign open")
-	check(menu._top_message_lane != null and menu._top_message_lane.visible, "blocked FLY step shows its reason")
-	check(int(gm.stack_spawn_count) - block_before == 1, "blocked FLY restores one preview stack build, got %d" % (int(gm.stack_spawn_count) - block_before))
-	check(gm.current_stack != null and is_instance_valid(gm.current_stack), "blocked FLY leaves a visible preview stack")
+	await _frames(4)
+	var bsheet = menu.get("_launch_sheet")
+	check(bsheet != null and is_instance_valid(bsheet) and bool(bsheet.visible), "Round 39: blocked FLY step opens the Launch Sheet")
+	var brects: Dictionary = bsheet.measure_rects() if bsheet != null else {}
+	check(bsheet != null and not bool(brects.get("reachable", true)) and str(brects.get("status_text", "")) == "CANNOT REACH THIS WORLD", "Round 39: sheet says the rocket cannot reach this world")
+	check(bsheet != null and str(brects.get("fix_text", "")).begins_with("Fix: "), "Round 39: sheet shows one fix hint: " + str(brects.get("fix_text", "")))
+	check(menu._launch_screen == null and not bool(gm.is_game_active), "blocked FLY step creates no loader before Launch")
+	if bsheet != null:
+		bsheet.btn_launch.pressed.emit()
+	await _frames(4)
+	check(menu._launch_screen == null and not bool(gm.is_game_active), "blocked Launch creates no loader and no flight")
+	check(menu.is_campaign_open(), "blocked Launch keeps Campaign open")
+	check(menu.is_blocked_beat_active(), "blocked Launch plays the blocked beat")
+	check(menu._top_message_lane != null and menu._top_message_lane.visible, "blocked Launch shows its reason")
+	check(bsheet != null and bool(bsheet.visible), "blocked Launch keeps the sheet open")
+	check(int(gm.stack_spawn_count) == block_before, "blocked Launch builds no preview stack, got %d" % (int(gm.stack_spawn_count) - block_before))
+	menu._close_launch_sheet()
+	await _frames(2)
 
 	# Agency LAUNCH hand-off also builds the flight stack once.
 	await _prep_campaign_launch()
@@ -389,6 +420,9 @@ func _section_stack_once() -> void:
 	gm = _main_nodes()[1]
 	var agency_before := int(gm.stack_spawn_count)
 	menu._on_agency_launch_handoff(1)
+	await _frames(1)
+	check(menu._launch_sheet != null and is_instance_valid(menu._launch_sheet) and menu._launch_sheet.visible, "Round 39: agency LAUNCH opens the Launch Sheet")
+	_sheet_launch(menu)
 	var agency_active := await _wait_launch_done(menu, gm)
 	check(agency_active, "agency hand-off reached active flight")
 	check(int(gm.stack_spawn_count) - agency_before == 1, "Agency LAUNCH hand-off builds one stack, got %d" % (int(gm.stack_spawn_count) - agency_before))
@@ -438,6 +472,8 @@ func _section_cloud_idempotent() -> void:
 	var rebuilds_before := int(scene_clouds.shell_rebuild_count)
 	var skips_before := int(scene_clouds.shell_skip_count)
 	menu._r22_campaign.btn_primary.pressed.emit()
+	await _frames(4)
+	_sheet_launch(menu)
 	var active := await _wait_launch_done(menu, gm)
 	check(active, "cloud check campaign launch reached active flight")
 	check(int(scene_clouds.shell_rebuild_count) == rebuilds_before, "same-world Campaign FLY runs zero extra cloud shell rebuilds, got %d" % (int(scene_clouds.shell_rebuild_count) - rebuilds_before))

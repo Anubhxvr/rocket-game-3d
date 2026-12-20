@@ -267,13 +267,15 @@ func _test_board_and_launch_gate() -> void:
 		check(sc.lbl_dv.text.contains("%.0f" % float(st.get("dv_budget", 0.0))), "board label shows required dv %d" % step_num)
 		check(sc.lbl_reason.text == reason, "board label shows reason %d" % step_num)
 		check(not bool(data.get("launch_allowed", true)), "step %d blocked design is not launch allowed" % step_num)
-		check(ed.btn_use.disabled, "Launch disabled for blocked step %d" % step_num)
-		check(ed.btn_use.modulate.r < 0.99, "Launch is greyed for blocked step %d" % step_num)
-		# Pressing the blocked action path must never hand off a launch.
+		# Round 39: LAUNCH ROCKET stays live for a blocked step. It hands off to
+		# the Launch Sheet, which shows the reason and one fix hint.
+		check(not ed.btn_use.disabled, "Launch stays live for blocked step %d" % step_num)
+		check(ed.btn_use.modulate.r > 0.99, "Launch is not greyed for blocked step %d" % step_num)
+		handoff.clear()
 		sc._on_launch_requested()
 		await frames(1)
-		check(handoff.is_empty(), "blocked step %d never starts launch hand-off" % step_num)
-		check(sc.visible, "blocked Launch keeps the building open")
+		check(handoff.size() == 1 and int(handoff[0]) == step_num, "blocked step %d still hands off to the Launch Sheet" % step_num)
+		check(sc.visible, "blocked Launch keeps the building under the sheet")
 	# Feasible trial step 1 with a saved design allowed by the fake game gates.
 	gm.block_launch = ""
 	gm.block_mission = ""
@@ -284,11 +286,12 @@ func _test_board_and_launch_gate() -> void:
 	check(not ed.btn_use.disabled, "Launch enabled when board and game gates are clear: " + str(d1.get("reason", "")))
 	check(ed.btn_use.text == "LAUNCH", "amber action is labelled LAUNCH")
 	var design_before = ed.model.design.to_dict()
+	handoff.clear()
 	ed.btn_use.pressed.emit()
 	await frames(2)
 	check(handoff.size() == 1 and int(handoff[0]) == 1, "Launch hands off the current step once")
 	check(gm.used >= 1, "Launch saves and applies the design through the existing use path")
-	check(not sc.visible and not ed.visible, "Launch leaves the building")
+	check(sc.visible and ed.visible, "Launch keeps the building under the Launch Sheet")
 	# Game-level block also disables Launch even when the board text is clear.
 	sc.enter_agency("mission_control", 1)
 	await frames(2)
@@ -296,7 +299,7 @@ func _test_board_and_launch_gate() -> void:
 	gm.block_mission = "Launch blocked: Coastal Standard cannot complete test. Not enough fuel."
 	sc.refresh_mission_board()
 	await frames(1)
-	check(ed.btn_use.disabled, "game block disables Launch")
+	check(not ed.btn_use.disabled, "game block still opens the Launch Sheet (Launch not disabled)")
 	sc.close_for_launch()
 	sc.queue_free()
 	ed.queue_free()
@@ -552,10 +555,11 @@ func _test_menu_flow_and_round31() -> void:
 	check(hosted.btn_use != null and not hosted.btn_use.disabled, "menu Launch enabled for feasible trial step: " + str(agency.last_board_data.get("reason", "")))
 	gm.launch_steps.clear()
 	hosted.btn_use.pressed.emit()
-	await frames(12)
-	check(gm.launch_steps.has("pre_audio"), "menu Launch starts existing preflight prepare job: " + str(gm.launch_steps))
-	check(gm.launch_steps.has("prepare_world") or gm.launch_steps.has("spawn_stack") or gm.launch_steps.has("activate"), "menu Launch reaches the existing staged launch jobs: " + str(gm.launch_steps))
-	check(not agency.visible and not hosted.visible, "menu Launch leaves the building")
+	await frames(4)
+	check(menu._launch_sheet != null and is_instance_valid(menu._launch_sheet) and menu._launch_sheet.visible, "menu LAUNCH ROCKET opens the Launch Sheet")
+	check(menu._launch_sheet.selected_planet == "earth", "menu Launch Sheet starts on the current world")
+	check(gm.launch_steps.is_empty(), "menu LAUNCH ROCKET starts no launch job before the sheet Launch button")
+	check(agency.visible and hosted.visible, "menu LAUNCH ROCKET keeps the building under the sheet")
 	menu.queue_free()
 	gm.queue_free()
 	await frames(2)

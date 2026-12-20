@@ -93,7 +93,7 @@ func build() -> bool:
 	_adopt(btn_resume, layout)
 	if btn_launch != null:
 		btn_launch.name = "BtnLaunch"
-		btn_launch.text = "Continue"
+		btn_launch.text = "BUILD ROCKET"
 		btn_launch.add_theme_font_override("font", T.a_body_font(true))
 		Kit.apply_primary(btn_launch)
 	if btn_resume != null:
@@ -223,9 +223,9 @@ func _mission_display() -> String:
 func refresh() -> void:
 	if root == null:
 		return
-	var mission_txt := _mission_display()
+	# Round 39: one clear entry: BUILD ROCKET opens the hangar.
 	if btn_launch != null:
-		btn_launch.text = "Continue · " + mission_txt
+		btn_launch.text = "BUILD ROCKET"
 	var has_resume: bool = btn_resume != null and btn_resume.visible
 	if btn_launch != null:
 		btn_launch.visible = not has_resume

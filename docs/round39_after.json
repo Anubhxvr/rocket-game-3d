@@ -1,0 +1,524 @@
+{
+  "boot_ok": true,
+  "campaign_topbar_back_before": [
+    8.0,
+    2.0,
+    92.0,
+    44.0
+  ],
+  "campaign_topbar_brand_before": [],
+  "campaign_topbar_brand_visible_before": false,
+  "campaign_topbar_brand_visible_button_path": false,
+  "campaign_topbar_overlap_before": false,
+  "countdown_active": true,
+  "flight_label_before": [
+    56.0,
+    59.0,
+    134.0,
+    14.4
+  ],
+  "flight_label_nose_overlap_before": false,
+  "flight_nose_before": [
+    421.52,
+    132.21,
+    13.89,
+    20.66
+  ],
+  "frame_campaign": {
+    "frames": 200,
+    "label": "campaign",
+    "mean_ms": 0.4948,
+    "median_ms": 0.478,
+    "p95_ms": 0.542
+  },
+  "frame_launch_sheet": {
+    "frames": 200,
+    "label": "launch_sheet",
+    "mean_ms": 0.5675,
+    "median_ms": 0.518,
+    "p95_ms": 0.673
+  },
+  "frame_mc": {
+    "frames": 200,
+    "label": "mission_control",
+    "mean_ms": 0.4611,
+    "median_ms": 0.458,
+    "p95_ms": 0.503
+  },
+  "frame_title": {
+    "frames": 200,
+    "label": "title",
+    "mean_ms": 0.4694,
+    "median_ms": 0.467,
+    "p95_ms": 0.483
+  },
+  "godot": "4.7.2-stable (official)",
+  "launch_click_to_mission_ready_ms": 43.691,
+  "launch_sheet_rects": {
+    "advanced_label": [
+      480.0,
+      230.0,
+      330.0,
+      38.0
+    ],
+    "advanced_text": "",
+    "advanced_visible": false,
+    "back_button": [
+      8.0,
+      2.0,
+      92.0,
+      44.0
+    ],
+    "columns": 3,
+    "detail_panel": [
+      466.0,
+      56.0,
+      358.0,
+      322.0
+    ],
+    "fix_label": [
+      480.0,
+      192.0,
+      330.0,
+      36.0
+    ],
+    "fix_text": "",
+    "grid": [
+      30.0,
+      86.0,
+      410.0,
+      282.0
+    ],
+    "grid_panel": [
+      20.0,
+      56.0,
+      430.0,
+      322.0
+    ],
+    "have_dv": 10555.2748099896,
+    "launch_button": [
+      480.0,
+      312.0,
+      330.0,
+      52.0
+    ],
+    "launch_button_below_fold_px": 0.0,
+    "launch_button_enabled": true,
+    "launch_button_in_viewport": true,
+    "launch_button_visible": true,
+    "list_height": 282.0,
+    "mission_label": [
+      480.0,
+      96.0,
+      330.0,
+      18.0
+    ],
+    "mission_text": "Earth Orbit / 01",
+    "need_dv": 9327.08957497782,
+    "reachable": true,
+    "reason_label": [
+      480.0,
+      136.0,
+      330.0,
+      54.0
+    ],
+    "reason_text": "Your rocket can reach this world.",
+    "row_height": 90.0,
+    "rows": 3,
+    "selected_mission": "earth_orbit_01",
+    "selected_planet": "earth",
+    "simple_mode": true,
+    "status_label": [
+      480.0,
+      116.0,
+      330.0,
+      16.0
+    ],
+    "status_text": "CAN REACH THIS WORLD",
+    "tile_min_px": 90.0,
+    "tiles": [
+      [
+        30.0,
+        86.0,
+        132.0,
+        90.0
+      ],
+      [
+        168.0,
+        86.0,
+        132.0,
+        90.0
+      ],
+      [
+        306.0,
+        86.0,
+        132.0,
+        90.0
+      ],
+      [
+        30.0,
+        182.0,
+        132.0,
+        90.0
+      ],
+      [
+        168.0,
+        182.0,
+        132.0,
+        90.0
+      ],
+      [
+        306.0,
+        182.0,
+        132.0,
+        90.0
+      ],
+      [
+        30.0,
+        278.0,
+        132.0,
+        90.0
+      ],
+      [
+        168.0,
+        278.0,
+        132.0,
+        90.0
+      ],
+      [
+        306.0,
+        278.0,
+        132.0,
+        90.0
+      ]
+    ],
+    "top_bar": [
+      0.0,
+      0.0,
+      844.0,
+      48.0
+    ],
+    "viewport": [
+      844.0,
+      390.0
+    ],
+    "world_label": [
+      480.0,
+      64.0,
+      330.0,
+      34.0
+    ],
+    "world_text": "Earth"
+  },
+  "launch_sheet_rects_at_launch": {
+    "advanced_label": [
+      480.0,
+      230.0,
+      330.0,
+      38.0
+    ],
+    "advanced_text": "",
+    "advanced_visible": false,
+    "back_button": [
+      8.0,
+      2.0,
+      92.0,
+      44.0
+    ],
+    "columns": 3,
+    "detail_panel": [
+      466.0,
+      56.0,
+      358.0,
+      322.0
+    ],
+    "fix_label": [
+      480.0,
+      192.0,
+      330.0,
+      36.0
+    ],
+    "fix_text": "",
+    "grid": [
+      30.0,
+      86.0,
+      410.0,
+      282.0
+    ],
+    "grid_panel": [
+      20.0,
+      56.0,
+      430.0,
+      322.0
+    ],
+    "have_dv": 10555.2748099896,
+    "launch_button": [
+      480.0,
+      312.0,
+      330.0,
+      52.0
+    ],
+    "launch_button_below_fold_px": 0.0,
+    "launch_button_enabled": true,
+    "launch_button_in_viewport": true,
+    "launch_button_visible": false,
+    "list_height": 282.0,
+    "mission_label": [
+      480.0,
+      96.0,
+      330.0,
+      18.0
+    ],
+    "mission_text": "Earth Orbit / 01",
+    "need_dv": 9327.08957497782,
+    "reachable": true,
+    "reason_label": [
+      480.0,
+      136.0,
+      330.0,
+      54.0
+    ],
+    "reason_text": "Your rocket can reach this world.",
+    "row_height": 90.0,
+    "rows": 3,
+    "selected_mission": "earth_orbit_01",
+    "selected_planet": "earth",
+    "simple_mode": true,
+    "status_label": [
+      480.0,
+      116.0,
+      330.0,
+      16.0
+    ],
+    "status_text": "CAN REACH THIS WORLD",
+    "tile_min_px": 90.0,
+    "tiles": [
+      [
+        30.0,
+        86.0,
+        132.0,
+        90.0
+      ],
+      [
+        168.0,
+        86.0,
+        132.0,
+        90.0
+      ],
+      [
+        306.0,
+        86.0,
+        132.0,
+        90.0
+      ],
+      [
+        30.0,
+        182.0,
+        132.0,
+        90.0
+      ],
+      [
+        168.0,
+        182.0,
+        132.0,
+        90.0
+      ],
+      [
+        306.0,
+        182.0,
+        132.0,
+        90.0
+      ],
+      [
+        30.0,
+        278.0,
+        132.0,
+        90.0
+      ],
+      [
+        168.0,
+        278.0,
+        132.0,
+        90.0
+      ],
+      [
+        306.0,
+        278.0,
+        132.0,
+        90.0
+      ]
+    ],
+    "top_bar": [
+      0.0,
+      0.0,
+      844.0,
+      48.0
+    ],
+    "viewport": [
+      844.0,
+      390.0
+    ],
+    "world_label": [
+      480.0,
+      64.0,
+      330.0,
+      34.0
+    ],
+    "world_text": "Earth"
+  },
+  "launch_sheet_visible_at_launch": true,
+  "mc_strip_before": {
+    "button": [
+      718.0,
+      328.0,
+      96.0,
+      44.0
+    ],
+    "button_ink": [
+      734.5,
+      328.0,
+      63.0,
+      44.0
+    ],
+    "count": [
+      426.0,
+      322.0,
+      280.0,
+      56.0
+    ],
+    "count_ink": [
+      634.0,
+      322.0,
+      72.0,
+      56.0
+    ],
+    "panel": [
+      342.0,
+      322.0,
+      482.0,
+      56.0
+    ],
+    "tag": [
+      352.0,
+      322.0,
+      62.0,
+      56.0
+    ],
+    "tag_ink": [
+      352.0,
+      322.0,
+      60.0,
+      56.0
+    ],
+    "texts": [
+      "CAMPAIGN",
+      "0 of 15 done",
+      "CAMPAIGN"
+    ]
+  },
+  "mc_strip_overlap_pairs_before": 1,
+  "menu_frame_work": [
+    {
+      "frames": 200,
+      "label": "title",
+      "mean_ms": 0.4694,
+      "median_ms": 0.467,
+      "p95_ms": 0.483
+    },
+    {
+      "frames": 200,
+      "label": "mission_control",
+      "mean_ms": 0.4611,
+      "median_ms": 0.458,
+      "p95_ms": 0.503
+    },
+    {
+      "frames": 200,
+      "label": "campaign",
+      "mean_ms": 0.4948,
+      "median_ms": 0.478,
+      "p95_ms": 0.542
+    },
+    {
+      "frames": 200,
+      "label": "launch_sheet",
+      "mean_ms": 0.5675,
+      "median_ms": 0.518,
+      "p95_ms": 0.673
+    }
+  ],
+  "path_active": true,
+  "path_frames_waited": 1,
+  "path_steps": [
+    "title:BUILD ROCKET",
+    "hangar:LAUNCH",
+    "launch_sheet_open",
+    "sheet_world:earth",
+    "sheet:LAUNCH ROCKET"
+  ],
+  "path_wall_ms_from_launch_click": 44,
+  "pause_hit_rect": [
+    784.0,
+    4.0,
+    44.0,
+    44.0
+  ],
+  "pause_visible_rect": [
+    784.0,
+    4.0,
+    44.0,
+    44.0
+  ],
+  "stack_builds": 3,
+  "title_campaign_button_present": true,
+  "title_primary_text": "BUILD ROCKET",
+  "title_row_hit_before": [
+    [
+      20.0,
+      154.0,
+      480.0,
+      44.0
+    ],
+    [
+      20.0,
+      198.0,
+      480.0,
+      44.0
+    ]
+  ],
+  "title_row_visible_before": [
+    [
+      20.0,
+      154.0,
+      480.0,
+      44.0
+    ],
+    [
+      20.0,
+      198.0,
+      480.0,
+      44.0
+    ]
+  ],
+  "title_rows_text": [
+    "Campaign",
+    "Mission Control",
+    "Hangar",
+    "Tech Tree",
+    "Free Flight"
+  ],
+  "vacuum_sky": {
+    "below_horizon_band_px": 45.7,
+    "below_horizon_cut_rad": 0.18,
+    "covered_expected_34km": true,
+    "globe_sphere_visible": false,
+    "grid_horizon_ratio": 1.271,
+    "grid_radius_m": 837597.6,
+    "ground_visible": true,
+    "horizon_m": 659078.1,
+    "px_per_rad": 254.13,
+    "selected_alt": 34000.0,
+    "star_under_horizon_band_px": 30.5,
+    "star_under_horizon_cut_rad": 0.12
+  }
+}

@@ -427,35 +427,22 @@ func refresh_mission_board() -> void:
 	if lbl_reason != null:
 		lbl_reason.text = reason if reason != "" else "Ready to launch."
 		lbl_reason.add_theme_color_override("font_color", T.A_TEXT2 if reason != "" else T.A_GO)
-	var blocked: bool = reason != ""
+	# Round 39: LAUNCH ROCKET is always live. The Launch Sheet shows reachability,
+	# the reason and one fix hint; nothing is silently blocked here.
 	if editor.btn_use != null:
-		editor.btn_use.disabled = blocked
+		editor.btn_use.disabled = false
 		editor.btn_use.tooltip_text = reason
-		editor.btn_use.modulate = Color(0.62, 0.66, 0.70, 1.0) if blocked else Color.WHITE
+		editor.btn_use.modulate = Color.WHITE
 
 # ---------------------------------------------------------------- launch/exit
 
 func _on_launch_requested() -> void:
-	# Re-check right before any hand-off. Never start a flight the game blocks.
+	# Round 39: LAUNCH ROCKET always hands off to the Launch Sheet. The sheet
+	# shows the selected world, can/cannot reach, the reason and one fix hint,
+	# and re-checks every gate on its amber Launch button.
 	refresh_mission_board()
-	if not bool(last_board_data.get("launch_allowed", false)):
-		return
-	if game_manager != null and is_instance_valid(game_manager):
-		if game_manager.has_method("get_selected_mission_id"):
-			var sel := str(game_manager.get_selected_mission_id())
-			var mid := str(last_board_data.get("mission_id", ""))
-			if sel == mid:
-				if game_manager.has_method("get_launch_block_reason") and str(game_manager.get_launch_block_reason()) != "":
-					refresh_mission_board()
-					return
-				if game_manager.has_method("get_mission_block_reason") and str(game_manager.get_mission_block_reason()) != "":
-					refresh_mission_board()
-					return
 	if not launch_handler.is_valid():
 		return
-	transition_active = false
-	visible = false
-	editor.visible = false
 	editor.interaction_enabled = true
 	editor.modulate = Color.WHITE
 	if mission_board != null:
