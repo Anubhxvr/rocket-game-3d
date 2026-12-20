@@ -51,7 +51,8 @@ const BOOT_RESOURCES: Array[String] = [
 	"res://scenes/rocket_stack.tscn",
 	"res://scenes/booster.tscn",
 	"res://scenes/ship.tscn",
-	"res://scenes/main.tscn",
+	# Round 34: main.tscn is loaded at the launch_site step instead of racing
+	# the combo bake on the worker pool; cold boot stays at or below round 33.
 ]
 
 signal boot_finished(ok: bool)
