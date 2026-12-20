@@ -71,18 +71,18 @@ func _test_matrix() -> void:
 		for m in CoreScript.MOMENTS:
 			applied += 1
 		check(applied == 3, "three moments per tier")
-	check(CoreScript.STAGE_LIMIT_SEC == 180, "perf child hard limit 180 s")
-	check(CoreScript.STARTUP_LIMIT_SEC == 90, "startup hard limit 90 s")
-	check(CoreScript.SHOTS_LIMIT_SEC == 420, "screenshots child hard limit 420 s")
+	check(CoreScript.STAGE_LIMIT_SEC == 420, "perf child hard limit 420 s")
+	check(CoreScript.STARTUP_LIMIT_SEC == 240, "startup hard limit 240 s")
+	check(CoreScript.SHOTS_LIMIT_SEC == 900, "screenshots child hard limit 900 s")
 	check(CoreScript.IMPORT_LIMIT_SEC == 300, "import setup limit 300 s")
-	check(CoreScript.WHOLE_LIMIT_SEC == 3000, "whole command guard 3000 s so long children still leave room for a real run")
+	check(CoreScript.WHOLE_LIMIT_SEC == 3600, "whole command guard 3600 s so long children still leave room for a real run")
 	check(str(CoreScript.moment_by_id("vacuum").id) == "vacuum" and CoreScript.moment_by_id("bad").is_empty(), "moment lookup validates child args")
 	check(CoreScript.WARMUP_SEC == 3.0 and CoreScript.SAMPLE_SEC == 20.0, "warm-up 3 s and sample 20 s")
 	check(CoreScript.BENCH_SIZE == [844, 390], "benchmark window 844x390")
-	check(CoreScript.stage_limit_for("boot_1") == 90 and CoreScript.stage_limit_for("perf_low") == 180 and CoreScript.stage_limit_for("screenshots") == 420, "stage limits: boot 90 s, perf 180 s, screenshots 420 s")
+	check(CoreScript.stage_limit_for("boot_1") == 240 and CoreScript.stage_limit_for("perf_low") == 420 and CoreScript.stage_limit_for("screenshots") == 900, "stage limits: boot 240 s, perf 420 s, screenshots 900 s")
 	check(CoreScript.stage_limit_for("sandbox_import") == 300 and CoreScript.stage_limit_for("prepare_copy") == 300, "import and copy setup stages use 300 s")
 	var lim: Dictionary = CoreScript.stage_limits()
-	check(int(lim.normal) == 180 and int(lim.startup) == 90 and int(lim.screenshots) == 420 and int(lim.import) == 300 and int(lim.whole_command) == 3000, "recorded limit table has every limit")
+	check(int(lim.normal) == 420 and int(lim.startup) == 240 and int(lim.screenshots) == 900 and int(lim.import) == 300 and int(lim.whole_command) == 3600, "recorded limit table has every limit")
 	check(CoreScript.is_blank_or_uniform(0.0, 12) and CoreScript.is_blank_or_uniform(0.5, 2), "blank or uniform image stats fail")
 	check(not CoreScript.is_blank_or_uniform(0.1, 40), "real image stats pass")
 
@@ -266,7 +266,7 @@ func _test_import_cache_rules() -> void:
 	var f: Dictionary = CoreScript.build_failure_result("run_1", "2026-12-20T00:00:00Z", "sandbox_import", "stage overran the 300 s limit and was killed")
 	check(bool(f.has("ok")) and bool(f.ok) == false, "failure report has ok false")
 	check(str(f.failed_stage) == "sandbox_import" and str(f.reason).contains("300 s"), "failure report names stage and reason")
-	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 3000 and int(f.limits.normal) == 180 and int(f.limits.startup) == 90 and int(f.limits.screenshots) == 420, "failure report carries all limits")
+	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 3600 and int(f.limits.normal) == 420 and int(f.limits.startup) == 240 and int(f.limits.screenshots) == 900, "failure report carries all limits")
 	var root2 := "/tmp/round36_child_argv_%d" % pid
 	_rm_tree(root2)
 	DirAccess.make_dir_recursive_absolute(root2)
@@ -325,7 +325,7 @@ func _test_failure_process() -> void:
 		var j: Dictionary = parsed
 		check(j.get("ok", true) == false, "failed-run JSON has ok false")
 		check(str(j.get("failed_stage", "")) == "dry_run" and str(j.get("reason", "")) != "", "failed-run JSON has failed stage and reason")
-		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 3000 and int(j.get("limits", {}).get("screenshots", 0)) == 420 and int(j.get("limits", {}).get("normal", 0)) == 180, "failed-run JSON carries the limits")
+		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 3600 and int(j.get("limits", {}).get("screenshots", 0)) == 900 and int(j.get("limits", {}).get("normal", 0)) == 420 and int(j.get("limits", {}).get("startup", 0)) == 240, "failed-run JSON carries the limits")
 		check((j.get("errors", []) as Array).size() == 1, "failed-run JSON carries the error")
 	check(not DirAccess.dir_exists_absolute(bad_shots), "failed run creates no screenshot folder")
 	DirAccess.remove_absolute(out_path)

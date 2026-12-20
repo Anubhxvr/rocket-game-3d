@@ -45,7 +45,7 @@ The run uses a clearly named temporary copy of the runtime project with its own 
 
 The temporary copy reuses the project import cache in `.godot/imported` when it can. It copies only that cache, not the `.godot` editor state. If the cache is missing or not usable, it runs a full import.
 
-Every performance stage (one tier and one moment) stops at 180 seconds. The screenshots stage stops at 420 seconds. Every startup run stops at 90 seconds. The import and copy setup stages stop at 300 seconds. A stage that overruns is killed, recorded, and the run fails with a small JSON report. A whole-run guard stops new stages to finish inside 50 minutes (3,000 seconds). Each stage in the JSON records the exact command it ran and how many seconds it took.
+Every performance stage (one tier and one moment) stops at 420 seconds. The screenshots stage stops at 900 seconds. Every startup run stops at 240 seconds. The import and copy setup stages stop at 300 seconds. A stage that overruns is killed, recorded, and the run fails with a small JSON report. A whole-run guard stops new stages to finish inside 60 minutes (3,600 seconds). Each stage in the JSON records the exact command it ran and how many seconds it took.
 
 If the run fails, it still writes a small JSON file with `ok: false`, the failed stage, the reason and the limits. It does not print paths for files that were not written. The last line is `MAC_GATE_DONE ok=false errors=<n>`, and the exit code is 2.
 

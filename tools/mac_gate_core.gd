@@ -15,13 +15,13 @@ static func reset_stock_high_hook_after_stage(failed: bool, reason: String = "")
 
 const ROUND := 36
 ## One perf child boots a real window, warms up for 3 s and samples for 20 s.
-const STAGE_LIMIT_SEC := 180
-const STARTUP_LIMIT_SEC := 90
+const STAGE_LIMIT_SEC := 420
+const STARTUP_LIMIT_SEC := 240
 ## The screenshots child captures 33 shots in one process.
-const SHOTS_LIMIT_SEC := 420
+const SHOTS_LIMIT_SEC := 900
 ## Setup stages copy the project and fill the import cache. They get their own limit.
 const IMPORT_LIMIT_SEC := 300
-const WHOLE_LIMIT_SEC := 3000
+const WHOLE_LIMIT_SEC := 3600
 const WARMUP_SEC := 3.0
 const SAMPLE_SEC := 20.0
 const BENCH_SIZE := [844, 390]

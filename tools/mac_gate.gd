@@ -1089,7 +1089,7 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 			result.screenshots = _failed_shots_result(result.screenshots, str(sr.error))
 		if not bool(sr.ok):
 			errors.append("screenshots: " + str(sr.error))
-	# Twelve perf children: one tier and one moment per stage, each under 180 s.
+	# Twelve perf children: one tier and one moment per stage, each under 420 s.
 	var perf_lookup := {}
 	var live_tier_settings := {}
 	var stage_no := 7
