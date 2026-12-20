@@ -252,10 +252,108 @@ func _section_hidden_and_restore() -> void:
 	check(menu.get("_mission_control") == null or not menu._mission_control.visible, "return to menu hides Mission Control")
 	check(menu._launch_screen == null, "return to menu leaves no launch loader")
 
+func _section_stack_once() -> void:
+	# Valid Campaign FLY builds the launch stack once.
+	await _prep_campaign_launch()
+	var menu = _main_nodes()[0]
+	var gm = _main_nodes()[1]
+	var before := int(gm.stack_spawn_count)
+	menu._r22_campaign.btn_primary.pressed.emit()
+	var active := await _wait_launch_done(menu, gm)
+	check(active, "stack-once campaign launch reached active flight")
+	check(int(gm.stack_spawn_count) - before == 1, "valid Campaign FLY builds one rocket stack, got %d" % (int(gm.stack_spawn_count) - before))
+	check(gm.current_stack != null and is_instance_valid(gm.current_stack), "one launched stack exists after FLY")
+	gm.return_to_menu()
+	await _frames(5)
+
+	# Mission Control selection keeps its preview build.
+	menu.show_title(true)
+	await _frames(2)
+	menu._open_mission_control()
+	await _frames(4)
+	var mc_before := int(gm.stack_spawn_count)
+	var preview_before = gm.current_stack
+	menu._on_mission_pressed("earth_coastal_01")
+	await _frames(3)
+	check(menu._launch_screen == null, "Mission Control selection opens no loader")
+	check(int(gm.stack_spawn_count) - mc_before == 1, "Mission Control selection keeps one preview build, got %d" % (int(gm.stack_spawn_count) - mc_before))
+	check(gm.current_stack != null and is_instance_valid(gm.current_stack), "Mission Control selection leaves a preview stack")
+	check(gm.current_stack != preview_before, "Mission Control selection still replaces the preview stack")
+
+	# Interplanetary plan preview: no launch and no extra stack build.
+	await _prep_campaign_launch()
+	menu = _main_nodes()[0]
+	gm = _main_nodes()[1]
+	var r22 = menu._r22_campaign
+	r22.rows[3].pressed.emit()
+	await _frames(3)
+	r22 = menu._r22_campaign
+	var ip_before := int(gm.stack_spawn_count)
+	r22.btn_primary.pressed.emit()
+	await _frames(4)
+	check(menu._launch_screen == null and not bool(gm.is_game_active), "interplanetary plan preview does not launch")
+	check(menu._interplanetary_ui != null and menu._interplanetary_ui.visible and str(menu._interplanetary_ui.selected_mission_id) == "I01", "interplanetary plan preview opens I01")
+	check(int(gm.stack_spawn_count) == ip_before, "interplanetary plan preview builds no stack")
+	if menu._interplanetary_ui != null and menu._interplanetary_ui.has_method("close"):
+		menu._interplanetary_ui.close()
+		await _frames(3)
+
+	# Locked campaign step: no loader, no flight, no stack build.
+	EntitlementsScript.set_dev_full_game_unlocked(false)
+	await _prep_campaign_launch()
+	EntitlementsScript.set_dev_full_game_unlocked(false)
+	menu = _main_nodes()[0]
+	gm = _main_nodes()[1]
+	r22 = menu._r22_campaign
+	r22.rows[3].pressed.emit()
+	await _frames(3)
+	r22 = menu._r22_campaign
+	var locked_before := int(gm.stack_spawn_count)
+	r22.btn_primary.pressed.emit()
+	await _frames(4)
+	check(menu._launch_screen == null and not bool(gm.is_game_active), "locked campaign step creates no loader and no flight")
+	check(menu.is_campaign_open(), "locked campaign step keeps Campaign open")
+	check(menu._top_message_lane != null and menu._top_message_lane.visible, "locked campaign step shows its block reason")
+	check(int(gm.stack_spawn_count) == locked_before, "locked campaign step builds no stack")
+	EntitlementsScript.set_dev_full_game_unlocked(true)
+
+	# Playable but launch-blocked step (Orbit with Coastal Standard) keeps preview.
+	await _prep_campaign_launch()
+	menu = _main_nodes()[0]
+	gm = _main_nodes()[1]
+	gm.select_mission("earth_coastal_01")
+	gm.set_rocket_design(load("res://scripts/rocket_design.gd").default_design())
+	await _frames(3)
+	r22 = menu._r22_campaign
+	r22.rows[1].pressed.emit()
+	await _frames(3)
+	r22 = menu._r22_campaign
+	var block_before := int(gm.stack_spawn_count)
+	r22.btn_primary.pressed.emit()
+	await _frames(6)
+	check(menu._launch_screen == null and not bool(gm.is_game_active), "blocked FLY step creates no loader and no flight")
+	check(menu.is_campaign_open(), "blocked FLY step keeps Campaign open")
+	check(menu._top_message_lane != null and menu._top_message_lane.visible, "blocked FLY step shows its reason")
+	check(int(gm.stack_spawn_count) - block_before == 1, "blocked FLY restores one preview stack build, got %d" % (int(gm.stack_spawn_count) - block_before))
+	check(gm.current_stack != null and is_instance_valid(gm.current_stack), "blocked FLY leaves a visible preview stack")
+
+	# Agency LAUNCH hand-off also builds the flight stack once.
+	await _prep_campaign_launch()
+	menu = _main_nodes()[0]
+	gm = _main_nodes()[1]
+	var agency_before := int(gm.stack_spawn_count)
+	menu._on_agency_launch_handoff(1)
+	var agency_active := await _wait_launch_done(menu, gm)
+	check(agency_active, "agency hand-off reached active flight")
+	check(int(gm.stack_spawn_count) - agency_before == 1, "Agency LAUNCH hand-off builds one stack, got %d" % (int(gm.stack_spawn_count) - agency_before))
+	gm.return_to_menu()
+	await _frames(5)
+
 func run() -> void:
 	await _section_paint_once()
 	if await _boot_main():
 		await _section_hidden_and_restore()
+		await _section_stack_once()
 	print("ROUND37_LAUNCH_LOAD_CHECKS %s checks=%d failures=%d" % ["PASS" if failures.is_empty() else "FAIL", checks, failures.size()])
 	for f in failures:
 		print("FAIL: " + f)

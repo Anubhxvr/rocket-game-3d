@@ -801,7 +801,10 @@ func launch_block_reason_for(twr: float, design_name: String, planet_name: Strin
 func can_launch_selected() -> bool:
 	return get_launch_block_reason() == ""
 
-func select_mission(mission_id: String) -> bool:
+## Round 37: stack_spawn_count proves one stack build per launch.
+var stack_spawn_count: int = 0
+
+func select_mission(mission_id: String, spawn_preview: bool = true) -> bool:
 	if not MissionCatalogScript.get_ids().has(mission_id) or not ContentDBScript.has_id(ContentDBScript.KIND_MISSION, mission_id):
 		return false
 	selected_mission_id = mission_id
@@ -810,9 +813,22 @@ func select_mission(mission_id: String) -> bool:
 	mission_changed.emit(mission_id)
 	if not is_game_active:
 		_apply_preview_environment()
-		if stack_scene:
+		if spawn_preview and stack_scene:
 			_spawn_initial_stack()
 	return true
+
+## Round 37 launch path: save and select the mission without a preview stack.
+## The launch stack job builds the one flight stack.
+func select_mission_for_launch(mission_id: String) -> bool:
+	return select_mission(mission_id, false)
+
+## Used only when a launch gate blocks after launch selection skipped the preview.
+func ensure_selected_preview() -> void:
+	if is_game_active:
+		return
+	_apply_preview_environment()
+	if stack_scene:
+		_spawn_initial_stack()
 
 func set_rocket_design(design) -> void:
 	if design == null:
@@ -1335,6 +1351,7 @@ func _setup_initial_game() -> void:
 	is_game_active = false
 
 func _spawn_initial_stack() -> void:
+	stack_spawn_count += 1
 	# Lights reset to ON for every fresh pad stack (title, start, restart).
 	_lights_enabled = true
 	# Clear existing vehicles

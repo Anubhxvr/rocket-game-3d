@@ -2062,8 +2062,19 @@ func _on_agency_launch_handoff(step_num: int) -> void:
 	if not st.is_empty() and is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
 		var mid := str(st.get("mission_id", ""))
 		if MissionCatalogScript.get_ids().has(mid):
-			game_manager.select_mission(mid)
-	call_deferred("_on_launch_pressed")
+			# Round 37: no preview stack on a launch hand-off.
+			if game_manager.has_method("select_mission_for_launch"):
+				game_manager.select_mission_for_launch(mid)
+			else:
+				game_manager.select_mission(mid)
+	call_deferred("_finish_agency_handoff_launch")
+
+func _finish_agency_handoff_launch() -> void:
+	_on_launch_pressed()
+	if _launch_screen == null and is_instance_valid(game_manager) and not bool(game_manager.is_game_active):
+		if game_manager.has_method("ensure_selected_preview"):
+			game_manager.ensure_selected_preview()
+		_refresh_all()
 
 func open_legacy_builder(return_screen: String = "title") -> void:
 	_open_builder(return_screen)
@@ -2996,7 +3007,14 @@ func _on_campaign_card_pressed(step_num: int) -> void:
 		_open_interplanetary_preview(mid)
 		return
 	if is_instance_valid(game_manager) and game_manager.has_method("select_mission"):
-		if not game_manager.select_mission(mid):
+		# Round 37: a launch uses the launch-only selection so the flight stack
+		# is built once. Other callers keep the visible preview.
+		var selected_ok := false
+		if game_manager.has_method("select_mission_for_launch"):
+			selected_ok = bool(game_manager.select_mission_for_launch(mid))
+		else:
+			selected_ok = bool(game_manager.select_mission(mid))
+		if not selected_ok:
 			return
 	_mc_selected_mission_id = mid
 	var mission := MissionCatalogScript.get_mission(mid)
@@ -3006,6 +3024,13 @@ func _on_campaign_card_pressed(step_num: int) -> void:
 	# the campaign open and show the reason in the shared top lane.
 	_launch_campaign_step = step_num
 	_on_launch_pressed()
+	if _launch_screen == null and is_instance_valid(game_manager) and not bool(game_manager.is_game_active):
+		# A launch gate blocked after selection skipped the preview. Restore the
+		# existing visible preview and refreshed card state.
+		if game_manager.has_method("ensure_selected_preview"):
+			game_manager.ensure_selected_preview()
+		_refresh_all()
+		_launch_campaign_step = 0
 
 
 func _leave_results_to_menu() -> void:
