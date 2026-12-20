@@ -79,7 +79,7 @@ func _run() -> void:
 		print("PERF35 tier=%s moment=%s draw_calls=%s primitives=%s structural_draws=%d structural_prims=%d nodes=%d meshes=%d multimeshes=%d hud_us=%.1f deck_us=%.1f plume_us=%.1f sim_us=%.1f allocs=%s" % [
 			str(r.tier), str(r.moment), str(r.rendering_info.draw_calls), str(r.rendering_info.primitives),
 			int(r.structural.draw_units), int(r.structural.primitives), int(r.tree.node_count), int(r.tree.mesh_instance_3d_visible), int(r.tree.multimesh_instance_3d_visible),
-			float(r.paths_us.hud_update) + float(r.paths_us.hud_draw), float(r.paths_us.cloud_deck), float(r.paths_us.exhaust), float(r.paths_us.flight_sim), str(r.allocs_per_frame)])
+			float(r.paths_us.get("hud_update", 0.0)) + float(r.paths_us.get("hud_draw", 0.0)), float(r.paths_us.get("cloud_deck", 0.0)), float(r.paths_us.get("exhaust", 0.0)), float(r.paths_us.get("flight_sim", 0.0)), str(r.allocs_per_frame)])
 	print("PERF35_SAVED " + _out_path)
 	_main.queue_free()
 	await _frames_n(2)
