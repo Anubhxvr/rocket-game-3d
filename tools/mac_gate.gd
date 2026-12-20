@@ -190,24 +190,30 @@ func _run_dry_run(out_arg: String, shots_abs: String, run_id: String, date_key: 
 	result["summary"] = Core.build_summary([], _display_path(out_arg), _display_rel_shots(shots_abs), false, true)
 	result["summary"]["dry_run"] = true
 	result["summary"]["note"] = "DRY RUN only. No FPS, GPU counter, pixel or startup value was measured."
+	var dry_errors: Array = result.dry_run_checks.errors
+	result["ok"] = dry_errors.is_empty()
+	result["errors"] = dry_errors.duplicate()
+	if not dry_errors.is_empty():
+		result["failed_stage"] = "dry_run"
+		result["reason"] = str(dry_errors[0])
 	if not _write_json(out_abs, result):
 		printerr("MAC_GATE_DRY_RUN_WRITE_FAILED " + out_abs)
-		quit(1)
+		quit(2)
 		return
 	var verify := _read_json(out_abs)
 	if verify.is_empty():
 		printerr("MAC_GATE_DRY_RUN_READBACK_FAILED " + out_abs)
-		quit(1)
+		quit(2)
 		return
 	result.dry_run_checks.output_write_ok = true
 	result.dry_run_checks["output_readback_ok"] = true
 	_write_json(out_abs, result)
-	print("MAC_GATE dry-run: tiers=%d perf_rows=%d shots=%d scenes=%d errors=%d" % [Core.TIERS.size(), (result.perf as Array).size(), (result.screenshots.shots as Array).size(), scenes.size(), (result.dry_run_checks.errors as Array).size()])
+	print("MAC_GATE dry-run: tiers=%d perf_rows=%d shots=%d scenes=%d errors=%d" % [Core.TIERS.size(), (result.perf as Array).size(), (result.screenshots.shots as Array).size(), scenes.size(), dry_errors.size()])
 	print("MAC_GATE dry-run: no real FPS, GPU counters, pixels or startup timings were measured.")
-	print("MAC_GATE_JSON " + out_abs)
-	print("MAC_GATE_SHOTS " + shots_abs)
-	print("MAC_GATE_DRY_RUN_DONE")
-	quit(0 if (result.dry_run_checks.errors as Array).is_empty() else 1)
+	if not dry_errors.is_empty():
+		print("MAC_GATE_FAILED stage=dry_run reason=" + str(dry_errors[0]))
+	_print_paths_and_done(result, out_abs, shots_abs)
+	quit(0 if dry_errors.is_empty() else 2)
 
 func _tier_ids() -> Array:
 	var out: Array = []
@@ -293,7 +299,7 @@ func _base_result(run_id: String, date_key: String, dry: bool, out_arg: String, 
 			"adaptive_scaling": "disabled with QualityTier.probe_mode during every perf row",
 			"focus": "window moved to foreground before each row; any focus loss makes the row invalid",
 			"sandbox": "temporary project copy with its own custom user folder; real user:// is not used",
-			"stage_limits_sec": {"normal": Core.STAGE_LIMIT_SEC, "startup": Core.STARTUP_LIMIT_SEC, "whole_command": Core.WHOLE_LIMIT_SEC},
+			"stage_limits_sec": Core.stage_limits(),
 			"instrument_note": "Fixed performance numbers and GPU counters are real only when mode is mac_real.",
 		},
 		"tiers": tiers,
@@ -315,6 +321,7 @@ func _base_result(run_id: String, date_key: String, dry: bool, out_arg: String, 
 			"captured_count": 0,
 			"failed_count": 0,
 		},
+		"limits": Core.stage_limits(),
 		"summary": {},
 	}
 	return result
@@ -960,23 +967,22 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	var copy_info := _prepare_sandbox(sandbox_root, sandbox_id)
 	if not bool(copy_info.ok):
 		printerr("MAC_GATE_COPY_FAILED " + str(copy_info.error))
-		_print_coord_summary(result, out_abs, shots_abs)
-		quit(2)
+		_fail_coordinator(result, out_abs, shots_abs, "prepare_copy", str(copy_info.error), sandbox_root, sandbox_id)
 		return
-	# Optional import stage: needed on a clean pull with no .godot cache.
-	if not DirAccess.dir_exists_absolute(sandbox_root.path_join(".godot/imported")):
-		print("MAC_GATE stage 2/18 import assets in the temporary copy")
-		var imp := await _run_raw_process(["--headless", "--path", sandbox_root, "--import"], Core.STAGE_LIMIT_SEC)
-		result.stage_runs.append({"stage": "sandbox_import", "ok": bool(imp.ok), "overrun": bool(imp.overrun), "elapsed_sec": imp.elapsed_sec, "error": imp.error})
-		if not bool(imp.ok):
-			printerr("MAC_GATE_IMPORT_FAILED " + str(imp.error) + " — stopped instead of running on a half copy.")
-			_cleanup_sandbox(sandbox_root, sandbox_id)
-			_print_coord_summary(result, out_abs, shots_abs)
-			quit(2)
-			return
-	else:
-		print("MAC_GATE stage 2/18 import cache present in the temporary copy")
-		result.stage_runs.append({"stage": "sandbox_import", "ok": true, "overrun": false, "elapsed_sec": 0.0, "error": "import cache copied"})
+	var import_mode := str(copy_info.get("import_mode", "full_import"))
+	# The import stage always runs. With a copied cache Godot only fills gaps.
+	print("MAC_GATE stage 2/18 import assets in the temporary copy (mode=%s, limit %d s)" % [import_mode, Core.IMPORT_LIMIT_SEC])
+	var imp := await _run_raw_process(["--headless", "--path", sandbox_root, "--import"], Core.IMPORT_LIMIT_SEC)
+	result.stage_runs.append({
+		"stage": "sandbox_import", "ok": bool(imp.ok), "overrun": bool(imp.overrun),
+		"elapsed_sec": imp.elapsed_sec, "error": imp.error,
+		"import_mode": import_mode, "import_limit_sec": Core.IMPORT_LIMIT_SEC,
+		"cache_files": int(copy_info.get("cache_files", 0)),
+	})
+	if not bool(imp.ok):
+		printerr("MAC_GATE_IMPORT_FAILED " + str(imp.error) + " — stopped instead of running on a half copy.")
+		_fail_coordinator(result, out_abs, shots_abs, "sandbox_import", str(imp.error), sandbox_root, sandbox_id)
+		return
 	var tmp_results := sandbox_root.get_base_dir().path_join("aether_mac_gate_results_" + run_id)
 	DirAccess.make_dir_recursive_absolute(tmp_results)
 	# 3 cold startup runs.
@@ -1057,17 +1063,32 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 		if live_tier_settings.has(str(tr.id)):
 			tr.settings = live_tier_settings[str(tr.id)]
 			tr.settings_source = "measured"
-	result["errors"] = errors
 	result.summary = Core.build_summary(final_rows, _display_path(out_arg), _display_rel_shots(shots_abs), true, false)
 	result.summary["note"] = "One run on this Mac. Causes are candidates from settings and rows, not a profiler result."
 	result["summary_paths"] = {"json": _display_path(out_arg), "screenshots": _display_rel_shots(shots_abs)}
+	result["ok"] = errors.is_empty()
+	if errors.is_empty():
+		result["failed_stage"] = null
+		result["reason"] = ""
+	else:
+		var failed_stage := "coordinator"
+		for sr in result.stage_runs:
+			if sr is Dictionary and not bool(sr.get("ok", true)):
+				failed_stage = str(sr.get("stage", "coordinator"))
+				break
+		result["failed_stage"] = failed_stage
+		result["reason"] = str(errors[0])
+	result["limits"] = Core.stage_limits()
+	result["errors"] = errors
 	if not _write_json(out_abs, result):
 		printerr("MAC_GATE_WRITE_FAILED " + out_abs)
 		errors.append("cannot write JSON report")
+		result["errors"] = errors
+		result["ok"] = false
 	_cleanup_sandbox(sandbox_root, sandbox_id)
 	_cleanup_dir(tmp_results)
 	_print_coord_summary(result, out_abs, shots_abs)
-	quit(0 if errors.is_empty() else 1)
+	quit(0 if errors.is_empty() else 2)
 
 func _whole_guard_hit() -> bool:
 	return float(Time.get_ticks_msec() - _run_started_ms) / 1000.0 >= float(Core.WHOLE_LIMIT_SEC)
@@ -1122,9 +1143,26 @@ func _print_coord_summary(result: Dictionary, out_abs: String, shots_abs: String
 	for i in causes.size():
 		var c: Dictionary = causes[i]
 		print("MAC_GATE_CAUSE %d: %s [%s] — %s" % [i + 1, str(c.get("label", "")), str(c.get("confidence", "")), str((c.get("evidence", []) as Array)[0] if not (c.get("evidence", []) as Array).is_empty() else "")])
-	print("MAC_GATE_JSON " + out_abs)
-	print("MAC_GATE_SHOTS " + shots_abs)
-	print("MAC_GATE_DONE errors=%d" % (result.get("errors", []) as Array).size())
+	_print_paths_and_done(result, out_abs, shots_abs)
+
+func _print_paths_and_done(result: Dictionary, out_abs: String, shots_abs: String) -> void:
+	if FileAccess.file_exists(out_abs):
+		print("MAC_GATE_JSON " + out_abs)
+	if DirAccess.dir_exists_absolute(shots_abs):
+		print("MAC_GATE_SHOTS " + shots_abs)
+	var errs: Array = result.get("errors", [])
+	var ok := bool(result.get("ok", errs.is_empty()))
+	print("MAC_GATE_DONE ok=%s errors=%d" % ["true" if ok else "false", errs.size()])
+
+func _fail_coordinator(result: Dictionary, out_abs: String, shots_abs: String, failed_stage: String, reason: String, sandbox_root: String = "", sandbox_id: String = "") -> void:
+	if sandbox_root != "":
+		_cleanup_sandbox(sandbox_root, sandbox_id)
+	var small := Core.build_failure_result(str(result.get("run_id", "")), str(result.get("generated_at", "")), failed_stage, reason)
+	if not _write_json(out_abs, small):
+		printerr("MAC_GATE_WRITE_FAILED " + out_abs)
+	print("MAC_GATE_FAILED stage=%s reason=%s" % [failed_stage, reason])
+	_print_paths_and_done(small, out_abs, shots_abs)
+	quit(2)
 
 # ---- coordinator process helpers and safe sandbox
 
@@ -1253,9 +1291,11 @@ func _copy_tree(src: String, dst: String, excludes: Array) -> Dictionary:
 
 func _prepare_sandbox(sandbox_root: String, sandbox_id: String) -> Dictionary:
 	var src_root := ProjectSettings.globalize_path("res://")
-	var excludes := [".git", "build", "docs", "tests", "addons"]
+	# .godot is not copied as editor state. Only .godot/imported is copied below.
+	var excludes := [".git", ".godot", "build", "docs", "tests", "addons"]
+	var size_excludes := ["build", "docs", "tests", "addons"]
 	var t0 := Time.get_ticks_msec()
-	var needed := _dir_size_bytes(src_root, excludes)
+	var needed := _dir_size_bytes(src_root, size_excludes)
 	var df := _free_bytes_kb(sandbox_root.get_base_dir())
 	if df >= 0 and df < (needed / 1024) * 2 + 256000:
 		return {"ok": false, "error": "disk space is short: need about %d MB, have %d MB" % [int((needed / 1048576) * 2 + 256), int(df / 1024)]}
@@ -1267,9 +1307,22 @@ func _prepare_sandbox(sandbox_root: String, sandbox_id: String) -> Dictionary:
 	if not bool(cp.ok):
 		_cleanup_dir(sandbox_root)
 		return {"ok": false, "error": str(cp.error)}
-	if float(Time.get_ticks_msec() - t0) / 1000.0 > float(Core.STAGE_LIMIT_SEC):
+	var import_mode := Core.import_mode_for(src_root)
+	var cache_files := 0
+	if import_mode == "cache_copied":
+		var cache_src := Core.import_cache_dir(src_root)
+		var cache_dst := Core.import_cache_dir(sandbox_root)
+		DirAccess.make_dir_recursive_absolute(cache_dst)
+		var cc := _copy_tree(cache_src, cache_dst, [])
+		if bool(cc.ok) and int(cc.files) > 0:
+			cache_files = int(cc.files)
+		else:
+			# A broken cache copy falls back to a full import.
+			_cleanup_dir(sandbox_root.path_join(".godot"))
+			import_mode = "full_import"
+	if float(Time.get_ticks_msec() - t0) / 1000.0 > float(Core.IMPORT_LIMIT_SEC):
 		_cleanup_dir(sandbox_root)
-		return {"ok": false, "error": "project copy overran the 60 s limit"}
+		return {"ok": false, "error": "project copy overran the %d s setup limit" % Core.IMPORT_LIMIT_SEC}
 	var pg_path := sandbox_root.path_join("project.godot")
 	var pg := FileAccess.get_file_as_string(pg_path)
 	if pg == "":
@@ -1286,8 +1339,8 @@ func _prepare_sandbox(sandbox_root: String, sandbox_id: String) -> Dictionary:
 	if not pg.contains(sandbox_id):
 		_cleanup_dir(sandbox_root)
 		return {"ok": false, "error": "temporary project name was not applied"}
-	print("MAC_GATE sandbox=%s files=%d size_mb=%.1f (excluded .git, build, docs, tests)" % [sandbox_root, int(cp.files), float(needed) / 1048576.0])
-	return {"ok": true, "error": ""}
+	print("MAC_GATE sandbox=%s files=%d size_mb=%.1f import_mode=%s cache_files=%d (excluded .git, build, docs, tests; .godot editor state not copied)" % [sandbox_root, int(cp.files), float(needed) / 1048576.0, import_mode, cache_files])
+	return {"ok": true, "error": "", "import_mode": import_mode, "cache_files": cache_files}
 
 func _free_bytes_kb(path_abs: String) -> int:
 	var out: Array = []

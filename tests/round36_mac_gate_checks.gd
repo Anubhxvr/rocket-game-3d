@@ -25,7 +25,9 @@ func _run_all() -> void:
 	_test_stats()
 	_test_causes()
 	_test_tier_hook()
+	_test_import_cache_rules()
 	await _test_dry_run_process()
+	await _test_failure_process()
 	var ok := failures.is_empty()
 	print("ROUND36_MAC_GATE_CHECKS %s checks=%d failures=%d" % ["PASS" if ok else "FAIL", checks, failures.size()])
 	quit(0 if ok else 1)
@@ -69,11 +71,15 @@ func _test_matrix() -> void:
 		check(applied == 3, "three moments per tier")
 	check(CoreScript.STAGE_LIMIT_SEC == 60, "stage hard limit 60 s")
 	check(CoreScript.STARTUP_LIMIT_SEC == 90, "startup hard limit 90 s")
-	check(CoreScript.WHOLE_LIMIT_SEC == 780, "whole command guard leaves room for one hung stage inside 15 minutes")
+	check(CoreScript.IMPORT_LIMIT_SEC == 300, "import setup limit 300 s")
+	check(CoreScript.WHOLE_LIMIT_SEC == 1200, "whole command guard 1200 s so slow setup still leaves room for a real run")
 	check(str(CoreScript.moment_by_id("vacuum").id) == "vacuum" and CoreScript.moment_by_id("bad").is_empty(), "moment lookup validates child args")
 	check(CoreScript.WARMUP_SEC == 3.0 and CoreScript.SAMPLE_SEC == 20.0, "warm-up 3 s and sample 20 s")
 	check(CoreScript.BENCH_SIZE == [844, 390], "benchmark window 844x390")
 	check(CoreScript.stage_limit_for("boot_1") == 90 and CoreScript.stage_limit_for("perf_low") == 60 and CoreScript.stage_limit_for("screenshots") == 60, "stage limits: boot 90 s, other stages 60 s")
+	check(CoreScript.stage_limit_for("sandbox_import") == 300 and CoreScript.stage_limit_for("prepare_copy") == 300, "import and copy setup stages use 300 s")
+	var lim: Dictionary = CoreScript.stage_limits()
+	check(int(lim.normal) == 60 and int(lim.startup) == 90 and int(lim.import) == 300 and int(lim.whole_command) == 1200, "recorded limit table has every limit")
 	check(CoreScript.is_blank_or_uniform(0.0, 12) and CoreScript.is_blank_or_uniform(0.5, 2), "blank or uniform image stats fail")
 	check(not CoreScript.is_blank_or_uniform(0.1, 40), "real image stats pass")
 
@@ -218,6 +224,89 @@ func _test_tier_hook() -> void:
 	check(gate_src.contains("reset_stock_high_hook_after_stage"), "failed-stage reset helper lives in the gate rules")
 
 
+func _test_import_cache_rules() -> void:
+	var pid := OS.get_process_id()
+	var root := "/tmp/round36_import_cache_%d" % pid
+	_rm_tree(root)
+	DirAccess.make_dir_recursive_absolute(root)
+	check(not CoreScript.has_usable_import_cache(root), "no .godot cache means full import")
+	check(CoreScript.import_mode_for(root) == "full_import", "missing cache records full_import")
+	DirAccess.make_dir_recursive_absolute(root.path_join(".godot/imported"))
+	check(not CoreScript.has_usable_import_cache(root), "empty cache folder means full import")
+	var zero := FileAccess.open(root.path_join(".godot/imported/empty.ctex"), FileAccess.WRITE)
+	if zero != null:
+		zero.close()
+	check(not CoreScript.has_usable_import_cache(root), "zero-byte cache file is not usable")
+	var good := FileAccess.open(root.path_join(".godot/imported/sample.ctex"), FileAccess.WRITE)
+	if good != null:
+		good.store_string("cache")
+		good.close()
+	check(CoreScript.has_usable_import_cache(root), "non-empty import cache is usable")
+	check(CoreScript.import_mode_for(root) == "cache_copied", "usable cache records cache_copied")
+	check(CoreScript.import_cache_dir(root) == root.path_join(".godot/imported"), "cache path is .godot/imported")
+	var f: Dictionary = CoreScript.build_failure_result("run_1", "2026-12-20T00:00:00Z", "sandbox_import", "stage overran the 300 s limit and was killed")
+	check(bool(f.has("ok")) and bool(f.ok) == false, "failure report has ok false")
+	check(str(f.failed_stage) == "sandbox_import" and str(f.reason).contains("300 s"), "failure report names stage and reason")
+	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 1200 and int(f.limits.normal) == 60 and int(f.limits.startup) == 90, "failure report carries all limits")
+	_rm_tree(root)
+
+func _rm_tree(path_abs: String) -> void:
+	if path_abs == "" or not DirAccess.dir_exists_absolute(path_abs):
+		return
+	var da := DirAccess.open(path_abs)
+	if da == null:
+		return
+	da.list_dir_begin()
+	var nm := da.get_next()
+	while nm != "":
+		if nm != "." and nm != "..":
+			var p := path_abs.path_join(nm)
+			if da.current_is_dir():
+				_rm_tree(p)
+			else:
+				DirAccess.remove_absolute(p)
+		nm = da.get_next()
+	da.list_dir_end()
+	DirAccess.remove_absolute(path_abs)
+
+func _line_value(out_text: String, prefix: String) -> String:
+	for line in out_text.split("\n"):
+		if line.begins_with(prefix):
+			return line.substr(prefix.length()).strip_edges()
+	return ""
+
+func _test_failure_process() -> void:
+	var pid := OS.get_process_id()
+	var block := "/tmp/round36_mac_gate_block_%d" % pid
+	var out_path := "/tmp/round36_mac_gate_fail_%d.json" % pid
+	_rm_tree(block)
+	DirAccess.remove_absolute(out_path)
+	var bf := FileAccess.open(block, FileAccess.WRITE)
+	if bf != null:
+		bf.store_string("block folder creation")
+		bf.close()
+	var bad_shots := block.path_join("shots")
+	var r: Dictionary = _run_tool(["--dry-run", "--out=" + out_path, "--screenshots-dir=" + bad_shots])
+	var out_text := str(r.out)
+	check(int(r.code) == 2, "failed run exits with code 2: " + out_text.right(300))
+	check(out_text.contains("MAC_GATE_DONE ok=false errors=1"), "failed run prints ok=false with its error count")
+	check(out_text.contains("MAC_GATE_FAILED stage=dry_run"), "failed run names the failed stage and reason")
+	var printed_json := _line_value(out_text, "MAC_GATE_JSON ")
+	check(printed_json != "" and FileAccess.file_exists(printed_json), "failed run prints only an existing JSON path")
+	check(_line_value(out_text, "MAC_GATE_SHOTS ") == "", "failed run does not print a missing screenshot folder path")
+	check(FileAccess.file_exists(out_path), "failed run writes the JSON file")
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(out_path)) if FileAccess.file_exists(out_path) else null
+	check(parsed is Dictionary, "failed-run JSON parses")
+	if parsed is Dictionary:
+		var j: Dictionary = parsed
+		check(j.get("ok", true) == false, "failed-run JSON has ok false")
+		check(str(j.get("failed_stage", "")) == "dry_run" and str(j.get("reason", "")) != "", "failed-run JSON has failed stage and reason")
+		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 1200, "failed-run JSON carries the limits")
+		check((j.get("errors", []) as Array).size() == 1, "failed-run JSON carries the error")
+	check(not DirAccess.dir_exists_absolute(bad_shots), "failed run creates no screenshot folder")
+	DirAccess.remove_absolute(out_path)
+	DirAccess.remove_absolute(block)
+
 func _run_tool(extra: Array) -> Dictionary:
 	var out: Array = []
 	var a: Array = ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "tools/mac_gate.gd", "--"]
@@ -234,6 +323,11 @@ func _test_dry_run_process() -> void:
 	check(int(r.code) == 0, "dry-run child exits 0: " + str(r.out).right(300))
 	check(str(r.out).contains("MAC_GATE stage 1/1 dry-run"), "dry-run prints a stage progress line")
 	check(str(r.out).contains("no real FPS"), "dry-run says no real FPS was measured")
+	check(str(r.out).contains("MAC_GATE_DONE ok=true errors=0"), "successful run prints ok=true with zero errors")
+	var printed_json := _line_value(str(r.out), "MAC_GATE_JSON ")
+	var printed_shots := _line_value(str(r.out), "MAC_GATE_SHOTS ")
+	check(printed_json != "" and FileAccess.file_exists(printed_json), "printed JSON path exists")
+	check(printed_shots != "" and DirAccess.dir_exists_absolute(printed_shots), "printed screenshot folder exists")
 	check(FileAccess.file_exists(out_path), "dry-run writes the JSON file")
 	var txt := FileAccess.get_file_as_string(out_path) if FileAccess.file_exists(out_path) else ""
 	var parsed = JSON.parse_string(txt)
@@ -324,7 +418,11 @@ func _test_dry_run_process() -> void:
 	check(gate_src.contains("VSYNC_DISABLED") and gate_src.contains("window_is_focused") and gate_src.contains("probe_mode = true"), "kit disables vsync, records focus and disables adaptive scaling")
 	check(gate_src.contains("force_full_gpu_path_for_tools") == false, "kit uses the core hook helpers, not direct flag writes")
 	check(gate_src.contains("reset_stock_high_hook_after_stage"), "coordinator resets the hook after each perf child")
-	check(gate_src.contains("\".git\", \"build\", \"docs\", \"tests\""), "sandbox copy excludes .git, build and test output folders")
+	check(gate_src.contains("\".git\", \".godot\", \"build\", \"docs\", \"tests\", \"addons\""), "sandbox copy excludes .git, .godot editor state, build and test output folders")
+	check(gate_src.contains("\"import_mode\": import_mode") and gate_src.contains("\"import_mode\": import_mode"), "import stage records import_mode")
+	check(gate_src.contains("\"cache_copied\"") and gate_src.contains("\".godot/imported\"") == false or gate_src.contains("Core.import_cache_dir"), "cache path comes from the core helper")
+	check(CoreScript.import_mode_for("res://") == "cache_copied" or CoreScript.import_mode_for("res://") == "full_import", "source tree reports a valid import mode")
+	check(gate_src.contains("Core.IMPORT_LIMIT_SEC") and gate_src.contains("Core.stage_limits()"), "gate uses import limit and records the limit table")
 	check(gate_src.contains("failed_blank_or_uniform") and gate_src.contains("get_texture().get_image()"), "shots use viewport texture and fail blank images")
 	check(gate_src.contains("failed = failed_shots != 0") and gate_src.contains("result[\"ok\"] = failed_shots == 0"), "a failed or blank shot makes the screenshot stage fail")
 	check(gate_src.contains("force_full_gpu_path_for_tools") == false and gate_src.contains("Core.set_stock_high_hook"), "gate sets the stock High flag through the core helper")

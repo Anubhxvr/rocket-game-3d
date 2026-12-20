@@ -16,7 +16,9 @@ static func reset_stock_high_hook_after_stage(failed: bool, reason: String = "")
 const ROUND := 36
 const STAGE_LIMIT_SEC := 60
 const STARTUP_LIMIT_SEC := 90
-const WHOLE_LIMIT_SEC := 780
+## Setup stages copy the project and fill the import cache. They get their own limit.
+const IMPORT_LIMIT_SEC := 300
+const WHOLE_LIMIT_SEC := 1200
 const WARMUP_SEC := 3.0
 const SAMPLE_SEC := 20.0
 const BENCH_SIZE := [844, 390]
@@ -69,8 +71,71 @@ const TIERS := [
 	},
 ]
 
+static func stage_limits() -> Dictionary:
+	return {
+		"normal": STAGE_LIMIT_SEC,
+		"startup": STARTUP_LIMIT_SEC,
+		"import": IMPORT_LIMIT_SEC,
+		"whole_command": WHOLE_LIMIT_SEC,
+	}
+
 static func stage_limit_for(stage_name: String) -> int:
+	if stage_name == "sandbox_import" or stage_name == "prepare_copy":
+		return IMPORT_LIMIT_SEC
 	return STARTUP_LIMIT_SEC if stage_name.begins_with("boot") else STAGE_LIMIT_SEC
+
+static func import_cache_dir(project_root: String) -> String:
+	return project_root.path_join(".godot").path_join("imported")
+
+## True only when the source has a non-empty .godot/imported cache file. The copy
+## then reuses it and runs --import only to fill gaps.
+static func has_usable_import_cache(project_root: String) -> bool:
+	var d := import_cache_dir(project_root)
+	if not DirAccess.dir_exists_absolute(d):
+		return false
+	var da := DirAccess.open(d)
+	if da == null:
+		return false
+	var found := false
+	da.list_dir_begin()
+	var n := da.get_next()
+	while n != "":
+		if n != "." and n != ".." and not da.current_is_dir():
+			var f := FileAccess.open(d.path_join(n), FileAccess.READ)
+			if f != null:
+				var size := f.get_length()
+				f.close()
+				if size > 0:
+					found = true
+					break
+		n = da.get_next()
+	da.list_dir_end()
+	return found
+
+static func import_mode_for(project_root: String) -> String:
+	return "cache_copied" if has_usable_import_cache(project_root) else "full_import"
+
+## Small report written when the coordinator stops early. The owner can send this
+## back even when no measurements or screenshots were made.
+static func build_failure_result(run_id: String, generated_at: String, failed_stage: String, reason: String) -> Dictionary:
+	return {
+		"round": ROUND,
+		"schema_version": 1,
+		"tool": "tools/mac_gate.gd",
+		"mode": "mac_real",
+		"ok": false,
+		"run_id": run_id,
+		"generated_at": generated_at,
+		"failed_stage": failed_stage,
+		"reason": reason,
+		"limits": stage_limits(),
+		"errors": [reason],
+		"summary": {
+			"worst_tier": null, "worst_moment": null, "worst_fps": null,
+			"likely_causes": [],
+			"cause_note": "Run failed before a full report was made.",
+		},
+	}
 
 static func is_blank_or_uniform(std_luma: float, unique_colors: int) -> bool:
 	return std_luma < 0.002 or unique_colors <= 2

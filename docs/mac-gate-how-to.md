@@ -6,7 +6,7 @@ Run this one line from the repository root on the Intel MacBook Air:
 /Applications/Godot.app/Contents/MacOS/Godot --path . --script tools/mac_gate.gd
 ```
 
-It takes about **8 to 12 minutes**. Do not click the game window or the terminal while it runs. Keep the Mac plugged in and awake. No input is needed.
+It takes about **10 to 14 minutes**, under 15 minutes. The first run can be slower while it copies the import cache. Do not click the game window or the terminal while it runs. Keep the Mac plugged in and awake. No input is needed.
 
 It works on a clean pull of `main`. It does not need a `build/` folder, the macOS export zip, any test-only asset, or any file that is not in git. It needs only Godot 4.7.2 and macOS. There is no network use and no cost.
 
@@ -42,7 +42,11 @@ Each row warms up for 3 seconds, then measures for 20 seconds. The tool turns of
 
 The run uses a clearly named temporary copy of the runtime project with its own separate user data folder. **It never touches your real saves or settings.** It deletes the copy after the run. If the copy fails or disk space is low, it stops with a clear line.
 
-Every normal stage stops at 60 seconds. Every startup run stops at 90 seconds. A stage that overruns is killed, recorded, and the next stage runs. A whole-run guard stops new stages in time to finish inside 15 minutes.
+The temporary copy reuses the project import cache in `.godot/imported` when it can. It copies only that cache, not the `.godot` editor state. If the cache is missing or not usable, it runs a full import.
+
+Every normal stage stops at 60 seconds. Every startup run stops at 90 seconds. The import and copy setup stages stop at 300 seconds. A stage that overruns is killed, recorded, and the run fails with a small JSON report. A whole-run guard stops new stages to finish inside 20 minutes.
+
+If the run fails, it still writes a small JSON file with `ok: false`, the failed stage, the reason and the limits. It does not print paths for files that were not written. The last line is `MAC_GATE_DONE ok=false errors=<n>`, and the exit code is 2.
 
 The cloud cannot test a real Mac screen, Metal graphics, real GPU counters or screenshots. The cloud tests only the **dry-run**:
 
