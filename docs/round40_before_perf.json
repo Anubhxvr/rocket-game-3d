@@ -1,0 +1,27 @@
+{
+	"boot_ok": true,
+	"flight_first_300_frames": {
+		"frames": 300,
+		"mean_ms": 1.9598,
+		"median_ms": 1.922,
+		"p95_ms": 4.126,
+		"same_vehicle_object": true,
+		"stack_builds_during_flight": 0,
+		"swaps_during_flight": -1
+	},
+	"godot": "4.7.2-stable (official)",
+	"hangar_frame_work": {
+		"frames": 200,
+		"mean_ms": 0.6757,
+		"median_ms": 0.657,
+		"p95_ms": 0.893
+	},
+	"hangar_visible": true,
+	"launch_active": true,
+	"launch_path": {
+		"launch_click_to_mission_ready_ms": 40.922,
+		"stack_builds": 1,
+		"wall_ms": 65.637
+	},
+	"sheet_visible": true
+}

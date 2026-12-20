@@ -255,7 +255,7 @@ func _design_meta(design) -> Dictionary:
 	if d.is_empty():
 		return {}
 	var out := {}
-	for key in ["design_name", "booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id", "nose_id", "fins_id", "livery_id"]:
+	for key in ["design_name", "booster_engine_id", "booster_tank_id", "ship_engine_id", "ship_tank_id", "nose_id", "fins_id", "livery_id", "booster_finish", "ship_finish"]:
 		if d.has(key):
 			out[key] = str(d.get(key, "")).left(64)
 	return out
@@ -372,6 +372,8 @@ func can_fly(craft_id: String, ctx: Dictionary = {}) -> bool:
 	return fly_block_reason(craft_id, ctx) == ""
 
 
+## Round 40: Fly is allowed at the pad and on a clean coast (no atmosphere,
+## burn, docking or contact). Any other live flight is refused with the reason.
 func fly_block_reason(craft_id: String, ctx: Dictionary = {}) -> String:
 	var target := get_craft(craft_id)
 	if target.is_empty():
@@ -388,24 +390,34 @@ func fly_block_reason(craft_id: String, ctx: Dictionary = {}) -> String:
 	if bool(ctx.get("contact_transition", false)):
 		return "Can't switch: contact in progress."
 	var active := active_craft()
+	var active_mode := str(active.get("mode", "pad")) if not active.is_empty() else "pad"
+	# A live ascent/entry body is not on rails. A pad that has not lifted off
+	# has dynamic_flight=false, so the pad stays allowed.
+	if bool(ctx.get("dynamic_flight", false)):
+		return "Can't switch: craft is flying, not on rails."
 	if not active.is_empty():
-		var mode := str(active.get("mode", "pad"))
 		var speed := float(ctx.get("speed", 0.0))
-		if mode == "landed":
+		if active_mode == "landed":
 			if speed >= REST_SPEED_MPS or bool(ctx.get("ground_moving", false)):
 				return "Can't switch: craft is moving."
 			var rest_s := float(ctx.get("rest_time_s", 1.0))
 			if rest_s < REST_TIME_S:
 				return "Can't switch: craft is not at rest yet."
-		elif mode == "orbit":
+		elif active_mode == "orbit":
 			if not RailsScript.safe_orbit(active) and not bool(ctx.get("safe_orbit", false)):
 				return "Can't switch: orbit is not stable."
-		elif mode == "pad":
-			if not bool(ctx.get("allow_pad_switch", false)):
-				return "Can't switch: craft is on the pad."
-	if not RailsScript.on_rails(target, ctx):
-		return "Can't switch: target craft is not on rails."
-	return ""
+		elif active_mode != "pad":
+			return "Can't switch: craft is not at the pad or on rails."
+	var target_mode := str(target.get("mode", "pad"))
+	if target_mode == "pad":
+		return ""
+	if target_mode == "orbit" or target_mode == "landed":
+		if not RailsScript.on_rails(target, ctx):
+			return "Can't switch: target craft is not on rails."
+		return ""
+	if target_mode == "destroyed":
+		return "Can't switch: craft is destroyed."
+	return "Can't switch: target craft is not at the pad or on rails."
 
 
 func switch_to(craft_id: String, ctx: Dictionary = {}) -> bool:

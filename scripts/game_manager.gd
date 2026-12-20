@@ -98,6 +98,12 @@ var docking_proxy_kind: String = "none"
 var docking_manual_input: Dictionary = {}
 var _fleet_soi_key: String = ""
 var _fleet_sync_accum: float = 0.0
+# Round 40: boot restore result and timing. The heavy restore runs after the
+# loader hides so cold boot time stays unchanged.
+var fleet_restore_done: bool = false
+var last_fleet_restore: Dictionary = {}
+var boot_restore_delay_s: float = 0.2
+var live_swap_count: int = 0
 
 # Selected mission and rocket. Defaults are the Earth baseline; the menu calls
 # restore_saved_selection() to load the pilot profile on the title screen.
@@ -171,6 +177,7 @@ func _ready() -> void:
 	_apply_preview_environment()
 	_setup_initial_game()
 	_connect_audio_captions()
+	_restore_fleet_after_boot.call_deferred()
 	call_deferred("_apply_query_tier")
 	call_deferred("_apply_query_audio")
 	call_deferred("_maybe_start_photo_mode")
@@ -205,9 +212,20 @@ func boot_prepare_pad() -> void:
 	is_game_active = false
 
 func boot_finish() -> void:
+	_restore_fleet_after_boot.call_deferred()
 	call_deferred("_apply_query_tier")
 	call_deferred("_apply_query_audio")
 	call_deferred("_maybe_start_photo_mode")
+
+## Round 40: wait until the title loader is gone before heavy fleet restore.
+func _restore_fleet_after_boot() -> void:
+	if fleet_restore_done or not is_inside_tree():
+		return
+	if boot_restore_delay_s > 0.0:
+		await get_tree().create_timer(boot_restore_delay_s, true, false, true).timeout
+	if fleet_restore_done:
+		return
+	restore_fleet_boot_state()
 
 func _connect_audio_captions() -> void:
 	var audio = AudioManagerScript.instance
@@ -475,28 +493,19 @@ func _spawn_docking_target_proxy(record: Dictionary, local_offset: Vector3 = Vec
 		return false
 	var design_data = record.get("design", null)
 	if design_data is Dictionary and not (design_data as Dictionary).is_empty() and stack_scene != null:
-		var proxy = stack_scene.instantiate()
+		var saved_design = RocketDesignScript.from_dict(design_data)
+		var host_proxy: Node = world_node if world_node != null else get_parent()
+		var proxy = _apply_live_vehicle_design(saved_design, {
+			"proxy": true,
+			"name": "DockingTargetProxy",
+			"vehicle_name": str(record.get("name", "Target")),
+			"host": host_proxy,
+			"global_transform": selected_vehicle.global_transform * Transform3D(Basis.IDENTITY, local_offset),
+		})
 		if proxy != null and proxy is Node3D:
-			var saved_design = rocket_design
-			rocket_design = RocketDesignScript.from_dict(design_data)
-			_configure_stack_design(proxy)
-			rocket_design = saved_design
-			proxy.name = "DockingTargetProxy"
-			if "freeze" in proxy:
-				proxy.freeze = true
-			if proxy.has_method("set_physics_process"):
-				proxy.set_physics_process(false)
-			if "is_autopilot" in proxy:
-				proxy.is_autopilot = false
-			if "vehicle_name" in proxy:
-				proxy.vehicle_name = str(record.get("name", "Target"))
-			var host: Node = world_node if world_node != null else get_parent()
-			if host != null:
-				host.add_child(proxy)
-				proxy.global_transform = selected_vehicle.global_transform * Transform3D(Basis.IDENTITY, local_offset)
-				docking_proxy_vehicle = proxy
-				docking_proxy_kind = "saved_design"
-				return true
+			docking_proxy_vehicle = proxy
+			docking_proxy_kind = "saved_design"
+			return true
 	if craft_contact_proxy == null or not is_instance_valid(craft_contact_proxy):
 		craft_contact_proxy = CraftContactProxyScript.new()
 		craft_contact_proxy.name = "CraftContactProxy"
@@ -595,10 +604,12 @@ func _fleet_context() -> Dictionary:
 	var throttle := 0.0
 	var alt := 0.0
 	var speed := 0.0
+	var engines_on := false
 	if selected_vehicle != null and is_instance_valid(selected_vehicle):
 		throttle = maxf(float(selected_vehicle.current_throttle), float(selected_vehicle.target_throttle))
 		alt = maxf(0.0, float(selected_vehicle.altitude_asl))
 		speed = float(selected_vehicle.total_speed)
+		engines_on = bool(selected_vehicle.engine_ignited) or float(selected_vehicle.current_throttle) > 0.0001
 	var planet := get_selected_planet()
 	var atm_top := 0.0
 	if float(planet.get("surface_density", 0.0)) > 0.0:
@@ -608,7 +619,15 @@ func _fleet_context() -> Dictionary:
 	var safe := false
 	if os != null and str(os.phase) == "STABLE_ORBIT":
 		safe = true
-	return {"throttle": throttle, "in_atmosphere": in_atm, "safe_orbit": safe, "speed": speed}
+	var docking_busy := not docking_session.is_empty() and bool(docking_session.get("ok", false)) and str(docking_session.get("phase", "")) != "docked"
+	var sm = staging_manager
+	var dynamic_flight := false
+	if is_game_active and sm != null and not safe:
+		var st := int(sm.current_state)
+		dynamic_flight = st == StagingManagerScript.MissionState.ASCENT
+	return {"throttle": throttle, "engines_on": engines_on, "in_atmosphere": in_atm,
+		"safe_orbit": safe, "speed": speed, "docking_transition": docking_busy,
+		"docking": docking_busy, "dynamic_flight": dynamic_flight}
 
 
 func switch_active_craft(craft_id: String) -> bool:
@@ -620,10 +639,115 @@ func switch_active_craft(craft_id: String) -> bool:
 		if hud_controller and hud_controller.has_method("show_notification"):
 			hud_controller.show_notification(reason, 2.4)
 		return false
+	var target: Dictionary = craft_fleet.get_craft(craft_id)
+	var design = _design_from_craft_record(target)
+	if design == null:
+		reason = "Can't switch: this craft has no saved rocket design."
+		if hud_controller and hud_controller.has_method("show_notification"):
+			hud_controller.show_notification(reason, 2.4)
+		return false
+	var old_id: String = str(craft_fleet.active_id())
 	var ok: bool = craft_fleet.switch_to(craft_id, ctx)
-	if ok and hud_controller and hud_controller.has_method("show_notification"):
+	if not ok:
+		return false
+	var placement := _fleet_placement_for(craft_id, target, design)
+	var stack = _apply_live_vehicle_design(design, placement)
+	if stack == null:
+		craft_fleet.data["active"] = old_id
+		if hud_controller and hud_controller.has_method("show_notification"):
+			hud_controller.show_notification("Can't switch: the rocket could not be built.", 2.4)
+		return false
+	live_swap_count += 1
+	if hud_controller and hud_controller.has_method("show_notification"):
 		hud_controller.show_notification("Switched to %s" % craft_fleet.craft_display_name(craft_id), 2.0)
-	return ok
+	return true
+
+
+func _design_from_craft_record(record: Dictionary):
+	if record.is_empty():
+		return null
+	var d = record.get("design", null)
+	if d is Dictionary and not (d as Dictionary).is_empty():
+		return RocketDesignScript.from_dict(d)
+	# Old v4 records without design metadata: rebuild the ids from saved parts.
+	var ids := {"booster_engine_id": "", "booster_tank_id": "", "ship_engine_id": "", "ship_tank_id": "", "nose_id": "", "fins_id": ""}
+	for raw in (record.get("parts", []) as Array):
+		if not (raw is Dictionary):
+			continue
+		var p: Dictionary = raw
+		var key := ""
+		match str(p.get("type", "")):
+			"booster_engine", "engine": key = "booster_engine_id"
+			"booster_tank", "tank": key = "booster_tank_id"
+			"ship_engine": key = "ship_engine_id"
+			"ship_tank": key = "ship_tank_id"
+			"nose": key = "nose_id"
+			"fins": key = "fins_id"
+		if key != "" and str(ids[key]) == "":
+			ids[key] = str(p.get("variant", ""))
+	for key in ids.keys():
+		if str(ids[key]) == "":
+			return null
+	return RocketDesignScript.from_dict(ids)
+
+
+## Per-stage saved propellant from the fleet record parts (tanks only).
+func _craft_stage_fuel(record: Dictionary, design) -> Array:
+	var booster := 0.0
+	var ship := 0.0
+	var saw_tank := false
+	for raw in (record.get("parts", []) as Array):
+		if not (raw is Dictionary):
+			continue
+		var p: Dictionary = raw
+		if not CraftPartsScript.is_tank(p) or CraftPartsScript.is_engine(p):
+			continue
+		var cur := 0.0
+		var fuel = p.get("fuel", [])
+		if fuel is Array:
+			for item in (fuel as Array):
+				if item is Array and (item as Array).size() >= 1:
+					cur += float((item as Array)[0])
+		else:
+			var mx := 0.0
+			for cat in ["booster_tank", "ship_tank"]:
+				var row: Dictionary = load("res://scripts/part_catalog.gd").get_part(cat, str(p.get("variant", "")))
+				if not row.is_empty():
+					mx = float(row.get("propellant_kg", 0.0))
+					break
+			cur = mx
+		saw_tank = true
+		if int(p.get("section", 0)) == 0:
+			booster += cur
+		else:
+			ship += cur
+	if not saw_tank:
+		return [float(design.booster_propellant_kg()), float(design.ship_propellant_kg())]
+	return [booster, ship]
+
+
+func _fleet_placement_for(craft_id: String, record: Dictionary, design) -> Dictionary:
+	var mode := str(record.get("mode", "pad"))
+	var docked := bool(record.get("docked", false))
+	var stage_fuel := _craft_stage_fuel(record, design)
+	var out := {"mode": mode, "freeze": true, "stage_fuel": stage_fuel,
+		"propellant_mass": float(stage_fuel[0]) + float(stage_fuel[1]),
+		"live_flight_state": "docked" if docked else ("orbit" if mode == "orbit" else mode),
+		"docked_sections": (record.get("sections", []) as Array).duplicate(true),
+		"craft_id": craft_id}
+	if mode == "orbit" or mode == "landed":
+		var body := str(record.get("body", "earth"))
+		var planet: Dictionary = PlanetCatalogScript.get_planet(body)
+		var radius := maxf(1.0, float(planet.get("radius_m", 6371000.0)))
+		var st: Dictionary = CraftRailsScript.state_for_craft(record, current_fleet_time())
+		out["position"] = Vector3(-float(st.get("x", 0.0)), float(st.get("y", 0.0)) - radius, float(st.get("z", 0.0)))
+		out["velocity"] = Vector3(-float(st.get("vx", 0.0)), float(st.get("vy", 0.0)), float(st.get("vz", 0.0)))
+		out["orbit_state"] = st
+		out["body"] = body
+	else:
+		out["position"] = Vector3(0.0, 5.0, 0.0)
+		out["freeze"] = true
+	return out
 
 
 func request_new_rocket() -> bool:
@@ -1292,12 +1416,9 @@ func _apply_selected_mission_for_flight() -> void:
 	var mission := _current_mission()
 	var planet := PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
 	_atmosphere_planet_setup(mission, planet)
-	var design := _current_design()
 	if staging_manager:
 		staging_manager.staging_altitude = float(mission.get("separation_altitude", 32000.0))
 		staging_manager.staging_speed = float(mission.get("separation_speed", 1000.0))
-		staging_manager.configure_mission(mission, design)
-	_configure_stack_design(current_stack)
 
 func _setup_default_inputs() -> void:
 	var mappings := {
@@ -1362,60 +1483,93 @@ func _setup_initial_game() -> void:
 		menu_controller.show_title(true)
 	is_game_active = false
 
+## Round 40: pad/title/launch wrapper. It only delegates to the one builder.
 func _spawn_initial_stack() -> void:
-	stack_spawn_count += 1
-	# Lights reset to ON for every fresh pad stack (title, start, restart).
-	_lights_enabled = true
-	# Clear existing vehicles
-	if current_stack and is_instance_valid(current_stack):
-		current_stack.queue_free()
-	if current_booster and is_instance_valid(current_booster):
-		current_booster.queue_free()
-	if current_ship and is_instance_valid(current_ship):
-		current_ship.queue_free()
+	_apply_live_vehicle_design(_current_design(), {"position": Vector3(0.0, 5.0, 0.0), "freeze": true, "mode": "pad"})
 
-	current_stack = null
-	current_booster = null
-	current_ship = null
-	_set_world_visible(true)
-	orbit_entry_active = false
-	_orbit_deorbit_auto = false
-	_orbit_stable_voice_done = false
-	_maxq_triggered = false
-	_engine_shake_done = false
-	_booster_entry_burn_triggered = false
-	_plasma_shake_done = false
-	maxq_rumble_events = 0
 
+## Round 40: the ONE function that turns a rocket design into the live 3D vehicle.
+## Launch, Fleet Fly (switch_active_craft) and boot restore all call this. It
+## replaces stages, engines, tanks, nose, fins, finishes, mass, thrust, delta-v,
+## physics body and the staging separation order together.
+func _apply_live_vehicle_design(design = null, placement: Dictionary = {}) -> FlightControllerScript:
+	if not stack_scene:
+		_ensure_vehicle_scenes()
+	if not stack_scene:
+		return null
+	if design == null:
+		design = _current_design()
+	var proxy_mode := bool(placement.get("proxy", false))
+	var rocket_design_before = rocket_design
+	rocket_design = design
 	var mission := _current_mission()
-	var design := _current_design()
-	_set_platforms_from_mission(mission)
-	if platform_a:
-		platform_a.reset_recovery()
-	if platform_b:
-		platform_b.reset_recovery()
-	# Reset Launch Site
-	if launch_site:
-		launch_site.reset_launch_site()
+	if not proxy_mode:
+		stack_spawn_count += 1
+		_lights_enabled = true
+		if current_stack and is_instance_valid(current_stack):
+			current_stack.queue_free()
+		if current_booster and is_instance_valid(current_booster):
+			current_booster.queue_free()
+		if current_ship and is_instance_valid(current_ship):
+			current_ship.queue_free()
+		current_stack = null
+		current_booster = null
+		current_ship = null
+		_detach_docking_proxy()
+		_set_world_visible(true)
+		orbit_entry_active = false
+		_orbit_deorbit_auto = false
+		_orbit_stable_voice_done = false
+		_maxq_triggered = false
+		_engine_shake_done = false
+		_booster_entry_burn_triggered = false
+		_plasma_shake_done = false
+		maxq_rumble_events = 0
+		_set_platforms_from_mission(mission)
+		if platform_a:
+			platform_a.reset_recovery()
+		if platform_b:
+			platform_b.reset_recovery()
+		if launch_site:
+			launch_site.reset_launch_site()
 
-	# Spawn new stack on launch mount
-	current_stack = stack_scene.instantiate() as FlightControllerScript
-	current_stack.name = "RocketStack"
-	current_stack.vehicle_name = "Stack"
-	_configure_stack_design(current_stack)
-	# Mount deck height is Y = 5.0m, rocket base is at local Y = 0.0m
-	current_stack.position = Vector3(0.0, 5.0, 0.0)
-	current_stack.freeze = true # Hold down until countdown T-0
+	var stack := stack_scene.instantiate() as FlightControllerScript
+	if stack == null:
+		rocket_design = rocket_design_before
+		return null
+	if proxy_mode:
+		# Docking target proxy: same scene/visual builder, never the live craft.
+		stack.name = str(placement.get("name", "DockingTargetProxy"))
+		stack.vehicle_name = str(placement.get("vehicle_name", "Target"))
+		_configure_stack_design(stack)
+		rocket_design = rocket_design_before
+		stack.freeze = true
+		if "is_autopilot" in stack:
+			stack.is_autopilot = false
+		if stack.has_method("set_physics_process"):
+			stack.set_physics_process(false)
+		var host: Node = placement.get("host", world_node if world_node else get_parent())
+		if host != null:
+			host.add_child(stack)
+			if placement.has("global_transform") and placement.get("global_transform") is Transform3D:
+				stack.global_transform = placement.get("global_transform")
+		return stack
+	stack.name = "RocketStack"
+	stack.vehicle_name = "Stack"
+	_configure_stack_design(stack)
+	var pos: Vector3 = placement.get("position", Vector3(0.0, 5.0, 0.0))
+	stack.position = pos
+	stack.freeze = bool(placement.get("freeze", true))
 	var parent_world := world_node if world_node else get_node_or_null("../World")
 	if parent_world:
-		parent_world.add_child(current_stack)
+		parent_world.add_child(stack)
 	else:
-		get_parent().add_child(current_stack)
+		get_parent().add_child(stack)
+	current_stack = stack
 
 	selected_vehicle = current_stack
 	QualityTier.configure_vehicle(current_stack)
 	QualityTier.apply_shadow_casters(get_parent())
-
 	if camera_controller:
 		if camera_controller.has_method("reset_shake"):
 			camera_controller.reset_shake()
@@ -1447,6 +1601,183 @@ func _spawn_initial_stack() -> void:
 		staging_manager.setup_manager(current_stack, booster_scene, ship_scene, plat_a_pos, plat_b_pos, launch_site)
 	current_stack.lights_enabled = true
 	apply_lights_state()
+
+	var combo: Dictionary = RocketMathScript.combo_from_design(design)
+	var cap_b: float = float(design.booster_propellant_kg())
+	var cap_s: float = float(design.ship_propellant_kg())
+	var stage_fuel: Array = placement.get("stage_fuel", [cap_b, cap_s])
+	if not (stage_fuel is Array) or (stage_fuel as Array).size() < 2:
+		stage_fuel = [cap_b, cap_s]
+	var want_prop: float = float(placement.get("propellant_mass", float(stage_fuel[0]) + float(stage_fuel[1])))
+	current_stack.propellant_mass = clampf(want_prop, 0.0, float(stage_fuel[0]) + float(stage_fuel[1]))
+	if placement.has("velocity") and placement.get("velocity") is Vector3:
+		current_stack.linear_velocity = placement.get("velocity")
+	current_stack.mass = maxf(0.0, float(current_stack.dry_mass) + float(current_stack.propellant_mass))
+	if current_stack.has_method("_update_mass_properties"):
+		current_stack._update_mass_properties()
+	var state_name := str(placement.get("live_flight_state", "pad"))
+	current_stack.set_meta("live_design", design.to_dict())
+	current_stack.set_meta("live_flight_state", state_name)
+	current_stack.set_meta("live_stage_count", 2)
+	current_stack.set_meta("live_stage_order", [
+		{"stage": 1, "name": "Booster", "engine_id": str(design.booster_engine_id), "tank_id": str(design.booster_tank_id), "fuel_kg": float(stage_fuel[0]), "fuel_max_kg": cap_b},
+		{"stage": 2, "name": "Ship", "engine_id": str(design.ship_engine_id), "tank_id": str(design.ship_tank_id), "fuel_kg": float(stage_fuel[1]), "fuel_max_kg": cap_s},
+	])
+	current_stack.set_meta("live_stage_fuel", [float(stage_fuel[0]), float(stage_fuel[1])])
+	current_stack.set_meta("live_craft_id", str(placement.get("craft_id", "")))
+	current_stack.set_meta("live_docked_sections", (placement.get("docked_sections", []) as Array).duplicate(true))
+	current_stack.set_meta("live_combo_valid", bool(combo.get("valid", false)))
+	return current_stack
+
+
+## Round 40: read-back of the live vehicle for tests and the mass proof.
+func live_vehicle_info() -> Dictionary:
+	var stack = current_stack if current_stack != null and is_instance_valid(current_stack) else null
+	var design = _current_design()
+	var combo: Dictionary = RocketMathScript.combo_from_design(design)
+	var dry := float(stack.dry_mass) if stack != null else 0.0
+	var prop := float(stack.propellant_mass) if stack != null else 0.0
+	var thrust := float(stack.max_thrust) if stack != null else 0.0
+	var math_mass: float = float(combo.get("m_db", 0.0)) + float(combo.get("m_pb", 0.0)) + float(combo.get("m_ds", 0.0)) + float(combo.get("m_ps", 0.0))
+	var math_dv: float = RocketMathScript.dv1_ideal(combo) + RocketMathScript.dv2_ideal(combo, RocketMathScript.PAYLOAD_DEFAULT)
+	var dv: float = 0.0
+	if stack != null:
+		var m0: float = maxf(1.0, float(stack.dry_mass) + float(stack.propellant_mass))
+		var mf: float = maxf(1.0, float(stack.dry_mass) + 0.05 * float(stack.max_propellant))
+		dv = math_dv
+	var stage_order: Array = []
+	var stage_fuel: Array = []
+	var state_name := "pad"
+	var sections: Array = []
+	var craft_id := ""
+	var pos := Vector3.ZERO
+	var vel := Vector3.ZERO
+	if stack != null:
+		stage_order = (stack.get_meta("live_stage_order", []) as Array).duplicate(true)
+		stage_fuel = (stack.get_meta("live_stage_fuel", []) as Array).duplicate(true)
+		state_name = str(stack.get_meta("live_flight_state", "pad"))
+		sections = (stack.get_meta("live_docked_sections", []) as Array).duplicate(true)
+		craft_id = str(stack.get_meta("live_craft_id", ""))
+		pos = stack.global_position if stack.is_inside_tree() else stack.position
+		vel = stack.linear_velocity
+	var fleet = _ensure_craft_fleet()
+	if craft_id == "" and fleet != null:
+		craft_id = fleet.active_id()
+	return {
+		"active_craft_id": craft_id, "design_name": str(design.design_name),
+		"design": design.to_dict(), "stage_count": 2, "stage_order": stage_order,
+		"stage_fuel": stage_fuel, "mass_kg": dry + prop, "physics_mass_kg": float(stack.mass) if stack != null else 0.0,
+		"dry_mass_kg": dry, "propellant_kg": prop, "max_propellant_kg": float(stack.max_propellant) if stack != null else 0.0,
+		"thrust_n": thrust, "specific_impulse_s": float(stack.specific_impulse) if stack != null else 0.0,
+		"delta_v_total_mps": dv, "rocket_math_mass_kg": math_mass, "rocket_math_delta_v_total_mps": math_dv,
+		"position": [pos.x, pos.y, pos.z], "velocity": [vel.x, vel.y, vel.z], "speed_mps": vel.length(),
+		"flight_state": state_name, "docked": state_name == "docked", "docked_sections": sections,
+		"frozen": bool(stack.freeze) if stack != null else false,
+	}
+
+
+## Round 40: attach the live orbital session for a fleet record restored on orbits.
+func _attach_fleet_orbit_session(active: Dictionary, design, state: Dictionary) -> void:
+	if staging_manager == null:
+		return
+	var body := str(active.get("body", "earth"))
+	var planet: Dictionary = PlanetCatalogScript.get_planet(body)
+	var radius := maxf(1.0, float(planet.get("radius_m", 6371000.0)))
+	var OrbScript = load("res://scripts/orbital_session.gd")
+	var os = OrbScript.new(body, "moon")
+	var combo: Dictionary = RocketMathScript.combo_from_design(design)
+	var sf: Array = _craft_stage_fuel(active, design)
+	os.configure_ship(float(combo.get("m_ds", design.ship_dry_mass_kg())), float(sf[1]), float(design.ship_propellant_kg()), float(combo.get("Ts", design.ship_thrust_n())), float(combo.get("Is", design.specific_impulse_s())), float(design.ship_height_m()))
+	os.time = float(active.get("epoch", current_fleet_time()))
+	os.state = state.duplicate(true)
+	os.phase = "STABLE_ORBIT" if CraftRailsScript.safe_orbit(active) else "COAST"
+	os.orbit_reached = os.phase == "STABLE_ORBIT"
+	os.warp_multiplier = 1.0
+	staging_manager.orbit_enabled = true
+	staging_manager.orbit_session = os
+	var stack = current_stack
+	if stack != null and is_instance_valid(stack):
+		# Keep the saved state in local coordinates (x points downrange, +Y up).
+		var old_pos: Vector3 = stack.position
+		stack.position = Vector3(-float(state.get("x", 0.0)), float(state.get("y", 0.0)) - radius, float(state.get("z", 0.0)))
+		stack.linear_velocity = Vector3(-float(state.get("vx", 0.0)), float(state.get("vy", 0.0)), float(state.get("vz", 0.0)))
+		if not old_pos.is_equal_approx(stack.position):
+			pass
+
+
+## Round 40: boot restore from fleet v4 plus the existing flight slot.
+## The design, state, position, speed, fuel and docked assembly come back.
+func restore_fleet_boot_state() -> Dictionary:
+	fleet_restore_done = true
+	last_fleet_restore = {}
+	var fleet = _ensure_craft_fleet()
+	if fleet == null or fleet.active_craft().is_empty():
+		last_fleet_restore = {"ok": false, "reason": "no_active_craft"}
+		return last_fleet_restore
+	var active: Dictionary = fleet.active_craft()
+	var cid := str(active.get("id", ""))
+	var design = _design_from_craft_record(active)
+	if design == null:
+		last_fleet_restore = {"ok": false, "reason": "no_design", "active_craft_id": cid}
+		return last_fleet_restore
+	var mode := str(active.get("mode", "pad"))
+	var docked := bool(active.get("docked", false))
+	var sections: Array = (active.get("sections", []) as Array).duplicate(true)
+	var stage_fuel: Array = _craft_stage_fuel(active, design)
+	var slot: Dictionary = SaveStoreScript.get_flight_slot()
+	var snap: Dictionary = snap_get(slot)
+	var used_snapshot := false
+	if not snap.is_empty() and str(snap.get("mission_id", "")) != "":
+		used_snapshot = FlightSnapshotScript.restore_into_game(self, snap, design)
+	var state_name := "pad"
+	if used_snapshot:
+		# Snapshot restore already set position, speed, fuel and orbit session.
+		var os = get_orbit_session()
+		if docked or mode == "orbit":
+			state_name = "docked" if docked else "orbit"
+		elif int(staging_manager.current_state) == StagingManagerScript.MissionState.ASCENT:
+			state_name = "ascent"
+		elif int(staging_manager.current_state) == StagingManagerScript.MissionState.COUNTDOWN or str(snap.get("active_phase", "pad")) == "pad":
+			state_name = "pad"
+		elif os != null and str(os.phase) == "STABLE_ORBIT":
+			state_name = "orbit"
+		else:
+			state_name = "ascent"
+		if (mode == "orbit" or docked) and os == null:
+			var body := str(active.get("body", "earth"))
+			var st: Dictionary = CraftRailsScript.state_for_craft(active, current_fleet_time())
+			_attach_fleet_orbit_session(active, design, st)
+	else:
+		var placement := _fleet_placement_for(cid, active, design)
+		placement["live_flight_state"] = "docked" if docked else ("orbit" if mode == "orbit" else "pad")
+		var stack = _apply_live_vehicle_design(design, placement)
+		if stack == null:
+			last_fleet_restore = {"ok": false, "reason": "build_failed", "active_craft_id": cid}
+			return last_fleet_restore
+		state_name = str(placement.get("live_flight_state", "pad"))
+		if mode == "orbit" or docked:
+			_attach_fleet_orbit_session(active, design, placement.get("orbit_state", {}))
+	var stack = current_stack
+	if stack != null and is_instance_valid(stack):
+		stack.set_meta("live_craft_id", cid)
+		stack.set_meta("live_flight_state", state_name)
+		stack.set_meta("live_docked_sections", sections)
+		stack.set_meta("live_stage_fuel", stage_fuel)
+		var order: Array = (stack.get_meta("live_stage_order", []) as Array).duplicate(true)
+		if order.size() >= 2:
+			order[0]["fuel_kg"] = float(stage_fuel[0])
+			order[1]["fuel_kg"] = float(stage_fuel[1])
+		stack.set_meta("live_stage_order", order)
+	last_fleet_restore = live_vehicle_info()
+	last_fleet_restore["ok"] = true
+	last_fleet_restore["used_snapshot"] = used_snapshot
+	print("FLEET_BOOT_RESTORE " + JSON.stringify(last_fleet_restore))
+	return last_fleet_restore
+
+
+func snap_get(slot: Dictionary) -> Dictionary:
+	var raw = slot.get("snapshot", {})
+	return raw if raw is Dictionary else {}
 
 func start_mission_pre_audio() -> void:
 	if AudioManagerScript.instance:

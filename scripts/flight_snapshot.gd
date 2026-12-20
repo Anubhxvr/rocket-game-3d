@@ -751,7 +751,10 @@ static func _apply_vehicle_state(node, v: Dictionary) -> bool:
 	return true
 
 
-static func restore_into_game(game, snap) -> bool:
+## Round 40: optional design_override comes from the fleet active craft so a
+## boot restore uses that craft design. The build happens once through the
+## shared GameManager builder (no preview spawn, no second stack build).
+static func restore_into_game(game, snap, design_override = null) -> bool:
 	if game == null:
 		return false
 	var clean := sanitize(snap)
@@ -759,19 +762,23 @@ static func restore_into_game(game, snap) -> bool:
 	if mission_id == "":
 		return false
 	if game.has_method("select_mission"):
-		game.select_mission(mission_id)
+		game.select_mission(mission_id, false)
+	elif game.has_method("prepare_launch_selection"):
+		game.prepare_launch_selection(mission_id)
 	else:
 		game.set("selected_mission_id", mission_id)
-	var design_raw: Dictionary = clean.get("design", {})
-	if not design_raw.is_empty():
-		var RocketDesignScript = load("res://scripts/rocket_design.gd")
-		if RocketDesignScript != null:
-			var design = RocketDesignScript.from_dict(design_raw)
-			if design != null:
-				if game.has_method("set_rocket_design"):
-					game.set_rocket_design(design)
-				else:
-					game.set("rocket_design", design)
+	var design = design_override
+	if design == null:
+		var design_raw: Dictionary = clean.get("design", {})
+		if not design_raw.is_empty():
+			var RocketDesignScript = load("res://scripts/rocket_design.gd")
+			if RocketDesignScript != null:
+				design = RocketDesignScript.from_dict(design_raw)
+	if design != null:
+		# Direct set: set_rocket_design() spawns a preview stack when inactive.
+		game.set("rocket_design", design)
+		if game.has_signal("rocket_changed"):
+			game.emit_signal("rocket_changed", design)
 	if game.has_method("_apply_selected_mission_for_flight"):
 		game._apply_selected_mission_for_flight()
 	if game.has_method("_spawn_initial_stack"):

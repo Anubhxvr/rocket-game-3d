@@ -1,0 +1,91 @@
+{
+	"boot_ok": true,
+	"flight_first_300_frames": {
+		"frames": 300,
+		"mean_ms": 1.4893,
+		"median_ms": 1.572,
+		"p95_ms": 2.183,
+		"same_vehicle_object": true,
+		"stack_builds_during_flight": 0,
+		"swaps_during_flight": 0
+	},
+	"godot": "4.7.2-stable (official)",
+	"hangar_frame_work": {
+		"frames": 200,
+		"mean_ms": 0.6647,
+		"median_ms": 0.539,
+		"p95_ms": 1.321
+	},
+	"hangar_visible": true,
+	"launch_active": true,
+	"launch_path": {
+		"launch_click_to_mission_ready_ms": 41.096,
+		"stack_builds": 1,
+		"wall_ms": 65.001
+	},
+	"live_flight_info": {
+		"active_craft_id": "c_0001",
+		"delta_v_total_mps": 7337.73168121236,
+		"design": {
+			"booster_engine_id": "raptor_cluster",
+			"booster_finish": "",
+			"booster_tank_id": "standard_850",
+			"design_name": "Coastal Standard",
+			"fins_id": "grid_fins",
+			"livery_id": "stainless",
+			"nose_id": "starship_nose",
+			"ship_engine_id": "vacuum_9",
+			"ship_finish": "",
+			"ship_tank_id": "standard_300"
+		},
+		"design_name": "Coastal Standard",
+		"docked": false,
+		"docked_sections": [],
+		"dry_mass_kg": 105000.0,
+		"flight_state": "pad",
+		"frozen": false,
+		"mass_kg": 1244855.36870543,
+		"max_propellant_kg": 1150000.0,
+		"physics_mass_kg": 1244855.375,
+		"position": [
+			0.0,
+			6.69498443603516,
+			0.0
+		],
+		"propellant_kg": 1139855.36870543,
+		"rocket_math_delta_v_total_mps": 7337.73168121236,
+		"rocket_math_mass_kg": 1255000.0,
+		"specific_impulse_s": 330.0,
+		"speed_mps": 3.92235040664673,
+		"stage_count": 2,
+		"stage_fuel": [
+			850000.0,
+			300000.0
+		],
+		"stage_order": [
+			{
+				"engine_id": "raptor_cluster",
+				"fuel_kg": 850000.0,
+				"fuel_max_kg": 850000.0,
+				"name": "Booster",
+				"stage": 1,
+				"tank_id": "standard_850"
+			},
+			{
+				"engine_id": "vacuum_9",
+				"fuel_kg": 300000.0,
+				"fuel_max_kg": 300000.0,
+				"name": "Ship",
+				"stage": 2,
+				"tank_id": "standard_300"
+			}
+		],
+		"thrust_n": 18000000.0,
+		"velocity": [
+			0.0,
+			3.92235040664673,
+			0.0
+		]
+	},
+	"sheet_visible": true
+}
