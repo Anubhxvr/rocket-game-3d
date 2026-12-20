@@ -572,9 +572,11 @@
       "name": "HUD telemetry and StyleBoxFlat cache",
       "result": "reverted",
       "measure": "paired HUD CPU (hud_update + hud_draw) and logical allocations per frame",
-      "gain": "Paired CPU did not gain 5%: HUD total median gain -11.8% (16 positive, 29 negative of 45); hud_update -3.8%, hud_draw -5.4%. Allocations fell 3.6->1.8 and 0.8->0.2 (vacuum 1.0->0.2), but paired CPU contradicts that evidence, so the cut is reverted per the keep rule. Code was not changed in this measurement-only turn.",
+      "gain": "Paired CPU did not gain 5%: HUD total median gain -11.8% (16 positive, 29 negative of 45); hud_update -3.8%, hud_draw -5.4%. Allocations fell 3.6->1.8 and 0.8->0.2 (vacuum 1.0->0.2), but paired CPU contradicts that evidence. Reverted in code: HUD telemetry and StyleBoxFlat cache removed; round 34 HUD paths restored.",
       "decision": "revert",
-      "paired_reference": "docs/round35_ab.json#cuts_ab.hud"
+      "paired_reference": "docs/round35_ab.json#cuts_ab.hud",
+      "reverted_in_code": true,
+      "code_state": "scripts/flight_hud.gd and scripts/hud_controller.gd match round 34 code paths; only inert step-0 probe counters remain. Warning detection and 12.5 Hz redraw gate unchanged."
     },
     {
       "step": 2,
@@ -624,7 +626,7 @@
     "failures": 0,
     "wall_sec": 13,
     "under_30s": true,
-    "note": "Pins structural mesh ceilings, HUD cache, same-call warnings, hidden deck skip and zero-allocation plume update. Structural counts, not GPU counters."
+    "note": "Pins structural mesh ceilings, round 34 fresh HUD telemetry and 12.5 Hz redraw gate, same-call warnings, hidden deck skip and zero-allocation plume update. Structural counts, not GPU counters."
   },
   "flight_numbers": {
     "result": "PASS",
@@ -1069,7 +1071,7 @@
     "initial_pass": 64,
     "initial_fail": 2,
     "only_failure": "round3_checks.gd: missing macOS export zip (environment only)",
-    "note": "66 scripts: 65 pass, 1 fail (round3_checks, missing macOS export zip only, environment). Wall 2046.27 s with 4 workers; initial full run 64/66, round16b_wiring passed after restoring protected cloud files. Within the 2100 s budget for 66 scripts.",
+    "note": "Last full suite after round 35 cuts: 66 scripts, 65 pass, 1 fail (round3_checks, missing macOS export zip only, environment); 2046.27 s with 4 workers, within the 2100 s budget. Full suite was not rerun for the HUD-only revert because the focused checks passed.",
     "budget_sec": 2100.0,
     "budget_pass": true
   },
@@ -1089,5 +1091,65 @@
     "plume_draw_merge",
     "extra_cloud_prop_culling"
   ],
-  "measurement_ab": "docs/round35_ab.json"
+  "measurement_ab": "docs/round35_ab.json",
+  "final_table_note": "The final table was measured before the HUD revert. With the HUD restored to round 34, HUD timing/allocation returns to the baseline path; structural counts and the plume/phase cuts are unchanged.",
+  "final_code_state": {
+    "hud_cut": "reverted",
+    "hud_files": [
+      "scripts/flight_hud.gd",
+      "scripts/hud_controller.gd"
+    ],
+    "hud_restored": "Round 34 code path. StyleBoxFlat cache and telemetry cache removed; telemetry rebuilds fresh. Only inert step-0 probe counters remain.",
+    "hud_warnings": "Same-frame warning detection unchanged.",
+    "hud_redraw_gate": "HUD_REDRAW_INTERVAL_S = 0.08 s (12.5 Hz), unchanged.",
+    "kept_cuts": [
+      "plume_cpu_allocations",
+      "flight_phase_flag_reuse"
+    ],
+    "reverted_cuts": [
+      "hud_telemetry_and_style_cache",
+      "cloud_change_gating",
+      "plume_draw_merge",
+      "extra_cloud_prop_culling"
+    ],
+    "focused_recheck_after_hud_revert": [
+      {
+        "script": "tests/hud_checks.gd",
+        "result": "PASS",
+        "checks": 43,
+        "failures": 0,
+        "sec": 13
+      },
+      {
+        "script": "tests/round20_hud_checks.gd",
+        "result": "PASS",
+        "checks": 3588,
+        "failures": 0,
+        "sec": 12
+      },
+      {
+        "script": "tests/round16b_wiring_checks.gd",
+        "result": "PASS",
+        "checks": 197,
+        "failures": 0,
+        "sec": 4
+      },
+      {
+        "script": "tests/flight_numbers_checks.gd",
+        "result": "PASS",
+        "checks": 214,
+        "failures": 0,
+        "sec": 2
+      },
+      {
+        "script": "tests/round35_perf_checks.gd",
+        "result": "PASS",
+        "checks": 35,
+        "failures": 0,
+        "sec": 13
+      }
+    ],
+    "full_suite_rerun_after_hud_revert": false,
+    "final_suite_state": "Last full suite: 65/66 pass, only round3_checks missing macOS export zip (environment); 2046.27 s, within the 2100 s budget. Focused set is green after the HUD revert."
+  }
 }

@@ -15,7 +15,6 @@ var _typed_text: Array = []
 var _record_text: bool = true
 var draw_count: int = 0
 var _drag_throttle: bool = false
-var _style_cache: Dictionary = {}
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -156,17 +155,13 @@ func _popover_rect() -> Rect2:
 	return Rect2(vp.x - 24.0 - 232.0, 66, 232, 88)
 
 func _box(r: Rect2, bg: Color = T.A_HUD_SURFACE, border: Color = T.A_HUD_BORDER, radius: int = T.A_HUD_RADIUS, bw: int = 1) -> void:
-	var key := Vector4i(bg.to_rgba32(), border.to_rgba32(), radius, bw)
-	var sb: StyleBoxFlat = _style_cache.get(key, null)
-	if sb == null:
-		PerfFlightCounters.add_alloc("hud_draw", 1)
-		sb = StyleBoxFlat.new()
-		sb.bg_color = bg
-		sb.border_color = border
-		sb.set_border_width_all(bw)
-		sb.set_corner_radius_all(radius)
-		sb.anti_aliasing = true
-		_style_cache[key] = sb
+	PerfFlightCounters.add_alloc("hud_draw", 1)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	sb.anti_aliasing = true
 	draw_style_box(sb, r)
 
 func _txt(text: String, x: float, baseline: float, px: int, color: Color, strong: bool = false, tabular: bool = false, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, tracking: float = 0.0) -> void:
@@ -334,7 +329,7 @@ func _draw_telemetry(ts: Array) -> void:
 	var body_px: int = ts[2]
 	var value_px: int = ts[3]
 	var large_px: int = ts[4]
-	var d: Dictionary = hud.cached_telemetry()
+	var d: Dictionary = hud.telemetry()
 	var landing: bool = hud.landing_active()
 	if hud.is_advanced():
 		var ar: Rect2 = zones["advanced"]
@@ -431,7 +426,7 @@ func _draw_throttle(ts: Array) -> void:
 	_box(r, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
 	var x0: float = r.position.x + 10.0
 	var inner_w: float = r.size.x - 20.0
-	var d: Dictionary = hud.cached_telemetry()
+	var d: Dictionary = hud.telemetry()
 	var thr: float = clampf(float(d.get("throttle", 0.0)), 0.0, 1.0)
 	var fuel: float = clampf(float(d.get("fuel", 1.0)), 0.0, 1.0)
 	var top: float = r.position.y
@@ -549,7 +544,7 @@ func _draw_data_drawer(ts: Array) -> void:
 	var r := Rect2(vp.x - w - 16.0, 92.0, w, 278.0) if phone else Rect2(vp.x - w - 24.0, 152.0, w, 360.0)
 	_box(r, T.A_HUD_RAIL, T.A_HUD_BORDER, 12)
 	var x0: float = r.position.x + 12.0
-	var d: Dictionary = hud.cached_telemetry()
+	var d: Dictionary = hud.telemetry()
 	_txt("DATA", x0, r.position.y + 24.0, body_px, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.08)
 	_txt("ADVANCED", r.end.x - 12.0, r.position.y + 22.0, label_px, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_RIGHT, -1.0, 0.06)
 	var rows: Array = [

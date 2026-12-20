@@ -1,6 +1,6 @@
 extends SceneTree
 ## Round 35 performance regressions: structural draw inventory ceilings at pad,
-## ascent and vacuum for Low/Balanced/High; HUD cache rule; same-frame warning
+## ascent and vacuum for Low/Balanced/High; round 34 fresh HUD rule; same-frame warning
 ## detection; hidden deck skip; zero-allocation plume update.
 ## Structural counts are mesh inventory, not RenderingServer GPU counters.
 
@@ -139,24 +139,18 @@ func run() -> void:
 	QTS.apply(QTS.Tier.HIGH, _main, _main.get_node_or_null("UI/Menu"))
 	await _hold(5000.0, 0.85)
 
-	# 2. HUD cached telemetry: repeated reads allocate nothing; fresh build invalidates.
+	# 2. HUD round 34 path: no telemetry cache, fresh telemetry, 12.5 Hz redraw gate.
 	_hud.visible = true
 	_hud.set_process(false)
 	_hud.active_vehicle = _stack
 	_hud.mission_elapsed = 12.0
-	var first: Dictionary = _hud.cached_telemetry()
+	check(not _hud.has_method("cached_telemetry"), "HUD telemetry cache cut must stay reverted")
+	check(is_equal_approx(float(_hud.HUD_REDRAW_INTERVAL_S), 0.08), "HUD redraw interval must remain 12.5 Hz (0.08 s)")
 	Perf.reset()
 	Perf.enabled = true
-	var again: Dictionary = _hud.cached_telemetry()
-	var third: Dictionary = _hud.cached_telemetry()
+	var fresh: Dictionary = _hud.telemetry()
 	Perf.enabled = false
-	check(again == first and third == first, "cached telemetry must return the same dictionary")
-	check(int(Perf.allocs.get("hud_update", 0)) == 0, "cached telemetry must not allocate")
-	Perf.reset()
-	Perf.enabled = true
-	_hud._telemetry_cache = _hud._telemetry_fresh()
-	Perf.enabled = false
-	check(int(Perf.allocs.get("hud_update", 0)) > 0, "fresh telemetry must be counted as an allocation")
+	check(not fresh.is_empty() and int(Perf.allocs.get("hud_update", 0)) > 0, "round 34 HUD telemetry must rebuild fresh and count allocations")
 
 	# 3. Warning detection must still fire in the same call (no redraw wait).
 	Perf.enabled = false
