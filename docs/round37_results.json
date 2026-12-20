@@ -1,0 +1,156 @@
+{
+  "round": 37,
+  "base_main": "e7bed2937918b7cd3a0f8b62edf2b5fded30afbe",
+  "godot": "4.7.2-stable",
+  "scope": "Campaign to FLY load path only. No gameplay, physics, mission balance, save format, High look or deploy changes. Boot loader steps are unchanged.",
+  "steps": [
+    {
+      "step": 1,
+      "commit": "25c0408c06c82b17a6f5664f81b8e05fd89ed29f",
+      "subject": "launch-only paint-once loader and hidden menu state",
+      "checks": "round37 8/0 at step 1; round14c 103/0, round14e 107/0, round34 436/0"
+    },
+    {
+      "step": 2,
+      "commit": "a1e84b8b0cbf1ecf2e15e4b3c6b069cd8ce154f3",
+      "subject": "one restore path for failed launch, timeout, retry and return to menu",
+      "checks": "round37 39/0; round14c 103/0, round14e 107/0, round34 436/0, round14f 4527/0"
+    },
+    {
+      "step": 3,
+      "commit": "a2b0f94f35c2739c9be34eb7c78014aeb653b922",
+      "subject": "one rocket stack build per launch",
+      "checks": "round37 60/0; round14c 103/0, round14e 107/0, round34 436/0, round29 300/0, round14_ui 371/0, round14f 4527/0"
+    },
+    {
+      "step": 4,
+      "commit": "96ac999399c66357229b42a912ab409b55fd8b30",
+      "subject": "idempotent cloud shell attach",
+      "checks": "round37 76/0 with cloud section; round15 569/0"
+    },
+    {
+      "step": 5,
+      "commit": "0764ff4df5b790d96603f987335ff04b7838afc2",
+      "subject": "loader before world/stack work, skip refresh, deferred hidden prebuild",
+      "checks": "round37 85/0; round14e 107/0, round14c 103/0, round29 300/0, round34 436/0"
+    },
+    {
+      "step": 6,
+      "commit": "7bbe4818dddae7f433181ff3c510bb4a6a9efa27",
+      "subject": "Mac gate real Campaign FLY child and launch trace fields",
+      "checks": "round36 333/0; headless dry run exit 0, errors 0 (plumbing only, not real timing)"
+    }
+  ],
+  "revert_order_if_mac_fails": [
+    "7bbe4818dddae7f433181ff3c510bb4a6a9efa27 (step 6 Mac gate child; test/tool only)",
+    "0764ff4df5b790d96603f987335ff04b7838afc2 (step 5 loader-first and deferred prebuild)",
+    "96ac999399c66357229b42a912ab409b55fd8b30 (step 4 idempotent clouds)",
+    "a2b0f94f35c2739c9be34eb7c78014aeb653b922 (step 3 one stack build)",
+    "a1e84b8b0cbf1ecf2e15e4b3c6b069cd8ce154f3 (step 2 single restore path)",
+    "25c0408c06c82b17a6f5664f81b8e05fd89ed29f (step 1 paint-once loader and hidden state)"
+  ],
+  "headless_campaign_fly_before_after": {
+    "method": "SceneTree probe with fresh XDG_DATA_HOME, --headless --fixed-fps 60, real Campaign FLY press, trace t_ms launch_click to mission_ready. Three runs each. These are headless numbers, not Mac timings.",
+    "before": {
+      "launch_to_mission_ready_ms": [
+        54.406,
+        52.413,
+        50.531
+      ],
+      "frames_polled": [
+        9,
+        9,
+        9
+      ],
+      "wall_ms": [
+        56,
+        54,
+        53
+      ],
+      "stack_builds_per_launch": 2,
+      "cloud_shell_rebuilds_per_launch": 2,
+      "cloud_shell_first_node_changed": true,
+      "runner_process_waits": 9,
+      "post_draw_waits_on_display": 4
+    },
+    "after": {
+      "launch_to_mission_ready_ms": [
+        34.548,
+        46.397,
+        34.964
+      ],
+      "frames_polled": [
+        2,
+        2,
+        2
+      ],
+      "wall_ms": [
+        40,
+        56,
+        42
+      ],
+      "stack_builds_per_launch": [
+        1,
+        1,
+        1
+      ],
+      "cloud_shell_rebuilds_per_launch": [
+        0,
+        0,
+        0
+      ],
+      "cloud_shell_skips_per_launch": [
+        1,
+        1,
+        1
+      ],
+      "cloud_shell_first_node_same": true,
+      "runner_process_waits": 2,
+      "runner_post_draw_waits_headless": 0,
+      "loader_visible_before_world_prepare": true,
+      "loader_visible_before_stack_spawn": true,
+      "loader_shown_title_visible": false,
+      "loader_shown_world_visible": false,
+      "loader_shown_z_index": 1000
+    },
+    "note": "Paint-once launch mode keeps one extra progress-label wait before the stack job so unchanged round14e checks still see two labels and two progress states. On display it also waits one post-draw frame for the loader. On-screen paint and every Mac frame cost stay unmeasured until the real Mac run."
+  },
+  "mac_only_unmeasured": [
+    "on-screen paint time of the launch loader before heavy work",
+    "real post-draw wait cost on Metal",
+    "Mac launch request to mission_ready and first playable frame",
+    "real Campaign FLY cold startup child timing",
+    "GPU/Metal shader compile and FPS"
+  ],
+  "dry_run_status": "Dry run proves tool plumbing and null fields only. It does not prove real Mac timing or Metal paint.",
+  "mac_command": "/Applications/Godot.app/Contents/MacOS/Godot --path . --script tools/mac_gate.gd",
+  "suite": {
+    "scripts": 68,
+    "roster": "66 scripts from round 35 suite + round36_mac_gate_checks + new round37_launch_load_checks; existing 67-script roster unchanged",
+    "wall_sec_4_workers": 2217,
+    "budget_sec": 2150,
+    "within_budget": false,
+    "initial_pass": 62,
+    "initial_fail": 6,
+    "initial_failures": {
+      "round3_checks.gd": "environment only: macOS export zip absent (known baseline)",
+      "round16b_planet_checks.gd": "environment only: numpy missing in suite run; PASS 901/0 alone in venv",
+      "round17_contact_checks.gd": "environment only: numpy/Pillow missing in suite run; PASS 756/0 alone in venv",
+      "planet_missions_checks.gd": "runner 900 s cap under 4-worker load; PASS 12/12 alone",
+      "round16_cloud_flight_checks.gd": "runner 900 s cap under 4-worker load; PASS 703/0 alone",
+      "round16b_wiring_checks.gd": "protected hash for intentionally changed scripts/cloud_system.gd; hash updated, PASS 197/0 alone"
+    },
+    "solo_reruns": {
+      "round16b_wiring_checks.gd": "PASS 197/0",
+      "round16b_planet_checks.gd": "PASS 901/0",
+      "round17_contact_checks.gd": "PASS 756/0",
+      "planet_missions_checks.gd": "PASS 12/12",
+      "round16_cloud_flight_checks.gd": "PASS 703/0"
+    },
+    "final_state": "67/68 pass on final code; only round3_checks fails, environment-only missing macOS export zip. Suite wall 2217 s exceeded the 2150 s budget by 67 s with 68 scripts under 4-worker load.",
+    "note": "Full 67-script roster remains unchanged; new round37 test was included for full coverage."
+  },
+  "protected_hash_followup": {
+    "subject": "Round 16b wiring protected hash updated for intentional step 4 cloud_system.gd change; no check removed or weakened."
+  }
+}
