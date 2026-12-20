@@ -1,0 +1,360 @@
+{
+  "round": 40,
+  "base_main": "70dd672f0988b831964c02c33a1877cebdbd16f3",
+  "godot": "4.7.2-stable",
+  "scope": "Two bugs only: active fleet craft becomes the live 3D rocket through one shared builder (launch, Fleet Fly, boot restore), and a saved fleet v4 restores into the live flight on a fresh boot. No part, physics, ComboTable, mission ceiling, UI redesign or launch-flow changes. No deploy, no store work, no spend.",
+  "steps_pushed_to_main": [
+    {
+      "commit": "a56a205",
+      "subject": "Round 40 step 1: one live vehicle builder for launch, Fleet Fly and boot restore"
+    },
+    {
+      "commit": "aaabdad",
+      "subject": "Round 40 step 2: restore fleet on boot only when a v4 fleet save exists"
+    },
+    {
+      "commit": "f976156",
+      "subject": "Round 40 step 3: do not run boot restore over a flight already in progress"
+    }
+  ],
+  "shared_builder": {
+    "function": "GameManager._apply_live_vehicle_design(design, placement)",
+    "callers": [
+      "_spawn_initial_stack (launch, title preview, restart)",
+      "switch_active_craft (Fleet Fly)",
+      "restore_fleet_boot_state (boot restore)"
+    ],
+    "single_instantiate_literal": "stack_scene.instantiate() appears once, inside the shared builder; docking proxy uses the same builder with placement.proxy=true.",
+    "removed_direct_paths": [
+      "_apply_selected_mission_for_flight -> _configure_stack_design",
+      "FlightSnapshot.restore_into_game -> set_rocket_design preview spawn",
+      "Fleet Fly -> fleet.switch_to record only"
+    ],
+    "swap_replaces": [
+      "stages",
+      "engines",
+      "tanks",
+      "nose",
+      "fins",
+      "finishes",
+      "mass",
+      "thrust",
+      "delta-v",
+      "physics body",
+      "separation order"
+    ],
+    "one_swap_per_action": "Each Fleet Fly swap calls the shared builder once: stack_spawn_count +1, live_swap_count +1. No second stack build path."
+  },
+  "mass_thrust_delta_v_proof": {
+    "coastal_standard": {
+      "live_mass_kg": 1255000.0,
+      "rocket_math_mass_kg": 1255000.0,
+      "live_thrust_n": 18000000.0,
+      "rocket_math_thrust_n": 18000000.0,
+      "live_delta_v_total_mps": 7337.73168121236,
+      "rocket_math_delta_v_total_mps": 7337.73168121236
+    },
+    "lunar_scout": {
+      "live_mass_kg": 608300.0,
+      "rocket_math_mass_kg": 608300.0,
+      "live_thrust_n": 9000000.0,
+      "rocket_math_thrust_n": 9000000.0,
+      "live_delta_v_total_mps": 5862.11596335883,
+      "rocket_math_delta_v_total_mps": 5862.11596335883
+    },
+    "interplanetary_heavy": {
+      "live_mass_kg": 2617200.0,
+      "rocket_math_mass_kg": 2617200.0,
+      "live_thrust_n": 46000000.0,
+      "rocket_math_thrust_n": 46000000.0,
+      "live_delta_v_total_mps": 8620.12635737485,
+      "rocket_math_delta_v_total_mps": 8620.12635737485
+    },
+    "note": "Values come from the new test and equal RocketMath; no math or part numbers changed."
+  },
+  "fleet_fly": {
+    "allowed": "pad and clean coast (on rails, stable orbit, no thrust, no engines, no atmosphere, no docking, no contact, not dynamic flight, not unstable orbit)",
+    "refusal_examples": [
+      "engines are on",
+      "craft is flying, not on rails",
+      "craft is in atmosphere",
+      "docking in progress",
+      "contact in progress"
+    ],
+    "refusal_message": "Plain refusal text; refusal leaves the live world unchanged.",
+    "fleet_target_pad_allowed": true
+  },
+  "save_format": {
+    "version": "v4 unchanged, no schema change, no new save file",
+    "old_v4": "Old v4 files still load; fleet _design_meta now also keeps booster_finish and ship_finish.",
+    "fleet_paths": [
+      "user://craft_manual.json",
+      "user://craft_auto0.json",
+      "user://craft_auto1.json",
+      "user://craft_auto2.json"
+    ]
+  },
+  "boot_restore": {
+    "scheduling": "GameManager._restore_fleet_after_boot runs after the loader hides, using boot_restore_delay_s = 0.2 s timer, only when a v4 fleet file existed at boot and no flight is already active.",
+    "method": "GameManager.restore_fleet_boot_state()",
+    "ascent_snapshot": "Uses the existing SaveStore flight slot for ascent position and speed; fleet-only orbit/docked use Kepler state at fleet ut.",
+    "read_back_exact_two_process": {
+      "pad": {
+        "design": "Lunar Scout",
+        "state": "pad",
+        "stage_count": 2,
+        "stage_fuel_kg": [
+          300000.0,
+          120000.0
+        ],
+        "mass_kg": 478300.0,
+        "propellant_kg": 420000.0,
+        "position": [
+          0.0,
+          5.0,
+          0.0
+        ],
+        "speed_mps": 0.0,
+        "docked_sections": [
+          {
+            "name": "Booster",
+            "fuel_owner": true,
+            "source_id": ""
+          },
+          {
+            "name": "Ship",
+            "fuel_owner": true,
+            "source_id": ""
+          }
+        ],
+        "used_snapshot": false
+      },
+      "orbit": {
+        "design": "Lunar Scout",
+        "state": "orbit",
+        "stage_count": 2,
+        "stage_fuel_kg": [
+          300000.0,
+          120000.0
+        ],
+        "mass_kg": 478300.0,
+        "propellant_kg": 420000.0,
+        "position": [
+          5253956.5,
+          -10996575.0,
+          0.0
+        ],
+        "speed_mps": 7540.826171875,
+        "docked_sections": [
+          {
+            "name": "Booster",
+            "fuel_owner": true,
+            "source_id": ""
+          },
+          {
+            "name": "Ship",
+            "fuel_owner": true,
+            "source_id": ""
+          }
+        ],
+        "used_snapshot": false
+      },
+      "ascent": {
+        "design": "Interplanetary Heavy",
+        "state": "ascent",
+        "stage_count": 2,
+        "stage_fuel_kg": [
+          300000.0,
+          120000.0
+        ],
+        "mass_kg": 1204854.0,
+        "propellant_kg": 987654.0,
+        "position": [
+          123.5,
+          4567.25,
+          88.75
+        ],
+        "speed_mps": 345.542144775391,
+        "docked_sections": [
+          {
+            "name": "Booster",
+            "fuel_owner": true,
+            "source_id": ""
+          },
+          {
+            "name": "Ship",
+            "fuel_owner": true,
+            "source_id": ""
+          }
+        ],
+        "used_snapshot": true,
+        "note": "Fuel read at the restore moment (held test read-back); one physics tick would burn about 167 kg."
+      },
+      "docked": {
+        "design": "Lunar Scout",
+        "state": "docked",
+        "stage_count": 2,
+        "stage_fuel_kg": [
+          300000.0,
+          120000.0
+        ],
+        "mass_kg": 478300.0,
+        "propellant_kg": 420000.0,
+        "position": [
+          5177968.0,
+          -11081483.0,
+          0.0
+        ],
+        "speed_mps": 7540.826171875,
+        "docked_sections": [
+          {
+            "name": "Core",
+            "fuel_owner": true,
+            "source_id": "c_0010"
+          },
+          {
+            "name": "Tanker",
+            "fuel_owner": false,
+            "source_id": "c_0011"
+          }
+        ],
+        "used_snapshot": false
+      },
+      "all": "Active id, stage count, stage order, mass, stage fuel, position, speed, state and docked sections with fuel ownership match the saved values in a second process."
+    }
+  },
+  "cold_boot_ms": {
+    "measured": "same-session 3 fresh-profile cold boots, headless --fixed-fps 60, /tmp/boot_probe.gd, XDG_DATA_HOME fresh per run",
+    "before_runs_ms": [
+      3257.276,
+      3463.178,
+      3412.757
+    ],
+    "before_median_ms": 3412.757,
+    "after_runs_ms": [
+      3304.231,
+      3222.461,
+      3265.894
+    ],
+    "after_median_ms": 3265.894,
+    "delta_median_ms": -146.863,
+    "round34_median_ms": 3225.1,
+    "limit_ms": 3375.1,
+    "gate": "PASS: after median 3265.894 ms is below 3375.1 ms and below the measured base median.",
+    "note": "Heavy restore is deferred until after the loader hides; fresh profiles without a v4 fleet file skip it entirely."
+  },
+  "headless_frame_work": {
+    "probe": "tools/round40_perf_probe.gd",
+    "baseline_checkout": "70dd672f0988b831964c02c33a1877cebdbd16f3 in a separate worktree, same probe",
+    "raw_files": {
+      "before": "docs/round40_before_perf.json",
+      "after": "docs/round40_after_perf.json"
+    },
+    "hangar_200_frames": {
+      "before": {
+        "mean_ms": 0.6757,
+        "median_ms": 0.657,
+        "p95_ms": 0.893
+      },
+      "after": {
+        "mean_ms": 0.6647,
+        "median_ms": 0.539,
+        "p95_ms": 1.321
+      },
+      "change_median_ms": -0.118
+    },
+    "launch_path": {
+      "before": {
+        "wall_ms": 65.637,
+        "launch_click_to_mission_ready_ms": 40.922,
+        "stack_builds": 1
+      },
+      "after": {
+        "wall_ms": 65.001,
+        "launch_click_to_mission_ready_ms": 41.096,
+        "stack_builds": 1
+      },
+      "change_launch_click_ms": 0.174
+    },
+    "first_300_flight_frames": {
+      "before": {
+        "mean_ms": 1.9598,
+        "median_ms": 1.922,
+        "p95_ms": 4.126,
+        "same_vehicle_object": true,
+        "stack_builds_during_flight": 0,
+        "swaps_during_flight": -1
+      },
+      "after": {
+        "mean_ms": 1.4893,
+        "median_ms": 1.572,
+        "p95_ms": 2.183,
+        "same_vehicle_object": true,
+        "stack_builds_during_flight": 0,
+        "swaps_during_flight": 0
+      },
+      "change_median_ms": -0.35,
+      "note": "Before has no live_swap_count field, so swaps are -1. The same vehicle object stays live and no stack build occurs during the 300 frames. Single-run headless numbers; host noise applies."
+    }
+  },
+  "tests": {
+    "new": {
+      "file": "tests/round40_fleet_live_checks.gd",
+      "result": "PASS checks=127 failures=0",
+      "sections": "(a) source guard and shared builder, (b) three presets design-to-live mass/thrust/delta-v proof, (c) real OrbitMap Fleet Fly and one swap per action, (d) refusal cases with unchanged world, (e) two-process boot restore for pad/orbit/ascent/docked"
+    },
+    "old_tests_updated": [],
+    "old_tests_note": "No old test file was edited. The existing tests pass unchanged after the restore gates. Changed behavior that old tests already expected: none.",
+    "focused_passes": {
+      "round40_fleet_live_checks": "127/0",
+      "round29_fixes_checks": "PASS",
+      "round37_launch_load_checks": "94/0",
+      "round39_launch_flow_checks": "145/0",
+      "round24_craft_rails_fleet_checks": "58/0",
+      "round24_craft_ui_checks": "150/0",
+      "round25_time_skip_checks": "309/0",
+      "orbit_checks": "106/0 runs=3",
+      "orbit_return_checks": "41/0",
+      "round16b_planet_checks": "901/0",
+      "round17_contact_checks": "756/0",
+      "regression": "PASS",
+      "planet_missions_checks": "PASS in 579.4 s solo",
+      "round16_cloud_flight_checks": "PASS in 406.4 s solo",
+      "round9_builder_checks": "PASS in 433.8 s solo"
+    },
+    "full_suite_final": {
+      "status": "PASS after solo reruns: final tally 70/71, only round3_checks fails for missing untracked macOS zip",
+      "workers": 4,
+      "roster_scripts": 71,
+      "per_test_cap_s": 420,
+      "first_4_worker_run_on_step2_commit": "63/71 pass in 1739.4 s; 5 timeouts and 3 environment-only failures",
+      "final_commit_4_worker_run": "66/71 exit 0; run was split by a runner restart after 16 scripts; resumed remaining 55 scripts with 4 workers in 1237.5 s",
+      "timeouts_rerun_solo_all_pass": {
+        "planet_missions_checks": "PASS 579.4 s",
+        "round16_cloud_flight_checks": "PASS 406.4 s",
+        "round9_builder_checks": "PASS 433.8 s",
+        "orbit_checks": "PASS 145.4 s (passed in final 4-worker run too, 106/0)",
+        "regression": "PASS solo final"
+      },
+      "environment_only": {
+        "round3_checks": "exit 1 only for missing macOS export zip (untracked build artifact)",
+        "round16b_planet_checks": "PASS 901/0 with local numpy/Pillow venv on PATH",
+        "round17_contact_checks": "PASS 756/0 with local numpy/Pillow venv on PATH"
+      },
+      "note": "No test was disabled. Timeouts were rerun alone with longer caps."
+    }
+  },
+  "mac_gate_command": "\"/Applications/Godot.app/Contents/MacOS/Godot\" --path . --script tools/mac_gate.gd",
+  "unverified_device_only": [
+    "Real Mac Metal window: High look, shipped shader compile, GPU frame pacing and the 33 Mac gate screenshots.",
+    "Real launch-after-swap and boot-restore feel on Mac hardware (headless checks cover state and frame work only).",
+    "Real touch targets and phone layout feel on iPhone hardware.",
+    "Real boot timing and 0.2 s restore hitch on Mac/phone storage; the deferred schedule is proven headless only.",
+    "Audio/haptics and StoreKit purchase/restore on real devices; unchanged this round.",
+    "Real Mac `tools/mac_gate.gd` run itself (dry-run and headless checks only here)."
+  ],
+  "not_done": [
+    "No production deploy, no store work, no spend.",
+    "No physics, ComboTable, part numbers, mission ceilings, UI redesign or launch-flow changes."
+  ]
+}
