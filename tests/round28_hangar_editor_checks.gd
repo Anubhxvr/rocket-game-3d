@@ -88,8 +88,8 @@ func _test_model() -> void:
 	var m := Model.new(Design.default_design())
 	check(Model.CHIPS.size() == 4, "four category chips")
 	check(Model.finish_ids().size() == 10, "ten tank finishes")
-	check(Model.parts_for_family("booster_engine").size() == 5, "booster engine family lists 5 catalog parts")
-	check(Model.parts_for_family("ship_tank").size() == 4, "ship tank family lists 4 catalog parts")
+	check(Model.parts_for_family("booster_engine").size() == 8, "booster engine family lists 8 catalog parts")
+	check(Model.parts_for_family("ship_tank").size() == 6, "ship tank family lists 6 catalog parts")
 	check(m.design.booster_engine_id == "raptor_cluster", "model seeds from design")
 	# Dragging a ship tank variant onto the ship engine attach snaps to ship_tank.
 	var r1: Dictionary = m.place_at_slot("ship_tank", "long_600")

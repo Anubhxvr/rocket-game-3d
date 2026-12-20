@@ -281,7 +281,7 @@ func run() -> void:
 		var parts_count := 0
 		for c in builder.find_children("PartButton_*", "Button", true, false):
 			parts_count += 1
-		check(parts_count == 31, "Hangar part buttons changed: %d" % parts_count)
+		check(parts_count == 41, "Hangar part buttons changed: %d" % parts_count)
 		# QA m7: Esc in builder closes it and returns to the opener screen.
 		check(menu.handle_escape(), "Esc in builder not consumed")
 		await process_frame

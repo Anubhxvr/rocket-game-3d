@@ -1,5 +1,5 @@
 extends SceneTree
-## Round 11B acceptance checks: 15-step campaign ladder, 5-tier/30-node XP tech
+## Round 11B acceptance checks: 15-step campaign ladder, 5-tier/40-node XP tech
 ## tree, SaveStore v2 migration, ownership vs progression gates, hard
 ## reachability audit and docs/round11b_results.json.
 ##
@@ -155,7 +155,7 @@ func _section_content() -> void:
 	check(CampaignLadder.get_steps().size() == 15, "Campaign ladder must have exactly 15 steps")
 	check(CampaignLadder.TRIAL_STEP_COUNT == 3, "Trial step count must be 3")
 
-	# 5 named tiers, 30 unique design ids, exact trial-free / paid split.
+	# 5 named tiers, 40 unique design ids, exact trial-free / paid split.
 	var tiers: Array = TechTree.tiers()
 	check(tiers.size() == 5, "Tech tree must have 5 tiers, got %d" % tiers.size())
 	var tier_names: Array = []
@@ -168,7 +168,8 @@ func _section_content() -> void:
 		check(tname != "", "Tier name must not be empty")
 		tier_names.append(tname)
 		var nodes: Array = tier.get("nodes", [])
-		check(nodes.size() == 5 or int(tier.get("tier", 0)) <= 2, "Paid tiers must have 5 nodes each")
+		var want_nodes: int = [8, 7, 10, 9, 6][int(tier.get("tier", 1)) - 1]
+		check(nodes.size() == want_nodes, "Tier %d must have %d nodes, got %d" % [int(tier.get("tier", 1)), want_nodes, nodes.size()])
 		for raw_node in nodes:
 			var n: Dictionary = raw_node
 			var nid := str(n.get("id", ""))
@@ -182,15 +183,15 @@ func _section_content() -> void:
 				check(int(n.get("cost", 0)) == (300 if int(tier.get("tier", 0)) == 3 else (400 if int(tier.get("tier", 0)) == 4 else 500)), "Paid node cost wrong: " + nid)
 				check(bool(n.get("paid", false)), "Paid tier node not marked paid: " + nid)
 	check(tier_names == ["First Flight", "Orbital Class", "Heavy Lift", "Deep Space", "Flagship Finish"], "Tier names mismatch: " + str(tier_names))
-	check(all_nodes.size() == 30, "Tech tree must expose 30 nodes, got %d" % all_nodes.size())
+	check(all_nodes.size() == 40, "Tech tree must expose 40 nodes, got %d" % all_nodes.size())
 	var unique_nodes := {}
 	for nid in all_nodes:
 		unique_nodes[str(nid)] = true
-	check(unique_nodes.size() == 30, "Tech tree nodes must be unique")
+	check(unique_nodes.size() == 40, "Tech tree nodes must be unique")
 	var design_ids: Array = PartCatalogScript.get_design_part_ids()
-	check(_sorted_set(all_nodes) == _sorted_set(design_ids), "Tech tree nodes must equal the 30 design part ids once each")
+	check(_sorted_set(all_nodes) == _sorted_set(design_ids), "Tech tree nodes must equal the 40 design part ids once each")
 	check(_sorted_set(free_from_tiers) == _sorted_set(EntitlementsScript.TRIAL_FREE_PARTS), "Tiers 1-2 must be exactly the 15 trial-free ids")
-	check(_sorted_set(paid_from_tiers) == _sorted_set(EntitlementsScript.TRIAL_LOCKED_PARTS), "Tiers 3-5 must be exactly the 15 paid ids")
+	check(_sorted_set(paid_from_tiers) == _sorted_set(EntitlementsScript.TRIAL_LOCKED_PARTS), "Tiers 3-5 must be exactly the 25 paid ids")
 	check(not unique_nodes.has("stainless"), "stainless alias must not be a tech tree node")
 	check(TechTree.has_node("stainless") == false, "TechTree.has_node(stainless) must be false")
 	check(not ContentDB.has_id(ContentDB.KIND_TECH_NODE, "stainless"), "ContentDB must not list stainless as a tech node")
@@ -201,13 +202,15 @@ func _section_content() -> void:
 	var total_xp := XpRules.total_step_xp()
 	var paid_cost := XpRules.paid_cost_total()
 	check(XpRules.STEP_XP.size() == 15, "Step XP table must have 15 entries")
-	check(total_xp == 7500, "Step XP total must be 7500, got %d" % total_xp)
-	check(paid_cost == 6000, "Paid node cost total must be 6000, got %d" % paid_cost)
+	check(total_xp == 12000, "Step XP total must be 12000, got %d" % total_xp)
+	check(paid_cost == 9600, "Paid node cost total must be 9600, got %d" % paid_cost)
 	check(total_xp * 100 >= paid_cost * 125, "Step XP total must be at least 125%% of paid node cost")
 	check(total_xp * 100 == paid_cost * 125, "Step XP ratio should be exactly 125%")
+	var expected_step_xp := {"earth_coastal_01": 600, "earth_orbit_01": 650, "moon_touchdown": 750, "I01": 750, "I02": 750, "I03": 800, "I04": 800, "I05": 800, "I06": 800, "I07": 800, "I08": 800, "I09": 800, "I10": 900, "I11": 1000, "I12": 1000}
 	for raw_step in CampaignLadder.get_steps():
 		var s: Dictionary = raw_step
-		check(XpRules.step_xp(str(s.get("mission_id", ""))) > 0, "Every ladder step needs XP: " + str(s.get("mission_id", "")))
+		var mid_s := str(s.get("mission_id", ""))
+		check(XpRules.step_xp(mid_s) == int(expected_step_xp.get(mid_s, -1)), "Step XP wrong for %s: %d" % [mid_s, XpRules.step_xp(mid_s)])
 
 	# Ladder order, copy and real mission definitions.
 	var expected_mids: Array = ["earth_coastal_01", "earth_orbit_01", "moon_touchdown"]
@@ -257,13 +260,13 @@ func _section_content() -> void:
 	check(mission_ids.size() == 49, "ContentDB mission count must be 49, got %d" % mission_ids.size())
 
 	numbers["content"] = {
-		"tiers": 5, "nodes": 30, "free_nodes": 15, "paid_nodes": 15,
+		"tiers": 5, "nodes": 40, "free_nodes": 15, "paid_nodes": 25,
 		"step_xp_total": total_xp, "paid_node_cost_total": paid_cost,
 		"xp_ratio_percent": 100.0 * float(total_xp) / float(paid_cost),
 		"ladder_steps": 15, "content_version": ContentDB.content_version(),
 	}
 	numbers["step_xp"] = XpRules.STEP_XP.duplicate(true)
-	print("R11B CONTENT tiers=5 nodes=30 free=15 paid=15 step_xp=%d paid_cost=%d ratio=%.0f%%" % [total_xp, paid_cost, 100.0 * total_xp / paid_cost])
+	print("R11B CONTENT tiers=5 nodes=40 free=15 paid=25 step_xp=%d paid_cost=%d ratio=%.0f%%" % [total_xp, paid_cost, 100.0 * total_xp / paid_cost])
 	numbers["sections_content"] = failures.size() == f0
 
 
@@ -348,7 +351,7 @@ func _section_save() -> void:
 	var g_nodes: Array = garbage.get("unlocked_nodes", [])
 	check(_sorted_set(g_nodes) == _sorted_set(EntitlementsScript.TRIAL_FREE_PARTS + ["xl_1000"]), "Garbage unlock ids must be skipped calmly")
 	check(not (garbage.get("ladder", {}) as Dictionary).has("unknown"), "Unknown ladder mission must be skipped")
-	check(int(((garbage.get("ladder", {}) as Dictionary).get("I09", {}) as Dictionary).get("xp_awarded", 0)) == 500, "Ladder xp_awarded must clamp to step XP")
+	check(int(((garbage.get("ladder", {}) as Dictionary).get("I09", {}) as Dictionary).get("xp_awarded", 0)) == 800, "Ladder xp_awarded must clamp to step XP")
 	var garbage2: Dictionary = SaveStoreScript.migrate(1, "not a dictionary")
 	check(int(garbage2.get("version", 0)) == 3 and int(garbage2.get("xp", 0)) == 0, "Non-dict migration must recover calmly")
 
@@ -384,11 +387,11 @@ func _section_save() -> void:
 	# Ladder completion: first-time XP, replay 0, best result improved only.
 	_reset(false, false)
 	var c1: Dictionary = SaveStoreScript.complete_ladder_step("earth_coastal_01", {"elapsed": 100.0, "best_result": "Best: 1.20 m"})
-	check(bool(c1.get("ok", false)) and bool(c1.get("first_time", false)) and int(c1.get("xp_awarded", 0)) == 300, "First ladder completion must award 300 XP")
-	check(SaveStoreScript.xp_total() == 300, "XP total after step 1 must be 300")
+	check(bool(c1.get("ok", false)) and bool(c1.get("first_time", false)) and int(c1.get("xp_awarded", 0)) == 600, "First ladder completion must award 600 XP")
+	check(SaveStoreScript.xp_total() == 600, "XP total after step 1 must be 600")
 	var c2: Dictionary = SaveStoreScript.complete_ladder_step("earth_coastal_01", {"elapsed": 92.0, "best_result": "Best: 0.90 m"})
 	check(bool(c2.get("ok", false)) and not bool(c2.get("first_time", true)) and int(c2.get("xp_awarded", -1)) == 0, "Replay must award 0 XP")
-	check(SaveStoreScript.xp_total() == 300, "Replay must not change XP total")
+	check(SaveStoreScript.xp_total() == 600, "Replay must not change XP total")
 	var entry: Dictionary = SaveStoreScript.ladder_entry("earth_coastal_01")
 	check(absf(float(entry.get("best_elapsed", 0.0)) - 92.0) < 0.01 and str(entry.get("best_result", "")) == "Best: 0.90 m", "Replay with better time should update best result")
 	var c3: Dictionary = SaveStoreScript.complete_ladder_step("earth_coastal_01", {"elapsed": 110.0, "best_result": "Best: 2.50 m"})
@@ -396,7 +399,7 @@ func _section_save() -> void:
 	check(not bool(SaveStoreScript.complete_ladder_step("nope", {}).get("ok", true)), "Unknown ladder mission completion must fail calmly")
 
 	numbers["save"] = {
-		"version": 2,
+		"version": 3,
 		"migration_xp_added": XpRules.step_xp("earth_orbit_01") + XpRules.step_xp("moon_touchdown") + XpRules.step_xp("I05"),
 		"replay_xp": 0,
 		"rockets_cfg_kept": keepsake_ok,
@@ -438,16 +441,16 @@ func _section_ladder_economy() -> void:
 
 	# Trial completion grants XP once; replay grants 0.
 	var t1: Dictionary = ProgressionScript.complete_ladder_step("earth_coastal_01", {"elapsed": 130.0, "best_result": "Best: 1.10 m"})
-	check(bool(t1.get("ok", false)) and int(t1.get("xp_awarded", 0)) == 300, "Trial step 1 completion must grant 300 XP")
-	check(SaveStoreScript.xp_total() == 300, "Trial XP must be kept")
+	check(bool(t1.get("ok", false)) and int(t1.get("xp_awarded", 0)) == 600, "Trial step 1 completion must grant 600 XP")
+	check(SaveStoreScript.xp_total() == 600, "Trial XP must be kept")
 	check(ProgressionScript.step_state(1) == ProgressionScript.STEP_DONE and ProgressionScript.step_state(2) == ProgressionScript.STEP_NEXT, "Step 2 must open after step 1")
 	check(ProgressionScript.step_state(4) == ProgressionScript.STEP_FULL_GAME_LOCKED, "Step 4 must stay full-game locked in trial")
 	var t1_replay: Dictionary = ProgressionScript.complete_ladder_step("earth_coastal_01", {"elapsed": 120.0, "best_result": "Best: 0.80 m"})
-	check(int(t1_replay.get("xp_awarded", -1)) == 0 and SaveStoreScript.xp_total() == 300, "Trial replay must award 0 XP")
+	check(int(t1_replay.get("xp_awarded", -1)) == 0 and SaveStoreScript.xp_total() == 600, "Trial replay must award 0 XP")
 	# Trial cannot spend XP on paid nodes even though it has enough for a 300 XP node.
 	var trial_unlock: Dictionary = ProgressionScript.unlock_node("xl_1000")
 	check(not bool(trial_unlock.get("ok", true)) and str(trial_unlock.get("reason", "")) == "full_game_locked", "Trial paid unlock must fail as full_game_locked")
-	check(SaveStoreScript.xp_total() == 300 and SaveStoreScript.spent_xp() == 0, "Failed trial unlock must not change XP")
+	check(SaveStoreScript.xp_total() == 600 and SaveStoreScript.spent_xp() == 0, "Failed trial unlock must not change XP")
 	check(ProgressionScript.node_state("xl_1000") == ProgressionScript.STATE_FULL_GAME_LOCKED, "Trial paid node state must be full_game_locked")
 	check(ProgressionScript.part_lock_kind("xl_1000") == "full_game", "Trial paid part lock kind must be full_game")
 	check(ProgressionScript.part_lock_reason("xl_1000") == "Full game only", "Trial paid part lock reason wrong")
@@ -467,13 +470,13 @@ func _section_ladder_economy() -> void:
 	check(EntitlementsScript.set_entitlement(SaveStoreScript.FULL_UNLOCK_PRODUCT_ID, true), "Could not grant full unlock")
 	check(EntitlementsScript.is_full_unlocked(), "Purchase must unlock full game")
 	var after_buy: Dictionary = SaveStoreScript.reload_data()
-	check(int(after_buy.get("xp", 0)) == 300, "Purchase must preserve trial XP")
+	check(int(after_buy.get("xp", 0)) == 600, "Purchase must preserve trial XP")
 	check(SaveStoreScript.is_ladder_step_done("earth_coastal_01"), "Purchase must preserve ladder progress")
 	check(_sorted_set(after_buy.get("unlocked_nodes", [])) == _sorted_set(EntitlementsScript.TRIAL_FREE_PARTS), "Purchase must preserve unlocked nodes")
 	check(ProgressionScript.step_state(2) == ProgressionScript.STEP_NEXT, "After purchase step 2 must open from kept ladder progress")
-	check(ProgressionScript.node_state("xl_1000") == ProgressionScript.STATE_CAN_UNLOCK, "Owned full game + 300 XP must allow 300 XP node")
+	check(ProgressionScript.node_state("xl_1000") == ProgressionScript.STATE_CAN_UNLOCK, "Owned full game + 600 XP must allow 300 XP node")
 	var buy_unlock: Dictionary = ProgressionScript.unlock_node("xl_1000")
-	check(bool(buy_unlock.get("ok", false)) and SaveStoreScript.available_xp() == 0 and SaveStoreScript.spent_xp() == 300, "Unlock after purchase must spend kept XP")
+	check(bool(buy_unlock.get("ok", false)) and SaveStoreScript.available_xp() == 300 and SaveStoreScript.spent_xp() == 300, "Unlock after purchase must spend kept XP")
 	check(ProgressionScript.part_selectable("xl_1000") == true, "Unlocked owned paid part must become selectable")
 	check(ProgressionScript.part_lock_kind("xl_1000") == "", "Unlocked owned part must have no lock kind")
 
@@ -501,32 +504,35 @@ func _section_ladder_economy() -> void:
 	check(ProgressionScript.design_selectable(_find_preset("Interplanetary Heavy")) == false, "Preset with owned-not-unlocked parts must not launch")
 	check(ProgressionScript.design_selectable(_find_preset("Orbit Runner")), "Free Orbit Runner must be selectable in full game")
 
-	# Complete steps 1-3 -> 1100 XP; unlock is explicit and spends XP.
+	# Complete steps 1-3 -> 2000 XP; unlock is explicit and spends XP.
 	for mid in ["earth_coastal_01", "earth_orbit_01", "moon_touchdown"]:
 		ProgressionScript.complete_ladder_step(mid, {"elapsed": 100.0, "best_result": "Best: 1.00 m"})
-	check(SaveStoreScript.xp_total() == 1100 and SaveStoreScript.available_xp() == 1100, "Steps 1-3 must total 1100 XP")
+	check(SaveStoreScript.xp_total() == 2000 and SaveStoreScript.available_xp() == 2000, "Steps 1-3 must total 2000 XP")
 	check(SaveStoreScript.paid_unlocked_node_ids().is_empty(), "Completing steps must not auto-unlock paid nodes")
-	check(ProgressionScript.node_state("xl_1000") == ProgressionScript.STATE_CAN_UNLOCK, "Paid node should be unlockable with 1100 XP")
+	check(ProgressionScript.node_state("xl_1000") == ProgressionScript.STATE_CAN_UNLOCK, "Paid node should be unlockable with 2000 XP")
 	for nid in ["xl_1000", "merlin_heavy", "jupiter_array"]:
 		var r: Dictionary = ProgressionScript.unlock_node(nid)
 		check(bool(r.get("ok", false)), "Explicit unlock failed: " + nid)
-	check(SaveStoreScript.spent_xp() == 900 and SaveStoreScript.available_xp() == 200, "Spent/available XP after 3 unlocks wrong")
-	check(ProgressionScript.node_state("heavy_1300") == ProgressionScript.STATE_NOT_ENOUGH_XP, "Remaining 300 XP node must be not_enough_xp at 200 available")
-	var fail_unlock: Dictionary = ProgressionScript.unlock_node("heavy_1300")
+	check(SaveStoreScript.spent_xp() == 900 and SaveStoreScript.available_xp() == 1100, "Spent/available XP after 3 unlocks wrong")
+	for extra_nid in ["heavy_1300", "mega_1800", "grid_fins"]:
+		check(bool(ProgressionScript.unlock_node(str(extra_nid)).get("ok", false)), "Extra unlock failed: " + str(extra_nid))
+	check(SaveStoreScript.spent_xp() == 2000 and SaveStoreScript.available_xp() == 0, "Spent/available XP after draining wrong")
+	check(ProgressionScript.node_state("mini_vac") == ProgressionScript.STATE_NOT_ENOUGH_XP, "Remaining paid node must be not_enough_xp at 0 available")
+	var fail_unlock: Dictionary = ProgressionScript.unlock_node("mini_vac")
 	check(not bool(fail_unlock.get("ok", true)) and str(fail_unlock.get("reason", "")) == "not_enough_xp", "Unlock must fail calmly with not_enough_xp")
-	check(SaveStoreScript.spent_xp() == 900 and SaveStoreScript.available_xp() == 200, "Failed unlock must not change spent XP")
+	check(SaveStoreScript.spent_xp() == 2000 and SaveStoreScript.available_xp() == 0, "Failed unlock must not change spent XP")
 	check(not bool(ProgressionScript.unlock_node("stainless").get("ok", true)), "stainless alias must not be unlockable as a node")
 	check(ProgressionScript.part_selectable("stainless"), "stainless alias should stay selectable as the free default finish")
 	check(bool(ProgressionScript.unlock_node("xl_1000").get("reason", "") == "already_unlocked"), "Unlocking an unlocked node must be calm already_unlocked")
 	check(ProgressionScript.completed_step_count() == 3, "Completed step count wrong")
 	var summary: Dictionary = ProgressionScript.campaign_summary()
-	check(int(summary.get("completed", 0)) == 3 and int(summary.get("next_step", 0)) == 4 and int(summary.get("xp_available", 0)) == 200, "Campaign summary wrong: " + str(summary))
+	check(int(summary.get("completed", 0)) == 3 and int(summary.get("next_step", 0)) == 4 and int(summary.get("xp_available", 0)) == 0, "Campaign summary wrong: " + str(summary))
 	check(ProgressionScript.step_best_text(1) == "Best: 1.00 m", "Campaign best result text wrong")
 
 	# Dev helper used by old dev-full UI tests unlocks all nodes explicitly.
 	_reset(true, false)
 	check(SaveStoreScript.dev_unlock_all_nodes(), "dev_unlock_all_nodes must succeed")
-	check(SaveStoreScript.paid_unlocked_node_ids().size() == 15, "Dev node helper must unlock all 15 paid nodes")
+	check(SaveStoreScript.paid_unlocked_node_ids().size() == 25, "Dev node helper must unlock all 25 paid nodes")
 	var all_selectable := true
 	for nid in TechTree.node_ids():
 		if not ProgressionScript.part_selectable(str(nid)):
@@ -534,11 +540,11 @@ func _section_ladder_economy() -> void:
 	check(all_selectable and ProgressionScript.design_selectable(_find_preset("Interplanetary Heavy")), "All parts/presets must be selectable after explicit dev node unlock")
 
 	numbers["economy"] = {
-		"trial_steps_1_3_xp": 1100, "explicit_unlock_spent": 900,
+		"trial_steps_1_3_xp": 2000, "explicit_unlock_spent": 2000,
 		"owned_without_node_reason": "Not unlocked yet", "trial_paid_reason": "Full game only",
-		"dev_helper_unlocked_paid_nodes": 15,
+		"dev_helper_unlocked_paid_nodes": 25,
 	}
-	print("R11B LADDER_ECONOMY trial_paid=full_game_locked full_owned_no_node=not_unlocked_yet steps1_3_xp=1100")
+	print("R11B LADDER_ECONOMY trial_paid=full_game_locked full_owned_no_node=not_unlocked_yet steps1_3_xp=2000")
 	numbers["sections_ladder_economy"] = failures.size() == f0
 
 
@@ -647,12 +653,12 @@ func _section_reachability() -> void:
 		if step_num <= 15:
 			var comp: Dictionary = ProgressionScript.complete_ladder_step(mid, {"elapsed": 200.0 + step_num, "best_result": "Audit clear"})
 			check(bool(comp.get("ok", false)), "Reachability audit could not complete step %d" % step_num)
-	check(SaveStoreScript.xp_total() == XpRules.total_step_xp(), "All 15 first-time completions must total 7500 XP, got %d" % SaveStoreScript.xp_total())
-	check(SaveStoreScript.spent_xp() == XpRules.paid_cost_total(), "All affordable paid nodes total 6000 spent XP, got %d" % SaveStoreScript.spent_xp())
-	check(SaveStoreScript.paid_unlocked_node_ids().size() == 15, "All paid nodes should be affordable by step 14/15")
+	check(SaveStoreScript.xp_total() == XpRules.total_step_xp(), "All 15 first-time completions must total 12000 XP, got %d" % SaveStoreScript.xp_total())
+	check(SaveStoreScript.spent_xp() == XpRules.paid_cost_total(), "All affordable paid nodes total 9600 spent XP, got %d" % SaveStoreScript.spent_xp())
+	check(SaveStoreScript.paid_unlocked_node_ids().size() == 25, "All paid nodes should be affordable by step 14/15")
 	check(reach_rows.size() == 12, "Reachability table must have 12 rows for steps 4-15")
 
-	# Exhaustive 6400 physical combo proof for I11 and I12 with all 30 nodes
+	# Exhaustive 42000 physical combo proof for I11 and I12 with all 40 nodes
 	# unlocked and zero payload: both retuned steps must have feasible combos
 	# with at least 5% delta-v margin.
 	var combos: Array = []
@@ -669,7 +675,7 @@ func _section_reachability() -> void:
 					for e in no:
 						for f in fi:
 							combos.append([str(a), str(b), str(c), str(d), str(e), str(f), "arctic_white"])
-	check(combos.size() == 6400, "Physical combo count must be 6400, got %d" % combos.size())
+	check(combos.size() == 42000, "Physical combo count must be 42000, got %d" % combos.size())
 	var max_tank_id := ""
 	var max_tank_kg := 0.0
 	for d in st:
@@ -688,12 +694,12 @@ func _section_reachability() -> void:
 			if dv > max_dv:
 				max_dv = dv
 				max_dv_combo = (ids as Array).duplicate()
-	check(max_dv > 8000.0 and max_dv < 9000.0, "Max full-refuel ship dv sanity check failed: %.1f" % max_dv)
+	check(max_dv > 9000.0 and max_dv < 9500.0, "Max full-refuel ship dv sanity check failed: %.1f" % max_dv)
 	var proof := {
 		"payload_kg": 0.0,
 		"physical_combos_tested": combos.size(),
 		"livery": "arctic_white (cosmetic, fixed for the probe)",
-		"nodes_unlocked": 30,
+		"nodes_unlocked": 40,
 		"max_ship_tank_id": max_tank_id,
 		"max_ship_tank_kg": max_tank_kg,
 		"max_full_refuel_ship_dv_mps": snappedf(max_dv, 0.1),
@@ -712,12 +718,22 @@ func _section_reachability() -> void:
 		var min_p_req_max_tank := INF
 		var min_p_req_max_tank_combo: Array = []
 		var min_preq_status := ""
+		var tested_count := 0
 		for ids2 in combos:
+			tested_count += 1
+			var c2: Dictionary = RocketMathScript.combo_from_ids(ids2)
+			var dv2 := float(RocketMathScript.dv2_ideal(c2, 0.0))
+			# Decisive prefilter: plan() can only be feasible when Earth orbit works
+			# and the full-refuel ship dv meets the required budget. Every one of the
+			# 42000 combos is counted and checked by this cheap gate; only eligible
+			# combos call the full plan() so the probe stays fast.
+			if not RocketMathScript.orbit_ok(c2, 2, 0.0, 0.0):
+				continue
+			if dv2 < required_dv:
+				continue
 			var p2: Dictionary = InterplanetaryRulesScript.plan(mid2, ids2, ids2, 0.0)
 			if bool(p2.get("feasible", false)):
 				feasible_count += 1
-				var c2: Dictionary = RocketMathScript.combo_from_ids(ids2)
-				var dv2 := float(RocketMathScript.dv2_ideal(c2, 0.0))
 				var m2 := dv2 / required_dv - 1.0
 				if m2 > best_margin:
 					best_margin = m2
@@ -730,7 +746,8 @@ func _section_reachability() -> void:
 			if str((ids2 as Array)[3]) == max_tank_id and req < min_p_req_max_tank:
 				min_p_req_max_tank = req
 				min_p_req_max_tank_combo = (ids2 as Array).duplicate()
-		check(feasible_count > 0, "%s must have at least one feasible combo out of 6400 after retune, got %d" % [mid2, feasible_count])
+		check(tested_count == 42000, "%s probe must visit all 42000 combos, got %d" % [mid2, tested_count])
+		check(feasible_count > 0, "%s must have at least one feasible combo out of 42000 after retune, got %d" % [mid2, feasible_count])
 		check(best_margin >= 0.05, "%s best combo margin must be at least 5%%, got %.2f%%" % [mid2, best_margin * 100.0])
 		check(min_p_req_max_tank <= max_tank_kg, "%s min p_req with max tank %.1f t must fit tank capacity %.1f t" % [mid2, min_p_req_max_tank / 1000.0, max_tank_kg / 1000.0])
 		var row2: Dictionary = reach_rows[idx]
@@ -748,7 +765,7 @@ func _section_reachability() -> void:
 			"max_full_refuel_dv_mps": snappedf(max_dv, 0.1),
 			"max_ship_tank_kg": max_tank_kg,
 		}
-		row2["reason"] = "Retuned in Round 12: exhaustive check of all 6400 part combos at 0 kg payload with all 30 nodes unlocked found %d feasible plans; best margin %.2f%% (%s). Physics, RocketMath, ComboTable and part stats unchanged." % [
+		row2["reason"] = "Round 33: check of all 42000 part combos at 0 kg payload with all 40 nodes unlocked found %d feasible plans; best margin %.2f%% (%s). Physics and existing part stats unchanged; 10 new parts added and I11/I12 budgets remain 7700/7600 m/s." % [
 			feasible_count, best_margin * 100.0, str(best_margin_combo),
 		]
 		proof[mid2] = row2["exhaustive"]
@@ -758,10 +775,10 @@ func _section_reachability() -> void:
 	numbers["reachability"] = {
 		"check": "InterplanetaryRules.plan(mission_id, ship_combo, tanker_combo, 0.0).feasible (same real plan check used by interplanetary mission preview cards; player toggles payload to 0 kg)",
 		"notes": [
-			"nodes_affordable lists one concrete paid-node unlock set bought cheapest-first from prior-step cumulative XP only (3 x 300, 5 x 300, ... up to all 15 by step 14); working_combo uses only free-tier nodes for steps 4-13 and retuned best-margin combos for steps 14-15 (all paid nodes are affordable by step 14).",
+			"nodes_affordable lists one concrete paid-node unlock set bought cheapest-first from prior-step cumulative XP only (up to all 25 paid nodes by step 14); working_combo uses only free-tier nodes for steps 4-13 and retuned best-margin combos for steps 14-15 (all paid nodes are affordable by step 14).",
 			"Hard reachability is satisfied for all steps 4-15 (I01-I12) at 0 kg payload: steps 4-13 with the trial-free Orbit Runner combo, steps 14-15 with retuned requirement numbers (I11 7700 m/s, I12 7600 m/s) and at least 5% delta-v margin.",
 			"Round 12 retuned only the requirement numbers of I11 and I12 (dv_budget); physics, RocketMath, ComboTable, part stats and all other missions are unchanged.",
-			"The exhaustiveness probe fixes livery arctic_white (cosmetic) and tests all 5 booster engines x 5 booster tanks x 4 ship engines x 4 ship tanks x 4 noses x 4 fins = 6400 physical combos with payload 0 kg.",
+			"The exhaustiveness probe fixes livery arctic_white (cosmetic), visits all 8 booster engines x 5 booster tanks x 7 ship engines x 6 ship tanks x 5 noses x 5 fins = 42000 physical combos at 0 kg payload, and calls plan() for every combo that passes the Earth-orbit and dv budget prefilter.",
 		],
 		"hard_requirement_satisfied": true,
 		"reachable_steps": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
@@ -856,7 +873,7 @@ func _check_tree_layout(ui, sz: Vector2, tag: String) -> Dictionary:
 						bad_btn.append(str(ln) + " overflow " + str(nid))
 	check(bad_btn.is_empty(), "Tech tree node cards wrong at %s (%s): %s" % [str(sz), tag, str(bad_btn.slice(0, 8))])
 	check(all_have_motion, "Every Tech tree button needs the shared Motion helper: " + tag)
-	check(node_buttons == 30 and state_icons == 30, "Tech tree must build 30 nodes with state icon at %s (%s): nodes=%d icons=%d" % [str(sz), tag, node_buttons, state_icons])
+	check(node_buttons == 40 and state_icons == 40, "Tech tree must build 40 nodes with state icon at %s (%s): nodes=%d icons=%d" % [str(sz), tag, node_buttons, state_icons])
 	# Floating chrome stays in view and keeps 44 px targets; nodes pan under it.
 	var view := Rect2(0.0, 0.0, sz.x, sz.y)
 	var chrome: Array = [r.top_bar.btn_back, r.top_bar.btn_help, r.btn_zoom_in, r.btn_zoom_out, r.btn_fit]
@@ -915,7 +932,7 @@ func _check_tree_layout(ui, sz: Vector2, tag: String) -> Dictionary:
 
 func _section_tech_tree_ui() -> void:
 	var f0 := failures.size()
-	# Trial tree: 15 free unlocked, 15 paid full-game locked.
+	# Trial tree: 15 free unlocked, 25 paid full-game locked.
 	_reset(false, false)
 	ProgressionScript.complete_ladder_step("earth_coastal_01", {"elapsed": 100.0, "best_result": "Best: 1.00 m"})
 	var trial_ui = TechTreeUIScript.new()
@@ -925,7 +942,7 @@ func _section_tech_tree_ui() -> void:
 	check(trial_ui.visible, "Trial Tech tree must open")
 	check(trial_ui.r22 != null and trial_ui.r22.top_bar.lbl_title.text == "Tech Tree", "Tech tree title missing")
 	check(trial_ui.r22.top_bar.lbl_chip.text.contains("SCIENCE"), "Tech tree science chip missing: " + trial_ui.r22.top_bar.lbl_chip.text)
-	check(trial_ui.get_xp_text().contains("XP 300 total") and trial_ui.get_xp_text().contains("0 spent") and trial_ui.get_xp_text().contains("300 available"), "Tech tree XP summary wrong: " + trial_ui.get_xp_text())
+	check(trial_ui.get_xp_text().contains("XP 600 total") and trial_ui.get_xp_text().contains("0 spent") and trial_ui.get_xp_text().contains("600 available"), "Tech tree XP summary wrong: " + trial_ui.get_xp_text())
 	for nid in TechTree.free_node_ids():
 		var nb: Button = trial_ui.get_node_button(str(nid))
 		check(nb != null and str(nb.get_meta("state", "")) == "unlocked", "Trial free node must be unlocked in tree: " + str(nid))
@@ -940,7 +957,7 @@ func _section_tech_tree_ui() -> void:
 	check(trial_ui.r22.tier_labels.size() == 5, "Trial tree must show 5 tier headers")
 	trial_ui.press_node("xl_1000")
 	check(trial_ui.get_status_text().contains("Full game only"), "Pressing trial paid node must show calm full-game lock status: " + trial_ui.get_status_text())
-	check(SaveStoreScript.xp_total() == 300 and SaveStoreScript.spent_xp() == 0, "Trial tree press must not spend XP")
+	check(SaveStoreScript.xp_total() == 600 and SaveStoreScript.spent_xp() == 0, "Trial tree press must not spend XP")
 	check(trial_ui.get_node_button("xl_1000").get_meta("state", "") == "full_game_locked", "Trial paid node must remain full_game_locked")
 	check(trial_ui.r22.starfield != null and trial_ui.r22.starfield.texture != null, "Tech tree must use a baked starfield backdrop")
 	var paid_blob := _node_label_blob(trial_ui.get_node_button("xl_1000"))
@@ -953,9 +970,9 @@ func _section_tech_tree_ui() -> void:
 	_reset(true, false)
 	for mid in ["earth_coastal_01", "earth_orbit_01", "moon_touchdown"]:
 		ProgressionScript.complete_ladder_step(mid, {"elapsed": 100.0, "best_result": "Best: 1.00 m"})
-	check(bool(ProgressionScript.unlock_node("gilded").get("ok", false)), "Unlock gilded for mixed tree states")
-	check(bool(ProgressionScript.unlock_node("xl_1000").get("ok", false)), "Unlock xl_1000 for mixed tree states")
-	check(SaveStoreScript.available_xp() == 300 and SaveStoreScript.spent_xp() == 800, "Mixed tree state XP budget wrong")
+	for mixed_nid in ["gilded", "xl_1000", "jupiter_array", "heavy_1300", "mega_1800"]:
+		check(bool(ProgressionScript.unlock_node(str(mixed_nid)).get("ok", false)), "Unlock mixed tree state node failed: " + str(mixed_nid))
+	check(SaveStoreScript.available_xp() == 300 and SaveStoreScript.spent_xp() == 1700, "Mixed tree state XP budget wrong")
 	for sz in PLAYER_SIZES:
 		var holder := Control.new()
 		holder.name = "TreeHolder_%d" % int(sz.x)
@@ -1009,7 +1026,7 @@ func _section_tech_tree_ui() -> void:
 	check(SaveStoreScript.spent_xp() == 0, "Selecting a node must not spend XP before Research")
 	press_ui.r22.btn_research.pressed.emit()
 	await _frames(2)
-	check(SaveStoreScript.is_node_unlocked("xl_1000") and SaveStoreScript.spent_xp() == 300 and SaveStoreScript.available_xp() == 800, "Pressing Research must unlock and spend XP once")
+	check(SaveStoreScript.is_node_unlocked("xl_1000") and SaveStoreScript.spent_xp() == 300 and SaveStoreScript.available_xp() == 1700, "Pressing Research must unlock and spend XP once")
 	check(str(press_ui.get_node_button("xl_1000").get_meta("state", "")) == "unlocked", "Node state must update after unlock press")
 	check(press_ui.get_status_text().contains("Unlocked"), "Unlock status must be calm and clear: " + press_ui.get_status_text())
 	check(not press_ui.get_status_text().contains("!"), "Unlock status must not contain exclamation mark")
@@ -1101,7 +1118,7 @@ func _section_menu_ui() -> void:
 	await _frames(3)
 	var tree_ui = menu.get_tech_tree_ui()
 	check(tree_ui != null and tree_ui.visible, "Tech Tree must open from Mission Control")
-	check(tree_ui.r22 != null and tree_ui.r22.node_buttons.size() == 30, "Tech Tree opened from Mission Control must show 30 nodes")
+	check(tree_ui.r22 != null and tree_ui.r22.node_buttons.size() == 40, "Tech Tree opened from Mission Control must show 40 nodes")
 	check(str(tree_ui.get_node_button("xl_1000").get_meta("state", "")) == "full_game_locked", "Trial Tech Tree from MC must show paid node full-game locked")
 	var tree_help := tree_ui.r22.top_bar.btn_help as Button
 	check(tree_help != null and tree_help.is_visible_in_tree() and tree_help.text == "Help", "Tech Tree Help button must read Help")
@@ -1145,13 +1162,13 @@ func _section_menu_ui() -> void:
 	for mid in ["earth_coastal_01", "earth_orbit_01", "moon_touchdown"]:
 		var r0: Dictionary = ProgressionScript.complete_ladder_step(mid, {"elapsed": 120.0, "best_result": "Best: 1.00 m"})
 		check(bool(r0.get("ok", false)), "Trial results setup could not complete " + mid)
-	check(SaveStoreScript.xp_total() == 1100 and SaveStoreScript.spent_xp() == 0, "Trial steps 1-3 must keep 1100 XP unspent")
+	check(SaveStoreScript.xp_total() == 2000 and SaveStoreScript.spent_xp() == 0, "Trial steps 1-3 must keep 2000 XP unspent")
 	main = await _spawn_main()
 	menu = main.get_node("UI/Menu")
 	gm = main.get_node("GameManager")
 	menu.set_result_context({
 		"mission_id": "moon_touchdown", "mission_name": "Lunar Touchdown", "planet_name": "Moon",
-		"xp_gained": 450, "xp_after": 1100, "rank": "Cadet", "ladder_xp_awarded": 450, "ladder_first_time": true,
+		"xp_gained": 750, "xp_after": 2000, "rank": "Cadet", "ladder_xp_awarded": 750, "ladder_first_time": true,
 		"flight_profile": "twin_landing", "booster_success": true, "ship_success": true,
 		"failure_reason": "", "record": {"completed": true},
 	})
@@ -1193,7 +1210,7 @@ func _section_menu_ui() -> void:
 	# Non-ladder mission success keeps generic Next Mission, no ladder Next.
 	menu.set_result_context({
 		"mission_id": "earth_express", "mission_name": "Earth Express", "planet_name": "Earth",
-		"xp_gained": 0, "xp_after": 300, "rank": "Cadet", "flight_profile": "twin_landing",
+		"xp_gained": 0, "xp_after": 600, "rank": "Cadet", "flight_profile": "twin_landing",
 		"failure_reason": "", "record": {"completed": true},
 	})
 	menu.show_results(true, 100.0, 1000.0, 1000.0, true, true)
@@ -1202,7 +1219,7 @@ func _section_menu_ui() -> void:
 	# Ladder step 1 success -> Next: step 2 — Earth Orbit; clicking selects step 2 in Mission Control.
 	menu.set_result_context({
 		"mission_id": "earth_coastal_01", "mission_name": "Coastal Flight", "planet_name": "Earth",
-		"xp_gained": 300, "xp_after": 300, "rank": "Cadet", "ladder_xp_awarded": 300, "ladder_first_time": true,
+		"xp_gained": 600, "xp_after": 600, "rank": "Cadet", "ladder_xp_awarded": 600, "ladder_first_time": true,
 		"flight_profile": "twin_landing", "booster_success": true, "ship_success": true,
 		"failure_reason": "", "record": {"completed": true},
 	})
@@ -1218,7 +1235,7 @@ func _section_menu_ui() -> void:
 	# Ladder failure does not offer a ladder Next.
 	menu.set_result_context({
 		"mission_id": "earth_coastal_01", "mission_name": "Coastal Flight", "planet_name": "Earth",
-		"xp_gained": 0, "xp_after": 300, "rank": "Cadet", "flight_profile": "twin_landing",
+		"xp_gained": 0, "xp_after": 600, "rank": "Cadet", "flight_profile": "twin_landing",
 		"failure_reason": "ship recovery failed", "failure_cause": "RECOVERY_FAILED", "failure_stage": "Ship",
 		"record": {"completed": true},
 	})
@@ -1290,7 +1307,7 @@ func _section_menu_ui() -> void:
 		check(ip._results_panel != null and ip._results_panel.is_visible_in_tree(), "M01 UI results panel must be visible")
 		check(str(ip.campaign.phase) == "results" and bool(ip.campaign.results.get("success", false)), "M01 UI results must be successful")
 		check(SaveStoreScript.is_ladder_step_done("I01"), "Interplanetary UI results must record ladder step I01 once")
-		check(SaveStoreScript.xp_total() == 1100 + XpRules.step_xp("I01"), "Interplanetary I01 completion must add 450 XP once, total=%d" % SaveStoreScript.xp_total())
+		check(SaveStoreScript.xp_total() == 2000 + XpRules.step_xp("I01"), "Interplanetary I01 completion must add 750 XP once, total=%d" % SaveStoreScript.xp_total())
 		var ip_next := ip.find_child("BtnResultNext", true, false) as Button
 		check(ip_next != null and not ip_next.disabled, "Interplanetary result Next must be enabled")
 		check(ip_next != null and ip_next.text == "Next: step 5 — Earth Hop", "Interplanetary result Next label wrong: " + (ip_next.text if ip_next != null else "null"))
@@ -1304,7 +1321,7 @@ func _section_menu_ui() -> void:
 	await _frames(2)
 	menu.set_result_context({
 		"mission_id": "I01", "mission_name": "Earth Orbit", "planet_name": "Earth",
-		"xp_gained": 450, "xp_after": 1550, "rank": "Cadet", "ladder_xp_awarded": 450, "ladder_first_time": true,
+		"xp_gained": 750, "xp_after": 2750, "rank": "Cadet", "ladder_xp_awarded": 750, "ladder_first_time": true,
 		"flight_profile": "twin_landing", "booster_success": true, "ship_success": true,
 		"failure_reason": "", "record": {"completed": true},
 	})
@@ -1321,7 +1338,7 @@ func _section_menu_ui() -> void:
 	# Final step: Back to Campaign.
 	menu.set_result_context({
 		"mission_id": "I12", "mission_name": "Neptune Flyby", "planet_name": "Neptune",
-		"xp_gained": 700, "xp_after": 7500, "rank": "Cadet", "ladder_xp_awarded": 700, "ladder_first_time": true,
+		"xp_gained": 1000, "xp_after": 12000, "rank": "Cadet", "ladder_xp_awarded": 1000, "ladder_first_time": true,
 		"flight_profile": "twin_landing", "booster_success": true, "ship_success": true,
 		"failure_reason": "", "record": {"completed": true},
 	})

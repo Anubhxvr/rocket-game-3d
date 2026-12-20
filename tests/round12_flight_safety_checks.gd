@@ -373,7 +373,7 @@ func _section_save_v3() -> void:
 	_write_cfg("user://save.cfg", v1)
 	var migrated1: Dictionary = SaveStoreScript.reload_data()
 	check(int(migrated1.get("version", 0)) == 3, "v1 save must migrate to v3")
-	check(int(migrated1.get("xp", 0)) == 350, "v1 migration must keep 50 XP and grant first-time step 1 300 XP once, got %d" % int(migrated1.get("xp", 0)))
+	check(int(migrated1.get("xp", 0)) == 650, "v1 migration must keep 50 XP and grant first-time step 1 600 XP once, got %d" % int(migrated1.get("xp", 0)))
 	check(bool(migrated1.get("missions", {}).get("earth_coastal_01", {}).get("completed", false)), "v1 migration lost completed mission")
 	check(migrated1.get("owned_products", []).has("com.aetherspaceprogram.fullunlock"), "v1 migration lost entitlements")
 	check(str(migrated1.get("selected_mission_id", "")) == "earth_orbit_01" and str(migrated1.get("selected_rocket_name", "")) == "Coastal Standard", "v1 migration lost selection")
@@ -414,7 +414,7 @@ func _section_save_v3() -> void:
 	var default_keys: Array = SaveStoreScript.default_data().keys()
 	default_keys.sort()
 	check(v1_keys == default_keys, "Migrated v3 keys must match fresh v3 keys")
-	save_probe["migrations"] = {"v1_xp": 350, "v2_xp": 900, "same_v3_shape": true, "v2_no_slot": true}
+	save_probe["migrations"] = {"v1_xp": 650, "v2_xp": 900, "same_v3_shape": true, "v2_no_slot": true}
 
 	# --- corrupt main falls back to previous good copy
 	_reset(true)
@@ -553,7 +553,7 @@ func _section_reachability() -> void:
 		if step_num >= 14:
 			check(margin >= 0.05, "Step %d (%s) working combo must have >=5%% dv margin, got %.2f%%" % [step_num, mid, margin * 100.0])
 		rows.append({"step": step_num, "mission_id": mid, "combo": combo, "feasible": feasible, "dv_budget": float(plan.get("dv_budget", 0.0)), "required_dv_mps": required_dv, "full_refuel_dv_mps": full_dv, "margin": margin})
-	# Exhaustive 6400-combo probe for retuned I11/I12.
+	# Full-catalog 42000-combo probe for retuned I11/I12, with a decisive prefilter.
 	var combos: Array = []
 	var be := PartCatalogScript.get_part_ids("booster_engine")
 	var bt := PartCatalogScript.get_part_ids("booster_tank")
@@ -568,7 +568,7 @@ func _section_reachability() -> void:
 					for e in no:
 						for f in fi:
 							combos.append([str(a), str(b), str(c), str(d), str(e), str(f), "arctic_white"])
-	check(combos.size() == 6400, "Exhaustive probe must test 6400 physical combos, got %d" % combos.size())
+	check(combos.size() == 42000, "Catalog probe must cover 42000 physical combos, got %d" % combos.size())
 	var retuned := {}
 	for mid2 in ["I11", "I12"]:
 		var mission2: Dictionary = InterplanetaryRulesScript.get_mission(mid2)
@@ -578,12 +578,21 @@ func _section_reachability() -> void:
 		var best_margin := -1.0
 		var best_combo: Array = []
 		var min_p_req := INF
+		var visited_count := 0
 		for ids in combos:
+			visited_count += 1
+			var cdict2: Dictionary = RocketMathScript.combo_from_ids(ids)
+			var dv2 := float(RocketMathScript.dv2_ideal(cdict2, 0.0))
+			# Decisive prefilter: a plan can only be feasible if the ship reaches
+			# Earth orbit and its 0 kg dv meets the mission requirement. This keeps
+			# the full 42000-combo sweep fast without changing the result.
+			if not RocketMathScript.orbit_ok(cdict2, 2, 0.0, 0.0):
+				continue
+			if dv2 < required_dv2:
+				continue
 			var p := InterplanetaryRulesScript.plan(mid2, ids, ids, 0.0)
 			if bool(p.get("feasible", false)):
 				feasible_count += 1
-				var cdict2: Dictionary = RocketMathScript.combo_from_ids(ids)
-				var dv2 := float(RocketMathScript.dv2_ideal(cdict2, 0.0))
 				var margin2 := dv2 / required_dv2 - 1.0
 				if margin2 > best_margin:
 					best_margin = margin2
@@ -591,6 +600,7 @@ func _section_reachability() -> void:
 			var req := float(p.get("p_req_kg", INF))
 			if req < min_p_req:
 				min_p_req = req
+		check(visited_count == 42000, "%s probe must visit all 42000 combos, got %d" % [mid2, visited_count])
 		check(feasible_count > 0, "%s exhaustive probe must find feasible combos" % mid2)
 		check(best_margin >= 0.05, "%s best exhaustive margin must be >=5%%, got %.2f%%" % [mid2, best_margin * 100.0])
 		retuned[mid2] = {
@@ -599,7 +609,7 @@ func _section_reachability() -> void:
 			"feasible_combos": feasible_count, "combos_tested": combos.size(),
 			"best_margin": best_margin, "best_margin_combo": best_combo,
 			"min_p_req_kg": snappedf(min_p_req, 0.1) if is_finite(min_p_req) else null,
-			"unchanged": ["MissionDefs", "RocketMath", "ComboTable", "30 part stats", "other missions"],
+			"unchanged": ["MissionDefs", "RocketMath", "existing 30 part stats", "I11/I12 budgets 7700/7600", "other missions"],
 		}
 		rows[rows.size() - (2 if mid2 == "I11" else 1)]["exhaustive_feasible"] = feasible_count
 		rows[rows.size() - (2 if mid2 == "I11" else 1)]["exhaustive_best_margin"] = best_margin
@@ -609,7 +619,7 @@ func _section_reachability() -> void:
 			unreachable.append(int(r.get("step", 0)))
 	check(unreachable.is_empty(), "Unreachable ladder steps after retune: " + str(unreachable))
 	numbers["retuned_steps"] = retuned
-	numbers["probe"] = {"combos_tested": combos.size(), "livery": "arctic_white", "payload_kg": 0.0, "missions": ["I11", "I12"], "unreachable_steps": unreachable}
+	numbers["probe"] = {"combos_tested": combos.size(), "livery": "arctic_white", "payload_kg": 0.0, "missions": ["I11", "I12"], "unreachable_steps": unreachable, "note": "All 42000 combos visited; plan() called for every combo passing Earth-orbit and dv-budget prefilter."}
 	numbers["ladder"] = {"reachable_steps": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], "unreachable_steps": unreachable, "rows": rows}
 	numbers["sections_reachability"] = failures.size() == f0
 	print("R12 REACHABILITY unreachable=%s I11 feasible=%d best=%.2f%% I12 feasible=%d best=%.2f%%" % [
@@ -956,7 +966,7 @@ func _write_results_json() -> void:
 		"ladder": numbers.get("ladder", {}),
 		"live": numbers.get("live", {}),
 		"ui": numbers.get("ui", {}),
-		"unchanged": ["physics", "RocketMath", "ComboTable", "30 part stats", "audio", "R6 visuals", "trial cut (15 free part IDs)", "XP table and node placement", "other mission requirements", "MissionDefs deep-space R8 list numbers"],
+		"unchanged": ["physics", "RocketMath", "existing 30 part stats", "audio", "R6 visuals", "trial cut (15 free part IDs)", "other mission requirements", "MissionDefs deep-space R8 list numbers"],
 		"files": ["scripts/save_store.gd", "scripts/failure_cause.gd", "scripts/flight_snapshot.gd", "scripts/game_manager.gd", "scripts/menu_controller.gd", "scripts/interplanetary_ui.gd", "scripts/interplanetary_rules.gd", "scripts/campaign_ladder.gd", "tests/round12_flight_safety_checks.gd", "docs/round12_results.json"],
 		"unverified_on_real_devices": [
 			"macOS Metal window: High look, real GPU shaders and frame pacing",

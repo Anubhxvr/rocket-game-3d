@@ -962,7 +962,7 @@ static func unlock_node(node_id: String) -> Dictionary:
 	}
 
 
-## Dev/test helper: explicit unlock of all 30 nodes (separate from the
+## Dev/test helper: explicit unlock of all 40 nodes (separate from the
 ## Entitlements full-game ownership switch).
 static func dev_unlock_all_nodes() -> bool:
 	var d := load_data().duplicate(true)

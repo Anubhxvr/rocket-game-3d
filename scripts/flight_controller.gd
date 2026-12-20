@@ -37,6 +37,8 @@ var geometry_booster_tank_max: float = 850000.0 # kg, booster tank capacity insi
 @export var max_thrust: float = 13000000.0 # Newtons
 @export var min_throttle: float = 0.03 # Minimum throttle when ignited
 @export var specific_impulse: float = 330.0 # seconds (sea level)
+@export var specific_impulse_sl: float = 0.0 # sea-level Isp when it differs from vacuum
+@export var specific_impulse_vac: float = 0.0 # vacuum Isp when it differs from sea level
 @export var gimbal_range_deg: float = 8.0 # Max engine gimbal angle
 @export var throttle_response_rate: float = 2.5 # 1/s rate of change
 
@@ -316,7 +318,11 @@ func _update_fuel_and_mass(delta: float) -> void:
 	# Fuel consumption
 	if current_throttle > 0.0 and propellant_mass > 0.0:
 		var thrust_newtons := max_thrust * current_throttle
-		var fuel_flow := thrust_newtons / (specific_impulse * 9.80665) # kg/s
+		var isp_eff: float = specific_impulse
+		if specific_impulse_sl > 0.0 and specific_impulse_vac > 0.0:
+			var pressure_frac: float = clampf(AtmosphereScript.get_density(altitude_asl) / 1.225, 0.0, 1.0)
+			isp_eff = lerpf(specific_impulse_vac, specific_impulse_sl, pressure_frac)
+		var fuel_flow := thrust_newtons / (isp_eff * 9.80665) # kg/s
 		var burned := fuel_flow * delta
 		propellant_mass = maxf(0.0, propellant_mass - burned)
 		if propellant_mass <= 0.0:

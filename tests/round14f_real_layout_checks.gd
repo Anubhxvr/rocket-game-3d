@@ -308,7 +308,7 @@ func _section_tech(vp: Vector2, label: String, compact: bool) -> void:
 	if r22 != null:
 		_check_r21_buttons(r22.top_bar, vp, label + "/tech", 44.0)
 		_check_r21_buttons(r22.sheet, vp, label + "/tech", 44.0)
-		check(r22.node_buttons.size() == 30, label + "/tech: expected 30 nodes, got %d" % r22.node_buttons.size())
+		check(r22.node_buttons.size() == 40, label + "/tech: expected 40 nodes, got %d" % r22.node_buttons.size())
 		var cv_rect: Rect2 = r22.canvas_view.get_global_rect()
 		check(_in_view(r22.canvas_view, vp), label + "/tech: canvas outside viewport")
 		check(_in_view(r22.sheet, vp) and absf(r22.sheet.get_global_rect().size.y - (92.0 if compact else 116.0)) <= 1.0, label + "/tech: bottom sheet size/position wrong")

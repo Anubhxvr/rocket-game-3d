@@ -1241,12 +1241,16 @@ func _configure_stack_design(stack) -> void:
 		stack.propellant_mass = float(combo.m_pb) + float(combo.m_ps)
 		stack.max_propellant = float(combo.m_pb) + float(combo.m_ps)
 		stack.max_thrust = float(combo.Tb)
+		stack.specific_impulse = float(combo.Ib)
+		stack.specific_impulse_sl = float(combo.Ib_sl)
+		stack.specific_impulse_vac = float(combo.Ib_vac)
+		stack.min_throttle = float(combo.booster_throttle_min)
 	else:
 		stack.dry_mass = design.stack_dry_mass_kg()
 		stack.propellant_mass = design.stack_propellant_kg()
 		stack.max_propellant = design.stack_propellant_kg()
 		stack.max_thrust = design.stack_thrust_n()
-	stack.specific_impulse = design.specific_impulse_s()
+		stack.specific_impulse = design.specific_impulse_s()
 	stack.drag_cross_section_side = 450.0 * (design.stack_height_m() / 120.0)
 	stack.configure_mass_model(design.booster_height_m(), design.ship_height_m(),
 		design.ship_dry_mass_kg(), design.ship_propellant_kg(), design.booster_propellant_kg())

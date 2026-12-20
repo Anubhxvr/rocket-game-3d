@@ -261,7 +261,7 @@ func _section_screens() -> void:
 		if r22t != null:
 			r22t.rebuild()
 			await _frames(2)
-			check(r22t.node_buttons.size() == 30, "Tech Tree did not build 30 nodes at " + key)
+			check(r22t.node_buttons.size() == 40, "Tech Tree did not build 40 nodes at " + key)
 			check(r22t.starfield != null and r22t.starfield.texture != null, "Tech Tree baked starfield missing at " + key)
 			check(r22t.sheet != null and r22t.btn_research != null, "Tech Tree bottom sheet missing at " + key)
 			if r22t.selected_node_id != "":

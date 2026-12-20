@@ -10,7 +10,7 @@ const SettingsStoreScript = preload("res://scripts/settings_store.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
-const OLD_COMBO_SHA256 := "436b1a9b8219df9e04df7b2287770d54f045f97d8f4ca8a9ee8809f239bf3c54"
+const OLD_COMBO_SHA256 := "0496168b5dc627828a4fb71f2a1d457b7dbc0688fd3bcde83aa1c40e25384adf"
 const NEW_FILES := [
 	"res://scripts/loading_screen.gd",
 	"res://scripts/loading_runner.gd",

@@ -273,8 +273,8 @@ func _section_tech_tree(vp: Vector2, key: String, do_research: bool) -> void:
 	check(absf(r.sheet.size.y - (92.0 if compact else 116.0)) <= 1.0, key + "/tree: sheet height wrong %.1f" % r.sheet.size.y)
 	check(absf(r.canvas_view.get_global_rect().end.y - r.sheet.position.y) <= 1.5, key + "/tree: canvas overlaps sheet")
 	check(r.canvas_view.get_global_rect().end.x <= vp.x + 1.0, key + "/tree: canvas outside viewport")
-	# 30 nodes, sizes 104x56 / 150x76.
-	check(r.node_buttons.size() == 30, key + "/tree: expected 30 nodes, got %d" % r.node_buttons.size())
+	# 40 nodes, sizes 104x56 / 150x76.
+	check(r.node_buttons.size() == 40, key + "/tree: expected 40 nodes, got %d" % r.node_buttons.size())
 	var want_w: float = 104.0 if compact else 150.0
 	var want_h: float = 56.0 if compact else 76.0
 	var tiers: Array = ProgressionScript.tree_tiers()
@@ -282,7 +282,7 @@ func _section_tech_tree(vp: Vector2, key: String, do_research: bool) -> void:
 	for tier_raw in tiers:
 		for node_raw in (tier_raw as Dictionary).get("nodes", []):
 			all_nodes.append(node_raw)
-	check(all_nodes.size() == 30 and tiers.size() == 5, key + "/tree: content must stay 5 tiers and 30 nodes")
+	check(all_nodes.size() == 40 and tiers.size() == 5, key + "/tree: content must stay 5 tiers and 40 nodes")
 	for node_raw in all_nodes:
 		var nid := str((node_raw as Dictionary).get("id", ""))
 		var b := r.node_buttons.get(nid) as Button

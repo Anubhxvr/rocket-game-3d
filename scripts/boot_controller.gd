@@ -170,18 +170,34 @@ func _start_combo() -> void:
 
 func _poll_combo() -> Dictionary:
 	if _combo_thread == null:
+		_record_combo_meta()
 		return {"done": true, "fraction": 1.0, "ok": ComboTableScript.is_loaded(), "detail": _system_detail}
-	if not _combo_joined:
-		if _combo_thread.is_alive():
-			return {"done": false, "fraction": ComboTableScript.build_progress, "ok": true, "detail": "rows %d/%d" % [int(ComboTableScript.build_progress * 6400.0), 6400]}
-		_combo_thread.wait_to_finish()
-		_combo_joined = true
+	if not _combo_joined and _combo_thread.is_alive():
+		# Round 33: let the 42,000-row bake finish in the worker while audio,
+		# assets and the launch site load. The menus step joins the worker before
+		# any menu/title code runs. The loading bar still counts real work, but
+		# the flight-data step does not stall the other jobs on the bake.
+		return {"done": true, "fraction": 1.0, "ok": true, "detail": "worker baking %d rows" % ComboTableScript.COMBO_COUNT}
+	_join_combo()
+	return {"done": true, "fraction": 1.0, "ok": ComboTableScript.is_loaded(), "detail": "%s, %d ms" % [ComboTableScript.source(), Time.get_ticks_msec() - _combo_start_ms]}
+
+
+func _record_combo_meta() -> void:
+	if LoadingTrace.meta.has("combo_job_ms"):
+		return
 	var elapsed_ms: int = Time.get_ticks_msec() - _combo_start_ms
 	LoadingTrace.meta["combo_source"] = ComboTableScript.source()
 	LoadingTrace.meta["combo_build_ms"] = ComboTableScript.build_time_ms()
 	LoadingTrace.meta["combo_load_ms"] = ComboTableScript.load_time_ms()
 	LoadingTrace.meta["combo_job_ms"] = elapsed_ms
-	return {"done": true, "fraction": 1.0, "ok": ComboTableScript.is_loaded(), "detail": "%s, %d ms" % [ComboTableScript.source(), elapsed_ms]}
+
+
+func _join_combo() -> void:
+	if _combo_thread != null and not _combo_joined:
+		_combo_thread.wait_to_finish()
+		_combo_joined = true
+	_record_combo_meta()
+
 
 
 # ---------------------------------------------------------------- audio
@@ -299,6 +315,7 @@ func _start_launch_pad() -> void:
 
 
 func _start_menus() -> void:
+	_join_combo()
 	if _menu != null and _menu.has_method("boot_settings"):
 		var t_set: int = Time.get_ticks_usec()
 		_menu.boot_settings()

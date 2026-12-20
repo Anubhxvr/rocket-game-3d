@@ -362,7 +362,7 @@ func refresh_title() -> void:
 		var best_dv := _design_total_dv()
 		strip.set_cells([
 			{"label": "Rank", "value": str(ProfileScript.get_rank())},
-			{"label": "XP", "value": UITokens.format_int(xp), "unit": "xp", "ratio": clampf(float(xp) / 7500.0, 0.0, 1.0), "state": ""},
+			{"label": "XP", "value": UITokens.format_int(xp), "unit": "xp", "ratio": clampf(float(xp) / float(XpRulesScript.total_step_xp()), 0.0, 1.0), "state": ""},
 			{"label": "Ladder", "value": "%d/%d" % [completed, total]},
 			{"label": "Best dv", "value": str(int(round(best_dv))), "unit": "m/s"},
 		])

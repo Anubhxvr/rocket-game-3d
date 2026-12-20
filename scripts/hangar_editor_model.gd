@@ -324,9 +324,39 @@ func variant_delta(family: String, part_id: String) -> String:
 	if category.ends_with("engine"):
 		var cur_e := Catalog.get_part(category, design.get_slot_id(_slot_from_category(category)))
 		var dt := (float(part.get("thrust_n", 0.0)) - float(cur_e.get("thrust_n", 0.0))) / 1.0e6
-		var di := float(part.get("isp_s", 0.0)) - float(cur_e.get("isp_s", 0.0))
-		return "%+.1f MN thrust, %+.0f s Isp" % [dt, di]
+		var di := _isp_main(part) - _isp_main(cur_e)
+		return "%+.1f MN thrust, %+.0f s efficiency" % [dt, di]
 	return "%.1f t dry" % (float(part.get("mass_kg", 0.0)) / 1000.0)
+
+func variant_delta_plain(family: String, part_id: String) -> String:
+	if not FAMILIES.has(family):
+		return ""
+	var category := _slot_category(family)
+	var part := Catalog.get_part(category, part_id)
+	var cur := Catalog.get_part(category, design.get_slot_id(_slot_from_category(category)))
+	if part.is_empty() or cur.is_empty():
+		return ""
+	if category.ends_with("tank"):
+		var df := (float(part.get("propellant_kg", 0.0)) - float(cur.get("propellant_kg", 0.0))) / 1000.0
+		if absf(df) < 0.05:
+			return "Same fuel load"
+		return "More fuel" if df > 0.0 else "Less fuel"
+	if category.ends_with("engine"):
+		var dt := float(part.get("thrust_n", 0.0)) - float(cur.get("thrust_n", 0.0))
+		var di := _isp_main(part) - _isp_main(cur)
+		var thrust_word := "More thrust" if dt > 100.0 else ("Less thrust" if dt < -100.0 else "Same thrust")
+		var fuel_word := "uses less fuel" if di > 0.5 else ("uses more fuel" if di < -0.5 else "same fuel use")
+		return thrust_word + ", " + fuel_word
+	var dm := float(part.get("mass_kg", 0.0)) - float(cur.get("mass_kg", 0.0))
+	if absf(dm) < 10.0:
+		return "Same dry mass"
+	return "Lighter" if dm < 0.0 else "Heavier"
+
+static func _isp_main(part: Dictionary) -> float:
+	return float(part.get("isp_vac_s", part.get("isp_s", 0.0)))
+
+static func _isp_sl(part: Dictionary) -> float:
+	return float(part.get("isp_sl_s", part.get("isp_s", 0.0)))
 
 func finish_for_slot(slot: String) -> String:
 	if slot == "booster_tank":
@@ -367,7 +397,10 @@ func specs_for_selected() -> Dictionary:
 		"dry_mass_t": float(part.get("mass_kg", 0.0)) / 1000.0,
 		"wet_mass_t": (float(part.get("mass_kg", 0.0)) + float(part.get("propellant_kg", 0.0))) / 1000.0,
 		"thrust_mn": float(part.get("thrust_n", 0.0)) / 1.0e6,
-		"isp_s": float(part.get("isp_s", 0.0)),
+		"isp_s": _isp_main(part),
+		"isp_sl_s": _isp_sl(part),
+		"throttle_min": float(part.get("throttle_min", 0.03)),
+		"descent_area_factor": float(part.get("descent_area_factor", 1.0)),
 		"propellant_t": float(part.get("propellant_kg", 0.0)) / 1000.0,
 		"stack_dry_t": dry_kg / 1000.0,
 		"stack_wet_t": wet_kg / 1000.0,

@@ -673,6 +673,14 @@ func _refresh_options() -> void:
 	variant_rows.clear()
 	var parts := ModelScript.parts_for_family(fam)
 	var current_id := model.design.get_slot_id(fam)
+	# Simple mode: put the fitted part first so the sheet opens on the current part.
+	if not _advanced and current_id != "":
+		for i in parts.size():
+			if str((parts[i] as Dictionary).get("id", "")) == current_id:
+				var cur_part: Dictionary = parts[i]
+				parts.remove_at(i)
+				parts.push_front(cur_part)
+				break
 	for part in parts:
 		var pid := str(part.get("id", ""))
 		var b := Button.new()
@@ -692,7 +700,10 @@ func _refresh_options() -> void:
 		nm.size = Vector2(216, 18)
 		nm.tooltip_text = str(part.get("name", pid))
 		b.add_child(nm)
-		var delta := _new_label("VariantDelta", model.variant_delta(fam, pid), 9, AMBER if active else TEXT2)
+		var delta_text: String = model.variant_delta(fam, pid) if _advanced else model.variant_delta_plain(fam, pid)
+		if active and not _advanced:
+			delta_text = "In use"
+		var delta := _new_label("VariantDelta", delta_text, 9, AMBER if active else TEXT2)
 		delta.position = Vector2(10, 23)
 		delta.size = Vector2(216, 15)
 		b.add_child(delta)
@@ -714,7 +725,7 @@ func _exact_variant_line(fam: String, part: Dictionary) -> String:
 	if category.ends_with("tank"):
 		return "%.1f t dry · %.0f t fuel" % [float(part.get("mass_kg", 0.0)) / 1000.0, float(part.get("propellant_kg", 0.0)) / 1000.0]
 	if category.ends_with("engine"):
-		return "%.1f MN · %.0f s Isp" % [float(part.get("thrust_n", 0.0)) / 1.0e6, float(part.get("isp_s", 0.0))]
+		return "%.1f MN · %.0f s vac / %.0f s sea level" % [float(part.get("thrust_n", 0.0)) / 1.0e6, ModelScript._isp_main(part), ModelScript._isp_sl(part)]
 	return "%.1f t dry · %.1f m" % [float(part.get("mass_kg", 0.0)) / 1000.0, float(part.get("length_m", 0.0))]
 
 func _refresh_specs() -> void:
@@ -733,7 +744,7 @@ func _refresh_specs() -> void:
 		(specs_labels["dry"] as Dictionary)["value"].text = "%.1f t  (stack %.1f t)" % [float(sp.get("dry_mass_t", 0.0)), float(sp.get("stack_dry_t", 0.0))]
 		(specs_labels["wet"] as Dictionary)["value"].text = "%.1f t  (stack %.1f t)" % [float(sp.get("wet_mass_t", 0.0)), float(sp.get("stack_wet_t", 0.0))]
 		(specs_labels["thrust"] as Dictionary)["value"].text = "%.1f MN" % float(sp.get("thrust_mn", 0.0))
-		(specs_labels["isp"] as Dictionary)["value"].text = "%.0f s" % float(sp.get("isp_s", 0.0))
+		(specs_labels["isp"] as Dictionary)["value"].text = "%.0f s vac / %.0f s sea level" % [float(sp.get("isp_s", 0.0)), float(sp.get("isp_sl_s", sp.get("isp_s", 0.0)))]
 		(specs_labels["propellant"] as Dictionary)["value"].text = "%.1f t" % float(sp.get("propellant_t", 0.0))
 	else:
 		(specs_labels["dry"] as Dictionary)["value"].text = "%.1f t" % float(sp.get("dry_mass_t", 0.0))

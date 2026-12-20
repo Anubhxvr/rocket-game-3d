@@ -1,6 +1,6 @@
 extends SceneTree
 ## Round 5b flight-numbers checks: ComboTable v2, 9 presets, 37 MissionDefs,
-## 6,400-combo counts, cache invalidation/timing and docs/flight_numbers_results.json.
+## 42,000-combo counts, cache invalidation/timing and docs/flight_numbers_results.json.
 const ComboTableScript = preload("res://scripts/combo_table.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
@@ -61,17 +61,17 @@ func run() -> void:
 	var load_source: String = ComboTableScript.source()
 	# Round 31: deterministic work checks replace wall-clock load bounds so a
 	# parallel suite cannot fail on machine speed. Timings stay in the report.
-	check(ComboTableScript.catalog_hash() == 7668225855351651724, "Catalog hash")
+	check(ComboTableScript.catalog_hash() == 7084290935019267225, "Catalog hash")
 	check(ComboTableScript.ROW_BYTES == 408, "Row stride 408 bytes")
 	check(ComboTableScript.FLOAT_COUNT == 83 and ComboTableScript.INT_COUNT == 19, "83 floats + 19 ints")
-	check(ComboTableScript.get_float_rows().size() == 6400 * 83, "6400x83 floats")
-	check(ComboTableScript.get_int_rows().size() == 6400 * 19, "6400x19 ints")
+	check(ComboTableScript.get_float_rows().size() == 42000 * 83, "42000x83 floats")
+	check(ComboTableScript.get_int_rows().size() == 42000 * 19, "42000x19 ints")
 	check(build_source == "built", "First load builds the table")
 	check(load_source == "cache", "Second load reads cache")
 	check(ComboTableScript.get_float_rows() == built_floats, "Reloaded cache floats match built rows")
 	check(ComboTableScript.get_int_rows() == built_ints, "Reloaded cache ints match built rows")
 	var cache_path_bytes: int = FileAccess.get_file_as_bytes(ComboTableScript.CACHE_PATH).size() if FileAccess.file_exists(ComboTableScript.CACHE_PATH) else 0
-	check(cache_path_bytes == 6400 * 408 + 87, "Cache holds 6,400 rows plus the fixed 87-byte header: %d" % cache_path_bytes)
+	check(cache_path_bytes == 42000 * 408 + 87, "Cache holds 42,000 rows plus the fixed 87-byte header: %d" % cache_path_bytes)
 
 	var twr_targets := expected_twr()
 	var dv_targets := expected_dv()
@@ -213,7 +213,7 @@ func run() -> void:
 		check(hz == int(exp[2]), "%s hop passes (%d)" % [pname, hz])
 		check(bool(cap["deep_space"]) == bool(exp[3]), "%s deep space capability" % pname)
 
-	# 6,400-combo aggregate counts.
+	# 42,000-combo aggregate counts.
 	var fr: PackedFloat32Array = ComboTableScript.get_float_rows()
 	var ir: PackedInt32Array = ComboTableScript.get_int_rows()
 	var earth_caps: Dictionary = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
@@ -223,7 +223,7 @@ func run() -> void:
 	var max_dv0: float = 0.0
 	var max_dv0_idx: int = -1
 	var tanker_hist: Dictionary = {}
-	for ci in 6400:
+	for ci in 42000:
 		var b: int = ci * 83
 		var bi: int = ci * 19
 		var cap: int = ir[bi + 3]
@@ -238,7 +238,7 @@ func run() -> void:
 		if fr[b + 9] + fr[b + 11] > max_dv0:
 			max_dv0 = fr[b + 9] + fr[b + 11]
 			max_dv0_idx = ci
-		# Raw tanker requirement over all 6,400 combos from the same row fields
+		# Raw tanker requirement over all 42,000 combos from the same row fields
 		# (m_ps, prop_left_leo_crewed, tanker_delivered).
 		var deficit: float = fr[b + 3] - fr[b + 14]
 		var delivered: float = fr[b + 16]
@@ -249,14 +249,15 @@ func run() -> void:
 			tn = int(ceil(deficit / delivered))
 		if tn >= 0 and tn <= 20:
 			tanker_hist[str(tn)] = int(tanker_hist.get(str(tn), 0)) + 1
-	check(int(earth_caps[0]) == 2246 and int(earth_caps[1]) == 475 and int(earth_caps[2]) == 0 and int(earth_caps[3]) == 2170 and int(earth_caps[4]) == 1142 and int(earth_caps[5]) == 367, "Earth cap counts")
-	check(world_orbit_counts == [5696, 1369, 1509, 6400, 5696, 0, 0, 0, 0], "Launch-world orbit counts")
-	check(world_orbit_counts[2] == 1509, "Earth orbit reachable 1509")
+	check(int(earth_caps[0]) == 17925 and int(earth_caps[1]) == 3191 and int(earth_caps[2]) == 0 and int(earth_caps[3]) == 13890 and int(earth_caps[4]) == 5578 and int(earth_caps[5]) == 1416, "Earth cap counts")
+	check(world_orbit_counts == [33125, 5002, 6994, 41173, 33125, 0, 0, 0, 0], "Launch-world orbit counts")
+	check(world_orbit_counts[2] == 6994, "Earth orbit reachable 6994")
 	check(near(max_payload, 39645.8, 10.0), "Max payload LEO ~39.6 t")
 	var max_payload_ids: Array = ComboTableScript.ids_from_index(max_payload_idx)
 	check(max_payload_ids == ["jupiter_array", "orbital_1800", "vacuum_9", "long_600", "needle_nose", "stub_fins"], "Max payload combo ids")
-	check(near(max_dv0, 12853.1, 1.0), "Highest ideal dv 0 kg 12853.1")
+	check(near(max_dv0, 13102.6, 1.0), "Highest ideal dv 0 kg 13102.6")
 	var max_dv_ids: Array = ComboTableScript.ids_from_index(max_dv0_idx)
+	check(max_dv_ids == ["hoplite_14", "orbital_1800", "halcyon_tug_3", "standard_300", "needle_nose", "stub_fins"], "Highest dv combo ids")
 	var hist_arr: Array = []
 	for k in range(8, 21):
 		hist_arr.append(int(tanker_hist.get(str(k), 0)))
@@ -321,11 +322,11 @@ func run() -> void:
 		"round": "5b",
 		"catalog_hash": ComboTableScript.catalog_hash(),
 		"counts": {
-			"combos": 6400,
+			"combos": 42000,
 			"floats_per_row": 83,
 			"ints_per_row": 19,
 			"row_bytes": 408,
-			"table_bytes": 6400 * 408,
+			"table_bytes": 42000 * 408,
 			"cache_file_bytes": FileAccess.get_file_as_bytes(ComboTableScript.CACHE_PATH).size() if FileAccess.file_exists(ComboTableScript.CACHE_PATH) else 0,
 		},
 		"constants": {
@@ -350,7 +351,7 @@ func run() -> void:
 			"max_ideal_dv_0kg_index": max_dv0_idx,
 			"tanker_histogram_earth_8_to_20": hist_arr,
 			"tanker_histogram_total": arr_sum(hist_arr),
-			"tanker_histogram_note": "Histogram computed from the locked spec 5.2 formula over all 6,400 combos (raw N, bins 8..20). The numbers listed in spec 6.5 total 1,104 and do not reproduce from the same locked formula; preset tanker counts (13 / 14 / 36 / 83) match spec 6.4 exactly.",
+			"tanker_histogram_note": "Histogram computed from the locked spec 5.2 formula over all 42,000 combos (raw N, bins 8..20). The numbers listed in spec 6.5 total 1,104 and do not reproduce from the same locked formula; preset tanker counts (13 / 14 / 36 / 83) match spec 6.4 exactly.",
 		},
 		"presets": preset_reports,
 		"mission_defs_count": defs.size(),
@@ -358,7 +359,7 @@ func run() -> void:
 		"timing": {
 			"build_all_ms": build_ms,
 			"load_cache_ms": load_ms,
-			"build_ms_per_100_rows": build_ms / 64.0,
+			"build_ms_per_100_rows": build_ms / 420.0,
 			"first_source": build_source,
 			"reload_source": load_source,
 		},

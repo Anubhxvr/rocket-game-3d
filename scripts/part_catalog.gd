@@ -1,9 +1,9 @@
 class_name PartCatalog
 extends RefCounted
 ## Rocket parts available in the hangar: engines, tanks, nose cones, fins and liveries.
-## Locked combo-spec v2.0 catalog: 26 physical parts + 4 non-default liveries.
-## The default finish (stainless, livery_index 0) is kept as a 31st alias row and
-## is not counted as one of the 30 design IDs. Masses in kg, thrust in N, Isp in s.
+## Locked combo-spec catalog (Round 33): 36 physical parts + 4 non-default liveries.
+## The default finish (stainless, livery_index 0) is kept as a 41st alias row and
+## is not counted as one of the 40 design IDs. Masses in kg, thrust in N, Isp in s.
 
 const CATEGORIES: Array[String] = [
 	"booster_engine",
@@ -74,6 +74,51 @@ const PARTS := {
 			"thrust_n": 58000000.0,
 			"isp_s": 340.0,
 			"length_m": 3.0,
+		},
+		{
+			"id": "helios_throttle_30",
+			"name": "Helios Throttle 30",
+			"category": "booster_engine",
+			"description": "Deep-throttling heavy booster. Can throttle down to 1.5% for soft booster recovery.",
+			"mass_kg": 25000.0,
+			"color": Color(0.3, 0.26, 0.2),
+			"thrust_n": 34000000.0,
+			"isp_sl_s": 336.0,
+			"isp_vac_s": 348.0,
+			"isp_s": 348.0,
+			"throttle_min": 0.015,
+			"throttle_max": 1.0,
+			"length_m": 2.8,
+		},
+		{
+			"id": "sparrow_5",
+			"name": "Sparrow 5",
+			"category": "booster_engine",
+			"description": "Tiny, light booster engine for small stacks and low-gravity worlds.",
+			"mass_kg": 3200.0,
+			"color": Color(0.3, 0.32, 0.35),
+			"thrust_n": 5500000.0,
+			"isp_sl_s": 318.0,
+			"isp_vac_s": 325.0,
+			"isp_s": 325.0,
+			"throttle_min": 0.03,
+			"throttle_max": 1.0,
+			"length_m": 1.3,
+		},
+		{
+			"id": "hoplite_14",
+			"name": "Hoplite 14",
+			"category": "booster_engine",
+			"description": "Mid-weight shield of thrust. Good balance between Merlin and Titan.",
+			"mass_kg": 9000.0,
+			"color": Color(0.25, 0.22, 0.19),
+			"thrust_n": 14000000.0,
+			"isp_sl_s": 333.0,
+			"isp_vac_s": 341.0,
+			"isp_s": 341.0,
+			"throttle_min": 0.03,
+			"throttle_max": 1.0,
+			"length_m": 1.9,
 		},
 	],
 	"booster_tank": [
@@ -178,6 +223,51 @@ const PARTS := {
 			"isp_s": 355.0,
 			"length_m": 2.6,
 		},
+		{
+			"id": "aether_vacuum_7",
+			"name": "Aether Vacuum 7",
+			"category": "ship_engine",
+			"description": "High-efficiency vacuum engine. Poor sea-level Isp, strong in space.",
+			"mass_kg": 9800.0,
+			"color": Color(0.18, 0.22, 0.28),
+			"thrust_n": 7000000.0,
+			"isp_sl_s": 200.0,
+			"isp_vac_s": 386.0,
+			"isp_s": 386.0,
+			"throttle_min": 0.03,
+			"throttle_max": 1.0,
+			"length_m": 2.3,
+		},
+		{
+			"id": "onyx_cluster_40",
+			"name": "Onyx Cluster 40",
+			"category": "ship_engine",
+			"description": "Powerful upper-stage cluster for heavy landers and big payloads.",
+			"mass_kg": 26000.0,
+			"color": Color(0.12, 0.13, 0.15),
+			"thrust_n": 40000000.0,
+			"isp_sl_s": 328.0,
+			"isp_vac_s": 350.0,
+			"isp_s": 350.0,
+			"throttle_min": 0.02,
+			"throttle_max": 1.0,
+			"length_m": 3.0,
+		},
+		{
+			"id": "halcyon_tug_3",
+			"name": "Halcyon Tug 3",
+			"category": "ship_engine",
+			"description": "Efficient tug engine with very low minimum throttle for gentle docking burns.",
+			"mass_kg": 7200.0,
+			"color": Color(0.2, 0.24, 0.3),
+			"thrust_n": 3400000.0,
+			"isp_sl_s": 250.0,
+			"isp_vac_s": 395.0,
+			"isp_s": 395.0,
+			"throttle_min": 0.01,
+			"throttle_max": 1.0,
+			"length_m": 3.6,
+		},
 	],
 	"ship_tank": [
 		{
@@ -224,6 +314,29 @@ const PARTS := {
 			"length_m": 62.0,
 			"radius_m": 4.5,
 		},
+		{
+			"id": "micro_ship_tank",
+			"name": "Micro Ship Tank",
+			"category": "ship_tank",
+			"description": "Very light 90 t upper-stage tank for tiny tugs and landers.",
+			"mass_kg": 3200.0,
+			"color": Color(0.86, 0.88, 0.92),
+			"propellant_kg": 90000.0,
+			"length_m": 12.0,
+			"radius_m": 3.2,
+		},
+		{
+			"id": "wide_lander_850",
+			"name": "Wide Lander 850",
+			"category": "ship_tank",
+			"description": "Wide 850 t lander tank with extra heat-shield area for slower atmospheric entry.",
+			"mass_kg": 34000.0,
+			"color": Color(0.8, 0.84, 0.9),
+			"propellant_kg": 850000.0,
+			"length_m": 28.0,
+			"radius_m": 6.0,
+			"descent_area_factor": 1.20,
+		},
 	],
 	"nose": [
 		{
@@ -262,6 +375,16 @@ const PARTS := {
 			"color": Color(0.8, 0.84, 0.88),
 			"length_m": 14.0,
 		},
+		{
+			"id": "aeroshell_nose",
+			"name": "Aeroshell Nose",
+			"category": "nose",
+			"description": "Blunt re-entry aeroshell that adds drag area for atmospheric landings.",
+			"mass_kg": 7000.0,
+			"color": Color(0.76, 0.78, 0.82),
+			"length_m": 12.0,
+			"descent_area_factor": 1.15,
+		},
 	],
 	"fins": [
 		{
@@ -299,6 +422,16 @@ const PARTS := {
 			"mass_kg": 1200.0,
 			"color": Color(0.28, 0.3, 0.34),
 			"length_m": 2.0,
+		},
+		{
+			"id": "aero_fin_set",
+			"name": "Aero Fin Set",
+			"category": "fins",
+			"description": "Large aerodynamic fins with extra area for atmospheric descent.",
+			"mass_kg": 3600.0,
+			"color": Color(0.2, 0.22, 0.26),
+			"length_m": 4.2,
+			"descent_area_factor": 1.10,
 		},
 	],
 	"livery": [
@@ -415,7 +548,7 @@ static func get_total_row_count() -> int:
 	return total
 
 
-## 30 design IDs: 26 physical parts + 4 non-default liveries. The default
+## 40 design IDs: 36 physical parts + 4 non-default liveries. The default
 ## stainless finish is an alias row (livery_index 0), not a design ID.
 static func get_design_part_ids() -> Array:
 	var ids: Array = []

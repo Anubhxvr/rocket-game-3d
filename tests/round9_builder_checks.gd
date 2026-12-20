@@ -57,6 +57,8 @@ const LOCKED_EXPECTED := [
 	"cargo_blunt", "orbital_cap",
 	"grid_fins", "heavy_fins", "stub_fins",
 	"midnight", "solar_flare", "gilded",
+	"helios_throttle_30", "sparrow_5", "hoplite_14", "onyx_cluster_40", "wide_lander_850",
+	"aether_vacuum_7", "halcyon_tug_3", "micro_ship_tank", "aeroshell_nose", "aero_fin_set",
 ]
 const USER_CFG_FILES := [
 	"save.cfg", "save.cfg.tmp", "pilot_profile.cfg", "pilot_profile.cfg.tmp",
@@ -302,7 +304,7 @@ func _section_stack_edit() -> void:
 		check(b.is_stack_complete(), "Preset reload did not restore complete stack")
 		check(b.get_saved_design_names().is_empty(), "Incomplete save leaked into saved list")
 
-	# Every one of the 6,400 physical combos must be expressible through the slots.
+	# Every one of the 42,000 physical combos must be expressible through the slots.
 	var combos_ok := 0
 	var t0 := Time.get_ticks_usec()
 	for idx in ComboTableScript.COMBO_COUNT:
@@ -320,7 +322,7 @@ func _section_stack_edit() -> void:
 		if same and ComboTableScript.index_from_ids(current) == idx:
 			combos_ok += 1
 	var combos_ms := float(Time.get_ticks_usec() - t0) / 1000.0
-	check(combos_ok == ComboTableScript.COMBO_COUNT, "Not all 6,400 combos expressible through slots: %d" % combos_ok)
+	check(combos_ok == ComboTableScript.COMBO_COUNT, "Not all 42,000 combos expressible through slots: %d" % combos_ok)
 	b.refresh_stats()
 	check(bool(b.get_evaluation().get("valid", false)), "Last combo evaluation invalid")
 	var expected_meta := {"parts_tested": parts_tested, "replace_per_category": replaced, "remove_per_category": removed, "combos_ok": combos_ok, "combos_ms": snappedf(combos_ms, 0.01)}
@@ -777,14 +779,14 @@ func _section_trial() -> void:
 	await _tick(2)
 	var b = menu._builder
 
-	# Exact 15 free / 15 locked part split.
+	# Exact 15 free / 25 locked part split.
 	var free_actual: Array = []
 	var locked_actual: Array = []
 	for cat in PartCatalogScript.get_categories():
 		for part in PartCatalogScript.get_parts(str(cat)):
 			var pid := str((part as Dictionary).get("id", ""))
 			if pid == "stainless":
-				continue # R8 free default finish alias, not one of the 30 design IDs.
+				continue # R8 free default finish alias, not one of the 40 design IDs.
 			if EntitlementsScript.is_part_unlocked(pid):
 				free_actual.append(pid)
 			else:
@@ -797,7 +799,7 @@ func _section_trial() -> void:
 	locked_exp.sort()
 	check(free_actual == free_exp, "Trial free part split changed: " + str(free_actual))
 	check(locked_actual == locked_exp, "Trial locked part split changed: " + str(locked_actual))
-	check(free_actual.size() == 15 and locked_actual.size() == 15, "Trial split must be 15/15: %d/%d" % [free_actual.size(), locked_actual.size()])
+	check(free_actual.size() == 15 and locked_actual.size() == 25, "Trial split must be 15/25: %d/%d" % [free_actual.size(), locked_actual.size()])
 	var palette_locked := 0
 	var palette_free := 0
 	for cat in SLOT_ORDER:
@@ -820,9 +822,9 @@ func _section_trial() -> void:
 				check(btn.disabled and bool(btn.get_meta("locked", false)), "Locked part not disabled/locked in palette: " + pid)
 				check(lbl != null and lbl.text.contains("LOCKED"), "Locked part Name missing calm LOCKED marker: " + pid)
 				check(not lbl.text.contains("!") if lbl != null else true, "Locked part marker must be calm")
-	check(palette_free == 15 and palette_locked == 15, "Palette split must be 15/15: %d/%d" % [palette_free, palette_locked])
+	check(palette_free == 15 and palette_locked == 25, "Palette split must be 15/25: %d/%d" % [palette_free, palette_locked])
 
-	# Build a free stack first, then refuse all 15 locked parts through the UI path.
+	# Build a free stack first, then refuse all 25 locked parts through the UI path.
 	b.clear_stack(false)
 	var lunar: RocketDesign = _find_preset("Lunar Scout")
 	for cat in PHYSICAL_SLOTS:
@@ -847,7 +849,7 @@ func _section_trial() -> void:
 			var status_lbl := b.find_child("LblSavedStatus", true, false) as Label
 			check(status_lbl != null and status_lbl.text.contains("Full game only") and _no_bang(status_lbl.text), "Locked refusal status missing/not calm for %s: %s" % [pid, status_lbl.text if status_lbl != null else "<null>"])
 			refused += 1
-	check(refused == 15, "Expected 15 refused locked parts, got %d" % refused)
+	check(refused == 25, "Expected 25 refused locked parts, got %d" % refused)
 
 	# Exact 108 trial combos, expressible through the builder slots.
 	var free_lists: Array = []
@@ -1529,7 +1531,7 @@ func _write_results() -> void:
 			"Real 3D preview look and frame rate on iPhone 17 and Intel Air",
 			"FPS stays unmeasured (no GPU screenshots this round)",
 			"Real StoreKit/TestFlight/App Store Connect behaviour (unchanged from Round 8)",
-			"Full 6,400-combo UI refresh frame pacing on device hardware (only slot API/expressibility and RocketMath evaluate timing are measured headless)",
+			"Full 42,000-combo UI refresh frame pacing on device hardware (only slot API/expressibility and RocketMath evaluate timing are measured headless)",
 		],
 		"notes": [
 			"All numbers come from RocketMath/ComboTable rows; no part stats, math values, MissionDefs numbers, physics/orbit code, audio, R6 visual tuning or R7 design tokens were changed.",

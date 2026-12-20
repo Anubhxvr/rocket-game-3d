@@ -110,7 +110,7 @@ func run() -> void:
 
 	section("thumbnails")
 	var all_ids := _all_design_part_ids()
-	check(all_ids.size() == 30, "Part catalog must have 30 design parts, got %d" % all_ids.size())
+	check(all_ids.size() == 40, "Part catalog must have 40 design parts, got %d" % all_ids.size())
 	for pid in all_ids:
 		var tpath := "res://assets/ui/parts/%s.png" % str(pid)
 		check(FileAccess.file_exists(tpath), "Missing part thumbnail: " + tpath)
@@ -591,7 +591,7 @@ func run() -> void:
 	for pid in all_ids:
 		var tex: Texture2D = b.get_part_thumbnail(str(pid))
 		check(tex != null, "Runtime thumbnail missing for " + str(pid))
-	check(b.get_thumbnail_fallback_count() == 0, "All 30 thumbnails should load from disk without fallback, got %d" % b.get_thumbnail_fallback_count())
+	check(b.get_thumbnail_fallback_count() == 0, "All 40 thumbnails should load from disk without fallback, got %d" % b.get_thumbnail_fallback_count())
 	# Missing file fallback is cached once, never per-call.
 	var fb1: Texture2D = b.get_part_thumbnail("__missing_part_id__")
 	var fb2: Texture2D = b.get_part_thumbnail("__missing_part_id__")
@@ -607,7 +607,7 @@ func run() -> void:
 	check(b.is_compact_layout() == false, "Builder should be desktop at the main window size")
 	var r21 = b.r21_builder
 	check(r21 != null and r21.visible and r21.sheet != null and r21.sheet.is_visible_in_tree(), "R21 part sheet must open when a palette slot preview opens")
-	check(r21 != null and r21.part_rows.size() >= 31, "R21 part sheet must keep all 31 parts reachable, got %d" % (r21.part_rows.size() if r21 != null else 0))
+	check(r21 != null and r21.part_rows.size() >= 41, "R21 part sheet must keep all 41 parts reachable, got %d" % (r21.part_rows.size() if r21 != null else 0))
 	check(r21 != null and r21.sheet_title.text.to_upper().contains("BOOSTER"), "R21 part sheet title must follow the active category: " + (r21.sheet_title.text if r21 != null else "<null>"))
 	var card_thumb: TextureRect = b._card_thumb as TextureRect
 	check(card_thumb != null and card_thumb.texture != null, "Legacy info card thumbnail cache must stay populated")

@@ -36,12 +36,12 @@ const EXPECTED_ATLASES := [
 	["puff_atlas_half.webp", 512, 512, 45 * 1024],
 ]
 const PROTECTED_HASHES := {
-	"scripts/rocket_math.gd": "0f90abb3da76ec2d15e8f6d16863e8e78054483d773bd6bdb5892e9171bbeddb",
-	"scripts/combo_table.gd": "167c9d03f923d948d48d73225ab10ecb3ade949adc3c2a1e38148f7a15601b2c",
-	"scripts/rocket_design.gd": "e10d82c6f4c611fda4ca4892077941f17df2cffede85c93541170e2210d1e5f3",
+	"scripts/rocket_math.gd": "892e0ce6bf7cc1239efddc24f76a65f488eb212c2af5f02a331276ddb14383f4",
+	"scripts/combo_table.gd": "491d747c854f9009564a3744eac3957a9036461d4ffb91cc848dd19ad97016d4",
+	"scripts/rocket_design.gd": "be646f4d2189793bb7371ec0a3b893956456c9c1ef403400a953b9c39f14e6d1",
 	"scripts/mission_defs.gd": "7a6398a5b75ef663fb959a9446eb891e5dad3836bcbe47d5e1e16912c98654c9",
 	"scripts/campaign_ladder.gd": "491323f38ffefbce02d071cfa2e510a64b6082c2dbfb34808d35ac4b07ad37e1",
-	"scripts/save_store.gd": "7e45091787a6070933d47077dd442b5c5063d9a8308fd9f7a3370c96f9d6da59",
+	"scripts/save_store.gd": "8ccaf35fb2d0719134813f7a8fd4d97b8f13f73824c1a06b4276fdf30480a213",
 }
 const TRIAL_MISSIONS := ["earth_coastal_01", "earth_orbit_01", "moon_touchdown"]
 const BACKUP_PATHS := ["user://pilot_profile.cfg", "user://rockets.cfg", "user://pilot_profile.cfg.tmp"]

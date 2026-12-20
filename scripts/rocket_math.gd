@@ -98,6 +98,22 @@ static func dv_orbit(index: int) -> float:
 	return ORBIT_FACTOR * sqrt(world_g(index) * world_radius(index))
 
 
+static func part_isp_sl(part: Dictionary) -> float:
+	return float(part.get("isp_sl_s", part.get("isp_s", 0.0)))
+
+
+static func part_isp_vac(part: Dictionary) -> float:
+	return float(part.get("isp_vac_s", part.get("isp_s", 0.0)))
+
+
+static func part_throttle_min(part: Dictionary) -> float:
+	return float(part.get("throttle_min", 0.03))
+
+
+static func part_throttle_max(part: Dictionary) -> float:
+	return float(part.get("throttle_max", 1.0))
+
+
 static func combo_from_ids(ids: Array) -> Dictionary:
 	if ids.size() < 6:
 		return {"valid": false, "ids": ids}
@@ -109,6 +125,7 @@ static func combo_from_ids(ids: Array) -> Dictionary:
 	var fins: Dictionary = PartCatalogScript.get_part("fins", str(ids[5]))
 	if be.is_empty() or bt.is_empty() or se.is_empty() or st.is_empty() or nose.is_empty() or fins.is_empty():
 		return {"valid": false, "ids": ids}
+	var desc_factor: float = float(st.get("descent_area_factor", 1.0)) * float(nose.get("descent_area_factor", 1.0)) * float(fins.get("descent_area_factor", 1.0))
 	return {
 		"valid": true,
 		"ids": [str(ids[0]), str(ids[1]), str(ids[2]), str(ids[3]), str(ids[4]), str(ids[5])],
@@ -117,9 +134,18 @@ static func combo_from_ids(ids: Array) -> Dictionary:
 		"m_ds": float(st.get("mass_kg", 0.0)) + float(se.get("mass_kg", 0.0)) + float(nose.get("mass_kg", 0.0)) + float(fins.get("mass_kg", 0.0)),
 		"m_ps": float(st.get("propellant_kg", 0.0)),
 		"Tb": float(be.get("thrust_n", 0.0)),
-		"Ib": float(be.get("isp_s", 0.0)),
+		"Ib": part_isp_sl(be),
+		"Ib_sl": part_isp_sl(be),
+		"Ib_vac": part_isp_vac(be),
 		"Ts": float(se.get("thrust_n", 0.0)),
-		"Is": float(se.get("isp_s", 0.0)),
+		"Is": part_isp_vac(se),
+		"Is_sl": part_isp_sl(se),
+		"Is_vac": part_isp_vac(se),
+		"booster_throttle_min": part_throttle_min(be),
+		"booster_throttle_max": part_throttle_max(be),
+		"ship_throttle_min": part_throttle_min(se),
+		"ship_throttle_max": part_throttle_max(se),
+		"descent_area_factor": desc_factor,
 	}
 
 
@@ -271,16 +297,16 @@ static func orbit_ok_payload(c: Dictionary, world_idx: int, payload: float) -> b
 	return (a1 + a2) >= MARGIN * dv_orbit(world_idx)
 
 
-static func v_terminal(world_idx: int, mass: float) -> float:
+static func v_terminal(world_idx: int, mass: float, descent_area_factor: float = 1.0) -> float:
 	var rho: float = world_density(world_idx)
 	if rho <= 0.0:
 		return 0.0
-	return sqrt(2.0 * mass * world_g(world_idx) / (rho * SIDE_CDA))
+	return sqrt(2.0 * mass * world_g(world_idx) / (rho * SIDE_CDA * maxf(0.01, descent_area_factor)))
 
 
-static func land_dv_ship(world_idx: int, apogee_m: float, mass: float) -> float:
+static func land_dv_ship(world_idx: int, apogee_m: float, mass: float, descent_area_factor: float = 1.0) -> float:
 	if has_atmo(world_idx):
-		return 1.2 * minf(sqrt(2.0 * world_g(world_idx) * apogee_m), v_terminal(world_idx, mass))
+		return 1.2 * minf(sqrt(2.0 * world_g(world_idx) * apogee_m), v_terminal(world_idx, mass, descent_area_factor))
 	return 1.2 * sqrt(2.0 * world_g(world_idx) * apogee_m)
 
 
@@ -320,7 +346,7 @@ static func tanker_delivered(c: Dictionary) -> float:
 	if not bool(c.get("valid", false)):
 		return 0.0
 	var prop_left: float = prop_left_leo(c)
-	var land: float = land_dv_ship(2, 100000.0, float(c.m_ds))
+	var land: float = land_dv_ship(2, 100000.0, float(c.m_ds), float(c.get("descent_area_factor", 1.0)))
 	var prop_ret: float = float(c.m_ds) * (exp(land / (float(c.Is) * G0)) - 1.0)
 	return maxf(0.0, (prop_left - RESERVE_FRAC * float(c.m_ps) - prop_ret) * (1.0 - BOILOFF))
 
@@ -451,7 +477,7 @@ static func evaluate_mission_combo(c: Dictionary, mission_def: Dictionary) -> in
 		if mission_def.has("landing_dv_ship"):
 			land_ship = float(mission_def["landing_dv_ship"])
 		elif mission_def.has("landing_apogee_m"):
-			land_ship = land_dv_ship(wi, float(mission_def["landing_apogee_m"]), float(c.m_ds) + payload)
+			land_ship = land_dv_ship(wi, float(mission_def["landing_apogee_m"]), float(c.m_ds) + payload, float(c.get("descent_area_factor", 1.0)))
 		if land_ship > 0.0 and reserve_dv_ship(c, payload) < MARGIN * land_ship:
 			return CODE_SHIP_LANDING
 		return CODE_OK

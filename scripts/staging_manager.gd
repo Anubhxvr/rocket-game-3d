@@ -173,8 +173,7 @@ func _ship_engine_isp() -> float:
 		return float(combo.Is)
 	if _has_design():
 		var part: Dictionary = PartCatalogScript.get_part("ship_engine", str(rocket_design.ship_engine_id))
-		if part.has("isp_s"):
-			return float(part["isp_s"])
+		return RocketMathScript.part_isp_vac(part)
 	return 330.0
 
 # Original staging trigger: remaining stack propellant < 500 t of 1150 t. Scale the
@@ -450,6 +449,12 @@ func perform_stage_separation() -> void:
 	booster_vehicle.max_propellant = booster_cap
 	booster_vehicle.max_thrust = booster_thrust
 	booster_vehicle.specific_impulse = _booster_engine_isp()
+	if _has_design():
+		var bcombo := _design_combo()
+		if bool(bcombo.get("valid", false)):
+			booster_vehicle.specific_impulse_sl = float(bcombo.Ib_sl)
+			booster_vehicle.specific_impulse_vac = float(bcombo.Ib_vac)
+			booster_vehicle.min_throttle = float(bcombo.booster_throttle_min)
 	booster_vehicle.drag_cross_section_side = 450.0 * (booster_height / 70.0)
 	booster_vehicle.configure_mass_model(booster_height)
 	if _has_design():
@@ -484,6 +489,13 @@ func perform_stage_separation() -> void:
 	ship_vehicle.max_propellant = maxf(1.0, ship_cap)
 	ship_vehicle.max_thrust = ship_thrust
 	ship_vehicle.specific_impulse = _ship_engine_isp()
+	if _has_design():
+		var scombo := _design_combo()
+		if bool(scombo.get("valid", false)):
+			ship_vehicle.specific_impulse_sl = float(scombo.Is_sl)
+			ship_vehicle.specific_impulse_vac = float(scombo.Is_vac)
+			ship_vehicle.min_throttle = float(scombo.ship_throttle_min)
+			ship_vehicle.cd_side = 1.30 * float(scombo.get("descent_area_factor", 1.0))
 	ship_vehicle.drag_cross_section_side = 450.0 * (ship_height / 50.0)
 	ship_vehicle.configure_mass_model(70.0, ship_height)
 	if _has_design():

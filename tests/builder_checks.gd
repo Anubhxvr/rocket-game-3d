@@ -79,7 +79,7 @@ func run() -> void:
 			if part_btn != null:
 				check(part_btn.custom_minimum_size.y >= 44.0, "Part button too small: %s/%s" % [category, part_id])
 				check(part_btn.focus_mode == Control.FOCUS_NONE, "Part button keeps keyboard focus: %s/%s" % [category, part_id])
-	check(part_count == 31, "Expected 31 parts, found %d" % part_count)
+	check(part_count == 41, "Expected 41 parts, found %d" % part_count)
 
 	# 2. Header, stats labels, actions and preview exist.
 	for node_name in ["LblTitle", "LineEditDesignName", "LblPlanetContext", "LblWetMass", "LblDryMass", "LblPropellant", "LblThrust", "LblTWR", "LblDeltaV", "LblHeight", "LblWarnings", "LblPreviewInfo", "Preview", "PresetList", "LblSavedStatus", "BtnSave", "BtnUse", "BtnClose", "BtnCloseTop", "LblStage1", "LblStage2", "LblTotalDV", "LblToOrbit", "LblWorldCap", "LblMissionList", "LblTankerPanel", "BtnPayloadToggle", "WorldChip_earth", "WorldChip_moon", "WorldChip_jupiter"]:

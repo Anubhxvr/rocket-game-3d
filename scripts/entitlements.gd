@@ -22,7 +22,7 @@ const TRIAL_WORLDS := ["earth", "moon"]
 const TRIAL_MISSIONS := ["earth_coastal_01", "earth_orbit_01", "moon_touchdown"]
 const DEFAULT_FINISH := "stainless"
 
-## Exact 15 of 30 design IDs free in the trial.
+## Exact 15 of 40 design IDs free in the trial.
 const TRIAL_FREE_PARTS := [
 	"raptor_cluster", "kestrel_light", "titan_cluster",
 	"scout_400", "standard_850", "orbital_1800",
@@ -33,7 +33,7 @@ const TRIAL_FREE_PARTS := [
 	"arctic_white",
 ]
 
-## Exact 15 locked design IDs (stainless is the free default finish alias).
+## Exact 25 locked design IDs (stainless is the free default finish alias).
 const TRIAL_LOCKED_PARTS := [
 	"merlin_heavy", "jupiter_array",
 	"heavy_1300", "mega_1800",
@@ -42,6 +42,9 @@ const TRIAL_LOCKED_PARTS := [
 	"cargo_blunt", "orbital_cap",
 	"grid_fins", "heavy_fins", "stub_fins",
 	"midnight", "solar_flare", "gilded",
+	"helios_throttle_30", "sparrow_5", "hoplite_14", "onyx_cluster_40", "wide_lander_850",
+	"aether_vacuum_7", "halcyon_tug_3", "micro_ship_tank", "aeroshell_nose",
+	"aero_fin_set",
 ]
 
 const DESIGN_PART_FIELDS := [

@@ -141,7 +141,7 @@ func stack_thrust_n() -> float:
 
 
 func specific_impulse_s() -> float:
-	return float(_part("booster_engine", booster_engine_id).get("isp_s", 0.0))
+	return RocketMathScript.part_isp_sl(_part("booster_engine", booster_engine_id))
 
 
 func booster_height_m() -> float:

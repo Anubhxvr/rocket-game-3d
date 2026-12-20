@@ -1,19 +1,19 @@
 class_name ComboTable
 extends RefCounted
-## Precomputed flight numbers for all 6,400 part combinations (ComboTable v2).
-## 83 float32 + 19 int32 = 408 bytes per combo; 6,400 rows = 2,611,200 bytes.
-## Cache: user://combo_table_v2.bin with magic "AETH", version 2, catalog hash.
+## Precomputed flight numbers for all 42,000 part combinations (ComboTable v3).
+## 83 float32 + 19 int32 = 408 bytes per combo; 42,000 rows = 17,136,000 bytes.
+## Cache: user://combo_table_v3.bin with magic "AETH", version 3, catalog hash.
 
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 const RocketMathScript = preload("res://scripts/rocket_math.gd")
 
 const MAGIC := "AETH"
-const VERSION := 2
-const COMBO_COUNT := 6400
+const VERSION := 3
+const COMBO_COUNT := 42000
 const FLOAT_COUNT := 83
 const INT_COUNT := 19
 const ROW_BYTES := 408
-const CACHE_PATH := "user://combo_table_v2.bin"
+const CACHE_PATH := "user://combo_table_v3.bin"
 const WORLD_ORDER: Array[String] = [
 	"mercury", "venus", "earth", "moon", "mars",
 	"jupiter", "saturn", "uranus", "neptune",
@@ -39,12 +39,12 @@ static var build_progress: float = 0.0
 static func catalog_text() -> String:
 	var lines: Array[String] = []
 	var specs := [
-		["booster_engine", ["thrust_n", "isp_s", "mass_kg"]],
+		["booster_engine", ["thrust_n", "isp_sl_s", "isp_vac_s", "mass_kg", "throttle_min", "throttle_max"]],
 		["booster_tank", ["propellant_kg", "mass_kg"]],
-		["ship_engine", ["thrust_n", "isp_s", "mass_kg"]],
-		["ship_tank", ["propellant_kg", "mass_kg"]],
-		["nose", ["mass_kg"]],
-		["fins", ["mass_kg"]],
+		["ship_engine", ["thrust_n", "isp_sl_s", "isp_vac_s", "mass_kg", "throttle_min", "throttle_max"]],
+		["ship_tank", ["propellant_kg", "mass_kg", "descent_area_factor"]],
+		["nose", ["mass_kg", "descent_area_factor"]],
+		["fins", ["mass_kg", "descent_area_factor"]],
 	]
 	for spec in specs:
 		var category: String = str(spec[0])
@@ -52,7 +52,20 @@ static func catalog_text() -> String:
 		for part in PartCatalogScript.get_parts(category):
 			var vals: Array[String] = [str(part.get("id", ""))]
 			for field in fields:
-				vals.append("%.6f" % float(part.get(field, 0.0)))
+				var v: float = 0.0
+				if field == "isp_sl_s":
+					v = RocketMathScript.part_isp_sl(part)
+				elif field == "isp_vac_s":
+					v = RocketMathScript.part_isp_vac(part)
+				elif field == "throttle_min":
+					v = RocketMathScript.part_throttle_min(part)
+				elif field == "throttle_max":
+					v = RocketMathScript.part_throttle_max(part)
+				elif field == "descent_area_factor":
+					v = float(part.get(field, 1.0))
+				else:
+					v = float(part.get(field, 0.0))
+				vals.append("%.6f" % v)
 			lines.append(category + "|" + "|".join(vals))
 	return "\n".join(lines)
 
@@ -158,7 +171,7 @@ static func index_from_ids(ids: Array) -> int:
 	var i_fins: int = fins_ids.find(str(ids[5]))
 	if i_be < 0 or i_bt < 0 or i_se < 0 or i_st < 0 or i_nose < 0 or i_fins < 0:
 		return -1
-	return ((((i_be * 5 + i_bt) * 4 + i_se) * 4 + i_st) * 4 + i_nose) * 4 + i_fins
+	return ((((i_be * bt_ids.size() + i_bt) * se_ids.size() + i_se) * st_ids.size() + i_st) * nose_ids.size() + i_nose) * fins_ids.size() + i_fins
 
 
 static func index_from_design(design) -> int:
@@ -168,26 +181,25 @@ static func index_from_design(design) -> int:
 static func ids_from_index(index: int) -> Array:
 	if index < 0 or index >= COMBO_COUNT:
 		return []
+	var be_ids: Array = PartCatalogScript.get_part_ids("booster_engine")
+	var bt_ids: Array = PartCatalogScript.get_part_ids("booster_tank")
+	var se_ids: Array = PartCatalogScript.get_part_ids("ship_engine")
+	var st_ids: Array = PartCatalogScript.get_part_ids("ship_tank")
+	var nose_ids: Array = PartCatalogScript.get_part_ids("nose")
+	var fins_ids: Array = PartCatalogScript.get_part_ids("fins")
 	var i: int = index
-	var i_fins: int = i % 4
-	i /= 4
-	var i_nose: int = i % 4
-	i /= 4
-	var i_st: int = i % 4
-	i /= 4
-	var i_se: int = i % 4
-	i /= 4
-	var i_bt: int = i % 5
-	i /= 5
-	var i_be: int = i % 5
-	return [
-		PartCatalogScript.get_part_ids("booster_engine")[i_be],
-		PartCatalogScript.get_part_ids("booster_tank")[i_bt],
-		PartCatalogScript.get_part_ids("ship_engine")[i_se],
-		PartCatalogScript.get_part_ids("ship_tank")[i_st],
-		PartCatalogScript.get_part_ids("nose")[i_nose],
-		PartCatalogScript.get_part_ids("fins")[i_fins],
-	]
+	var i_fins: int = i % fins_ids.size()
+	i /= fins_ids.size()
+	var i_nose: int = i % nose_ids.size()
+	i /= nose_ids.size()
+	var i_st: int = i % st_ids.size()
+	i /= st_ids.size()
+	var i_se: int = i % se_ids.size()
+	i /= se_ids.size()
+	var i_bt: int = i % bt_ids.size()
+	i /= bt_ids.size()
+	var i_be: int = i % be_ids.size()
+	return [be_ids[i_be], bt_ids[i_bt], se_ids[i_se], st_ids[i_st], nose_ids[i_nose], fins_ids[i_fins]]
 
 
 static func load_cache() -> bool:
@@ -266,7 +278,7 @@ static func build_all() -> void:
 	var be_m := PackedFloat64Array()
 	for p in be_parts:
 		be_t.append(float(p.thrust_n))
-		be_i.append(float(p.isp_s))
+		be_i.append(RocketMathScript.part_isp_sl(p))
 		be_m.append(float(p.mass_kg))
 	var bt_p := PackedFloat64Array()
 	var bt_m := PackedFloat64Array()
@@ -278,19 +290,31 @@ static func build_all() -> void:
 	var se_m := PackedFloat64Array()
 	for p in se_parts:
 		se_t.append(float(p.thrust_n))
-		se_i.append(float(p.isp_s))
+		se_i.append(RocketMathScript.part_isp_vac(p))
 		se_m.append(float(p.mass_kg))
 	var st_p := PackedFloat64Array()
 	var st_m := PackedFloat64Array()
+	var st_f := PackedFloat64Array()
 	for p in st_parts:
 		st_p.append(float(p.propellant_kg))
 		st_m.append(float(p.mass_kg))
+		st_f.append(float(p.get("descent_area_factor", 1.0)))
 	var nose_m := PackedFloat64Array()
+	var nose_f := PackedFloat64Array()
 	for p in nose_parts:
 		nose_m.append(float(p.mass_kg))
+		nose_f.append(float(p.get("descent_area_factor", 1.0)))
 	var fins_m := PackedFloat64Array()
+	var fins_f := PackedFloat64Array()
 	for p in fins_parts:
 		fins_m.append(float(p.mass_kg))
+		fins_f.append(float(p.get("descent_area_factor", 1.0)))
+	var n_be: int = be_parts.size()
+	var n_bt: int = bt_parts.size()
+	var n_se: int = se_parts.size()
+	var n_st: int = st_parts.size()
+	var n_nose: int = nose_parts.size()
+	var n_fins: int = fins_parts.size()
 
 	var floats := PackedFloat32Array()
 	floats.resize(COMBO_COUNT * FLOAT_COUNT)
@@ -346,18 +370,19 @@ static func build_all() -> void:
 		if idx % 64 == 0:
 			build_progress = float(idx) / float(COMBO_COUNT)
 		var ii: int = idx
-		var i_fins: int = ii % 4
-		ii /= 4
-		var i_nose: int = ii % 4
-		ii /= 4
-		var i_st: int = ii % 4
-		ii /= 4
-		var i_se: int = ii % 4
-		ii /= 4
-		var i_bt: int = ii % 5
-		ii /= 5
-		var i_be: int = ii % 5
+		var i_fins: int = ii % n_fins
+		ii /= n_fins
+		var i_nose: int = ii % n_nose
+		ii /= n_nose
+		var i_st: int = ii % n_st
+		ii /= n_st
+		var i_se: int = ii % n_se
+		ii /= n_se
+		var i_bt: int = ii % n_bt
+		ii /= n_bt
+		var i_be: int = ii % n_be
 
+		var desc_factor: float = st_f[i_st] * nose_f[i_nose] * fins_f[i_fins]
 		var m_db: float = bt_m[i_bt] + be_m[i_be]
 		var m_pb: float = bt_p[i_bt]
 		var m_ds: float = st_m[i_st] + se_m[i_se] + nose_m[i_nose] + fins_m[i_fins]
@@ -389,7 +414,7 @@ static func build_all() -> void:
 		# Propellant left in LEO and tanker numbers.
 		var need_leo: float = margin * earth_dv_orb - orb1_earth
 		var prop_left: float = maxf(0.0, (m_ds + m_ps) * exp(-need_leo / (isp * g0)) - m_ds)
-		var v_term: float = sqrt(2.0 * m_ds * earth_g / (earth_rho * side_cda))
+		var v_term: float = sqrt(2.0 * m_ds * earth_g / (earth_rho * side_cda * desc_factor))
 		var land_earth_100: float = 1.2 * minf(sqrt(2.0 * earth_g * 100000.0), v_term)
 		var prop_ret: float = m_ds * (exp(land_earth_100 / (isp * g0)) - 1.0)
 		var delivered: float = maxf(0.0, (prop_left - r_s - prop_ret) * (1.0 - boiloff))

@@ -398,7 +398,7 @@ func _section_tech_tree(vp: Vector2, label: String) -> void:
 	else:
 		check(r22.lbl_sheet_benefit.text == "All current tech researched, next tier opens in Campaign" and not r22.btn_research.visible, label + "/tech: empty-state text wrong")
 	_check_hidden_names(ui, ["LblTechStatus", "LblTechXp", "LblTitle", "LblTechTier_1", "LblTechTierProgress_1", "LblTechTierSub_1"], label + "/tech")
-	check(r22.node_buttons.size() == 30, "%s/tech: expected 30 node buttons, got %d" % [label, r22.node_buttons.size()])
+	check(r22.node_buttons.size() == 40, "%s/tech: expected 40 node buttons, got %d" % [label, r22.node_buttons.size()])
 	var selected := r22.node_buttons.get(r22.selected_node_id) as Button
 	if selected != null:
 		check(_rect_in_view(selected.get_global_rect(), r22.canvas_view.get_global_rect(), 2.0), label + "/tech: selected node outside canvas")

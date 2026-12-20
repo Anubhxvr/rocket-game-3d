@@ -1,16 +1,16 @@
 extends RefCounted
 ## Round 11B: single source for campaign XP and tech-tree node costs.
-## 15 ladder steps give first-time XP only; 5 tiers hold exactly 30 design
+## 15 ladder steps give first-time XP only; 5 tiers hold exactly 40 design
 ## part nodes once each. Tiers 1-2 are the 15 trial-free parts and start
-## unlocked. Tiers 3-5 are the 15 paid parts bought with XP.
+## unlocked. Tiers 3-5 are the 25 paid parts bought with XP.
 
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 
 const TIER_COUNT := 5
-const NODE_COUNT := 30
+const NODE_COUNT := 40
 const STEP_COUNT := 15
 const FREE_NODE_COUNT := 15
-const PAID_NODE_COUNT := 15
+const PAID_NODE_COUNT := 25
 
 ## Tier definitions: five named tiers. Costs live beside each node so both XP
 ## tables (step XP and node cost) are in this file.
@@ -60,6 +60,11 @@ const TIER_DEFS := [
 			{"id": "heavy_1300", "cost": 300},
 			{"id": "mega_1800", "cost": 300},
 			{"id": "xl_1000", "cost": 300},
+			{"id": "helios_throttle_30", "cost": 300},
+			{"id": "sparrow_5", "cost": 300},
+			{"id": "hoplite_14", "cost": 300},
+			{"id": "onyx_cluster_40", "cost": 300},
+			{"id": "wide_lander_850", "cost": 300},
 		],
 	},
 	{
@@ -74,6 +79,10 @@ const TIER_DEFS := [
 			{"id": "cargo_blunt", "cost": 400},
 			{"id": "orbital_cap", "cost": 400},
 			{"id": "stub_fins", "cost": 400},
+			{"id": "aether_vacuum_7", "cost": 400},
+			{"id": "halcyon_tug_3", "cost": 400},
+			{"id": "micro_ship_tank", "cost": 400},
+			{"id": "aeroshell_nose", "cost": 400},
 		],
 	},
 	{
@@ -88,28 +97,29 @@ const TIER_DEFS := [
 			{"id": "midnight", "cost": 500},
 			{"id": "solar_flare", "cost": 500},
 			{"id": "gilded", "cost": 500},
+			{"id": "aero_fin_set", "cost": 500},
 		],
 	},
 ]
 
 ## Step XP table keyed by the 15 ladder mission ids (earth_* / moon_* / I01-I12).
-## Sum = 7500. Paid node cost sum = 6000. 7500 / 6000 = 125%.
+## Sum = 12000. Paid node cost sum = 9600. 12000 / 9600 = 125%.
 const STEP_XP := {
-	"earth_coastal_01": 300,
-	"earth_orbit_01": 350,
-	"moon_touchdown": 450,
-	"I01": 450,
-	"I02": 450,
-	"I03": 500,
-	"I04": 500,
-	"I05": 500,
-	"I06": 500,
-	"I07": 500,
-	"I08": 500,
-	"I09": 500,
-	"I10": 600,
-	"I11": 700,
-	"I12": 700,
+	"earth_coastal_01": 600,
+	"earth_orbit_01": 650,
+	"moon_touchdown": 750,
+	"I01": 750,
+	"I02": 750,
+	"I03": 800,
+	"I04": 800,
+	"I05": 800,
+	"I06": 800,
+	"I07": 800,
+	"I08": 800,
+	"I09": 800,
+	"I10": 900,
+	"I11": 1000,
+	"I12": 1000,
 }
 
 ## Ladder order used for cumulative XP helpers.
@@ -129,6 +139,9 @@ const PAID_NODE_IDS := [
 	"merlin_heavy", "jupiter_array", "heavy_1300", "mega_1800", "xl_1000",
 	"mini_vac", "titan_ship", "cargo_blunt", "orbital_cap", "stub_fins",
 	"grid_fins", "heavy_fins", "midnight", "solar_flare", "gilded",
+	"helios_throttle_30", "sparrow_5", "hoplite_14", "onyx_cluster_40", "wide_lander_850",
+	"aether_vacuum_7", "halcyon_tug_3", "micro_ship_tank", "aeroshell_nose",
+	"aero_fin_set",
 ]
 
 static var _node_cache: Dictionary = {}
@@ -214,7 +227,7 @@ static func validate() -> Array:
 	if FREE_NODE_IDS.size() != FREE_NODE_COUNT:
 		issues.append("free node list count is not 15")
 	if PAID_NODE_IDS.size() != PAID_NODE_COUNT:
-		issues.append("paid node list count is not 15")
+		issues.append("paid node list count is not 25")
 	for nid in FREE_NODE_IDS:
 		if not seen.has(str(nid)):
 			issues.append("free node missing from tiers: " + str(nid))

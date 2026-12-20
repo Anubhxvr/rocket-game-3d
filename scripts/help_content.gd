@@ -273,7 +273,7 @@ const ARTICLES := [
 		"category": "Reference",
 		"title": "Tech tree",
 		"steps": [
-			"Tech tree has five tiers and 30 part nodes; tiers 1 and 2 start unlocked.",
+			"Tech tree has five tiers and 40 part nodes; tiers 1 and 2 start unlocked.",
 			"Earn XP from first-time ladder steps, then unlock paid nodes in tiers 3 to 5.",
 		],
 		"diagram": "part_card",

@@ -1,0 +1,1293 @@
+{
+ "round": "33",
+ "date": "2026-12-20",
+ "before": {
+  "base_commit": "476f3ba0efaa25a0a812d76fe9abe883ac694eb7",
+  "godot": "4.7.2 headless, Linux VM 2 CPU, --fixed-fps 60, fresh XDG per cold boot",
+  "best_ship_delta_v_mps": 8528.8387483384,
+  "best_ship_delta_v_combo": [
+   "raptor_cluster",
+   "scout_400",
+   "vacuum_9",
+   "xl_1000",
+   "needle_nose",
+   "stub_fins"
+  ],
+  "best_ship_delta_v_note": "booster slot does not change stage-2 dv2; exact max stage-2 rig is vacuum_9 + xl_1000 + needle_nose + stub_fins (8528.8387 m/s at 0 kg)",
+  "old_6400_combo_checksum_sha256": "178dc098ff42d5a9b6607517b96c6edc3094a8928b95bcc3d9fbbf29f880b8ab",
+  "old_6400_combo_bytes": 2611200,
+  "catalog_hash": 7668225855351651724,
+  "combo_table_build_ms": 131.938,
+  "spot": {
+   "Cargo Hauler": {
+    "dv1": 2244.13403320312,
+    "dv2_0": 7535.72216796875,
+    "dv2_100": 5777.046875,
+    "idx": 4602,
+    "mask": 25,
+    "max_pay": 0.0
+   },
+   "Coastal Standard": {
+    "dv1": 3360.6533203125,
+    "dv2_0": 6874.22314453125,
+    "dv2_100": 3709.03295898438,
+    "idx": 272,
+    "mask": 25,
+    "max_pay": 0.0
+   },
+   "Heaviest": {
+    "dv1": 3003.16748046875,
+    "dv2_0": 7535.72216796875,
+    "dv2_100": 5777.046875,
+    "idx": 6138,
+    "mask": 31,
+    "max_pay": 2108.49047851562
+   },
+   "Interplanetary Heavy": {
+    "dv1": 4719.55419921875,
+    "dv2_0": 6834.111328125,
+    "dv2_100": 3900.572265625,
+    "idx": 4762,
+    "mask": 31,
+    "max_pay": 21525.037109375
+   },
+   "Lightest": {
+    "dv1": 3209.66162109375,
+    "dv2_0": 7243.94775390625,
+    "dv2_100": 2774.58374023438,
+    "idx": 1351,
+    "mask": 25,
+    "max_pay": 0.0
+   },
+   "Lunar Scout": {
+    "dv1": 3123.4423828125,
+    "dv2_0": 6388.33740234375,
+    "dv2_100": 2738.67358398438,
+    "idx": 1413,
+    "mask": 25,
+    "max_pay": 0.0
+   },
+   "Orbit Runner": {
+    "dv1": 3777.0029296875,
+    "dv2_0": 8162.5556640625,
+    "dv2_100": 5450.97216796875,
+    "idx": 4773,
+    "mask": 31,
+    "max_pay": 34781.09765625
+   },
+   "Tanker XL": {
+    "dv1": 1696.53295898438,
+    "dv2_0": 8528.8388671875,
+    "dv2_100": 6409.90234375,
+    "idx": 439,
+    "mask": 25,
+    "max_pay": 0.0
+   },
+   "Titan Ultra": {
+    "dv1": 4003.30639648438,
+    "dv2_0": 6574.96533203125,
+    "dv2_100": 3694.52075195312,
+    "idx": 5845,
+    "mask": 31,
+    "max_pay": 7460.927734375
+   }
+  },
+  "twr_floor_evidence_at_baseline": {
+   "dv_above_8085_twr_fail": 625,
+   "dv_above_8085_twr_pass": 500,
+   "examples": [
+    {
+     "dv2_0": 8109.34929007938,
+     "ids": [
+      "raptor_cluster",
+      "scout_400",
+      "mini_vac",
+      "long_600",
+      "starship_nose",
+      "grid_fins"
+     ],
+     "twr_ship_sep": 1.04216279628247
+    },
+    {
+     "dv2_0": 8168.26868134093,
+     "ids": [
+      "raptor_cluster",
+      "scout_400",
+      "mini_vac",
+      "long_600",
+      "starship_nose",
+      "delta_fins"
+     ],
+     "twr_ship_sep": 1.04413285827923
+    },
+    {
+     "dv2_0": 8198.18111769236,
+     "ids": [
+      "raptor_cluster",
+      "scout_400",
+      "mini_vac",
+      "long_600",
+      "starship_nose",
+      "stub_fins"
+     ],
+     "twr_ship_sep": 1.04512068501364
+    },
+    {
+     "dv2_0": 8208.22040770498,
+     "ids": [
+      "raptor_cluster",
+      "scout_400",
+      "mini_vac",
+      "long_600",
+      "needle_nose",
+      "grid_fins"
+     ],
+     "twr_ship_sep": 1.04545037608147
+    },
+    {
+     "dv2_0": 8269.19048119217,
+     "ids": [
+      "raptor_cluster",
+      "scout_400",
+      "mini_vac",
+      "long_600",
+      "needle_nose",
+      "delta_fins"
+     ],
+     "twr_ship_sep": 1.04743289891854
+    },
+    {
+     "dv2_0": 8099.6443712883,
+     "ids": [
+      "raptor_cluster",
+      "scout_400",
+      "mini_vac",
+      "long_600",
+      "needle_nose",
+      "heavy_fins"
+     ],
+     "twr_ship_sep": 1.04183517515821
+    },
+    {
+     "dv2_0": 8300.15774233453,
+     "ids": [
+      "raptor_cluster",
+      "scout_400",
+      "mini_vac",
+      "long_600",
+      "needle_nose",
+      "stub_fins"
+     ],
+     "twr_ship_sep": 1.04842698265684
+    },
+    {
+     "dv2_0": 8119.08672399428,
+     "ids": [
+      "raptor_cluster",
+      "scout_400",
+      "mini_vac",
+      "long_600",
+      "orbital_cap",
+      "delta_fins"
+     ],
+     "twr_ship_sep": 1.04249062352258
+    }
+   ]
+  },
+  "steps": {
+   "I01": {
+    "best_combo": [
+     "titan_cluster",
+     "heavy_1300",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": -0.129127740808107,
+    "dv_budget": 9327.08957497782,
+    "feasible": 1509,
+    "required": 9793.44405372671,
+    "step": 4
+   },
+   "I02": {
+    "best_combo": [
+     "titan_cluster",
+     "heavy_1300",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": -0.129127740808107,
+    "dv_budget": 9327.08957497782,
+    "feasible": 1509,
+    "required": 9793.44405372671,
+    "step": 5
+   },
+   "I03": {
+    "best_combo": [
+     "titan_cluster",
+     "heavy_1300",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.981147212157583,
+    "dv_budget": 4100.0,
+    "feasible": 1255,
+    "required": 4305.0,
+    "step": 6
+   },
+   "I04": {
+    "best_combo": [
+     "titan_cluster",
+     "heavy_1300",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.504204364786313,
+    "dv_budget": 5400.0,
+    "feasible": 986,
+    "required": 5670.0,
+    "step": 7
+   },
+   "I05": {
+    "best_combo": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.425035714008086,
+    "dv_budget": 5700.0,
+    "feasible": 716,
+    "required": 5985.0,
+    "step": 8
+   },
+   "I06": {
+    "best_combo": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.249646703053245,
+    "dv_budget": 6500.0,
+    "feasible": 309,
+    "required": 6825.0,
+    "step": 9
+   },
+   "I07": {
+    "best_combo": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.476855194517471,
+    "dv_budget": 5500.0,
+    "feasible": 843,
+    "required": 5775.0,
+    "step": 10
+   },
+   "I08": {
+    "best_combo": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.310113479007434,
+    "dv_budget": 6200.0,
+    "feasible": 517,
+    "required": 6510.0,
+    "step": 11
+   },
+   "I09": {
+    "best_combo": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.289318026959697,
+    "dv_budget": 6300.0,
+    "feasible": 584,
+    "required": 6615.0,
+    "step": 12
+   },
+   "I10": {
+    "best_combo": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.112699119156999,
+    "dv_budget": 7300.0,
+    "feasible": 125,
+    "required": 7665.0,
+    "step": 13
+   },
+   "I11": {
+    "best_combo": [
+     "jupiter_array",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.0548965675124793,
+    "dv_budget": 7700.0,
+    "feasible": 22,
+    "required": 8085.0,
+    "step": 14
+   },
+   "I12": {
+    "best_combo": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_dv": 8528.8387483384,
+    "best_margin": 0.0687767855060646,
+    "dv_budget": 7600.0,
+    "feasible": 46,
+    "required": 7980.0,
+    "step": 15
+   }
+  },
+  "i11": {
+   "best_combo": [
+    "jupiter_array",
+    "orbital_1800",
+    "vacuum_9",
+    "xl_1000",
+    "needle_nose",
+    "stub_fins"
+   ],
+   "best_dv": 8528.8387483384,
+   "best_margin": 0.0548965675124793,
+   "dv_budget": 7700.0,
+   "feasible": 22,
+   "required": 8085.0,
+   "step": 14
+  },
+  "i12": {
+   "best_combo": [
+    "titan_cluster",
+    "orbital_1800",
+    "vacuum_9",
+    "xl_1000",
+    "needle_nose",
+    "stub_fins"
+   ],
+   "best_dv": 8528.8387483384,
+   "best_margin": 0.0687767855060646,
+   "dv_budget": 7600.0,
+   "feasible": 46,
+   "required": 7980.0,
+   "step": 15
+  },
+  "cold_boot_ms_runs": [
+   4177.46,
+   3375.433,
+   3345.046
+  ],
+  "cold_boot_ms_median": 3375.433,
+  "cold_boot_ms_min": 3345.046,
+  "full_suite_baseline": {
+   "workers": 4,
+   "cap_sec_per_script": 900,
+   "standalone_scripts": 63,
+   "wall_sec": 1976.67,
+   "pass": 60,
+   "fail": 3,
+   "env_only_failures": [
+    {
+     "test": "planet_missions_checks.gd",
+     "exit": 124,
+     "sec": 900.12
+    },
+    {
+     "test": "round16_cloud_flight_checks.gd",
+     "exit": 124,
+     "sec": 900.13
+    },
+    {
+     "test": "round3_checks.gd",
+     "exit": 1,
+     "sec": 0.76
+    }
+   ],
+   "note": "round3 missing untracked macOS export zip; planet_missions_checks and round16_cloud_flight_checks hit 900 s under 4-worker load and passed alone in Round 32 (fixed-fps 60, about 10.5 min planet)."
+  }
+ },
+ "after": {
+  "base_commit": "476f3ba0efaa25a0a812d76fe9abe883ac694eb7",
+  "catalog": {
+   "design_ids": 40,
+   "rows": 41,
+   "new_parts": [
+    "helios_throttle_30",
+    "sparrow_5",
+    "hoplite_14",
+    "aether_vacuum_7",
+    "onyx_cluster_40",
+    "halcyon_tug_3",
+    "micro_ship_tank",
+    "wide_lander_850",
+    "aeroshell_nose",
+    "aero_fin_set"
+   ]
+  },
+  "gate2_balance": {
+   "baseline_best_ship_dv_mps": 8528.8387483384,
+   "baseline_best_combo": [
+    "raptor_cluster",
+    "scout_400",
+    "vacuum_9",
+    "xl_1000",
+    "needle_nose",
+    "stub_fins"
+   ],
+   "after_max_ship_dv_mps": 9059.6568,
+   "after_max_combo": [
+    "raptor_cluster",
+    "scout_400",
+    "halcyon_tug_3",
+    "xl_1000",
+    "needle_nose",
+    "stub_fins"
+   ],
+   "combos_above_baseline_best": 3880,
+   "above_baseline_by_rejection_reason": {
+    "earth launch TWR below 1.20": 2262,
+    "earth ship-separation TWR below 1.05 floor": 1618
+   },
+   "above_baseline_feasible_i11": 0,
+   "above_baseline_feasible_i12": 0,
+   "twr_floor_rule": "existing RocketMath.orbit_ok: twr_ship_sep(c, earth, 0) >= 1.05 (unchanged; before.twr_floor_evidence_at_baseline)",
+   "i11": {
+    "best_dv": 8528.8387,
+    "best_ids": [
+     "jupiter_array",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_margin_pct": 5.4897,
+    "candidates": 632,
+    "feasible": 236
+   },
+   "i12": {
+    "best_dv": 8528.8387,
+    "best_ids": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_margin_pct": 6.8777,
+    "candidates": 804,
+    "feasible": 356
+   },
+   "i11_old_only": {
+    "best_dv": 8528.8387,
+    "best_ids": [
+     "jupiter_array",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_margin_pct": 5.4897,
+    "candidates": 127,
+    "feasible": 22
+   },
+   "i12_old_only": {
+    "best_dv": 8528.8387,
+    "best_ids": [
+     "titan_cluster",
+     "orbital_1800",
+     "vacuum_9",
+     "xl_1000",
+     "needle_nose",
+     "stub_fins"
+    ],
+    "best_margin_pct": 6.8777,
+    "candidates": 167,
+    "feasible": 46
+   },
+   "best_margin_not_improved_i11": true,
+   "best_margin_not_improved_i12": true,
+   "all_above_baseline_list_file": "docs/round33_above_baseline.json",
+   "rejection_reason_codes": {
+    "I11": "all above-baseline combos fail LEO (CODE_NO_LEO=9): launch TWR below 1.20 (2262) or earth ship-separation TWR below existing 1.05 floor (1618); 0 feasible",
+    "I12": "same: all above-baseline combos fail LEO (CODE_NO_LEO=9); 0 feasible"
+   }
+  },
+  "gate3_old_6400": {
+   "checksum_before": "178dc098ff42d5a9b6607517b96c6edc3094a8928b95bcc3d9fbbf29f880b8ab",
+   "checksum_after": "178dc098ff42d5a9b6607517b96c6edc3094a8928b95bcc3d9fbbf29f880b8ab",
+   "checksum_unchanged": true,
+   "bytes_before": 2611200,
+   "bytes_after": 2611200,
+   "spot_values_equal": {
+    "Cargo Hauler": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    },
+    "Coastal Standard": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    },
+    "Heaviest": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    },
+    "Interplanetary Heavy": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    },
+    "Lightest": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    },
+    "Lunar Scout": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    },
+    "Orbit Runner": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    },
+    "Tanker XL": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    },
+    "Titan Ultra": {
+     "dv1": true,
+     "dv2_100": true,
+     "dv2_0": true,
+     "max_pay": true,
+     "mask": true
+    }
+   },
+   "all_spot_values_equal": true,
+   "note": "Old 6,400 rows are bit-identical. ComboTable row index numbers grow because radices grew; dv1/dv2_100/dv2_0/max_pay/mask are identical.",
+   "default_descent_area_factor": 1.0,
+   "default_min_throttle": 0.03,
+   "new_table_combos": 42000,
+   "new_table_bytes": 17136000,
+   "cache_path": "user://combo_table_v3.bin"
+  },
+  "gate4_landing": {
+   "formula": "RocketMath: terminal velocity sqrt(2*m*g/(rho*SIDE_CDA*factor)); land_dv_ship = 1.2*min(sqrt(2*g*apogee), v_terminal); factor = tank*nose*fins, default 1.00",
+   "measured_numbers": {
+    "apogee_m": 100000.0,
+    "parts": {
+     "aero_fin_set": {
+      "descent_area_factor": 1.1,
+      "dry_mass_kg": 31600.0,
+      "ids": [
+       "raptor_cluster",
+       "standard_850",
+       "vacuum_9",
+       "standard_300",
+       "needle_nose",
+       "aero_fin_set"
+      ],
+      "landing_mass_kg": 131600.0,
+      "worlds": {
+       "earth": {
+        "landing_dv_mps": 68.67,
+        "terminal_velocity_mps": 57.22
+       },
+       "jupiter": {
+        "landing_dv_mps": 302.08,
+        "terminal_velocity_mps": 251.74
+       },
+       "mars": {
+        "landing_dv_mps": 330.54,
+        "terminal_velocity_mps": 275.45
+       },
+       "neptune": {
+        "landing_dv_mps": 120.8,
+        "terminal_velocity_mps": 100.67
+       },
+       "saturn": {
+        "landing_dv_mps": 179.9,
+        "terminal_velocity_mps": 149.91
+       },
+       "uranus": {
+        "landing_dv_mps": 111.53,
+        "terminal_velocity_mps": 92.94
+       },
+       "venus": {
+        "landing_dv_mps": 28.35,
+        "terminal_velocity_mps": 23.63
+       }
+      }
+     },
+     "aeroshell_nose": {
+      "descent_area_factor": 1.15,
+      "dry_mass_kg": 33200.0,
+      "ids": [
+       "raptor_cluster",
+       "standard_850",
+       "vacuum_9",
+       "standard_300",
+       "aeroshell_nose",
+       "stub_fins"
+      ],
+      "landing_mass_kg": 133200.0,
+      "worlds": {
+       "earth": {
+        "landing_dv_mps": 67.56,
+        "terminal_velocity_mps": 56.3
+       },
+       "jupiter": {
+        "landing_dv_mps": 297.23,
+        "terminal_velocity_mps": 247.7
+       },
+       "mars": {
+        "landing_dv_mps": 325.23,
+        "terminal_velocity_mps": 271.03
+       },
+       "neptune": {
+        "landing_dv_mps": 118.86,
+        "terminal_velocity_mps": 99.05
+       },
+       "saturn": {
+        "landing_dv_mps": 177.01,
+        "terminal_velocity_mps": 147.51
+       },
+       "uranus": {
+        "landing_dv_mps": 109.74,
+        "terminal_velocity_mps": 91.45
+       },
+       "venus": {
+        "landing_dv_mps": 27.9,
+        "terminal_velocity_mps": 23.25
+       }
+      }
+     },
+     "baseline_standard_300": {
+      "descent_area_factor": 1.0,
+      "dry_mass_kg": 29200.0,
+      "ids": [
+       "raptor_cluster",
+       "standard_850",
+       "vacuum_9",
+       "standard_300",
+       "needle_nose",
+       "stub_fins"
+      ],
+      "landing_mass_kg": 129200.0,
+      "worlds": {
+       "earth": {
+        "landing_dv_mps": 71.36,
+        "terminal_velocity_mps": 59.46
+       },
+       "jupiter": {
+        "landing_dv_mps": 313.93,
+        "terminal_velocity_mps": 261.61
+       },
+       "mars": {
+        "landing_dv_mps": 343.5,
+        "terminal_velocity_mps": 286.25
+       },
+       "neptune": {
+        "landing_dv_mps": 125.54,
+        "terminal_velocity_mps": 104.62
+       },
+       "saturn": {
+        "landing_dv_mps": 186.95,
+        "terminal_velocity_mps": 155.79
+       },
+       "uranus": {
+        "landing_dv_mps": 115.9,
+        "terminal_velocity_mps": 96.58
+       },
+       "venus": {
+        "landing_dv_mps": 29.46,
+        "terminal_velocity_mps": 24.55
+       }
+      }
+     },
+     "wide_lander_850": {
+      "descent_area_factor": 1.2,
+      "dry_mass_kg": 51200.0,
+      "ids": [
+       "raptor_cluster",
+       "standard_850",
+       "vacuum_9",
+       "wide_lander_850",
+       "needle_nose",
+       "stub_fins"
+      ],
+      "landing_mass_kg": 151200.0,
+      "worlds": {
+       "earth": {
+        "landing_dv_mps": 70.47,
+        "terminal_velocity_mps": 58.72
+       },
+       "jupiter": {
+        "landing_dv_mps": 310.01,
+        "terminal_velocity_mps": 258.35
+       },
+       "mars": {
+        "landing_dv_mps": 339.22,
+        "terminal_velocity_mps": 282.68
+       },
+       "neptune": {
+        "landing_dv_mps": 123.98,
+        "terminal_velocity_mps": 103.31
+       },
+       "saturn": {
+        "landing_dv_mps": 184.62,
+        "terminal_velocity_mps": 153.85
+       },
+       "uranus": {
+        "landing_dv_mps": 114.46,
+        "terminal_velocity_mps": 95.38
+       },
+       "venus": {
+        "landing_dv_mps": 29.09,
+        "terminal_velocity_mps": 24.25
+       }
+      }
+     }
+    },
+    "payload_kg": 100000.0
+   },
+   "autopilot_proof": [
+    {
+     "details": {
+      "dist_from_center": 0.00421680370345712,
+      "fuel_remaining": 762231.359868114,
+      "horiz_speed": 0.0,
+      "result": "SAFE_TOUCHDOWN",
+      "vert_speed": -4.49005603790283
+     },
+     "ids": [
+      "raptor_cluster",
+      "standard_850",
+      "vacuum_9",
+      "wide_lander_850",
+      "needle_nose",
+      "stub_fins"
+     ],
+     "kind": "ship",
+     "planet": "earth",
+     "prop_fraction": 1.0,
+     "propellant_remaining_kg": 762231.359834478,
+     "result": "SAFE_TOUCHDOWN",
+     "start_vy": 60.0,
+     "start_y": 2000.0
+    },
+    {
+     "details": {
+      "dist_from_center": 0.00387856946326792,
+      "fuel_remaining": 537218.734658145,
+      "horiz_speed": 0.0,
+      "result": "SAFE_TOUCHDOWN",
+      "vert_speed": -4.48788690567017
+     },
+     "ids": [
+      "raptor_cluster",
+      "standard_850",
+      "vacuum_9",
+      "long_600",
+      "aeroshell_nose",
+      "stub_fins"
+     ],
+     "kind": "ship",
+     "planet": "earth",
+     "prop_fraction": 1.0,
+     "propellant_remaining_kg": 537218.734454055,
+     "result": "SAFE_TOUCHDOWN",
+     "start_vy": 60.0,
+     "start_y": 2000.0
+    },
+    {
+     "details": {
+      "dist_from_center": 0.00334078213199973,
+      "fuel_remaining": 537356.920610581,
+      "horiz_speed": 0.0,
+      "result": "SAFE_TOUCHDOWN",
+      "vert_speed": -4.47918939590454
+     },
+     "ids": [
+      "raptor_cluster",
+      "standard_850",
+      "vacuum_9",
+      "long_600",
+      "needle_nose",
+      "aero_fin_set"
+     ],
+     "kind": "ship",
+     "planet": "earth",
+     "prop_fraction": 1.0,
+     "propellant_remaining_kg": 537356.920078836,
+     "result": "SAFE_TOUCHDOWN",
+     "start_vy": 60.0,
+     "start_y": 2000.0
+    },
+    {
+     "details": {
+      "dist_from_center": 0.00682853767648339,
+      "fuel_remaining": 110616.577527101,
+      "horiz_speed": 0.0,
+      "result": "SAFE_TOUCHDOWN",
+      "vert_speed": -4.46968221664429
+     },
+     "ids": [
+      "helios_throttle_30",
+      "standard_850",
+      "vacuum_9",
+      "standard_300",
+      "needle_nose",
+      "stub_fins"
+     ],
+     "kind": "booster",
+     "planet": "earth",
+     "prop_fraction": 0.15,
+     "propellant_remaining_kg": 110616.560538461,
+     "result": "SAFE_TOUCHDOWN",
+     "start_vy": 60.0,
+     "start_y": 1000.0
+    },
+    {
+     "details": {
+      "dist_from_center": 0.00785640068352222,
+      "fuel_remaining": 34138.2385387856,
+      "horiz_speed": 0.0,
+      "result": "SAFE_TOUCHDOWN",
+      "vert_speed": -4.43822002410889
+     },
+     "ids": [
+      "sparrow_5",
+      "scout_400",
+      "vacuum_9",
+      "standard_300",
+      "needle_nose",
+      "stub_fins"
+     ],
+     "kind": "booster",
+     "planet": "earth",
+     "prop_fraction": 0.1,
+     "propellant_remaining_kg": 34138.2373645133,
+     "result": "SAFE_TOUCHDOWN",
+     "start_vy": 60.0,
+     "start_y": 1000.0
+    },
+    {
+     "details": {
+      "dist_from_center": 0.000737518712412566,
+      "fuel_remaining": 171279.507814139,
+      "horiz_speed": 0.0,
+      "result": "SAFE_TOUCHDOWN",
+      "vert_speed": -4.46147298812866
+     },
+     "ids": [
+      "hoplite_14",
+      "heavy_1300",
+      "vacuum_9",
+      "standard_300",
+      "needle_nose",
+      "stub_fins"
+     ],
+     "kind": "booster",
+     "planet": "earth",
+     "prop_fraction": 0.15,
+     "propellant_remaining_kg": 171279.506079699,
+     "result": "SAFE_TOUCHDOWN",
+     "start_vy": 60.0,
+     "start_y": 1000.0
+    }
+   ],
+   "autopilot_harness": "ship.tscn / booster.tscn, custom StaticBody3D pad with deck top at y=2 (same as ocean_platform.tscn), headless fixed 60 Hz, GuidanceShip/GuidanceBooster LANDING_BURN to deck target; ship combos at 2000 m / -60 m/s; booster combos at 1000 m / -60 m/s with remaining landing propellant fraction 0.15 (helios, hoplite) or 0.10 (sparrow), matching campaign reserve levels. Tolerances unchanged: vert <=4.5, horiz <=2.5, tilt <=18 deg, 0.75 s stable contact.",
+   "autopilot_all_safe": true
+  },
+  "gate5_boot_and_cache": {
+   "cache_rows": 42000,
+   "cache_bytes": 17136000,
+   "cold_boot_before_runs_ms": [
+    4177.46,
+    3375.433,
+    3345.046
+   ],
+   "cold_boot_before_median_ms": 3375.433,
+   "cold_boot_before_min_ms": 3345.046,
+   "cold_boot_after_runs_ms": [
+    3259.552,
+    3122.281,
+    3805.27
+   ],
+   "cold_boot_after_median_ms": 3259.552,
+   "cold_boot_after_min_ms": 3122.281,
+   "cold_boot_not_slower_than_baseline": true,
+   "cold_boot_after_combo_meta": [
+    {
+     "combo_build_ms": 703.398,
+     "combo_job_ms": 3018,
+     "combo_load_ms": 0.0,
+     "combo_source": "built",
+     "display": "headless",
+     "headless": true,
+     "platform": "Linux",
+     "renderer": "mobile",
+     "trace_path": "user://loading_measure_trace.json"
+    },
+    {
+     "combo_build_ms": 654.457,
+     "combo_job_ms": 2932,
+     "combo_load_ms": 0.0,
+     "combo_source": "built",
+     "display": "headless",
+     "headless": true,
+     "platform": "Linux",
+     "renderer": "mobile",
+     "trace_path": "user://loading_measure_trace.json"
+    },
+    {
+     "combo_build_ms": 814.56,
+     "combo_job_ms": 3610,
+     "combo_load_ms": 0.0,
+     "combo_source": "built",
+     "display": "headless",
+     "headless": true,
+     "platform": "Linux",
+     "renderer": "mobile",
+     "trace_path": "user://loading_measure_trace.json"
+    }
+   ],
+   "same_session_baseline_runs_ms": [
+    3681.27,
+    4143.853,
+    4251.844
+   ],
+   "same_session_baseline_median_ms": 4143.853,
+   "menu_never_waits_on_bake": "flight_data starts the combo worker and no longer blocks audio/assets/launch-site jobs; menus step joins the worker before any menu/title code runs. round14c/e pass.",
+   "full_suite_after": {
+    "runner": "4 workers, 64 standalone test scripts, each capped at 900 s",
+    "wall_time_s": 1854.44,
+    "tests": 64,
+    "passed": 62,
+    "failed": 2,
+    "baseline_wall_time_s": 1976.67,
+    "baseline_passed": 60,
+    "baseline_failed": 3,
+    "results_file": "/tmp/round33_after_suite.json (run output; key timings recorded here)",
+    "failures": [
+     {
+      "test": "round3_checks.gd",
+      "exit": 1,
+      "sec": 0.6,
+      "reason": "macOS export zip missing",
+      "baseline_same_env_failure": true,
+      "note": "build/macos/AetherSpaceProgram.zip is an absent build artifact (Godot macOS export templates are not installed); same failure in baseline, unrelated to round 33"
+     },
+     {
+      "test": "planet_missions_checks.gd",
+      "exit": 124,
+      "sec": 900.12,
+      "reason": "TIMEOUT under 4 workers",
+      "solo_rerun": "PLANET_MISSIONS PASS passed=12/12 failures=[] in ~593 s (start 03:06:21, finish 03:16:14)"
+     }
+    ],
+    "solo_and_load_sensitive": {
+     "planet_missions_checks": "PASS 12/12 (~593 s alone; baseline also timed out at 900 s in suite)",
+     "round16_cloud_flight_checks": "PASS in suite (793.91 s; baseline timed out at 900 s)",
+     "round9_builder_checks": "PASS in suite (647.29 s; baseline 579.64 s)",
+     "flight_numbers_checks": "PASS in suite (3.37 s)",
+     "round33_part_catalog_checks": "PASS 756 checks in suite (6.58 s)",
+     "round16b_wiring_checks": "PASS in suite (8.94 s)"
+    },
+    "final_effective_result": "63/64 pass; every test except the pre-existing round3 missing-macOS-export-zip environment failure passes (the timed-out planet_missions_checks passes 12/12 alone). Full 64/64 is not reachable here without the macOS export artifact/templates, which are absent in the baseline and were not added (no network/new dependencies)."
+   }
+  },
+  "gate6_xp": {
+   "before_step_xp_total": 7500,
+   "before_paid_cost_total": 6000,
+   "after_step_xp_total": 12000,
+   "after_paid_cost_total": 9600,
+   "after_ratio_pct": 125.0,
+   "exact_125_pct": true,
+   "step_required_dv_unchanged": true,
+   "step_required_dv_note": "I11 7700 m/s and I12 7600 m/s budgets unchanged; all 15 ladder step required delta-v values are identical to baseline (before.steps).",
+   "unlock_table": [
+    {
+     "step": 1,
+     "mission_id": "earth_coastal_01",
+     "before_step_xp": 300,
+     "before_cumulative_xp": 300,
+     "before_paid_nodes_affordable": 1,
+     "after_step_xp": 600,
+     "after_cumulative_xp": 600,
+     "after_paid_nodes_affordable": 2
+    },
+    {
+     "step": 2,
+     "mission_id": "earth_orbit_01",
+     "before_step_xp": 350,
+     "before_cumulative_xp": 650,
+     "before_paid_nodes_affordable": 2,
+     "after_step_xp": 650,
+     "after_cumulative_xp": 1250,
+     "after_paid_nodes_affordable": 4
+    },
+    {
+     "step": 3,
+     "mission_id": "moon_touchdown",
+     "before_step_xp": 450,
+     "before_cumulative_xp": 1100,
+     "before_paid_nodes_affordable": 3,
+     "after_step_xp": 750,
+     "after_cumulative_xp": 2000,
+     "after_paid_nodes_affordable": 6
+    },
+    {
+     "step": 4,
+     "mission_id": "I01",
+     "before_step_xp": 450,
+     "before_cumulative_xp": 1550,
+     "before_paid_nodes_affordable": 5,
+     "after_step_xp": 750,
+     "after_cumulative_xp": 2750,
+     "after_paid_nodes_affordable": 9
+    },
+    {
+     "step": 5,
+     "mission_id": "I02",
+     "before_step_xp": 450,
+     "before_cumulative_xp": 2000,
+     "before_paid_nodes_affordable": 6,
+     "after_step_xp": 750,
+     "after_cumulative_xp": 3500,
+     "after_paid_nodes_affordable": 11
+    },
+    {
+     "step": 6,
+     "mission_id": "I03",
+     "before_step_xp": 500,
+     "before_cumulative_xp": 2500,
+     "before_paid_nodes_affordable": 7,
+     "after_step_xp": 800,
+     "after_cumulative_xp": 4300,
+     "after_paid_nodes_affordable": 13
+    },
+    {
+     "step": 7,
+     "mission_id": "I04",
+     "before_step_xp": 500,
+     "before_cumulative_xp": 3000,
+     "before_paid_nodes_affordable": 8,
+     "after_step_xp": 800,
+     "after_cumulative_xp": 5100,
+     "after_paid_nodes_affordable": 15
+    },
+    {
+     "step": 8,
+     "mission_id": "I05",
+     "before_step_xp": 500,
+     "before_cumulative_xp": 3500,
+     "before_paid_nodes_affordable": 10,
+     "after_step_xp": 800,
+     "after_cumulative_xp": 5900,
+     "after_paid_nodes_affordable": 17
+    },
+    {
+     "step": 9,
+     "mission_id": "I06",
+     "before_step_xp": 500,
+     "before_cumulative_xp": 4000,
+     "before_paid_nodes_affordable": 11,
+     "after_step_xp": 800,
+     "after_cumulative_xp": 6700,
+     "after_paid_nodes_affordable": 19
+    },
+    {
+     "step": 10,
+     "mission_id": "I07",
+     "before_step_xp": 500,
+     "before_cumulative_xp": 4500,
+     "before_paid_nodes_affordable": 12,
+     "after_step_xp": 800,
+     "after_cumulative_xp": 7500,
+     "after_paid_nodes_affordable": 20
+    },
+    {
+     "step": 11,
+     "mission_id": "I08",
+     "before_step_xp": 500,
+     "before_cumulative_xp": 5000,
+     "before_paid_nodes_affordable": 13,
+     "after_step_xp": 800,
+     "after_cumulative_xp": 8300,
+     "after_paid_nodes_affordable": 22
+    },
+    {
+     "step": 12,
+     "mission_id": "I09",
+     "before_step_xp": 500,
+     "before_cumulative_xp": 5500,
+     "before_paid_nodes_affordable": 14,
+     "after_step_xp": 800,
+     "after_cumulative_xp": 9100,
+     "after_paid_nodes_affordable": 24
+    },
+    {
+     "step": 13,
+     "mission_id": "I10",
+     "before_step_xp": 600,
+     "before_cumulative_xp": 6100,
+     "before_paid_nodes_affordable": 15,
+     "after_step_xp": 900,
+     "after_cumulative_xp": 10000,
+     "after_paid_nodes_affordable": 25
+    },
+    {
+     "step": 14,
+     "mission_id": "I11",
+     "before_step_xp": 700,
+     "before_cumulative_xp": 6800,
+     "before_paid_nodes_affordable": 15,
+     "after_step_xp": 1000,
+     "after_cumulative_xp": 11000,
+     "after_paid_nodes_affordable": 25
+    },
+    {
+     "step": 15,
+     "mission_id": "I12",
+     "before_step_xp": 700,
+     "before_cumulative_xp": 7500,
+     "before_paid_nodes_affordable": 15,
+     "after_step_xp": 1000,
+     "after_cumulative_xp": 12000,
+     "after_paid_nodes_affordable": 25
+    }
+   ],
+   "unlock_table_note": "paid nodes affordable = maximum count of cheapest paid nodes (300/400/500 XP) purchasable from cumulative first-time step XP; players may buy any node in any order."
+  },
+  "gate7_trial": {
+   "trial_free_count": 15,
+   "trial_locked_count": 25,
+   "trial_total_design_ids": 40,
+   "trial_free_ids": [
+    "raptor_cluster",
+    "kestrel_light",
+    "titan_cluster",
+    "scout_400",
+    "standard_850",
+    "orbital_1800",
+    "vector_3",
+    "vacuum_9",
+    "short_150",
+    "standard_300",
+    "long_600",
+    "starship_nose",
+    "needle_nose",
+    "delta_fins",
+    "arctic_white"
+   ],
+   "same_free_list": true,
+   "buildable_trial_combos": 108,
+   "dev_unlock_opens_all": 40,
+   "new_parts_locked_in_trial": [
+    "helios_throttle_30",
+    "sparrow_5",
+    "hoplite_14",
+    "onyx_cluster_40",
+    "wide_lander_850",
+    "aether_vacuum_7",
+    "halcyon_tug_3",
+    "micro_ship_tank",
+    "aeroshell_nose",
+    "aero_fin_set"
+   ],
+   "checked_by": "tests/round33_part_catalog_checks.gd"
+  },
+  "gate8_simple_options": {
+   "current_part_first_in_simple": true,
+   "scrolls_at_844x390": true,
+   "plain_words_all_options": true,
+   "exact_line_hidden_in_simple": true,
+   "advanced_exact_line_present": true,
+   "swap_keeps_rest_of_stack": true,
+   "advanced_search_advanced_only": true,
+   "checked_by": "tests/round33_part_catalog_checks.gd"
+  },
+  "new_test": {
+   "path": "tests/round33_part_catalog_checks.gd",
+   "result": "PASS checks=756 failures=[]"
+  },
+  "unverified": [
+   "real touch/GPU visual look and device performance",
+   "real Mac/iPhone boot timing (headless only measured)",
+   "production deploy not done"
+  ]
+ }
+}

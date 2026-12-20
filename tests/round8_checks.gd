@@ -1,5 +1,5 @@
 extends SceneTree
-## Round 8 infrastructure checks: ContentDB, SaveStore, Entitlements, 15/15
+## Round 8 infrastructure checks: ContentDB, SaveStore, Entitlements, 15/25
 ## trial cut, Earth/Moon trial mission gate, StoreService Null/Mock and the
 ## 13-test store matrix. Writes docs/round8_results.json.
 
@@ -36,6 +36,9 @@ const LOCKED_EXPECTED := [
 	"cargo_blunt", "orbital_cap",
 	"grid_fins", "heavy_fins", "stub_fins",
 	"midnight", "solar_flare", "gilded",
+	"helios_throttle_30", "sparrow_5", "hoplite_14", "onyx_cluster_40", "wide_lander_850",
+	"aether_vacuum_7", "halcyon_tug_3", "micro_ship_tank", "aeroshell_nose",
+	"aero_fin_set",
 ]
 const USER_CFG_FILES := [
 	"save.cfg", "save.cfg.tmp", "pilot_profile.cfg", "pilot_profile.cfg.tmp",
@@ -161,8 +164,8 @@ func _checksum_mission(record: Dictionary) -> bool:
 func _check_content_db() -> void:
 	Entitlements.set_dev_full_game_unlocked(false)
 	var part_ids: Array = ContentDB.all_ids("part")
-	check(part_ids.size() == 30, "ContentDB part count must be 30, got %d" % part_ids.size())
-	check(not part_ids.has("stainless"), "stainless alias must not be counted in the 30 design ids")
+	check(part_ids.size() == 40, "ContentDB part count must be 40, got %d" % part_ids.size())
+	check(not part_ids.has("stainless"), "stainless alias must not be counted in the 40 design ids")
 	var expected_parts: Array = FREE_EXPECTED.duplicate()
 	expected_parts.append_array(LOCKED_EXPECTED)
 	for id in expected_parts:
@@ -255,7 +258,7 @@ func _check_content_db() -> void:
 		"worlds": world_ids.size(),
 		"missions": mission_ids.size(),
 		"presets": preset_ids.size(),
-		"stainless_alias": "free default finish (not counted in 30)",
+		"stainless_alias": "free default finish (not counted in 40)",
 	}
 	print("R8 ContentDB: parts=%d worlds=%d missions=%d presets=%d hash=%s" % [part_ids.size(), world_ids.size(), mission_ids.size(), preset_ids.size(), h1.substr(0, 12)])
 
@@ -539,7 +542,7 @@ func _check_entitlements_and_cut() -> void:
 	Entitlements.set_dev_full_game_unlocked(false)
 	check(not Entitlements.is_full_unlocked(), "Explicit dev off returns trial")
 
-	# Exact 15/15 split.
+	# Exact 15/25 split.
 	var all_parts: Array = ContentDB.all_ids("part")
 	_free_actual.clear()
 	_locked_actual.clear()
@@ -549,7 +552,7 @@ func _check_entitlements_and_cut() -> void:
 		else:
 			_locked_actual.append(str(pid))
 	check(_free_actual.size() == 15, "Trial free part count must be 15, got %d" % _free_actual.size())
-	check(_locked_actual.size() == 15, "Trial locked part count must be 15, got %d" % _locked_actual.size())
+	check(_locked_actual.size() == 25, "Trial locked part count must be 25, got %d" % _locked_actual.size())
 	var free_set: Array = FREE_EXPECTED.duplicate()
 	free_set.sort()
 	var free_got: Array = _free_actual.duplicate()
@@ -587,8 +590,8 @@ func _check_entitlements_and_cut() -> void:
 	check(absf(float(trial_measure["max_payload_leo"]) - 34781.1) <= 0.1, "Trial max LEO payload must be ~34781.1 kg, got %.3f" % float(trial_measure["max_payload_leo"]))
 	var full_measure: Dictionary = _measure_combos(true)
 	Entitlements.set_dev_full_game_unlocked(false)
-	check(int(full_measure["physical_combos"]) == 6400, "Full buildable physical combos must be 6400, got %d" % int(full_measure["physical_combos"]))
-	check(int(full_measure["orbit_ok"]) == 1509, "Full Earth-orbit combos must be 1509, got %d" % int(full_measure["orbit_ok"]))
+	check(int(full_measure["physical_combos"]) == 42000, "Full buildable physical combos must be 42000, got %d" % int(full_measure["physical_combos"]))
+	check(int(full_measure["orbit_ok"]) == 6994, "Full Earth-orbit combos must be 6994, got %d" % int(full_measure["orbit_ok"]))
 	check(absf(float(full_measure["max_payload_leo"]) - 39645.7) <= 0.1, "Full max LEO payload must be ~39645.7 kg, got %.3f" % float(full_measure["max_payload_leo"]))
 
 	# Orbit Runner and Lunar Scout are fully free and work.
@@ -620,7 +623,7 @@ func _check_entitlements_and_cut() -> void:
 		"full_orbit_ok": int(full_measure["orbit_ok"]),
 		"full_max_leo_payload_kg": 39645.7,
 		"full_max_leo_payload_runtime_kg": snappedf(float(full_measure["max_payload_leo"]), 0.001),
-		"note": "34,781.1 kg trial and 39,645.7 kg full match the brief's Python oracle; runtime RocketMath max_payload_leo measured 34,781.107 / 39,645.750 kg and ComboTable v2 float32 stores 39,645.742 kg.",
+		"note": "Round 33: 34,781.1 kg trial and 39,645.75 kg full remain; runtime RocketMath max_payload_leo measured 34,781.107 / 39,645.750 kg and ComboTable v3 float32 stores 39,645.742 kg.",
 		"orbit_runner": {"free": true, "orbit_def_code": MissionDefs.evaluate_design(runner, leo_def), "max_payload_leo_kg": snappedf(runner_payload, 0.001)},
 		"lunar_scout": {"free": true, "moon_touchdown_code": MissionDefs.evaluate_design(scout, moon_def)},
 	}
@@ -1037,7 +1040,7 @@ func _write_results() -> void:
 			"locked_count": _locked_actual.size(),
 			"free": _free_actual,
 			"locked": _locked_actual,
-			"stainless_alias": "free default finish for everyone, not counted in the 30 design ids",
+			"stainless_alias": "free default finish for everyone, not counted in the 40 design ids",
 		},
 		"combo_numbers": _measured,
 		"save_cases": _save_cases,

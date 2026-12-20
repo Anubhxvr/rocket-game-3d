@@ -1,7 +1,7 @@
 extends RefCounted
 ## Round 11B: tech tree content built from XpRules + PartCatalog.
-## Five named tiers, exactly 30 design part ids once each. Tier 1-2 are the
-## 15 trial-free nodes (unlocked from the start); tiers 3-5 are the 15 paid
+## Five named tiers, exactly 40 design part ids once each. Tier 1-2 are the
+## 15 trial-free nodes (unlocked from the start); tiers 3-5 are the 25 paid
 ## nodes bought with XP. `stainless` is an alias and is not a node.
 ## This file is pure content: ownership + unlock gating lives in Progression.
 
@@ -9,7 +9,7 @@ const XpRulesScript = preload("res://scripts/xp_rules.gd")
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 
 const TIER_COUNT := 5
-const NODE_COUNT := 30
+const NODE_COUNT := 40
 
 
 static func tiers() -> Array:
@@ -103,7 +103,7 @@ static func validate() -> Array:
 			if nid == "stainless":
 				issues.append("stainless alias must not be a node")
 	if seen.size() != NODE_COUNT:
-		issues.append("node count is %d, expected 30" % seen.size())
+		issues.append("node count is %d, expected 40" % seen.size())
 	for nid in PartCatalogScript.get_design_part_ids():
 		if not seen.has(str(nid)):
 			issues.append("design part missing from tech tree: " + str(nid))
