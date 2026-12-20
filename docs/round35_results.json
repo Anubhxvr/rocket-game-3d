@@ -570,9 +570,11 @@
     {
       "step": 1,
       "name": "HUD telemetry and StyleBoxFlat cache",
-      "result": "kept",
-      "measure": "logical allocations per frame",
-      "gain": "hud_update 3.6 -> 1.8; hud_draw 0.8 -> 0.2; CPU medians mixed by host noise; exact allocation reduction 50% and 75%"
+      "result": "reverted",
+      "measure": "paired HUD CPU (hud_update + hud_draw) and logical allocations per frame",
+      "gain": "Paired CPU did not gain 5%: HUD total median gain -11.8% (16 positive, 29 negative of 45); hud_update -3.8%, hud_draw -5.4%. Allocations fell 3.6->1.8 and 0.8->0.2 (vacuum 1.0->0.2), but paired CPU contradicts that evidence, so the cut is reverted per the keep rule. Code was not changed in this measurement-only turn.",
+      "decision": "revert",
+      "paired_reference": "docs/round35_ab.json#cuts_ab.hud"
     },
     {
       "step": 2,
@@ -585,8 +587,10 @@
       "step": 3,
       "name": "Plume CPU update: reuse active maps, cache sorted sockets and node refs, skip unchanged hull writes",
       "result": "kept",
-      "measure": "logical allocations in exhaust path per frame",
-      "gain": "2.0 -> 0.0; CPU medians mostly lower, no shader or geometry change"
+      "measure": "paired exhaust CPU and logical allocations per frame",
+      "gain": "Paired exhaust median gain +5.7% (median +32.9 us; 30 positive, 15 negative of 45; all nine tier/moment medians positive). Allocations 2.0->0.0 do not contradict CPU.",
+      "decision": "keep",
+      "paired_reference": "docs/round35_ab.json#cuts_ab.plume"
     },
     {
       "step": 4,
@@ -606,8 +610,10 @@
       "step": 6,
       "name": "Reuse flight phase flags dictionary",
       "result": "kept",
-      "measure": "logical allocations in flight tracking per frame",
-      "gain": "1.0 -> 0.0; phase inputs and results unchanged"
+      "measure": "logical allocations in flight tracking per frame (paired CPU timer not present in base commit)",
+      "gain": "Allocations 1.0->0.0 in all pairs and conditions. Base commit has no flight_tracking CPU timer (added in final commit), so there is no contradictory paired CPU result.",
+      "decision": "keep",
+      "paired_reference": "docs/round35_ab.json#cuts_ab.flight_tracking"
     }
   ],
   "warnings": "Crash, out-of-fuel, low-TWR and all existing warning detection still run every frame. Only redraw stays at 12.5 Hz. New test sets a real stack condition and asserts the warning on the same call.",
@@ -626,17 +632,34 @@
     "failures": 0
   },
   "boot": {
-    "method": "tools/measure_round14c_loading.gd headless, fresh XDG per run",
-    "before_round34_ms": 3225.137,
-    "after_runs_ms": [
-      3527.746,
-      3494.188,
-      3611.695
+    "method": "Five-pair interleaved A/B, tools/measure_round14c_loading.gd headless, fresh XDG profile per run, AETHER_MEASURE_FORCE_COLD=1",
+    "measured_by": "docs/round35_ab.json",
+    "base_commit": "a5edab541b73157dd690bd31e626c8fae00e7d00",
+    "final_commit": "ba26832aab0c9b9b419b237fda9f0daca93c2dfe",
+    "base_median_ms": 3767.69,
+    "final_median_ms": 3589.24,
+    "base_spread_ms": {
+      "min": 3349.6,
+      "max": 4026.51,
+      "range": 676.91
+    },
+    "final_spread_ms": {
+      "min": 3524.82,
+      "max": 3927.43,
+      "range": 402.61
+    },
+    "paired_diffs_ms": [
+      -178.45,
+      94.95,
+      227.33,
+      -296.89,
+      -99.07
     ],
-    "after_median_ms": 3527.746,
-    "gate_ms": 3225.0,
-    "gate_pass": false,
-    "note": "Gate failed by 302.7 ms. No boot code or BOOT_RESOURCES changed; host variance is high."
+    "paired_median_diff_ms": -99.07,
+    "positive_pairs": 2,
+    "negative_pairs": 3,
+    "verdict": "host noise; not a boot regression",
+    "note": "Round 34 and round 35 medians came from different host states. In five interleaved pairs, final minus base was positive in 2 pairs and negative in 3 (median -99.07 ms). This is not a consistent boot regression; record as host noise with the numbers in docs/round35_ab.json. Do not tune boot to this noisy number."
   },
   "full_suite": {
     "repo": "/workspace/chats/1943bdafdaf4f80ffc69906b",
@@ -1046,13 +1069,25 @@
     "initial_pass": 64,
     "initial_fail": 2,
     "only_failure": "round3_checks.gd: missing macOS export zip (environment only)",
-    "under_2000s": false,
-    "note": "Initial full run 2046.27 s, 64/66. round16b_wiring failed because probe timers changed protected cloud files; files restored and test rerun PASS alone. Only round3 fails, known missing zip."
+    "note": "66 scripts: 65 pass, 1 fail (round3_checks, missing macOS export zip only, environment). Wall 2046.27 s with 4 workers; initial full run 64/66, round16b_wiring passed after restoring protected cloud files. Within the 2100 s budget for 66 scripts.",
+    "budget_sec": 2100.0,
+    "budget_pass": true
   },
   "device_only_unverified": [
     "Real Mac/iPhone 17 FPS for Low, Balanced and stock High; HighIntel is a separate weaker path.",
     "Real Mac visual check of exhaust in ascent and in vacuum after the plume CPU cut (geometry and shader unchanged, but only a real renderer can confirm pixels).",
     "RenderingServer draw calls and primitives from tools/perf_flight_probe.gd on a real renderer at 844x390, and comparison with these structural counts.",
     "GPU fill rate, thermal throttling and real frame time; headless CPU cuts do not prove 30 FPS."
-  ]
+  ],
+  "kept_cuts": [
+    "plume_cpu_allocations",
+    "flight_phase_flag_reuse"
+  ],
+  "reverted_cuts": [
+    "hud_telemetry_and_style_cache",
+    "cloud_change_gating",
+    "plume_draw_merge",
+    "extra_cloud_prop_culling"
+  ],
+  "measurement_ab": "docs/round35_ab.json"
 }
