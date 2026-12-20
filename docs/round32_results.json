@@ -1,0 +1,126 @@
+{
+  "round": "32",
+  "date": "2026-12-19",
+  "base": "55a1777bec0805860bc4a1d0ce50735c89f2a2f5",
+  "final_commit": "PENDING",
+  "remote_main_verified": "PENDING",
+  "scope": "Touch controls for the 3D hangar editor at 844x390 landscape with the mouse path unchanged: finger part drag/drop/cancel, one-finger orbit, two-finger pinch, stray-finger and drag camera gate, tap Options / second tap or 450 ms hold Specs, one-tap variant and finish swap, 88 px part rows, 44 px targets, stage-safe non-overlapping hot-spots, Simple plain hints vs Advanced camera map / socket numbers / undo history rows. All parts stay unlocked, one amber action (USE), no new dependencies, no existing test edited.",
+  "gesture_map": [
+    {"input": "1 finger drag on a part tile, variant row or DRAG OUT grip", "action": "Carry the part ghost, same #3BE07A snap outline and 80/136 px magnet"},
+    {"input": "Drop on a valid socket", "action": "Attach the part"},
+    {"input": "Drop on empty space, back on the panel, off screen or cancelled touch", "action": "Cancel, no state change, never delete"},
+    {"input": "1 finger drag on empty 3D space", "action": "Orbit the view (yaw +/-1.22 rad, pitch -0.45..0.80 rad)"},
+    {"input": "2 fingers on empty 3D space", "action": "Pinch zoom (distance scale 0.55..1.8), never orbits"},
+    {"input": "Tap a placed part or its hot-spot", "action": "Options"},
+    {"input": "Tap the same part again", "action": "Specs"},
+    {"input": "Hold a placed part 450 ms", "action": "Specs"},
+    {"input": "Tap variant row / finish swatch / top-bar action", "action": "Swap variant / change tank finish / UNDO, REMOVE, SAVE, MENU, USE"},
+    {"input": "Second finger during a part drag", "action": "Ignored, drag continues, camera does not move"},
+    {"input": "Any finger on empty space during a part drag", "action": "No camera motion"},
+    {"input": "Any completed drag", "action": "Never also fires Options"}
+  ],
+  "plan_vs_built": {
+    "step_1_model_and_camera": "Built: scripts/hangar_editor_model.gd adds TOUCH_SLOP_PX, TARGET_MIN_PX=44, PART_ROW_MIN_H=88, orbit/pinch/zoom constants and pure helpers (touch_past_slop, camera_allowed, orbit_after, pinch_zoom_factor, zoom_after, gesture_map_line, socket_number, socket_numbers_text), undo labels with undo_history()/undo_summary(). scripts/hangar_scene.gd keeps the Round 28 frame and adds orbit_by, zoom_by, reset_camera, camera_orbit_state. Editor resets the camera on open.",
+    "step_2_touch_input": "Built: scripts/hangar_editor.gd handles InputEventScreenTouch/ScreenDrag keyed by finger index. Tile drag after 10 px slop and grip drag reuse _begin_drag/_update_drag/_finish_drag, so snap, ghost, outline and drop rules are identical to the mouse. Tap on tile = options (applied by the touch release). Hot-spot press/release is owned by the touch layer. One-finger empty space orbits, two fingers pinch, extra fingers are ignored during a part drag, camera calls are gated by _drag_active/model.camera_allowed, cancel on empty space, panel, off screen (not _vprect) and canceled touch goes through _cancel_drag (invalid drop path, no state change). Emulated mouse from touch (device == InputEvent.DEVICE_ID_EMULATION, -1) is ignored in _input and in hot-spot gui_input, so a touch never double-fires; real mouse (device >= 0) keeps the old code path.",
+    "step_3_layout": "Built: tile rows 88 px tall (same at 844x390, 1280x720, 1565x720), BtnTileMenu 44x44 inside the row, name/role/icon kept inside the tile. Hot-spots are 44x44 and clamped to stage_free_rect() between top bar, part panel, hint bar, stats panel and any open right panel; a greedily chosen offset list keeps targets from overlapping each other after clamping.",
+    "step_4_simple_advanced": "Built: Simple keeps plain-word hints only and hides the Advanced rows. Advanced adds HangarAdvancedRows above the hint bar: camera map (exact gesture map), socket numbers 1..6 (also shown as text on visible hot-spots) and undo history from the model. Existing tokens, radius and no-blur rule unchanged; USE stays the one amber action.",
+    "step_5_tests": "Built: tests/round32_editor_touch_checks.gd drives real InputEventScreenTouch/ScreenDrag through Input.parse_input_event with root content scale disabled and root size 844x390, so emulated mouse and Button taps run like on a phone. Sections: model gesture math, full touch build of a complete rocket (all 6 slots via finger drag and DRAG OUT grip, one-tap variant, finish, hold, UNDO, REMOVE, SAVE, USE), cancel and camera rules (second finger, orbit, pinch, panel/off-screen/cancelled cancel), tap/specs/Advanced rows, size and overlap at three sizes in Simple and Advanced, real mouse regression.",
+    "not_built": "No change to RocketMath, PartCatalog, flight physics, save formats (save.cfg v3, save-v4 whitelist untouched), Help screens, legacy builder, menus, no new dependencies, no deploy."
+  },
+  "files": {
+    "new": [
+      "tests/round32_editor_touch_checks.gd",
+      "docs/round32_results.json"
+    ],
+    "edited": [
+      "scripts/hangar_editor_model.gd",
+      "scripts/hangar_scene.gd",
+      "scripts/hangar_editor.gd",
+      "docs/AGENT_BOARD.md",
+      "README.md"
+    ],
+    "test_updates": []
+  },
+  "steps": [
+    {
+      "step": 1,
+      "commit": "434d164",
+      "summary": "Pure touch gesture helpers on the model, undo history labels, socket numbers; scene camera orbit_by/zoom_by/reset_camera; editor resets camera on open. Probe PASS; round28 192/0."
+    },
+    {
+      "step": 2,
+      "commit": "28868c1",
+      "summary": "Finger input layer in hangar_editor.gd with drag, tap, hold, orbit, pinch, stray finger, cancel and emulated-mouse guard; real mouse path unchanged. Probe 20/20; round28 192/0; round29 290/0 alone."
+    },
+    {
+      "step": 3,
+      "commit": "3c2ac74",
+      "summary": "88 px part rows, 44 px tile menu, stage-safe hot-spots. Probe 252/0 at 844x390, 1280x720, 1565x720; round28 192/0."
+    },
+    {
+      "step": 4,
+      "commit": "704a567",
+      "summary": "Plain-word Simple hints, Advanced camera map / socket numbers / undo history rows. Probe 92/0; round28 192/0."
+    },
+    {
+      "step": 5,
+      "commit": "4f4aa94",
+      "summary": "New round32 touch test PASS 584/0 and hot-spot de-overlap fix (nose and ship tank hot-spots could share one rect after clamping; found by the new test). round28 192/0; round29 290/0."
+    }
+  ],
+  "verification": {
+    "new_tests": {
+      "tests/round32_editor_touch_checks.gd": "ROUND32_EDITOR_TOUCH_CHECKS: 584 checks, 0 failures, exit 0 (headless, real input events, 844x390)"
+    },
+    "focused_tests_this_round": [
+      "round28_hangar_editor_checks PASS 192/0",
+      "round29_fixes_checks PASS 290/0 (isolated XDG)",
+      "round32_editor_touch_checks PASS 584/0"
+    ],
+    "suite": {
+      "standalone_scripts": 63,
+      "excluded_non_standalone_helpers": ["tests/audio.gd", "tests/native_mission.gd", "tests/visual_capture.gd", "tests/test_runner.gd"],
+      "result": "63/63 PASS",
+      "pass_count": 63,
+      "fail_count": 0,
+      "first_pass_4_workers_on_2_cpus": "52 pass at exit 0; 11 needed a solo rerun: 4 environment-only (round3_checks zip built, round16b_planet_checks and round17_contact_checks with numpy/Pillow venv, round11_ui_feel_checks with --fixed-fps 60) and 7 long real-time tests that hit the 1200 s runner cap under load (planet_missions_checks, regression, round16_cloud_flight_checks, test_mission_simulation; plus the same 4 listed). Every rerun passed alone.",
+      "solo_reruns_all_pass": {
+        "round3_checks": "PASS (build/macos/AetherSpaceProgram.zip 72,181,117 bytes from real headless export with official 4.7.2 macOS template)",
+        "round11_ui_feel_checks": "PASS sections=15/15 checks=886 (--fixed-fps 60)",
+        "round16b_planet_checks": "PASS checks=901 (PATH=/tmp/r24venv/bin)",
+        "round17_contact_checks": "PASS checks=756 sections=9 (PATH=/tmp/r24venv/bin)",
+        "regression": "PASS exit 0",
+        "test_mission_simulation": "PASS exit 0",
+        "round16_cloud_flight_checks": "PASS checks=703",
+        "planet_missions_checks": "PASS passed=12/12 failures=[] (--fixed-fps 60, about 10.5 min)"
+      },
+      "notes": "Each test ran with its own XDG_DATA_HOME under /tmp. Test-written docs/*_results.json side effects, default_bus_layout.tres changes and generated .uid/.import caches from the import/export were reverted or removed; only the Round 32 docs are committed. build/macos/AetherSpaceProgram.zip stays untracked and is not committed."
+    },
+    "environment_notes": {
+      "vm": "2 CPU Linux headless VM, Godot 4.7.2, no renderer, no export templates or Python packages preinstalled.",
+      "installed_for_tests_only": "Free official 4.7.2 export templates (macos.zip) in $HOME/.local/share/godot/export_templates/4.7.2.stable (like Round 30) and a local /tmp/r24venv with numpy 2.5.5 and Pillow 13.0.0 (like Round 29). No dependency was added to the project.",
+      "macos_export": "godot --headless --path . --export-release \"macOS\" build/macos/AetherSpaceProgram.zip exit 0, 72,181,117 bytes, untracked build artifact, not committed.",
+      "first_pass_findings": "The first 4-worker pass on 2 CPUs timed out the long tests at the 1200 s runner cap (planet_missions_checks, regression, round16_cloud_flight_checks, test_mission_simulation) and had environment-only failures: round3_checks (zip not built yet), round16b_planet_checks and round17_contact_checks (no numpy/Pillow), round11_ui_feel_checks (animation settle under load; needs --fixed-fps 60). Every one was rerun alone and passed (see suite.solo_reruns_all_pass). planet_missions_checks runs 12 landing missions and is frame-paced; with --fixed-fps 60 (as in Round 29) it finishes in about 10.5 minutes and passed 12/12."
+    }
+  },
+  "unverified_headless": [
+    "Real rendered pixels, High look, font metrics and legibility of the new 88 px rows, 44 px tile menu, Advanced rows and plain hints: Linux headless has no renderer.",
+    "Real finger feel on iPhone 17: 10 px slop, magnet pull, 3-frame switch dwell, 150 ms fly-back, 450 ms hold timing under real frame pacing, pinch zoom speed and orbit speed.",
+    "Whether iOS gives the editor all touches cleanly while the OS edge-swipe/home gesture areas are near the part panel or top bar.",
+    "Real touch scrolling inside the part list and options list (touch starts on empty panel area are left unhandled for ScrollContainer).",
+    "Intel Mac / iPhone 17 frame cost while orbiting the 3D hangar with touch.",
+    "Full 68 px -> 88 px row change look at 1280x720 and 1565x720 by eye."
+  ],
+  "mac_iphone_manual_checks": [
+    "On iPhone 17 (844x390 landscape), open Build from Title and from Mission Control: drag each part type from the left panel onto the rocket; confirm the ghost follows the finger, attach rings open, the green #3BE07A outline appears on snap and the part attaches on release.",
+    "Drag a part and release on empty space, back on the part panel, and drag your finger off the screen edge: confirm each cancels with no change and the rocket keeps all parts. Delete/cancel is never a removal.",
+    "Put a second finger on the screen in the middle of a part drag and move it: confirm the drag keeps going, the camera does not move, and the part still drops.",
+    "One-finger drag on empty space: confirm the view turns smoothly (yaw and pitch limits feel right). Pinch with two fingers: confirm zoom in/out within limits and that two fingers never turn the view. Confirm no camera motion happens while a part is being dragged.",
+    "Tap a placed part: Options opens. Tap the same part again: Specs opens. Hold a placed part about 450 ms: Specs opens. Drag a part and release on a socket: Options must not open (Specs may open because the new part is selected, same as mouse).",
+    "Tap one variant row: it swaps in one tap. Tap a tank finish swatch once: the colour changes. Tap UNDO, REMOVE, SAVE, USE and MENU: each works with one tap and USE closes the editor to the menu with the saved rocket.",
+    "Simple mode: confirm only the part panel, rocket, amber USE and plain-word hint show. Switch to Advanced in Settings: confirm the camera map, socket numbers 1..6 (also on the part buttons) and undo history rows are readable and do not cover the rocket or hint at 844x390, 1280x720 and 1565x720.",
+    "Check README size targets by eye at all three sizes: 88 px rows, 44 px targets, hot-spots not under the top bar, panels, hint bar, Advanced rows or finish grid, and no two hot-spots on top of each other.",
+    "Mouse regression on Mac: click/drag a tile, DRAG OUT grip, click a placed part (Options), click again (Specs), right-click (Specs), hold 450 ms (Specs), one-click variant swap, finish swatch, UNDO, REMOVE, SAVE, USE.",
+    "Record frame rate of the 3D hangar while orbiting with touch on iPhone 17 and Intel Mac."
+  ]
+}
