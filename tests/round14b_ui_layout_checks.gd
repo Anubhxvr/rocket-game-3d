@@ -254,7 +254,7 @@ func _section_title(vp: Vector2, label: String) -> void:
 	var launch := title.find_child("BtnLaunch", true, false) as Button
 	if launch != null and launch.is_visible_in_tree():
 		check(launch.get_theme_color("font_color").a >= 0.99, label + ": BtnLaunch primary text must be visible")
-		check(launch.text.begins_with("Continue · "), label + ": BtnLaunch primary copy wrong: " + launch.text)
+		check(launch.text == "BUILD ROCKET", label + ": BtnLaunch primary copy wrong: " + launch.text)
 	_check_label_fit(title, vp, label + "/title")
 	_check_text_overlap(title, vp, label + "/title")
 

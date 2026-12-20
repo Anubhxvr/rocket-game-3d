@@ -351,7 +351,7 @@ func _section_shaders() -> void:
 		if stripped.contains(" and "):
 			and_line_ok = false
 	check(and_line_ok, "sky shader code line contains ' and ' (existing bytecode contract)")
-	check(sky_src.contains("cirrus_layer(dir, light_dir, cirrus_fade, 0.0)") and sky_src.contains("cirrus_layer(dir, light_dir, cirrus_fade, 1.0)"), "sky shader cirrus modes missing")
+	check(sky_src.contains("cirrus_layer(dir, light_dir, cirrus_fade, 0.0, elev)") and sky_src.contains("cirrus_layer(dir, light_dir, cirrus_fade, 1.0, elev)"), "sky shader cirrus modes missing")
 	for token3 in ["cloud_shadow_tex", "cloud_shadow_amount", "cloud_shadow_strength = 0.22", "cloud_shadow_tile_m = 64000.0", "cloud_shadow_scroll", "cloud_blob_strength", "cloud_blob_center", "cloud_blob_radius", "ALBEDO = albedo * light * cloud_shadow + emission;", "ALBEDO = a_low * light_low + e_low;", "cloud_shadow_amount", "cloud_amount"]:
 		check(ground_src.contains(token3), "ground shader missing token: " + token3)
 	for bad3 in ["depth_texture", "SCREEN_TEXTURE", "hint_screen_texture", "hint_depth_texture", "DEPTH_TEXTURE"]:

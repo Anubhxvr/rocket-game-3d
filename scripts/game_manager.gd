@@ -1600,8 +1600,10 @@ func _input(event: InputEvent) -> void:
 			if menu_controller != null and is_instance_valid(menu_controller):
 				var ts_node := menu_controller.get_node_or_null("TitleScreen") as Control
 				title_visible = ts_node != null and ts_node.visible
-			if title_visible and menu_controller.has_method("_on_launch_pressed"):
-				menu_controller._on_launch_pressed()
+			# Round 39: Enter on the title does what the primary button does: open
+			# the Hangar (BUILD ROCKET). The Launch Sheet then owns the launch.
+			if title_visible and menu_controller.has_method("_on_title_build_pressed"):
+				menu_controller._on_title_build_pressed()
 			else:
 				start_mission()
 			get_viewport().set_input_as_handled()

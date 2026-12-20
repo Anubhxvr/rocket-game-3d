@@ -200,8 +200,24 @@ func _section_launch_and_title() -> void:
 		if str((e as Dictionary).get("event", "")) == "launch_click":
 			launch_click_before += 1
 	gm._input(ev)
-	check(menu._launch_screen != null, "Enter on title did not open the staged launch loader")
-	check(not gm.is_game_active, "Enter on title started gameplay synchronously")
+	await _frames(2)
+	var ent_agency = menu.get("_agency")
+	check(ent_agency != null and is_instance_valid(ent_agency) and ent_agency.visible, "Enter on title opens the Hangar (BUILD ROCKET)")
+	if ent_agency != null and ent_agency.has_method("skip_transition"):
+		ent_agency.skip_transition()
+	await _frames(2)
+	var ent_launch = ent_agency.launch_button() if ent_agency != null and ent_agency.has_method("launch_button") else null
+	check(ent_launch != null, "Enter flow: Hangar LAUNCH button present")
+	if ent_launch != null:
+		ent_launch.pressed.emit()
+	await _frames(2)
+	var ent_sheet = menu.get("_launch_sheet")
+	check(ent_sheet != null and is_instance_valid(ent_sheet) and ent_sheet.visible, "Enter flow: Launch Sheet opens")
+	check(menu._launch_screen == null and not gm.is_game_active, "Launch Sheet opens no loader or flight before its Launch button")
+	if ent_sheet != null:
+		ent_sheet.btn_launch.pressed.emit()
+	check(menu._launch_screen != null, "Enter launch did not open the staged launch loader")
+	check(not gm.is_game_active, "Enter launch started gameplay synchronously")
 	var seen_labels: Array = []
 	var seen_percents: Array = []
 	var t0 := Time.get_ticks_msec()
