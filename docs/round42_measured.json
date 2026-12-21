@@ -1,0 +1,1329 @@
+{
+	"base_commit": "211b88cfc0dfd86c377f26f8353d767c509248b7",
+	"bindings": {
+		"clashes": [],
+		"rows": [
+			"pitch_up=key:87",
+			"pitch_up=axis:1:-1",
+			"pitch_down=key:83",
+			"pitch_down=axis:1:+1",
+			"yaw_left=key:65",
+			"yaw_left=axis:0:-1",
+			"yaw_right=key:68",
+			"yaw_right=axis:0:+1",
+			"roll_left=key:81",
+			"roll_left=button:9",
+			"roll_right=key:69",
+			"roll_right=button:10",
+			"translate_fore=key:73",
+			"translate_fore=axis:3:-1",
+			"translate_aft=key:75",
+			"translate_aft=axis:3:+1",
+			"translate_left=key:74",
+			"translate_left=axis:2:-1",
+			"translate_right=key:76",
+			"translate_right=axis:2:+1",
+			"translate_up=key:85",
+			"translate_up=button:11",
+			"translate_down=key:79",
+			"translate_down=button:12",
+			"toggle_translation_mode=key:72",
+			"toggle_translation_mode=button:3",
+			"toggle_fine_mode=key:70",
+			"toggle_fine_mode=button:2"
+		]
+	},
+	"checks": 127,
+	"controls_after": {
+		"1280x720": {
+			"min_side_px": 88.0,
+			"outside_safe": 0,
+			"overlaps": 0,
+			"rects": {
+				"BtnAft": [
+					870.0,
+					196.0,
+					88.0,
+					88.0
+				],
+				"BtnAutopilot": [
+					1028.0,
+					388.0,
+					112.0,
+					112.0
+				],
+				"BtnCamera": [
+					1152.0,
+					388.0,
+					112.0,
+					112.0
+				],
+				"BtnFine": [
+					870.0,
+					100.0,
+					88.0,
+					88.0
+				],
+				"BtnFore": [
+					966.0,
+					100.0,
+					88.0,
+					88.0
+				],
+				"BtnMore": [
+					1168.0,
+					120.0,
+					96.0,
+					96.0
+				],
+				"BtnMove": [
+					388.0,
+					624.0,
+					88.0,
+					88.0
+				],
+				"BtnPause": [
+					1168.0,
+					16.0,
+					96.0,
+					96.0
+				],
+				"BtnRollLeft": [
+					966.0,
+					196.0,
+					88.0,
+					88.0
+				],
+				"BtnRollRight": [
+					870.0,
+					292.0,
+					88.0,
+					88.0
+				],
+				"BtnStage": [
+					264.0,
+					600.0,
+					112.0,
+					112.0
+				],
+				"BtnThrottleDown": [
+					140.0,
+					600.0,
+					112.0,
+					112.0
+				],
+				"BtnThrottleUp": [
+					16.0,
+					600.0,
+					112.0,
+					112.0
+				],
+				"SteerPad": [
+					1064.0,
+					512.0,
+					200.0,
+					200.0
+				]
+			},
+			"safe": [
+				0.0,
+				0.0,
+				1280.0,
+				720.0
+			]
+		},
+		"844x390": {
+			"min_side_px": 63.48,
+			"outside_safe": 0,
+			"overlaps": 0,
+			"rects": {
+				"BtnAft": [
+					692.13,
+					273.12,
+					88.0,
+					88.0
+				],
+				"BtnAutopilot": [
+					482.84,
+					117.28,
+					88.0,
+					88.0
+				],
+				"BtnCamera": [
+					578.84,
+					117.28,
+					88.0,
+					88.0
+				],
+				"BtnFine": [
+					692.13,
+					81.12,
+					88.0,
+					88.0
+				],
+				"BtnFore": [
+					692.13,
+					177.12,
+					88.0,
+					88.0
+				],
+				"BtnMore": [
+					155.87,
+					169.96,
+					88.0,
+					88.0
+				],
+				"BtnMove": [
+					251.87,
+					169.96,
+					88.0,
+					88.0
+				],
+				"BtnPause": [
+					59.87,
+					169.96,
+					88.0,
+					88.0
+				],
+				"BtnRollLeft": [
+					350.87,
+					270.13,
+					63.48,
+					88.0
+				],
+				"BtnRollRight": [
+					416.35,
+					270.13,
+					63.48,
+					88.0
+				],
+				"BtnStage": [
+					251.87,
+					270.13,
+					88.0,
+					88.0
+				],
+				"BtnThrottleDown": [
+					155.87,
+					270.13,
+					88.0,
+					88.0
+				],
+				"BtnThrottleUp": [
+					59.87,
+					270.13,
+					88.0,
+					88.0
+				],
+				"SteerPad": [
+					482.84,
+					213.28,
+					144.85,
+					144.85
+				]
+			},
+			"safe": [
+				59.87,
+				7.73,
+				724.26,
+				362.0
+			]
+		},
+		"844x390_insets": {
+			"min_side_px": 63.48,
+			"outside_safe": 0,
+			"overlaps": 0,
+			"rects": {
+				"BtnAft": [
+					692.13,
+					273.12,
+					88.0,
+					88.0
+				],
+				"BtnAutopilot": [
+					482.84,
+					117.28,
+					88.0,
+					88.0
+				],
+				"BtnCamera": [
+					578.84,
+					117.28,
+					88.0,
+					88.0
+				],
+				"BtnFine": [
+					692.13,
+					81.12,
+					88.0,
+					88.0
+				],
+				"BtnFore": [
+					692.13,
+					177.12,
+					88.0,
+					88.0
+				],
+				"BtnMore": [
+					155.87,
+					169.96,
+					88.0,
+					88.0
+				],
+				"BtnMove": [
+					251.87,
+					169.96,
+					88.0,
+					88.0
+				],
+				"BtnPause": [
+					59.87,
+					169.96,
+					88.0,
+					88.0
+				],
+				"BtnRollLeft": [
+					350.87,
+					270.13,
+					63.48,
+					88.0
+				],
+				"BtnRollRight": [
+					416.35,
+					270.13,
+					63.48,
+					88.0
+				],
+				"BtnStage": [
+					251.87,
+					270.13,
+					88.0,
+					88.0
+				],
+				"BtnThrottleDown": [
+					155.87,
+					270.13,
+					88.0,
+					88.0
+				],
+				"BtnThrottleUp": [
+					59.87,
+					270.13,
+					88.0,
+					88.0
+				],
+				"SteerPad": [
+					482.84,
+					213.28,
+					144.85,
+					144.85
+				]
+			},
+			"safe": [
+				60.0,
+				8.0,
+				724.0,
+				360.0
+			]
+		}
+	},
+	"controls_before": {
+		"1280x720": {
+			"BtnAutopilot": [
+				1028.0,
+				388.0,
+				112.0,
+				112.0
+			],
+			"BtnCamera": [
+				1152.0,
+				388.0,
+				112.0,
+				112.0
+			],
+			"BtnMore": [
+				1168.0,
+				120.0,
+				96.0,
+				96.0
+			],
+			"BtnPause": [
+				1168.0,
+				16.0,
+				96.0,
+				96.0
+			],
+			"BtnStage": [
+				264.0,
+				600.0,
+				112.0,
+				112.0
+			],
+			"BtnThrottleDown": [
+				140.0,
+				600.0,
+				112.0,
+				112.0
+			],
+			"BtnThrottleUp": [
+				16.0,
+				600.0,
+				112.0,
+				112.0
+			],
+			"SteerPad": [
+				1064.0,
+				512.0,
+				200.0,
+				200.0
+			]
+		},
+		"844x390": {
+			"BtnAutopilot": [
+				482.84,
+				117.28,
+				88.0,
+				88.0
+			],
+			"BtnCamera": [
+				578.84,
+				117.28,
+				88.0,
+				88.0
+			],
+			"BtnMore": [
+				155.87,
+				169.96,
+				88.0,
+				88.0
+			],
+			"BtnPause": [
+				59.87,
+				169.96,
+				88.0,
+				88.0
+			],
+			"BtnStage": [
+				251.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"BtnThrottleDown": [
+				155.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"BtnThrottleUp": [
+				59.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"SteerPad": [
+				482.84,
+				213.28,
+				144.85,
+				144.85
+			]
+		},
+		"844x390_insets": {
+			"BtnAutopilot": [
+				482.84,
+				117.28,
+				88.0,
+				88.0
+			],
+			"BtnCamera": [
+				578.84,
+				117.28,
+				88.0,
+				88.0
+			],
+			"BtnMore": [
+				155.87,
+				169.96,
+				88.0,
+				88.0
+			],
+			"BtnPause": [
+				59.87,
+				169.96,
+				88.0,
+				88.0
+			],
+			"BtnStage": [
+				251.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"BtnThrottleDown": [
+				155.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"BtnThrottleUp": [
+				59.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"SteerPad": [
+				482.84,
+				213.28,
+				144.85,
+				144.85
+			]
+		}
+	},
+	"failures": [],
+	"hint": {
+		"active": "RCS: MOVE translates. FINE uses 20% in Advanced.",
+		"after_seen": true,
+		"before_seen": false,
+		"current_toast": "T-minus 4 seconds and counting. Automatic launch sequence initiated.",
+		"queued_or_current": true
+	},
+	"hud_after": {
+		"text_rects": [
+			{
+				"rect": [
+					66.0,
+					18.0,
+					51.0,
+					14.4
+				],
+				"text": "ASCENT"
+			},
+			{
+				"rect": [
+					400.5,
+					18.0,
+					43.0,
+					15.6
+				],
+				"text": "T+0:02"
+			},
+			{
+				"rect": [
+					685.5,
+					16.0,
+					49.0,
+					14.4
+				],
+				"text": "MANUAL"
+			},
+			{
+				"rect": [
+					752.0,
+					18.0,
+					14.0,
+					14.4
+				],
+				"text": "1x"
+			},
+			{
+				"rect": [
+					54.0,
+					60.0,
+					64.0,
+					14.4
+				],
+				"text": "ALTITUDE"
+			},
+			{
+				"rect": [
+					54.0,
+					74.0,
+					26.0,
+					26.4
+				],
+				"text": "15"
+			},
+			{
+				"rect": [
+					84.0,
+					84.0,
+					11.0,
+					14.4
+				],
+				"text": "m"
+			},
+			{
+				"rect": [
+					54.0,
+					101.0,
+					42.0,
+					14.4
+				],
+				"text": "SPEED"
+			},
+			{
+				"rect": [
+					54.0,
+					113.0,
+					21.0,
+					20.4
+				],
+				"text": "10"
+			},
+			{
+				"rect": [
+					78.0,
+					118.0,
+					22.0,
+					14.4
+				],
+				"text": "m/s"
+			},
+			{
+				"rect": [
+					54.0,
+					128.0,
+					106.0,
+					14.4
+				],
+				"text": "STAGE 1/2 · STACK"
+			},
+			{
+				"rect": [
+					52.0,
+					42.0,
+					97.0,
+					12.0
+				],
+				"text": "RCS ROT · FUEL 99%"
+			},
+			{
+				"rect": [
+					258.0,
+					120.0,
+					67.0,
+					14.4
+				],
+				"text": "THROTTLE"
+			},
+			{
+				"rect": [
+					426.0,
+					119.0,
+					36.0,
+					15.6
+				],
+				"text": "100%"
+			},
+			{
+				"rect": [
+					258.0,
+					144.0,
+					58.0,
+					14.4
+				],
+				"text": "FUEL 99%"
+			},
+			{
+				"rect": [
+					793.0,
+					142.0,
+					26.0,
+					14.4
+				],
+				"text": "MAP"
+			},
+			{
+				"rect": [
+					786.5,
+					198.0,
+					39.0,
+					14.4
+				],
+				"text": "CHASE"
+			}
+		],
+		"zones": {
+			"advanced": [
+				44.0,
+				56.0,
+				200.0,
+				112.0
+			],
+			"clear": [
+				340.0,
+				167.0,
+				142.0,
+				103.0
+			],
+			"rail": [
+				784.0,
+				126.0,
+				44.0,
+				104.0
+			],
+			"rcs": [
+				44.0,
+				43.0,
+				200.0,
+				12.0
+			],
+			"safe": [
+				44.0,
+				10.0,
+				784.0,
+				360.0
+			],
+			"stage": [
+				704.0,
+				236.0,
+				64.0,
+				64.0
+			],
+			"telemetry": [
+				44.0,
+				56.0,
+				200.0,
+				88.0
+			],
+			"throttle": [
+				248.0,
+				118.0,
+				224.0,
+				48.0
+			],
+			"top": [
+				44.0,
+				10.0,
+				784.0,
+				32.0
+			]
+		}
+	},
+	"hud_before": {
+		"text_rects": [
+			{
+				"rect": [
+					66.0,
+					18.0,
+					51.0,
+					14.4
+				],
+				"text": "ASCENT"
+			},
+			{
+				"rect": [
+					400.5,
+					18.0,
+					43.0,
+					15.6
+				],
+				"text": "T+0:01"
+			},
+			{
+				"rect": [
+					694.0,
+					16.0,
+					32.0,
+					14.4
+				],
+				"text": "AUTO"
+			},
+			{
+				"rect": [
+					752.0,
+					18.0,
+					14.0,
+					14.4
+				],
+				"text": "1x"
+			},
+			{
+				"rect": [
+					54.0,
+					60.0,
+					64.0,
+					14.4
+				],
+				"text": "ALTITUDE"
+			},
+			{
+				"rect": [
+					54.0,
+					74.0,
+					13.0,
+					26.4
+				],
+				"text": "9"
+			},
+			{
+				"rect": [
+					71.0,
+					84.0,
+					11.0,
+					14.4
+				],
+				"text": "m"
+			},
+			{
+				"rect": [
+					54.0,
+					101.0,
+					42.0,
+					14.4
+				],
+				"text": "SPEED"
+			},
+			{
+				"rect": [
+					54.0,
+					113.0,
+					11.0,
+					20.4
+				],
+				"text": "6"
+			},
+			{
+				"rect": [
+					68.0,
+					118.0,
+					22.0,
+					14.4
+				],
+				"text": "m/s"
+			},
+			{
+				"rect": [
+					54.0,
+					128.0,
+					106.0,
+					14.4
+				],
+				"text": "STAGE 1/2 · STACK"
+			},
+			{
+				"rect": [
+					258.0,
+					120.0,
+					67.0,
+					14.4
+				],
+				"text": "THROTTLE"
+			},
+			{
+				"rect": [
+					426.0,
+					119.0,
+					36.0,
+					15.6
+				],
+				"text": "100%"
+			},
+			{
+				"rect": [
+					258.0,
+					144.0,
+					58.0,
+					14.4
+				],
+				"text": "FUEL 99%"
+			},
+			{
+				"rect": [
+					793.0,
+					142.0,
+					26.0,
+					14.4
+				],
+				"text": "MAP"
+			},
+			{
+				"rect": [
+					786.5,
+					198.0,
+					39.0,
+					14.4
+				],
+				"text": "CHASE"
+			}
+		],
+		"zones": {
+			"advanced": [
+				44.0,
+				56.0,
+				200.0,
+				112.0
+			],
+			"clear": [
+				340.0,
+				167.0,
+				142.0,
+				103.0
+			],
+			"rail": [
+				784.0,
+				126.0,
+				44.0,
+				104.0
+			],
+			"safe": [
+				44.0,
+				10.0,
+				784.0,
+				360.0
+			],
+			"stage": [
+				704.0,
+				236.0,
+				64.0,
+				64.0
+			],
+			"telemetry": [
+				44.0,
+				56.0,
+				200.0,
+				88.0
+			],
+			"throttle": [
+				248.0,
+				118.0,
+				224.0,
+				48.0
+			],
+			"top": [
+				44.0,
+				10.0,
+				784.0,
+				32.0
+			]
+		}
+	},
+	"hud_empty": {
+		"row": "RCS EMPTY · NO CONTROL",
+		"warning": "RCS EMPTY · NO CONTROL"
+	},
+	"hud_row": {
+		"move_text": "RCS MOVE · FINE · FUEL 98%",
+		"overlaps": 0,
+		"rect": [
+			44.0,
+			43.0,
+			200.0,
+			12.0
+		],
+		"rot_text": "RCS ROT · FUEL 99%"
+	},
+	"no_side_effects": {
+		"no_rcs_new": {
+			"delta_v_mps": 4528.3959,
+			"mass_kg": 405234.8438,
+			"propellant_kg": 305234.8445,
+			"steps": 900
+		},
+		"no_rcs_old": {
+			"delta_v_mps": 4528.3959,
+			"mass_kg": 405234.8438,
+			"propellant_kg": 305234.8445,
+			"steps": 900.0
+		},
+		"preset_dv_new": {
+			"Cargo Hauler": 8021.181,
+			"Coastal Standard": 7337.7317,
+			"Heaviest": 8780.2144,
+			"Interplanetary Heavy": 8620.1264,
+			"Lightest": 5984.2454,
+			"Lunar Scout": 5862.116,
+			"Orbit Runner": 9227.9754,
+			"Tanker XL": 8106.4355,
+			"Titan Ultra": 7697.8274
+		},
+		"preset_dv_old": {
+			"Cargo Hauler": 8021.181,
+			"Coastal Standard": 7337.7317,
+			"Heaviest": 8780.2144,
+			"Interplanetary Heavy": 8620.1264,
+			"Lightest": 5984.2454,
+			"Lunar Scout": 5862.116,
+			"Orbit Runner": 9227.9754,
+			"Tanker XL": 8106.4355,
+			"Titan Ultra": 7697.8274
+		}
+	},
+	"perf": {
+		"control_after_us": 0.711,
+		"control_before_us": 1.213,
+		"control_change_percent": -41.38,
+		"control_trials_us": [
+			0.705,
+			0.711,
+			0.723
+		],
+		"physics_after_ms": 1.623,
+		"physics_before_ms": 1.918,
+		"physics_change_percent": -15.38,
+		"physics_trials_ms": [
+			1.507,
+			1.623,
+			1.763
+		]
+	},
+	"physics": {
+		"att_tolerance_radps": 0.001,
+		"budget_mps2": 0.5,
+		"fine_push": [
+			{
+				"accel_mps2": 0.1,
+				"accel_vector_mps2": [
+					0.1,
+					-0.000002,
+					0.0
+				],
+				"axis": [
+					1.0,
+					0.0,
+					0.0
+				],
+				"fine": true,
+				"fuel_kg": 3.0,
+				"mass0_kg": 450000.0,
+				"name": "right",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.1,
+				"accel_vector_mps2": [
+					-0.1,
+					-0.000002,
+					0.0
+				],
+				"axis": [
+					-1.0,
+					0.0,
+					0.0
+				],
+				"fine": true,
+				"fuel_kg": 3.0,
+				"mass0_kg": 450000.0,
+				"name": "left",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.100011,
+				"accel_vector_mps2": [
+					0.0,
+					0.100011,
+					0.0
+				],
+				"axis": [
+					0.0,
+					1.0,
+					0.0
+				],
+				"fine": true,
+				"fuel_kg": 3.0,
+				"mass0_kg": 450000.0,
+				"name": "fore",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.1,
+				"accel_vector_mps2": [
+					0.0,
+					-0.1,
+					0.0
+				],
+				"axis": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"fine": true,
+				"fuel_kg": 3.0,
+				"mass0_kg": 450000.0,
+				"name": "aft",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.1,
+				"accel_vector_mps2": [
+					0.0,
+					-0.000002,
+					0.1
+				],
+				"axis": [
+					0.0,
+					0.0,
+					1.0
+				],
+				"fine": true,
+				"fuel_kg": 3.0,
+				"mass0_kg": 450000.0,
+				"name": "up",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.1,
+				"accel_vector_mps2": [
+					0.0,
+					-0.000002,
+					-0.1
+				],
+				"axis": [
+					0.0,
+					0.0,
+					-1.0
+				],
+				"fine": true,
+				"fuel_kg": 3.0,
+				"mass0_kg": 450000.0,
+				"name": "down",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			}
+		],
+		"fine_sas": {
+			"drift_deg": 4.86775885447855,
+			"final_rate_radps": 0.000408932683058083
+		},
+		"fine_scale": 0.2,
+		"fine_turn": [
+			{
+				"axis": "pitch",
+				"fine": true,
+				"fuel_kg": 3.0,
+				"rate_gain_radps": 0.009232,
+				"rate_vector_radps": [
+					0.009232,
+					0.0,
+					0.0
+				],
+				"speed_change_mps": 0.000002
+			},
+			{
+				"axis": "yaw",
+				"fine": true,
+				"fuel_kg": 3.0,
+				"rate_gain_radps": 0.009232,
+				"rate_vector_radps": [
+					0.0,
+					0.0,
+					0.009232
+				],
+				"speed_change_mps": 0.000002
+			},
+			{
+				"axis": "roll",
+				"fine": true,
+				"fuel_kg": 1.5,
+				"rate_gain_radps": 0.219479,
+				"rate_vector_radps": [
+					0.0,
+					0.219479,
+					0.0
+				],
+				"speed_change_mps": 0.0
+			}
+		],
+		"fuel_per_ns": 0.0000666668000002667,
+		"fuel_per_ns_budget": 0.0000666666666666667,
+		"full_push": [
+			{
+				"accel_mps2": 0.5,
+				"accel_vector_mps2": [
+					0.5,
+					-0.000003,
+					0.0
+				],
+				"axis": [
+					1.0,
+					0.0,
+					0.0
+				],
+				"fine": false,
+				"fuel_kg": 15.0,
+				"mass0_kg": 450000.0,
+				"name": "right",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.5,
+				"accel_vector_mps2": [
+					-0.5,
+					-0.000003,
+					0.0
+				],
+				"axis": [
+					-1.0,
+					0.0,
+					0.0
+				],
+				"fine": false,
+				"fuel_kg": 15.0,
+				"mass0_kg": 450000.0,
+				"name": "left",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.499999,
+				"accel_vector_mps2": [
+					0.0,
+					0.499999,
+					0.0
+				],
+				"axis": [
+					0.0,
+					1.0,
+					0.0
+				],
+				"fine": false,
+				"fuel_kg": 15.0,
+				"mass0_kg": 450000.0,
+				"name": "fore",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.5,
+				"accel_vector_mps2": [
+					0.0,
+					-0.5,
+					0.0
+				],
+				"axis": [
+					0.0,
+					-1.0,
+					0.0
+				],
+				"fine": false,
+				"fuel_kg": 15.0,
+				"mass0_kg": 450000.0,
+				"name": "aft",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.5,
+				"accel_vector_mps2": [
+					0.0,
+					-0.000003,
+					0.5
+				],
+				"axis": [
+					0.0,
+					0.0,
+					1.0
+				],
+				"fine": false,
+				"fuel_kg": 15.0,
+				"mass0_kg": 450000.0,
+				"name": "up",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			},
+			{
+				"accel_mps2": 0.5,
+				"accel_vector_mps2": [
+					0.0,
+					-0.000003,
+					-0.5
+				],
+				"axis": [
+					0.0,
+					0.0,
+					-1.0
+				],
+				"fine": false,
+				"fuel_kg": 15.0,
+				"mass0_kg": 450000.0,
+				"name": "down",
+				"rate_change_radps": 0.0,
+				"sign": 1.0
+			}
+		],
+		"full_turn": [
+			{
+				"axis": "pitch",
+				"fine": false,
+				"fuel_kg": 15.0,
+				"rate_gain_radps": 0.046164,
+				"rate_vector_radps": [
+					0.046164,
+					0.0,
+					0.0
+				],
+				"speed_change_mps": 0.000003
+			},
+			{
+				"axis": "yaw",
+				"fine": false,
+				"fuel_kg": 15.0,
+				"rate_gain_radps": 0.046164,
+				"rate_vector_radps": [
+					0.0,
+					0.0,
+					0.046164
+				],
+				"speed_change_mps": 0.000003
+			},
+			{
+				"axis": "roll",
+				"fine": false,
+				"fuel_kg": 7.5,
+				"rate_gain_radps": 1.097401,
+				"rate_vector_radps": [
+					0.0,
+					1.097401,
+					0.0
+				],
+				"speed_change_mps": 0.000003
+			}
+		],
+		"orbit_empty": {
+			"delivered_accel_mps2": 0.0,
+			"extra_speed_mps": 0.0,
+			"propellant_left_kg": 0.0
+		},
+		"partial_step": {
+			"delivered_accel_mps2": 0.25,
+			"fuel_before_kg": 0.125,
+			"fuel_left_kg": 0.0,
+			"next_delivered": 0.0,
+			"share": 0.5
+		},
+		"speed_tolerance_mps": 0.01
+	},
+	"save": {
+		"hint_ids": 9,
+		"save_cfg_version": 3,
+		"schema_keys": [
+			"version",
+			"content_version",
+			"content_hash",
+			"xp",
+			"unlocked_nodes",
+			"spent_xp",
+			"ladder",
+			"owned_products",
+			"missions",
+			"selected_mission_id",
+			"selected_rocket_name",
+			"designs",
+			"hints_seen",
+			"fleet_version",
+			"fleet",
+			"flight",
+			"failures",
+			"created_at",
+			"last_played_at"
+		],
+		"v4_loaded": true,
+		"v4_version": 4
+	}
+}
