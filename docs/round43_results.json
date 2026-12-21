@@ -1,0 +1,375 @@
+{
+ "base_commit": "309e5d880680de216a184b1d6402a8d398b37eca",
+ "breaks_fixed": [
+  {
+   "after": "Docking plan burn spends burn_dv + dv_plane by rocket equation and syncs live vehicle, orbital session and fleet fuel; coast stop advances active/orbital state to the exact planned state.",
+   "before": "Plan burn showed no propellant or delta-v drop; live mass and fleet fuel stayed at pre-burn values.",
+   "break": "Docking plan burn was not spent before the coast",
+   "cause": "The plan burn/coast path moved the active orbit without deducting live vehicle, orbital session and fleet propellant.",
+   "files": [
+    "scripts/game_manager.gd"
+   ]
+  },
+  {
+   "after": "Skip requests max(stop_ut+1, intercept_ut+900), stops 30 s out, then _apply_plan_coast_stop lands on exact plan coast_stop_ut/state; proxy tolerance is PAIR_MIN_M + 1.0.",
+   "before": "Skip requested the exact intercept time and validate_final rejected the proxy spawn distance.",
+   "break": "Coast skip to exact 250 m failed validate_final",
+   "cause": "TimeSkip horizon stopped on the intercept instead of the local minimum 30 s before entering 250 m.",
+   "files": [
+    "scripts/game_manager.gd"
+   ]
+  },
+  {
+   "after": "_apply_docking_match_burn spends match_dv; Docking.dock sets joined craft orbit/epoch to the target state at capture; manual_live_step drives the real RCS path.",
+   "before": "Capture left propellant unchanged and the docked stack in a different orbital state from the tanker.",
+   "break": "Manual terminal capture did not spend match delta-v or join to the target orbit",
+   "cause": "Match burn was skipped and Docking.dock left the joined craft on its own pre-capture orbit/epoch.",
+   "files": [
+    "scripts/game_manager.gd",
+    "scripts/docking.gd"
+   ]
+  },
+  {
+   "after": "port_face_pose finds Visuals/NoseCone or any NoseCone child; CraftParts.has_open_port accepts nose cones as the drawn docking face.",
+   "before": "No contact port on the separated ship scene; capture could not trigger.",
+   "break": "Real port pose failed after separation",
+   "cause": "port_face_pose only looked for Visuals/ShipSection/NoseCone and CraftParts did not treat the nose cone as an open port.",
+   "files": [
+    "scripts/craft_contact_body.gd",
+    "scripts/craft_parts.gd"
+   ]
+  },
+  {
+   "after": "A mission-level _orbital_ops_engaged flag is set only when a docking plan succeeds or start_docking begins. orbit_conclusion_deferred holds the conclusion while that flag, docking session or transfer sheet/pump is active. Normal earth_orbit_01 keeps its conclusion (round16_cloud 703/0 PASS).",
+   "before": "Orbital mission conclusion paused the physics tree mid-approach; pump stayed at 0.",
+   "break": "Mission results card paused the tree during manual approach",
+   "cause": "Round 42 mission conclusion fired on stable orbit while docking/refueling was still active.",
+   "files": [
+    "scripts/game_manager.gd",
+    "scripts/staging_manager.gd"
+   ]
+  },
+  {
+   "after": "Active record keeps only ship parts, Ship section, kind ship/debris and docked=false.",
+   "before": "Active ship record carried booster parts/fuel, giving the wrong kind/docked state for orbital operations.",
+   "break": "Active fleet record after staging still described the full stack",
+   "cause": "split_for_separation added the booster record but kept both sections in the active ship record.",
+   "files": [
+    "scripts/craft_fleet.gd"
+   ]
+  },
+  {
+   "after": "docking_session is cleared after successful undock.",
+   "before": "After undock the map and mission gate still saw an active docking session.",
+   "break": "Undock left the docking session active",
+   "cause": "undock_active_assembly did not clear docking_session after success.",
+   "files": [
+    "scripts/game_manager.gd"
+   ]
+  },
+  {
+   "after": "Test taps BtnMore then BtnMap; real pump reaches 2 s and transfers fuel.",
+   "before": "Transfer sheet opened but pump progress stayed at 0.",
+   "break": "Pump UI was opened on a closed map drawer",
+   "cause": "Test tapped BtnMap while closed; map _process never ran so pump stayed 0.",
+   "files": [
+    "tests/round43_refuel_loop_checks.gd"
+   ]
+  },
+  {
+   "after": "attach_target carries local_basis and proxy transform uses it; target sections build from real drawn sections.",
+   "before": "Separated target sections used wrong world orientation for contact.",
+   "break": "Target contact proxy ignored target orientation",
+   "cause": "attach_target only synced local offset with identity basis.",
+   "files": [
+    "scripts/craft_contact_proxy.gd",
+    "scripts/game_manager.gd"
+   ]
+  }
+ ],
+ "burn_row": {
+  "burn_target_dv_mps": 3156.484,
+  "burn_target_kind": "transfer_departure",
+  "delta_v_after_burn_mps": 5457.886,
+  "delta_v_before_burn_mps": 8614.37,
+  "delta_v_mps": 5457.886,
+  "distance_m": 101261.708,
+  "entry_point": "Orbit Map primary button (primary -> OrbitalSession.execute_node)",
+  "mass_kg": 142831.875,
+  "node_result": {},
+  "propellant_after_burn_kg": 109752.384,
+  "propellant_before_burn_kg": 300000.0,
+  "propellant_kg": 109752.384,
+  "sim_time_s": 8033.766,
+  "speed_after_burn_mps": 10998.784,
+  "speed_before_burn_mps": 7842.682,
+  "speed_mps": 10998.784,
+  "state": "COAST_FREE",
+  "step": "burn_complete"
+ },
+ "checks": 28,
+ "commits": {
+  "fix_orbit_conclusion_scope": "12d30bc743cba1c2dc99442f3b884c0a6bf75cbc",
+  "step1_loop_fixes_and_test": "7c438225f6e93e2bf8e96002b39381dfb2c57273",
+  "step2_paired_timing": "7759a0026f9f2fad8bcb73192b787b5cf7a6b2f9",
+  "step3_docs": "recorded after this docs commit and verified on main with git ls-remote",
+  "timing_noise_proof": "f8f82196c3512290e81da130441916cf471df193"
+ },
+ "device_only_unverified": [
+  "Real Mac/iPhone touch and drag feel in the manual RCS terminal approach, pump and undock flow",
+  "Real Metal frame pacing and on-screen look of the Orbit Map, target, pump and burn cards",
+  "Real Mac startup and hardware timing beyond the paired Linux VM timing",
+  "Mac export zip gate (round3_checks still sees no macOS export zip in this environment)"
+ ],
+ "failures": [],
+ "godot": "4.7.2-stable (official)",
+ "no_production_deploy": true,
+ "no_spend": true,
+ "pump_row": {
+  "delta_v_after_mps": 8614.37,
+  "delta_v_before_mps": 1064.79,
+  "delta_v_mps": 8614.37,
+  "delta_v_returned_mps": 7549.58,
+  "distance_m": 100256.764,
+  "entry_point": "Orbit Map Fuel button + Transfer button (dock_fuel_entry, transfer_go; 2 s pump)",
+  "mass_change_kg": 289085.699,
+  "mass_kg": 333000.0,
+  "propellant_after_kg": 300000.0,
+  "propellant_before_kg": 10914.3,
+  "propellant_kg": 300000.0,
+  "sim_time_s": 6043.561,
+  "speed_mps": 7842.845,
+  "state": "DOCKED",
+  "step": "pump_complete"
+ },
+ "round": 43,
+ "rows": [
+  {
+   "delta_v_mps": 8028.774,
+   "distance_m": 5.0,
+   "entry_point": "GameManager.start_mission() (Launch button)",
+   "mass_kg": 1255000.0,
+   "propellant_kg": 1150000.0,
+   "sim_time_s": 0.0,
+   "speed_mps": 0.0,
+   "state": "COUNTDOWN",
+   "step": "pad_launch"
+  },
+  {
+   "delta_v_mps": 8015.333,
+   "distance_m": 5.0,
+   "entry_point": "automatic launch guidance (no player input)",
+   "mass_kg": 1249798.625,
+   "propellant_kg": 1144798.675,
+   "sim_time_s": 0.0,
+   "speed_mps": 0.0,
+   "state": "ASCENT",
+   "step": "liftoff_ascent"
+  },
+  {
+   "delta_v_mps": 8612.367,
+   "distance_m": 37081.961,
+   "entry_point": "automatic staging event (StagingManager separation)",
+   "mass_kg": 332910.563,
+   "propellant_kg": 299821.102,
+   "sim_time_s": 111.65,
+   "speed_mps": 915.025,
+   "state": "RAISE_APOAPSIS",
+   "step": "staging_separation"
+  },
+  {
+   "delta_v_mps": 1467.364,
+   "distance_m": 100256.769,
+   "entry_point": "autopilot circularize (OrbitalSession STABLE_ORBIT)",
+   "mass_kg": 49000.09,
+   "propellant_kg": 15924.062,
+   "sim_time_s": 426.217,
+   "speed_mps": 7843.287,
+   "state": "STABLE_ORBIT",
+   "step": "orbit_stable"
+  },
+  {
+   "delta_v_mps": 1467.364,
+   "distance_m": 100256.764,
+   "entry_point": "Orbit Map Fleet sheet Clean Debris + Remove Debris buttons",
+   "mass_kg": 48924.063,
+   "propellant_kg": 15924.062,
+   "sim_time_s": 426.45,
+   "speed_mps": 7843.287,
+   "state": "STABLE_ORBIT",
+   "step": "fleet_debris_cleaned"
+  },
+  {
+   "delta_v_mps": 1467.364,
+   "distance_m": 3327268.584,
+   "entry_point": "Orbit Map Fleet sheet Target button (fleet_action_target)",
+   "mass_kg": 48924.063,
+   "propellant_kg": 15924.062,
+   "sim_time_s": 426.6,
+   "speed_mps": 7843.287,
+   "state": "STABLE_ORBIT",
+   "step": "target_selected"
+  },
+  {
+   "delta_v_mps": 1467.364,
+   "distance_m": 3327268.605,
+   "entry_point": "Orbit Map Plan Dock button (dock_plan -> GameManager.plan_docking)",
+   "mass_kg": 48924.063,
+   "propellant_kg": 15924.062,
+   "sim_time_s": 426.65,
+   "speed_mps": 7843.287,
+   "state": "STABLE_ORBIT",
+   "step": "dock_planned"
+  },
+  {
+   "delta_v_mps": 1267.896,
+   "distance_m": 249.999,
+   "entry_point": "Orbit Map Manual button (dock_manual -> GameManager.start_docking(manual))",
+   "mass_kg": 46374.176,
+   "propellant_kg": 13374.176,
+   "sim_time_s": 6040.091,
+   "speed_mps": 8042.755,
+   "state": "MANUAL_TERMINAL",
+   "step": "close_to_250m",
+   "terminal_distance_m": 249.999
+  },
+  {
+   "delta_v_mps": 1267.896,
+   "distance_m": 249.999,
+   "entry_point": "Touch BtnAutopilot + BtnMove buttons",
+   "mass_kg": 46374.176,
+   "propellant_kg": 13374.176,
+   "sim_time_s": 6040.241,
+   "speed_mps": 8042.755,
+   "state": "MANUAL_TERMINAL",
+   "step": "manual_control_taken"
+  },
+  {
+   "delta_v_mps": 1064.79,
+   "distance_m": 100256.764,
+   "entry_point": "Touch BtnFore/BtnAft RCS buttons (real RCS -> Docking.manual_live_step -> real port contact_outcome)",
+   "mass_kg": 43914.301,
+   "port_capture": {
+    "axis_error_deg": 1.99978209589107,
+    "closing_speed": 0.15833334159106,
+    "gap_m": 0.0480099581182003,
+    "lateral_m": 0.00027312696329318,
+    "outcome": {
+     "capture": true,
+     "collision": false,
+     "reason": "Port faces meet within the capture rule."
+    }
+   },
+   "propellant_kg": 10914.3,
+   "sim_time_s": 6041.294,
+   "speed_mps": 7842.845,
+   "state": "DOCKED",
+   "step": "capture_docked"
+  },
+  {
+   "delta_v_after_mps": 8614.37,
+   "delta_v_before_mps": 1064.79,
+   "delta_v_mps": 8614.37,
+   "delta_v_returned_mps": 7549.58,
+   "distance_m": 100256.764,
+   "entry_point": "Orbit Map Fuel button + Transfer button (dock_fuel_entry, transfer_go; 2 s pump)",
+   "mass_change_kg": 289085.699,
+   "mass_kg": 333000.0,
+   "propellant_after_kg": 300000.0,
+   "propellant_before_kg": 10914.3,
+   "propellant_kg": 300000.0,
+   "sim_time_s": 6043.561,
+   "speed_mps": 7842.845,
+   "state": "DOCKED",
+   "step": "pump_complete"
+  },
+  {
+   "delta_v_mps": 8614.37,
+   "distance_m": 100256.788,
+   "entry_point": "Orbit Map Undock button (dock_undock -> GameManager.undock_active_assembly)",
+   "mass_kg": 333000.0,
+   "propellant_kg": 300000.0,
+   "sim_time_s": 6043.611,
+   "speed_mps": 7842.682,
+   "state": "STABLE_ORBIT",
+   "step": "undocked"
+  },
+  {
+   "burn_target_dv_mps": 3156.484,
+   "burn_target_kind": "transfer_departure",
+   "burn_target_time_s": 8016.04,
+   "delta_v_mps": 8614.37,
+   "distance_m": 100256.835,
+   "entry_point": "Orbit Map primary button (primary -> request_circularize / request_plan_transfer)",
+   "mass_kg": 333000.0,
+   "propellant_kg": 300000.0,
+   "sim_time_s": 6043.711,
+   "speed_mps": 7842.682,
+   "state": "STABLE_ORBIT",
+   "step": "burn_target_set"
+  },
+  {
+   "burn_target_dv_mps": 3156.484,
+   "burn_target_kind": "transfer_departure",
+   "delta_v_after_burn_mps": 5457.886,
+   "delta_v_before_burn_mps": 8614.37,
+   "delta_v_mps": 5457.886,
+   "distance_m": 101261.708,
+   "entry_point": "Orbit Map primary button (primary -> OrbitalSession.execute_node)",
+   "mass_kg": 142831.875,
+   "node_result": {},
+   "propellant_after_burn_kg": 109752.384,
+   "propellant_before_burn_kg": 300000.0,
+   "propellant_kg": 109752.384,
+   "sim_time_s": 8033.766,
+   "speed_after_burn_mps": 10998.784,
+   "speed_before_burn_mps": 7842.682,
+   "speed_mps": 10998.784,
+   "state": "COAST_FREE",
+   "step": "burn_complete"
+  }
+ ],
+ "scope": "One headless test drives the full refuel loop from pad launch to orbit, target selection, planning, manual RCS terminal approach, real port capture, 2 s pump, undock and the next burn using the same entry points as keyboard, touch and UI buttons. Capture 0.2 m/s, 0.15 m lateral, 5 deg; 2 s pump; 20 percent reserve unchanged.",
+ "solo_wall_s": 108.084,
+ "suite_4_workers": {
+  "env_reruns_alone": {
+   "round16b_planet_checks": "PASS 8 s with /tmp/r41venv numpy+Pillow on PATH",
+   "round17_contact_checks": "PASS 16 s with /tmp/r41venv numpy+Pillow on PATH"
+  },
+  "expected_round3": "round3_checks fails only: macOS export zip missing",
+  "first_pass_exit_zero": 67,
+  "other_failures": "none",
+  "per_script_timeout_s": 480,
+  "roster_scripts": 74,
+  "timeouts_rerun_alone": {
+   "planet_missions_checks": "PASS alone 552 s",
+   "round16_cloud_flight_checks": "PASS 703/0 alone after orbit conclusion scope fix",
+   "round9_builder_checks": "PASS alone 556 s"
+  },
+  "timing_reruns": "round41 and round42 failed the second 4-worker pass with the earlier median-of-frames estimator (load noise). The estimator now uses the lowest observed sample per trial; both pass solo and under the stronger load test recorded in timing_changes. A third full 4-worker pass was not run.",
+  "workers": 4
+ },
+ "timing_changes": [
+  {
+   "load_result": "same test with round42 and 2 CPU hogs on 2 cores: one base 0.3540 current 0.3600 (+1.69%); three base 0.3600 current 0.3630 (+0.83%); PASS 138/0",
+   "new_method": "paired base worktree at 309e5d8 vs current worktree; 5 interleaved trials run at the same time so both see the same load; each trial uses the lowest observed frame time over 1200 frames (noise-proof under 4-worker load); compare medians across 5 trials; fail only over +5 percent",
+   "old_limit": "saved docs/round41_before_fair_perf.json: one median 0.417 ms, three median 0.436 ms; 3 sequential base/current trials, fail over +5 percent",
+   "solo_result": "one base 0.3790 ms current 0.3780 ms (-0.26%); three base 0.3740 ms current 0.3810 ms (+1.87%); PASS 138/0 in 45 s",
+   "test": "tests/round41_contact_shape_checks.gd"
+  },
+  {
+   "load_result": "same test with round41 and 2 CPU hogs on 2 cores: control base 0.5800 us current 0.5960 us (+2.76%); physics base 1.5420 ms current 1.5330 ms (-0.58%); PASS 129/0",
+   "new_method": "paired base worktree at 309e5d8 vs current worktree; 5 interleaved trials run at the same time; control uses the lowest mean over 7 blocks of 3000 calls; physics uses the lowest frame time over 5 blocks of 240 frames; compare medians across 5 trials; fail only over +5 percent",
+   "old_limit": "saved docs/round42_before.json perf_before: control 1.213 usec/call, physics 1.918 ms; 3 sequential runs, fail over +5 percent",
+   "solo_result": "control base 0.5750 us current 0.5670 us (-1.39%); physics base 1.5900 ms current 1.5060 ms (-5.28%); PASS 129/0 in 123 s",
+   "test": "tests/round42_rcs_checks.gd"
+  }
+ ],
+ "timing_untouched": {
+  "round20_hud_checks.gd": "cost < 0.5 ms fixed cap, not a saved baseline; left unchanged",
+  "round34_agency_checks.gd": "agency_load_ms < 1500.0 fixed cap, not a saved baseline; left unchanged",
+  "round39_launch_flow_checks.gd": "trace_ms < 200.0 fixed cap, not a saved baseline; left unchanged"
+ },
+ "wall_ms": 308047,
+ "wall_s": 308.047
+}
