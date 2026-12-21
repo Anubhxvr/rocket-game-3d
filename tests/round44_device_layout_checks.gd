@@ -501,10 +501,20 @@ func _close_all() -> void:
 		if bool(_gm.get("is_game_active")):
 			_gm.return_to_menu()
 			await _frames(5)
+	if _menu != null:
+		for holder in [_menu._builder, _menu._agency]:
+			if holder != null and is_instance_valid(holder) and holder is Control:
+				(holder as Control).visible = false
+		for child_name in ["r21_builder", "r14_hangar"]:
+			if _menu._builder != null and _menu._builder.get(child_name) != null:
+				(_menu._builder.get(child_name) as Control).visible = false
+		for scr in [_menu._hangar_editor, _menu._r22_campaign, _menu._launch_sheet, _menu._r21_mc, _menu._r18_title]:
+			if scr != null and is_instance_valid(scr) and scr is Control:
+				(scr as Control).visible = false
 	if _menu != null and _menu.settings_panel != null:
 		_menu.settings_panel.visible = false
-	if _menu != null and _menu._r14_pause != null:
-		_menu._r14_pause.visible = false
+	if _menu != null and _menu._r14_pause != null and _menu._r14_pause is Control:
+		(_menu._r14_pause as Control).visible = false
 	if _hud != null and is_instance_valid(_hud):
 		if _hud.touch_controls != null:
 			_hud.touch_controls.set_force_visible(false)
