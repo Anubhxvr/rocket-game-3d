@@ -95,6 +95,9 @@ var manual_throttle_target: float = 0.0
 var craft_fleet = null
 var craft_contact_proxy = null
 var docking_session: Dictionary = {}
+# Round 43: once the player plans or starts docking/refueling in orbit, keep
+# orbital mission conclusions from pausing the tree through the whole op.
+var _orbital_ops_engaged: bool = false
 var docking_proxy_vehicle: Node3D = null
 var docking_proxy_kind: String = "none"
 # Round 41: one real contact body per target inside 250 m, keyed by craft id.
@@ -477,7 +480,10 @@ func plan_docking(request: Dictionary = {}) -> Dictionary:
 	var ctx := docking_context()
 	if not req.has("ut"):
 		req["ut"] = float(ctx.get("ut", 0.0))
-	return fleet.plan_docking(req, ctx)
+	var planned: Dictionary = fleet.plan_docking(req, ctx)
+	if bool(planned.get("ok", false)):
+		_orbital_ops_engaged = true
+	return planned
 
 
 func start_docking(plan: Dictionary, mode: String = "auto") -> Dictionary:
@@ -487,6 +493,7 @@ func start_docking(plan: Dictionary, mode: String = "auto") -> Dictionary:
 	docking_manual_input = {}
 	if not bool(docking_session.get("ok", false)):
 		return docking_session
+	_orbital_ops_engaged = true
 	# Round 43: the Dock plan's transfer burn was never executed on the live
 	# ship, so the coast skip stayed on the old orbit and never reached 250 m.
 	_apply_docking_plan_burn(plan, fleet)
@@ -581,6 +588,8 @@ func _apply_plan_coast_stop(plan: Dictionary, fleet) -> void:
 
 
 func _orbit_operations_active() -> bool:
+	if _orbital_ops_engaged:
+		return true
 	if not docking_session.is_empty() and bool(docking_session.get("ok", false)):
 		return true
 	if hud_controller != null:
@@ -590,13 +599,6 @@ func _orbit_operations_active() -> bool:
 				return true
 			if om.has_method("fuel_transfer_active") and bool(om.fuel_transfer_active()):
 				return true
-	if craft_fleet != null:
-		var ships := 0
-		for raw in craft_fleet.craft_list():
-			if raw is Dictionary and str((raw as Dictionary).get("kind", "")) == "ship":
-				ships += 1
-		if ships > 1:
-			return true
 	return false
 
 
@@ -2303,6 +2305,7 @@ func start_mission_activate() -> void:
 	_capture_phase_checkpoint(FlightSnapshotScript.first_phase(get_selected_mission_id(), _current_mission()), true)
 
 func start_mission() -> bool:
+	_orbital_ops_engaged = false
 	var block_reason := get_launch_block_reason()
 	if block_reason != "":
 		if menu_controller and menu_controller.has_method("show_launch_blocked"):
