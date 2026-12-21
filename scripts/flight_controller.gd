@@ -625,7 +625,11 @@ func _control_torque_request() -> Vector3:
 # unrestricted torque, so the attitude loop asked for rates no real actuator could give.
 func _apply_actuators(delta: float) -> void:
 	var request := _control_torque_request()
-	var translation_request := _control_translation_request()
+	# Keep the idle rotation-only path cheap: do not build a translation request
+	# or touch the allocator's new outputs when no manual translation is asked.
+	var translation_request := Vector3.ZERO
+	if not is_autopilot and propellant_mass > 0.0 and not cmd_translation.is_zero_approx():
+		translation_request = _control_translation_request()
 	requested_torque = Vector3.ZERO
 	rcs_torque_applied = Vector3.ZERO
 	rcs_translation_applied = Vector3.ZERO
@@ -633,6 +637,14 @@ func _apply_actuators(delta: float) -> void:
 	rcs_translation_share = 0.0
 	rcs_fuel_used_step = 0.0
 	rcs_authority_scale = 1.0
+	# Idle path: no torque, no translation and no engine thrust. Old allocator
+	# produced all zero outputs here; return before the budget math.
+	if request.length_squared() == 0.0 and translation_request.length_squared() == 0.0 and not (current_throttle > 0.0 and propellant_mass > 0.0):
+		gimbal_pitch = 0.0
+		gimbal_yaw = 0.0
+		rcs_demand = 0.0
+		rcs_activity = 0.0
+		return
 
 	# --- Engine thrust and thrust-vector control -------------------------------------
 	# Thrust acts along the gimbaled engine axis at local (0, -lever, 0), so the same

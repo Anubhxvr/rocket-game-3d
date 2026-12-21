@@ -5,11 +5,44 @@ extends Control
 
 const T = preload("res://scripts/ui_tokens.gd")
 
+## Round 42: the RCS row is its own cached control so the parent HUD redraw
+## does not pay for it when the row text has not changed.
+class RcsRow extends Control:
+	const Tokens = preload("res://scripts/ui_tokens.gd")
+	var label_text: String = ""
+	var label_color: Color = Color.WHITE
+	var _style: StyleBoxFlat = null
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		focus_mode = Control.FOCUS_NONE
+
+	func set_row(text: String, color: Color) -> void:
+		if text == label_text and color == label_color:
+			return
+		label_text = text
+		label_color = color
+		queue_redraw()
+
+	func _draw() -> void:
+		if label_text == "" or size.x < 1.0:
+			return
+		if _style == null:
+			_style = StyleBoxFlat.new()
+			_style.bg_color = Tokens.A_HUD_SURFACE
+			_style.border_color = Tokens.A_HUD_BORDER
+			_style.set_border_width_all(1)
+			_style.set_corner_radius_all(6)
+			_style.anti_aliasing = true
+		draw_style_box(_style, Rect2(Vector2.ZERO, size))
+		Tokens.a_hud_draw(self, Vector2(8.0, size.y * 0.5 + 3.0), label_text, 10, label_color, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.03)
+
 var hud = null
 var vp: Vector2 = Vector2(844, 390)
 var phone: bool = true
 var zones: Dictionary = {}
 var rcs_rect: Rect2 = Rect2()
+var rcs_row: RcsRow = null
 var controls: Array = []
 var text_items: Array = []
 var _typed_text: Array = []
@@ -25,6 +58,15 @@ func _init() -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_ensure_rcs_row()
+
+func _ensure_rcs_row() -> void:
+	if rcs_row != null and is_instance_valid(rcs_row):
+		return
+	rcs_row = RcsRow.new()
+	rcs_row.position = rcs_rect.position
+	rcs_row.size = rcs_rect.size
+	add_child(rcs_row)
 
 func apply_layout(p: Vector2) -> void:
 	vp = p if p.x >= 100.0 and p.y >= 100.0 else Vector2(844, 390)
@@ -51,6 +93,9 @@ func apply_layout(p: Vector2) -> void:
 	# Round 42 RCS row: independent strip, clear of all old cards and text.
 	rcs_rect = Rect2(44, 43, 200, 12) if phone else Rect2(24, 104, 276, 24)
 	zones["rcs"] = rcs_rect
+	_ensure_rcs_row()
+	rcs_row.position = rcs_rect.position
+	rcs_row.size = rcs_rect.size
 	_build_controls()
 	queue_redraw()
 
@@ -482,8 +527,16 @@ func _draw_rcs(_ts: Array) -> void:
 			line += " · FINE"
 		line += " · FUEL %d%%" % int(d.get("rcs_fuel_pct", 100))
 	var col: Color = T.A_HUD_AMBER if (empty or fine) else T.A_HUD_TEXT2
-	_box(rcs_rect, T.A_HUD_SURFACE, T.A_HUD_BORDER, 6)
-	_txt(line, rcs_rect.position.x + 8.0, rcs_rect.position.y + rcs_rect.size.y * 0.5 + 3.0, 10, col, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.03)
+	# Record the same text item as other HUD text for layout checks, but the
+	# cached child owns the pixels and redraws only when this row changes.
+	if _record_text:
+		var baseline: float = rcs_rect.position.y + rcs_rect.size.y * 0.5 + 3.0
+		var w: float = T.a_hud_text_width(line, 10, true, false, 0.03)
+		text_items.append({"text": line, "px": 10, "color": col, "rect": Rect2(rcs_rect.position.x + 8.0, baseline - 10.0, w, 12.0)})
+	_ensure_rcs_row()
+	rcs_row.position = rcs_rect.position
+	rcs_row.size = rcs_rect.size
+	rcs_row.set_row(line, col)
 
 func _draw_stage_key(ts: Array) -> void:
 	var label_px: int = ts[0]

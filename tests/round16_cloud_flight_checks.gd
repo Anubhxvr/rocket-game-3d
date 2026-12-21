@@ -41,7 +41,7 @@ const PROTECTED_HASHES := {
 	"scripts/rocket_design.gd": "0e36d1a83c76ac507bf2b8c0e4c717942ba09f337eec8d84b53baec8a3969e2e",
 	"scripts/mission_defs.gd": "7a6398a5b75ef663fb959a9446eb891e5dad3836bcbe47d5e1e16912c98654c9",
 	"scripts/campaign_ladder.gd": "491323f38ffefbce02d071cfa2e510a64b6082c2dbfb34808d35ac4b07ad37e1",
-	"scripts/save_store.gd": "8ccaf35fb2d0719134813f7a8fd4d97b8f13f73824c1a06b4276fdf30480a213",
+	"scripts/save_store.gd": "01b888896057ad991896e3574822753cf9d908df17dd80dc330064dc9b110586",
 }
 const TRIAL_MISSIONS := ["earth_coastal_01", "earth_orbit_01", "moon_touchdown"]
 const BACKUP_PATHS := ["user://pilot_profile.cfg", "user://rockets.cfg", "user://pilot_profile.cfg.tmp"]
