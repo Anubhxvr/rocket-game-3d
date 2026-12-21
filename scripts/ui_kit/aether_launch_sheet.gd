@@ -276,10 +276,10 @@ func show_block(reason: String, fix: String) -> void:
 func _on_world_pressed(pid: String) -> void:
 	if not LaunchPlanScript.WORLD_ORDER.has(pid):
 		return
-	if menu != null and menu.has_method("_play_ui"):
-		menu._play_ui("ui.tap")
 	if pid == selected_planet:
 		return
+	if menu != null and menu.has_method("_play_ui"):
+		menu._play_ui("ui.tap")
 	selected_planet = pid
 	mission_override = ""
 	refresh()

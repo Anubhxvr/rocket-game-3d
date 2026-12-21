@@ -541,11 +541,12 @@ func _on_ui_button_pressed(btn: Button) -> void:
 		_:
 			_play_ui("ui.tap")
 
-func show_launch_blocked(reason: String) -> void:
+func show_launch_blocked(reason: String, play_sound: bool = true) -> void:
 	_launch_block_message = reason
 	_update_launch_blocked_labels()
 	_start_blocked_beat()
-	_play_ui("ui.deny")
+	if play_sound:
+		_play_ui("ui.deny")
 
 func clear_launch_blocked() -> void:
 	_launch_block_message = ""
@@ -1519,7 +1520,9 @@ func _connect_signals() -> void:
 	if check_mute:
 		check_mute.toggled.connect(_on_mute_toggled)
 	# Round 4: every static menu button plays a UI event through the audio layer.
-	for b in [btn_launch, btn_new, btn_campaign_title, btn_controls_title, btn_mission_control_title, btn_rocket_builder_title, btn_resume, btn_restart_pause, btn_settings, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_restart_results, btn_results_mission_control, btn_results_title, btn_next_step, btn_close_settings, btn_hud_simple, btn_hud_pro, btn_replay_hints, btn_quality_low, btn_quality_balanced, btn_quality_high, btn_haptics_test, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_open_controls_from_settings]:
+	# Round 46: only buttons without their own sound handler use the generic map.
+	# Dedicated handlers below already play exactly one sound per action.
+	for b in [btn_launch, btn_controls_title, btn_mission_control_title, btn_rocket_builder_title, btn_resume, btn_restart_pause, btn_controls_pause, btn_pause_to_title, btn_close_controls, btn_restart_results, btn_results_mission_control, btn_results_title, btn_next_step]:
 		if b != null:
 			(b as Button).pressed.connect(_on_ui_button_pressed.bind(b))
 	if check_shake:
@@ -1636,7 +1639,6 @@ func _show_launch_gate_block(gate: Dictionary) -> void:
 ## Round 39: the Title primary button (and the legacy Title launch hooks) open
 ## the hangar first. The Launch Sheet owns the actual launch step.
 func _on_title_build_pressed() -> void:
-	_play_ui("ui.tap")
 	_open_editor("title")
 
 func _ensure_launch_sheet() -> void:

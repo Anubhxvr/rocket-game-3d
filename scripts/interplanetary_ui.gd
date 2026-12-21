@@ -1058,24 +1058,38 @@ func _on_transfer_mode_pressed() -> void:
 func _on_transfer_start_pressed() -> void:
 	if campaign == null:
 		return
-	if str(campaign.phase) == "docked" or str(campaign.phase) == "transfer_paused":
+	var before_phase := str(campaign.phase)
+	if before_phase == "docked" or before_phase == "transfer_paused":
 		if bool(campaign.autopilot_enabled) and not _transfer_manual:
 			campaign.auto_transfer(_pump_rate)
 			_status_note = campaign.transfer_log[-1] if not campaign.transfer_log.is_empty() else "Transfer complete."
+			# Auto transfer finishes in one action: no pump start/stop pair.
+			if str(campaign.phase) != "transfer_complete" and str(campaign.phase) != "transfer":
+				AudioManager.instance.play_refusal(campaign.calm_note)
 		else:
 			campaign.start_transfer(_pump_rate, _transfer_warp, true, false)
 			_status_note = "Transfer started at %.1f t/s, warp %.0f." % [_pump_rate, _transfer_warp]
+			if str(campaign.phase) == "transfer" and before_phase != "transfer":
+				AudioManager.instance.play_event("transfer.pump_start")
+			else:
+				AudioManager.instance.play_refusal(campaign.calm_note)
 		_autosave_flight_phase("transfer_burn")
 	else:
 		_status_note = str(campaign.next_event_summary())
+		AudioManager.instance.play_refusal(_status_note)
 	refresh()
 
 
 func _on_transfer_stop_pressed() -> void:
 	if campaign == null:
 		return
+	var was_transfer := str(campaign.phase) == "transfer"
 	campaign.stop_transfer()
 	_status_note = "Transfer stopped."
+	if was_transfer:
+		AudioManager.instance.play_event("transfer.pump_stop")
+	else:
+		AudioManager.instance.play_refusal("No transfer is running.")
 	refresh()
 
 
@@ -1180,6 +1194,8 @@ func fleet_auto_dock() -> Dictionary:
 		return {}
 	var r: Dictionary = campaign.auto_dock()
 	_status_note = "Hard dock complete." if str(campaign.phase) == "docked" else str(campaign.next_event_summary())
+	if str(campaign.phase) != "docked":
+		AudioManager.instance.play_refusal(_status_note)
 	_autosave_flight_phase("docking")
 	refresh()
 	return r
@@ -1190,6 +1206,8 @@ func fleet_manual_dock(closing: float = 0.10, lateral: float = 0.05, angle: floa
 		return {}
 	var r: Dictionary = campaign.manual_dock(closing, lateral, angle)
 	_status_note = "Hard dock complete." if str(campaign.phase) == "docked" else str(r.get("reason", campaign.calm_note))
+	if str(campaign.phase) != "docked":
+		AudioManager.instance.play_refusal(_status_note)
 	_autosave_flight_phase("docking")
 	refresh()
 	return r
@@ -1233,12 +1251,17 @@ func fleet_adjust_docking(field: String, delta: float) -> Dictionary:
 func fleet_start_transfer(rate_tps: float = 1.0, warp: float = 5.0, manual: bool = false, auto: bool = true, held_s: float = 0.0) -> Dictionary:
 	if campaign == null:
 		return {}
+	var before_phase := str(campaign.phase)
 	_pump_rate = rate_tps
 	_transfer_warp = warp
 	if manual or not auto:
 		campaign.start_transfer(rate_tps, warp, manual, false, held_s)
 	else:
 		campaign.auto_transfer(rate_tps)
+	if str(campaign.phase) == "transfer" and before_phase != "transfer":
+		AudioManager.instance.play_event("transfer.pump_start")
+	elif str(campaign.phase) != "transfer_complete" and str(campaign.phase) != "transfer" and str(campaign.calm_note) != "":
+		AudioManager.instance.play_refusal(str(campaign.calm_note))
 	_autosave_flight_phase("transfer_burn")
 	if str(campaign.phase) == "transfer_complete" and not campaign.transfer_log.is_empty():
 		_status_note = str(campaign.transfer_log[-1])
@@ -1265,8 +1288,13 @@ func fleet_step_transfer(dt_s: float) -> Dictionary:
 func fleet_stop_transfer() -> Dictionary:
 	if campaign == null:
 		return {}
+	var was_transfer := str(campaign.phase) == "transfer"
 	var r: Dictionary = campaign.stop_transfer()
 	_status_note = "Transfer stopped."
+	if was_transfer:
+		AudioManager.instance.play_event("transfer.pump_stop")
+	elif r.is_empty():
+		AudioManager.instance.play_refusal("No transfer is running.")
 	refresh()
 	return r
 

@@ -74,6 +74,7 @@ var current_stack: FlightControllerScript = null
 var current_booster: FlightControllerScript = null
 var current_ship: FlightControllerScript = null
 var selected_vehicle: FlightControllerScript = null
+var _rcs_puff_held: bool = false
 
 var is_paused: bool = false
 var is_game_active: bool = false
@@ -492,6 +493,8 @@ func start_docking(plan: Dictionary, mode: String = "auto") -> Dictionary:
 	docking_session = DockingScript.start_session(plan, m)
 	docking_manual_input = {}
 	if not bool(docking_session.get("ok", false)):
+		if AudioManagerScript.instance:
+			AudioManagerScript.instance.play_refusal(str(docking_session.get("reason", "Can't dock.")))
 		return docking_session
 	_orbital_ops_engaged = true
 	# Round 43: the Dock plan's transfer burn was never executed on the live
@@ -885,6 +888,8 @@ func step_docking(dt: float, input: Dictionary = {}) -> Dictionary:
 		else:
 			docking_session["phase"] = "dock_refused"
 			docking_session["dock_refused_reason"] = str(docked.get("reason", "Can't dock."))
+			if AudioManagerScript.instance:
+				AudioManagerScript.instance.play_refusal(str(docking_session["dock_refused_reason"]))
 		_detach_docking_proxy()
 	elif bool(out.get("aborted", false)):
 		_detach_docking_proxy()
@@ -2378,6 +2383,7 @@ func _overlay_blocks_flight_input() -> bool:
 	return false
 
 func _release_flight_inputs() -> void:
+	_rcs_puff_held = false
 	if is_instance_valid(selected_vehicle):
 		selected_vehicle.cmd_pitch = 0.0
 		selected_vehicle.cmd_yaw = 0.0
@@ -2643,15 +2649,20 @@ func _process_manual_flight_inputs(_delta: float) -> void:
 	# Rotation mode keeps the old small path. Translation axes are read only
 	# while MOVE is on; every mode/release path clears cmd_translation.
 	if not selected_vehicle.rcs_translation_mode:
-		if AudioManagerScript.instance and (absf(pitch) > 0.1 or absf(yaw) > 0.1 or absf(roll) > 0.1):
+		var held_rot: bool = absf(pitch) > 0.1 or absf(yaw) > 0.1 or absf(roll) > 0.1
+		if AudioManagerScript.instance and held_rot and not _rcs_puff_held:
 			AudioManagerScript.instance.play_event("rcs.puff")
+		_rcs_puff_held = held_rot
 		return
 	var lateral := Input.get_axis("translate_left", "translate_right")
 	var fore := Input.get_axis("translate_aft", "translate_fore")
 	var dorsal := Input.get_axis("translate_down", "translate_up")
 	selected_vehicle.cmd_translation = Vector3(lateral, fore, dorsal).limit_length(1.0)
-	if AudioManagerScript.instance and (absf(pitch) > 0.1 or absf(yaw) > 0.1 or absf(roll) > 0.1 or selected_vehicle.cmd_translation.length() > 0.1):
+	# Round 46: edge trigger. One puff per press / state change, never per frame.
+	var held: bool = absf(pitch) > 0.1 or absf(yaw) > 0.1 or absf(roll) > 0.1 or selected_vehicle.cmd_translation.length() > 0.1
+	if AudioManagerScript.instance and held and not _rcs_puff_held:
 		AudioManagerScript.instance.play_event("rcs.puff")
+	_rcs_puff_held = held
 
 func _toggle_viewed_vehicle() -> void:
 	if is_instance_valid(selected_vehicle):

@@ -1418,13 +1418,16 @@ func _on_tile_menu_pressed(family: String) -> void:
 func _on_search_tile(category: String, part_id: String) -> void:
 	model.options_family = category
 	model.selected_slot = category
-	model.place(category, part_id)
+	var res: Dictionary = model.place(category, part_id)
+	if bool(res.get("changed", false)):
+		AudioManager.instance.play_event("hangar.place")
 	_refresh_all()
 
 func _on_variant_pressed(family: String, part_id: String) -> void:
 	var res: Dictionary = model.swap_variant(family, part_id)
 	last_ui_event = "variant:" + part_id
 	if bool(res.get("changed", false)):
+		AudioManager.instance.play_event("hangar.place")
 		status_label.text = "Part swapped"
 	_refresh_all()
 
@@ -1998,6 +2001,8 @@ func _finish_drag(pointer: Vector2) -> void:
 		var res: Dictionary = model.place_at_slot(dest_slot, place_id)
 		last_ui_event = "drop:" + dest_slot
 		if bool(res.get("ok", false)):
+			if bool(res.get("changed", false)):
+				AudioManager.instance.play_event("hangar.place")
 			status_label.text = "Placed on " + str((ModelScript.FAMILIES.get(target_slot, {}) as Dictionary).get("name", "rocket")).to_lower()
 		model.options_family = ""
 		scene.set_ghost(family, pid, true, "valid")

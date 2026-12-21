@@ -1,0 +1,636 @@
+{
+	"base_commit": "50022364d4d1cc96cf0e693fa04989d5c92116d9",
+	"checks": 255,
+	"double_plays_fixed": [
+		"menu_controller.gd generic _on_ui_button_pressed + dedicated handler: BtnNew, BtnTabAudio/Video/Controls/Accessibility, BtnOpenControlsFromSettings, BtnQualityLow/Balanced/High, BtnHudSimple/Pro, BtnReplayHints, BtnSettings, BtnCloseSettings, BtnHapticsTest, BtnCampaignTitle, BtnTitle build",
+		"menu_controller.gd _on_title_build_pressed tap plus generic map tap",
+		"ui_kit/aether_campaign.gd _primary_pressed tap then menu._on_campaign_card_pressed tap",
+		"ui_kit/aether_campaign.gd passive refresh show_launch_blocked refusal beep (now play_sound=false)",
+		"round13_ui.gd Free Flight lambda tap then _on_planet_pressed tap",
+		"ui_kit/aether_launch_sheet.gd _on_world_pressed tap on unchanged world selection",
+		"game_manager.gd _process_manual_flight_inputs rcs.puff call per frame while held (now rising edge)"
+	],
+	"event_table": [
+		{
+			"assets": [
+				"ui_tap.wav"
+			],
+			"bus": "UI",
+			"event": "ui.tap",
+			"kind": "one_shot",
+			"trigger": "menu_controller.gd dedicated button handlers (tabs, new, campaign, settings, open controls, title build, quality/hud/replay, haptics), round13_ui, round18_title, aether_campaign, aether_launch_sheet world switch"
+		},
+		{
+			"assets": [
+				"ui_toggle.wav"
+			],
+			"bus": "UI",
+			"event": "ui.toggle",
+			"kind": "one_shot",
+			"trigger": "menu_controller.gd setter handlers (sliders, tap toggles, quality rows, HUD mode, replay hints, dev unlock, haptics, reduce motion)"
+		},
+		{
+			"assets": [
+				"ui_back.wav"
+			],
+			"bus": "UI",
+			"event": "ui.back",
+			"kind": "one_shot",
+			"trigger": "menu_controller.gd back/close/quit handlers and round18_title quit; _close_launch_sheet"
+		},
+		{
+			"assets": [
+				"ui_deny.wav"
+			],
+			"bus": "UI",
+			"event": "ui.deny",
+			"kind": "one_shot",
+			"trigger": "AudioManager.play_refusal; menu_controller.show_launch_blocked (launch refusal), aether_campaign locked card, aether_tech_tree cannot afford/locked research, orbit_map transfer/dock refusal, interplanetary_ui dock/transfer refusal, game_manager dock refusal, hud_controller auto-land refusal"
+		},
+		{
+			"assets": [
+				"warn_new.wav"
+			],
+			"bus": "UI",
+			"event": "warn.new",
+			"kind": "one_shot",
+			"trigger": "NONE in gameplay: declared and asset exists; only tests/audio.gd calls it (reserved)"
+		},
+		{
+			"assets": [
+				"engine_ignite.wav"
+			],
+			"bus": "Engine",
+			"event": "engine.ignite",
+			"kind": "one_shot",
+			"trigger": "AudioManager._setup_engine_rig connects EngineRig.ignite (engine start rising edge)"
+		},
+		{
+			"assets": [
+				"engine_shutdown.wav"
+			],
+			"bus": "Engine",
+			"event": "engine.shutdown",
+			"kind": "one_shot",
+			"trigger": "AudioManager._setup_engine_rig connects EngineRig.shutdown (engine stop falling edge / cut)"
+		},
+		{
+			"assets": [
+				"engine_low.wav",
+				"engine_mid.wav",
+				"engine_high.wav"
+			],
+			"bus": "Engine",
+			"event": "engine.loop",
+			"kind": "loop",
+			"trigger": "AudioManager._setup_engine_rig 3 looping layers via AudioManager.update_engine -> EngineRig.set_state"
+		},
+		{
+			"assets": [
+				"cloud_rush.ogg"
+			],
+			"bus": "SFX",
+			"event": "cloud.rush",
+			"kind": "loop",
+			"trigger": "AudioManager.set_cloud_fx called from cloud_system.gd each flight frame while in atmosphere"
+		},
+		{
+			"assets": [
+				"contact_pad.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.pad_contact",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_touchdown_soft.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.touchdown_soft",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_touchdown_hard.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.touchdown_hard",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_deck_crash.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.deck_crash",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_wrong_platform_contact.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.wrong_platform_contact",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_platform_edge_scrape.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.platform_edge_scrape",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_water_splash.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.water_splash",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_terrain_impact.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.terrain_impact",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_structure_part_impact.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.structure_part_impact",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_high_speed_impact.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.high_speed_impact",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_docking_soft.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.docking_soft",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"contact_docking_hard.wav"
+			],
+			"bus": "SFX",
+			"event": "contact.docking_hard",
+			"kind": "one_shot",
+			"trigger": "contact_fx.gd line 362 play_event('contact.' + type) on contact event"
+		},
+		{
+			"assets": [
+				"rcs_puff.wav"
+			],
+			"bus": "SFX",
+			"event": "rcs.puff",
+			"kind": "one_shot",
+			"trigger": "game_manager._process_manual_flight_inputs rising edge while held (one per press, not per frame)"
+		},
+		{
+			"assets": [
+				"ui_toggle.wav"
+			],
+			"bus": "SFX",
+			"event": "hangar.place",
+			"kind": "one_shot",
+			"trigger": "hangar_editor.gd _on_search_tile, _on_variant_pressed and _finish_drag only when model returns changed"
+		},
+		{
+			"assets": [
+				"clamps_release.wav"
+			],
+			"bus": "SFX",
+			"event": "transfer.pump_start",
+			"kind": "one_shot",
+			"trigger": "orbit_map._transfer_start after plan ok; interplanetary_ui transfer start/resume when phase becomes transfer"
+		},
+		{
+			"assets": [
+				"engine_shutdown.wav"
+			],
+			"bus": "SFX",
+			"event": "transfer.pump_stop",
+			"kind": "one_shot",
+			"trigger": "orbit_map._transfer_tick at 2 s commit and close_transfer_sheet cancel; interplanetary_ui transfer stop"
+		},
+		{
+			"assets": [
+				"clamps_release.wav"
+			],
+			"bus": "SFX",
+			"event": "clamps.release",
+			"kind": "one_shot",
+			"trigger": "game_manager.gd line 2728 launch clamp release event"
+		},
+		{
+			"assets": [
+				"stage_separate.wav"
+			],
+			"bus": "SFX",
+			"event": "stage.separate",
+			"kind": "one_shot",
+			"trigger": "game_manager.gd line 2749 staging separation event"
+		},
+		{
+			"assets": [
+				"legs_deploy.wav"
+			],
+			"bus": "SFX",
+			"event": "legs.deploy",
+			"kind": "one_shot",
+			"trigger": "flight_controller.gd line 839 legs false->true edge"
+		},
+		{
+			"assets": [
+				"touchdown_booster.wav"
+			],
+			"bus": "SFX",
+			"event": "touchdown.booster",
+			"kind": "one_shot",
+			"trigger": "game_manager.gd line 2856 booster touchdown/recovery event"
+		},
+		{
+			"assets": [
+				"touchdown_ship.wav"
+			],
+			"bus": "SFX",
+			"event": "touchdown.ship",
+			"kind": "one_shot",
+			"trigger": "game_manager.gd line 2859 ship touchdown/recovery event"
+		},
+		{
+			"assets": [
+				"voice_countdown_3.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.countdown_3",
+			"kind": "voice",
+			"trigger": "game_manager.gd line 1959 countdown callback notify_voice('countdown_3')"
+		},
+		{
+			"assets": [
+				"voice_countdown_2.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.countdown_2",
+			"kind": "voice",
+			"trigger": "game_manager.gd line 1959 countdown callback notify_voice('countdown_2')"
+		},
+		{
+			"assets": [
+				"voice_countdown_1.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.countdown_1",
+			"kind": "voice",
+			"trigger": "game_manager.gd line 1959 countdown callback notify_voice('countdown_1')"
+		},
+		{
+			"assets": [
+				"voice_ignition.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.ignition",
+			"kind": "voice",
+			"trigger": "staging_manager.gd line 306 ignition notify_voice('ignition')"
+		},
+		{
+			"assets": [
+				"voice_liftoff.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.liftoff",
+			"kind": "voice",
+			"trigger": "game_manager.gd line 2729 liftoff notify_voice('liftoff')"
+		},
+		{
+			"assets": [
+				"voice_stage_separation.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.stage_separation",
+			"kind": "voice",
+			"trigger": "game_manager.gd line 2750 stage separation notify_voice('stage_separation')"
+		},
+		{
+			"assets": [
+				"voice_booster_landed.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.booster_landed",
+			"kind": "voice",
+			"trigger": "game_manager.gd line 2857 booster landed notify_voice('booster_landed')"
+		},
+		{
+			"assets": [
+				"voice_ship_landed.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.ship_landed",
+			"kind": "voice",
+			"trigger": "game_manager.gd line 2861 ship landed notify_voice('ship_landed')"
+		},
+		{
+			"assets": [
+				"voice_orbit_reached.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.orbit_reached",
+			"kind": "voice",
+			"trigger": "game_manager.notify_orbit_reached line 2718 play_voice_once('orbit_reached')"
+		},
+		{
+			"assets": [
+				"voice_deorbit_burn.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.deorbit_burn",
+			"kind": "voice",
+			"trigger": "game_manager.notify_deorbit_burn line 2724 play_voice_once('deorbit_burn')"
+		},
+		{
+			"assets": [
+				"voice_success.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.success",
+			"kind": "voice",
+			"trigger": "game_manager._on_mission_concluded line 3108 notify_voice('success') when full_success"
+		},
+		{
+			"assets": [
+				"voice_failure.wav"
+			],
+			"bus": "Voice",
+			"event": "voice.failure",
+			"kind": "voice",
+			"trigger": "game_manager._on_mission_concluded line 3108 notify_voice('failure') when not full_success"
+		},
+		{
+			"assets": [
+				"music_title.ogg"
+			],
+			"bus": "Music",
+			"event": "music.title",
+			"kind": "music",
+			"trigger": "AudioManager.set_music_scene(\"title\") from show_title/return_to_menu"
+		},
+		{
+			"assets": [
+				"music_flight.ogg"
+			],
+			"bus": "Music",
+			"event": "music.flight",
+			"kind": "music",
+			"trigger": "AudioManager.set_music_scene(\"flight\") from start_mission/restart"
+		}
+	],
+	"failures": [],
+	"old_tests_updated": [
+		{
+			"file": "tests/qa_round4b_checks.gd",
+			"reason": "Headless engine rig now stays silent by design; engine rig assertions branch on headless and check logical audible state + zero playing players instead of expecting playing layers."
+		}
+	],
+	"paired_table": {
+		"limit_percent": 5.0,
+		"note": "Headless paired frame work measures AudioManager and trigger work, not mixer output.",
+		"pairs": [
+			{
+				"base_hangar_ms": 0.545,
+				"base_menu_idle_ms": 0.494,
+				"base_pad_idle_ms": 0.716,
+				"base_powered_ascent_ms": 1.547,
+				"current_hangar_ms": 0.542,
+				"current_menu_idle_ms": 0.508,
+				"current_pad_idle_ms": 0.717,
+				"current_powered_ascent_ms": 1.493,
+				"trial": 1
+			},
+			{
+				"base_hangar_ms": 0.555,
+				"base_menu_idle_ms": 0.482,
+				"base_pad_idle_ms": 0.739,
+				"base_powered_ascent_ms": 1.541,
+				"current_hangar_ms": 0.543,
+				"current_menu_idle_ms": 0.488,
+				"current_pad_idle_ms": 0.735,
+				"current_powered_ascent_ms": 1.462,
+				"trial": 2
+			},
+			{
+				"base_hangar_ms": 0.551,
+				"base_menu_idle_ms": 0.494,
+				"base_pad_idle_ms": 0.758,
+				"base_powered_ascent_ms": 2.102,
+				"current_hangar_ms": 0.539,
+				"current_menu_idle_ms": 0.482,
+				"current_pad_idle_ms": 0.754,
+				"current_powered_ascent_ms": 1.949,
+				"trial": 3
+			},
+			{
+				"base_hangar_ms": 0.551,
+				"base_menu_idle_ms": 0.495,
+				"base_pad_idle_ms": 0.75,
+				"base_powered_ascent_ms": 1.615,
+				"current_hangar_ms": 0.533,
+				"current_menu_idle_ms": 0.487,
+				"current_pad_idle_ms": 0.761,
+				"current_powered_ascent_ms": 1.519,
+				"trial": 4
+			},
+			{
+				"base_hangar_ms": 0.563,
+				"base_menu_idle_ms": 0.496,
+				"base_pad_idle_ms": 0.732,
+				"base_powered_ascent_ms": 1.558,
+				"current_hangar_ms": 0.563,
+				"current_menu_idle_ms": 0.486,
+				"current_pad_idle_ms": 0.758,
+				"current_powered_ascent_ms": 1.562,
+				"trial": 5
+			}
+		],
+		"steps": [
+			"menu_idle_ms",
+			"hangar_ms",
+			"pad_idle_ms",
+			"powered_ascent_ms"
+		],
+		"summary": {
+			"hangar_ms": {
+				"base_median_ms": 0.551,
+				"change_percent": -1.63,
+				"current_median_ms": 0.542
+			},
+			"menu_idle_ms": {
+				"base_median_ms": 0.494,
+				"change_percent": -1.42,
+				"current_median_ms": 0.487
+			},
+			"pad_idle_ms": {
+				"base_median_ms": 0.739,
+				"change_percent": 2.03,
+				"current_median_ms": 0.754
+			},
+			"powered_ascent_ms": {
+				"base_median_ms": 1.558,
+				"change_percent": -2.5,
+				"current_median_ms": 1.519
+			}
+		},
+		"trials": 5
+	},
+	"pass": true,
+	"round": 46,
+	"silent_gaps": [
+		{
+			"asset": "assets/audio/ui_toggle.wav",
+			"event": "hangar.place",
+			"gap": "part placement in hangar editor",
+			"status": "closed",
+			"trigger": "hangar_editor.gd placement handlers on changed only"
+		},
+		{
+			"asset": "assets/audio/clamps_release.wav",
+			"event": "transfer.pump_start",
+			"gap": "pump start",
+			"status": "closed",
+			"trigger": "orbit_map.gd _transfer_start; interplanetary_ui.gd transfer start/resume"
+		},
+		{
+			"asset": "assets/audio/engine_shutdown.wav",
+			"event": "transfer.pump_stop",
+			"gap": "pump stop",
+			"status": "closed",
+			"trigger": "orbit_map.gd _transfer_tick at 2 s and close_transfer_sheet cancel; interplanetary_ui.gd transfer stop"
+		},
+		{
+			"asset": "assets/audio/voice_success.wav / voice_failure.wav",
+			"event": "voice.success / voice.failure",
+			"gap": "mission end",
+			"status": "closed_already_wired",
+			"trigger": "game_manager.gd _on_mission_concluded line 3108; proved one voice event and no duplicate sound"
+		},
+		{
+			"asset": "assets/audio/ui_deny.wav",
+			"event": "ui.deny",
+			"gap": "refused or failed action: launch refusal, dock refused, out of fuel, cannot afford",
+			"status": "closed",
+			"trigger": "menu_controller.show_launch_blocked, aether_campaign locked card, orbit_map dock/transfer refusal, interplanetary_ui dock/transfer refusal, game_manager dock refusal, hud_controller auto-land refusal, aether_tech_tree cannot afford/locked research"
+		},
+		{
+			"asset": "",
+			"event": "",
+			"gap": "needs an asset",
+			"status": "none",
+			"trigger": "Every requested gap had a suitable existing asset. warn.new stays declared but has no gameplay trigger and was not invented this round."
+		}
+	],
+	"stress": {
+		"caps": {
+			"Engine": 2,
+			"SFX": 8,
+			"SFX_usable_one_shot_players": 7,
+			"UI": 4,
+			"Voice": 1
+		},
+		"events_declared": 42,
+		"events_fired_in_one_frame": 40,
+		"fired": [
+			"ui.tap",
+			"ui.toggle",
+			"ui.back",
+			"ui.deny",
+			"warn.new",
+			"engine.ignite",
+			"engine.shutdown",
+			"contact.pad_contact",
+			"contact.touchdown_soft",
+			"contact.touchdown_hard",
+			"contact.deck_crash",
+			"contact.wrong_platform_contact",
+			"contact.platform_edge_scrape",
+			"contact.water_splash",
+			"contact.terrain_impact",
+			"contact.structure_part_impact",
+			"contact.high_speed_impact",
+			"contact.docking_soft",
+			"contact.docking_hard",
+			"rcs.puff",
+			"hangar.place",
+			"transfer.pump_start",
+			"transfer.pump_stop",
+			"clamps.release",
+			"stage.separate",
+			"legs.deploy",
+			"touchdown.booster",
+			"touchdown.ship",
+			"voice.countdown_3",
+			"voice.countdown_2",
+			"voice.countdown_1",
+			"voice.ignition",
+			"voice.liftoff",
+			"voice.stage_separation",
+			"voice.booster_landed",
+			"voice.ship_landed",
+			"voice.orbit_reached",
+			"voice.deorbit_burn",
+			"voice.success",
+			"voice.failure"
+		],
+		"headless_play_attempts": 0,
+		"last_stolen": {
+			"bus": "SFX",
+			"event": "contact.pad_contact",
+			"frame": 36,
+			"player": "SfxPool0"
+		},
+		"live_after_frame": {
+			"Engine": 2,
+			"SFX": 7,
+			"UI": 4,
+			"Voice": 1
+		},
+		"note": "Headless: logical live voices and pool slots were checked; no player.play() was attempted, so this proves the cap and clean logical drop, not sound output.",
+		"peak_bus_voices": {
+			"Engine": 2,
+			"SFX": 7,
+			"UI": 4
+		},
+		"stolen_voice_count": 15
+	},
+	"unused_assets": [
+		{
+			"bytes": 3617,
+			"file": "contact_audio_manifest.json",
+			"source": "tools/render_contact_audio.py (round 17 contact audio manifest; not loaded by AudioManager)"
+		}
+	]
+}

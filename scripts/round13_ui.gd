@@ -586,7 +586,7 @@ func build_mission_control(mc_node: Control) -> void:
 				b.name = "BtnFreeFlightMC"
 				b.text = "FREE FLIGHT"
 				b.focus_mode = Control.FOCUS_NONE
-				b.pressed.connect(func() -> void: menu._play_ui("ui.tap"); menu._on_planet_pressed("earth"))
+				b.pressed.connect(func() -> void: menu._on_planet_pressed("earth"))
 				right.add_child(b)
 			if b == null:
 				continue

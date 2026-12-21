@@ -534,6 +534,7 @@ func land_booster() -> bool:
 	if b == null or not bool(info.get("available", false)):
 		_auto_land_message = str(info.get("reason", "Cannot auto-land right now.")) if str(info.get("reason", "")) != "" else "Cannot auto-land right now."
 		_stop_booster_auto_land(b)
+		AudioManager.instance.play_refusal(_auto_land_message)
 		show_toast("AUTO-LAND UNAVAILABLE", _auto_land_message, "warning", 3.0)
 		return false
 	if bool(info.get("autopilot", false)):
@@ -544,6 +545,7 @@ func land_booster() -> bool:
 	if not is_instance_valid(guidance_booster):
 		_auto_land_message = "Cannot auto-land: booster guidance is not available."
 		_stop_booster_auto_land(b)
+		AudioManager.instance.play_refusal(_auto_land_message)
 		show_toast("AUTO-LAND UNAVAILABLE", _auto_land_message, "warning", 3.0)
 		return false
 	b.is_autopilot = true

@@ -56,6 +56,10 @@ const EVENTS := {
 	"contact.docking_soft": {"streams": [AUDIO_DIR + "contact_docking_soft.wav"], "bus": "SFX", "base_db": -3.0, "pitch": [0.99, 1.01], "max_voices": 1, "cooldown_ms": 160},
 	"contact.docking_hard": {"streams": [AUDIO_DIR + "contact_docking_hard.wav"], "bus": "SFX", "base_db": -1.0, "pitch": [0.98, 1.02], "max_voices": 1, "cooldown_ms": 160},
 	"rcs.puff": {"streams": [AUDIO_DIR + "rcs_puff.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.97, 1.03], "max_voices": 4, "cooldown_ms": 70},
+	# Round 46 wiring: existing assets only; no new streams or buses.
+	"hangar.place": {"streams": [AUDIO_DIR + "ui_toggle.wav"], "bus": "SFX", "base_db": -2.0, "pitch": [0.94, 0.98], "max_voices": 1, "cooldown_ms": 80},
+	"transfer.pump_start": {"streams": [AUDIO_DIR + "clamps_release.wav"], "bus": "SFX", "base_db": -5.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 120},
+	"transfer.pump_stop": {"streams": [AUDIO_DIR + "engine_shutdown.wav"], "bus": "SFX", "base_db": -7.0, "pitch": [1.0, 1.0], "max_voices": 1, "cooldown_ms": 120},
 	"clamps.release": {"streams": [AUDIO_DIR + "clamps_release.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 2, "cooldown_ms": 120},
 	"stage.separate": {"streams": [AUDIO_DIR + "stage_separate.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.98, 1.02], "max_voices": 2, "cooldown_ms": 200},
 	"legs.deploy": {"streams": [AUDIO_DIR + "legs_deploy.wav"], "bus": "SFX", "base_db": 0.0, "pitch": [0.97, 1.03], "max_voices": 2, "cooldown_ms": 150},
@@ -131,6 +135,12 @@ var _cloud_rush_gain: float = 0.0
 var _cloud_lowpass_hz: float = 18000.0
 var _boot_loaded: bool = false
 var _boot_preparing: bool = false
+# Round 46: headless stays silent. Counters prove no player.play() is attempted.
+var _headless: bool = false
+var _force_silent_for_test: bool = false
+var _play_attempts: int = 0
+var _voice_end_ms: int = 0
+var _suspended_one_shots: int = 0
 var _boot_paths: Array[String] = []
 var _boot_missing: Array[String] = []
 
@@ -143,6 +153,9 @@ var _once_played: Dictionary = {}
 # Statistics for checks and docs.
 var play_counts: Dictionary = {}
 var peak_active_voices: Dictionary = {}
+var peak_bus_voices: Dictionary = {}
+var stolen_voice_count: int = 0
+var last_stolen: Dictionary = {}
 var _total_played: int = 0
 var voice_history: Array[String] = []
 var voice_starts: int = 0
@@ -159,6 +172,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_headless = DisplayServer.get_name() == "headless" or OS.has_feature("headless")
 	_setup_web_flags()
 	_connect_web_hooks()
 	if not bool(ProjectSettings.get_setting("boot/defer_audio_init", false)):
@@ -167,6 +181,7 @@ func _ready() -> void:
 func _finish_init() -> void:
 	if _boot_loaded:
 		return
+	_headless = DisplayServer.get_name() == "headless" or OS.has_feature("headless")
 	_boot_loaded = true
 	_load_streams()
 	_build_pools()
@@ -371,6 +386,8 @@ func _setup_engine_rig() -> void:
 	rig.name = "EngineRig"
 	add_child(rig)
 	_engine_rig = rig
+	if rig.has_method("set_playback_allowed"):
+		rig.set_playback_allowed(can_playback())
 	if rig.has_signal("ignite"):
 		rig.ignite.connect(func() -> void: play_event("engine.ignite"))
 	if rig.has_signal("shutdown"):
@@ -423,7 +440,8 @@ func set_cloud_fx(lowpass_hz: float, rush_gain: float, _tier: int = 2) -> void:
 			p.stop()
 	else:
 		if p.stream != null:
-			if not p.playing:
+			if not p.playing and can_playback():
+				_play_attempts += 1
 				p.play()
 			p.volume_db = linear_to_db(_cloud_rush_gain)
 
@@ -485,6 +503,16 @@ func _input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- settings / buses
 
 ## Applies slider values (0..100 %) mapped to dB with linear_to_db, global mute and the tier voice limit.
+## True only when a real audio driver may be asked to play. Headless runs and
+## the test stub stay silent: state, counters and captions still update.
+func can_playback() -> bool:
+	if _headless or _force_silent_for_test:
+		return false
+	return AudioServer.get_bus_index("Master") >= 0
+
+func get_play_attempts() -> int:
+	return _play_attempts
+
 func apply_settings(master_pct: float, music_pct: float, effects_pct: float, muted: bool, tier: int = -1) -> void:
 	master_volume = clampf(master_pct / 100.0, 0.0, 1.0)
 	music_volume = clampf(music_pct / 100.0, 0.0, 1.0)
@@ -537,8 +565,29 @@ func _apply_bus_volumes() -> void:
 		if idx < 0:
 			continue
 		AudioServer.set_bus_volume_db(idx, bus_volume_db_for(bus))
-		AudioServer.set_bus_mute(idx, is_muted if bus == "Master" else false)
+		AudioServer.set_bus_mute(idx, (is_muted or _suspended) if bus == "Master" else false)
 	_publish_web_state()
+
+## Stops one-shot pools on the given buses and clears their logical slots.
+## Used by Pause and focus loss so no one-shot keeps sounding.
+func _stop_oneshot_buses(buses: Array) -> int:
+	var stopped := 0
+	for event_name in _active_slots.keys():
+		var row: Dictionary = EVENTS.get(event_name, {})
+		if buses.has(str(row.get("bus", ""))):
+			stopped += (_active_slots[event_name] as Array).size()
+			_active_slots.erase(event_name)
+	for bus in buses:
+		for p in _pools.get(bus, []):
+			var player := p as AudioStreamPlayer
+			if player == null or player == _cloud_rush_player:
+				continue
+			if player.playing or player.stream_paused:
+				player.stop()
+			player.stream_paused = false
+			_pool_event[player] = ""
+			_player_end_ms.erase(player)
+	return stopped
 
 func is_voice_duck_active() -> bool:
 	return _voice_duck_active
@@ -547,6 +596,8 @@ func set_pause_active(paused: bool) -> void:
 	if _pause_active == paused:
 		return
 	_pause_active = paused
+	if paused:
+		_stop_oneshot_buses(["SFX", "Engine"])
 	_apply_bus_volumes()
 	if _engine_rig != null:
 		_engine_rig.set_paused(paused)
@@ -563,6 +614,10 @@ func is_pause_active() -> bool:
 # ---------------------------------------------------------------- events
 
 ## Fires a one-shot event by name. Returns true when a voice was started or queued.
+## Round 46 refusal beep for a discrete refused or failed action.
+func play_refusal(_reason: String = "") -> bool:
+	return play_event("ui.deny")
+
 func play_event(event_name: String, opts: Dictionary = {}) -> bool:
 	ensure_loaded()
 	if not EVENTS.has(event_name):
@@ -604,7 +659,9 @@ func play_event(event_name: String, opts: Dictionary = {}) -> bool:
 	player.pitch_scale = clampf(pitch, 0.25, 4.0)
 	player.stream_paused = false
 	if stream != null:
-		player.play()
+		if can_playback():
+			_play_attempts += 1
+			player.play()
 		var length_ms := int(ceil(stream.get_length() * 1000.0 / maxf(pitch, 0.01)))
 		active.append({"player": player, "end_ms": now + length_ms, "event": event_name})
 		_active_slots[event_name] = active
@@ -616,8 +673,10 @@ func play_event(event_name: String, opts: Dictionary = {}) -> bool:
 	_last_played_ms[event_name] = now
 	play_counts[event_name] = int(play_counts.get(event_name, 0)) + 1
 	peak_active_voices[event_name] = maxi(int(peak_active_voices.get(event_name, 0)), active.size())
+	var live_on_bus := _count_bus_voices(bus, now)
+	peak_bus_voices[bus] = maxi(int(peak_bus_voices.get(bus, 0)), live_on_bus)
 	_total_played += 1
-	event_log.append({"event": event_name, "ms": now})
+	event_log.append({"event": event_name, "ms": now, "frame": Engine.get_process_frames()})
 	if event_log.size() > 4000:
 		event_log.pop_front()
 	_publish_web_state()
@@ -647,32 +706,60 @@ func _pick_pool_player(bus: String, now: int) -> AudioStreamPlayer:
 	var pool: Array = _pools.get(bus, [])
 	if pool.is_empty():
 		return null
+	# A player is busy while a logical slot still holds it. This stays true in
+	# headless runs, where .playing is always false, so the cap is still proven.
+	var used: Dictionary = {}
+	for event_name in _active_slots.keys():
+		var kept: Array = []
+		for slot in _active_slots[event_name]:
+			if int(slot.get("end_ms", 0)) > now:
+				kept.append(slot)
+				used[slot.get("player", null)] = true
+		_active_slots[event_name] = kept
 	for p in pool:
 		var player := p as AudioStreamPlayer
 		if player == _cloud_rush_player:
 			continue
-		if not player.playing and not player.stream_paused:
+		if not used.has(player):
 			return player
-	# All players busy: steal the one that finishes first and release its slot.
+	# All players busy: drop the one-shot that finishes first, release its slot.
 	var oldest: AudioStreamPlayer = null
 	var oldest_end := 0x7FFFFFFF
 	for p in pool:
 		var player := p as AudioStreamPlayer
-		if player == _cloud_rush_player:
+		if player == _cloud_rush_player or not used.has(player):
 			continue
 		var end_ms := int(_player_end_ms.get(player, 0))
-		if end_ms < oldest_end:
+		if oldest == null or end_ms < oldest_end:
 			oldest_end = end_ms
 			oldest = player
 	if oldest != null:
 		var old_event := str(_pool_event.get(oldest, ""))
 		if old_event != "" and _active_slots.has(old_event):
-			var kept: Array = []
+			var kept_slots: Array = []
 			for slot in _active_slots[old_event]:
 				if slot.get("player", null) != oldest:
-					kept.append(slot)
-			_active_slots[old_event] = kept
+					kept_slots.append(slot)
+			_active_slots[old_event] = kept_slots
+			stolen_voice_count += 1
+			last_stolen = {"event": old_event, "bus": bus, "player": str(oldest.name), "frame": Engine.get_process_frames()}
+		if oldest.playing:
+			oldest.stop()
+		oldest.stream_paused = false
 	return oldest
+
+## Live logical voices on one bus (or all buses when bus is empty).
+func get_live_voice_count(bus: String = "") -> int:
+	var now := int(Time.get_ticks_msec())
+	if bus == "Voice":
+		return 1 if _voice_current != "" else 0
+	var total := 0
+	for event_name in _active_slots.keys():
+		var row: Dictionary = EVENTS.get(event_name, {})
+		if bus != "" and str(row.get("bus", "")) != bus:
+			continue
+		total += _prune_and_get_active(event_name, now).size()
+	return total
 
 func get_active_voice_count(event_name: String) -> int:
 	return _prune_and_get_active(event_name, int(Time.get_ticks_msec())).size()
@@ -739,7 +826,10 @@ func _start_voice(event_name: String) -> void:
 		player.volume_db = float(row.get("base_db", 0.0))
 		player.pitch_scale = 1.0
 		player.stream_paused = _pause_active or _suspended
-		player.play()
+		if can_playback():
+			_play_attempts += 1
+			player.play()
+		_voice_end_ms = int(Time.get_ticks_msec()) + int(ceil(length_s * 1000.0))
 	elif player != null:
 		# Stream missing: keep the caption, silence the line.
 		player.stream = null
@@ -864,6 +954,8 @@ func is_web_audio_unlocked() -> bool:
 	return web_audio_unlocked
 
 func is_music_playing(scene: String) -> bool:
+	if not can_playback():
+		return _music_current == scene and not _suspended
 	var p = _music_players.get(scene, null)
 	return p != null and is_instance_valid(p) and (p as AudioStreamPlayer).playing and not (p as AudioStreamPlayer).stream_paused
 
@@ -890,7 +982,9 @@ func _start_music_transition(scene: String, first_start: bool) -> void:
 		if not incoming.playing:
 			incoming.stream_paused = false
 			incoming.volume_db = _gain_to_db(float(_music_from.get(scene, 0.0)))
-			incoming.play()
+			if can_playback():
+				_play_attempts += 1
+				incoming.play()
 	_publish_web_state()
 
 func _gain_to_db(gain: float) -> float:
@@ -914,6 +1008,9 @@ func _finish_music_fade() -> void:
 	_publish_web_state()
 
 func _process(delta: float) -> void:
+	if _headless and _voice_current != "" and not _pause_active and not _suspended and _voice_end_ms > 0 and Time.get_ticks_msec() >= _voice_end_ms:
+		_voice_end_ms = 0
+		_on_voice_finished()
 	if _music_fade_t < _music_fade_dur:
 		_music_fade_t = minf(_music_fade_dur, _music_fade_t + delta)
 		var k := _music_fade_t / maxf(_music_fade_dur, 0.001)
@@ -935,6 +1032,8 @@ func set_suspended(suspended: bool) -> void:
 		return
 	_suspended = suspended
 	if suspended:
+		# Focus loss / background: stop one-shots and hold music, voice and engine.
+		_suspended_one_shots = _stop_oneshot_buses(["UI", "SFX", "Engine"])
 		# Remember what was sounding so show/resume restores it without restarting loops.
 		_suspended_music.clear()
 		for scene in ["title", "flight"]:
@@ -956,15 +1055,16 @@ func set_suspended(suspended: bool) -> void:
 		_suspended_voice = false
 	if _engine_rig != null:
 		_engine_rig.set_suspended(suspended)
+	_apply_bus_volumes()
 	_publish_web_state()
 
 func is_suspended() -> bool:
 	return _suspended
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		set_suspended(true)
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		set_suspended(false)
 
 # ---------------------------------------------------------------- web state for browser checks
@@ -1005,6 +1105,9 @@ func _publish_web_state() -> void:
 func _reset_stats() -> void:
 	play_counts.clear()
 	peak_active_voices.clear()
+	peak_bus_voices.clear()
+	stolen_voice_count = 0
+	last_stolen.clear()
 	_total_played = 0
 	voice_history.clear()
 	voice_starts = 0

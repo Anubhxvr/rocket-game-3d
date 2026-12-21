@@ -1411,6 +1411,7 @@ func _dock_plan_now() -> void:
 	var target: Dictionary = _dock_target_craft()
 	if target.is_empty():
 		_dock_feedback = "Choose a target craft first."
+		AudioManager.instance.play_refusal(_dock_feedback)
 		_build_controls()
 		queue_redraw()
 		return
@@ -1425,6 +1426,8 @@ func _dock_plan_now() -> void:
 	_dock_plan = result
 	_dock_session = {}
 	_dock_feedback = "Dock plan ready" if bool(result.get("ok", false)) else str(result.get("reason", "Can't dock now."))
+	if not bool(result.get("ok", false)):
+		AudioManager.instance.play_refusal(_dock_feedback)
 	_build_controls()
 	queue_redraw()
 
@@ -1654,6 +1657,8 @@ func open_transfer_sheet() -> void:
 
 func close_transfer_sheet() -> void:
 	# Closing or leaving before the 2 s pump ends cancels with no fuel moved.
+	if _transfer_pumping:
+		AudioManager.instance.play_event("transfer.pump_stop")
 	_transfer_open = false
 	_transfer_pumping = false
 	_transfer_pump_t = 0.0
@@ -1702,12 +1707,14 @@ func _transfer_start() -> void:
 	_refresh_transfer_preview()
 	if not bool(_transfer_plan.get("ok", false)):
 		_transfer_feedback = str(_transfer_plan.get("reason", "Can't transfer now."))
+		AudioManager.instance.play_refusal(_transfer_feedback)
 		_build_controls()
 		queue_redraw()
 		return
 	_transfer_pumping = true
 	_transfer_pump_t = 0.0
 	_transfer_pump_plan = _transfer_plan.duplicate(true)
+	AudioManager.instance.play_event("transfer.pump_start")
 	_transfer_feedback = ""
 	_layout_transfer_edit()
 	_build_controls()
@@ -1724,6 +1731,7 @@ func _transfer_tick(dt: float) -> void:
 	# Commit only here, at the end of the 2 s pump.
 	_transfer_pumping = false
 	_transfer_pump_t = 0.0
+	AudioManager.instance.play_event("transfer.pump_stop")
 	var plan: Dictionary = _transfer_pump_plan
 	_transfer_pump_plan = {}
 	var f = _get_fleet()

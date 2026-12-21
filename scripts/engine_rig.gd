@@ -38,6 +38,7 @@ var _active: bool = false
 var _audible: bool = false
 var _paused: bool = false
 var _web_suspended: bool = false
+var playback_enabled: bool = true
 var _gains: Array[float] = [0.0, 0.0, 0.0]
 var _env: float = 0.0
 var _fading_out: bool = false
@@ -53,6 +54,7 @@ var _shutdown_emitted: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	playback_enabled = DisplayServer.get_name() != "headless" and not OS.has_feature("headless")
 	layers.clear()
 	for node_name in ["Low", "Mid", "High"]:
 		var player := get_node_or_null(node_name) as AudioStreamPlayer
@@ -68,6 +70,9 @@ func _ready() -> void:
 		layers[i].stream = _load_layer_stream(i)
 		if layers[i].stream == null:
 			push_warning("AETHER_AUDIO engine loop missing: " + str(LAYER_STREAMS[i]))
+
+func set_playback_allowed(allowed: bool) -> void:
+	playback_enabled = allowed
 
 func _load_layer_stream(index: int) -> AudioStream:
 	var path: String = str(LAYER_STREAMS[index])
@@ -203,7 +208,7 @@ func _activate() -> void:
 	for layer in layers:
 		if layer.stream != null:
 			layer.stream_paused = false
-			if not layer.playing:
+			if not layer.playing and playback_enabled:
 				layer.play()
 	ignite.emit()
 

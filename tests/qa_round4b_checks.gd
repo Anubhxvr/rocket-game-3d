@@ -861,7 +861,12 @@ func run() -> void:
 		for i in 4:
 			audio.update_engine(stack8, true, false)
 			await process_frame
-		check(rig.playing_count() > 0, "Engine rig did not start")
+		# Round 46: headless stays silent, so the rig is audible (logical state)
+		# but starts no player. A real audio driver still expects playing layers.
+		if DisplayServer.get_name() == "headless":
+			check(rig.is_audible() and rig.playing_count() == 0, "Headless engine rig must stay silent but active (audible=%s playing=%d)" % [str(rig.is_audible()), rig.playing_count()])
+		else:
+			check(rig.playing_count() > 0, "Engine rig did not start")
 		gm.toggle_pause()
 		await create_timer(0.4).timeout
 		check(rig.is_paused() and rig.playing_count() == 0, "Pause did not stop the engine rig (paused=%s playing=%d)" % [str(rig.is_paused()), rig.playing_count()])
@@ -869,7 +874,10 @@ func run() -> void:
 		for i in 4:
 			audio.update_engine(stack8, true, false)
 			await process_frame
-		check(rig.playing_count() > 0, "Engine rig did not resume after pause")
+		if DisplayServer.get_name() == "headless":
+			check(rig.is_audible() and rig.playing_count() == 0, "Headless engine rig must resume silently (audible=%s playing=%d)" % [str(rig.is_audible()), rig.playing_count()])
+		else:
+			check(rig.playing_count() > 0, "Engine rig did not resume after pause")
 		gm._on_mission_concluded(false, {"elapsed_time": 20.0, "booster_fuel": 500000.0, "ship_fuel": 0.0, "fuel": 500000.0, "cause": "IGNITION_FAILED", "stage": "Stack", "stack_failure": true, "booster_success": false, "ship_success": false})
 		await create_timer(0.4).timeout
 		check(rig.playing_count() == 0, "Mission conclusion did not stop the engine rig (playing=%d)" % rig.playing_count())
@@ -887,7 +895,10 @@ func run() -> void:
 		for i in 4:
 			audio.update_engine(stack8b, true, false)
 			await process_frame
-		check(rig.playing_count() > 0, "Engine rig did not start before return_to_menu")
+		if DisplayServer.get_name() == "headless":
+			check(rig.is_audible() and rig.playing_count() == 0, "Headless engine rig must start silently before return_to_menu")
+		else:
+			check(rig.playing_count() > 0, "Engine rig did not start before return_to_menu")
 		gm.return_to_menu()
 		await create_timer(0.4).timeout
 		check(rig.playing_count() == 0, "return_to_menu did not stop the engine rig (playing=%d)" % rig.playing_count())

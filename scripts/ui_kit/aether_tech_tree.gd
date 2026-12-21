@@ -587,6 +587,7 @@ func _research_selected() -> void:
 			_ensure_selected_visible()
 	else:
 		status_text = _calm_reason(res)
+		AudioManager.instance.play_refusal(status_text)
 		_tiers = ProgressionScript.tree_tiers()
 		rebuild()
 
@@ -607,6 +608,7 @@ func press_node(node_id: String) -> void:
 		_research_selected()
 	else:
 		status_text = _unavailable_reason(status)
+		AudioManager.instance.play_refusal(status_text)
 		rebuild()
 
 func _unavailable_reason(status: Dictionary) -> String:

@@ -325,8 +325,7 @@ func _primary_pressed() -> void:
 	var view: Dictionary = _selected_view()
 	if view.is_empty() or not bool(view.get("playable", false)):
 		return
-	if menu != null and menu.has_method("_play_ui"):
-		menu._play_ui("ui.tap")
+	# Round 46: the menu card handler owns the one tap for this action.
 	if menu != null and menu.has_method("_on_campaign_card_pressed"):
 		menu._on_campaign_card_pressed(selected_step)
 
@@ -492,7 +491,8 @@ func refresh() -> void:
 	lbl_lock.text = note
 	lbl_lock.visible = note != ""
 	if btn_primary.disabled and why != "" and menu != null and menu.has_method("show_launch_blocked"):
-		menu.show_launch_blocked("Campaign step %d is locked: %s" % [selected_step, why])
+		# Passive refresh shows the lock label but does not play a refusal beep.
+		menu.show_launch_blocked("Campaign step %d is locked: %s" % [selected_step, why], false)
 	if top_bar != null:
 		top_bar.configure(compact, "Campaign", "Back", top_bar.chip_text)
 
