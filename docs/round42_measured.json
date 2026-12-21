@@ -951,50 +951,50 @@
 	},
 	"perf": {
 		"base_commit": "309e5d880680de216a184b1d6402a8d398b37eca",
-		"control_base_us": 0.595,
-		"control_change_percent": -2.18,
-		"control_current_us": 0.582,
+		"control_base_us": 0.58,
+		"control_change_percent": 2.76,
+		"control_current_us": 0.596,
 		"limit_percent": 5.0,
 		"pairs": [
 			{
-				"base_control_us": 0.567,
-				"base_physics_ms": 1.831,
+				"base_control_us": 0.579,
+				"base_physics_ms": 1.546,
 				"current_control_us": 0.591,
-				"current_physics_ms": 1.877,
+				"current_physics_ms": 1.551,
 				"trial": 1
 			},
 			{
-				"base_control_us": 0.597,
-				"base_physics_ms": 1.804,
-				"current_control_us": 0.56,
-				"current_physics_ms": 1.828,
+				"base_control_us": 1.236,
+				"base_physics_ms": 1.545,
+				"current_control_us": 0.596,
+				"current_physics_ms": 1.533,
 				"trial": 2
 			},
 			{
-				"base_control_us": 0.6,
-				"base_physics_ms": 1.831,
-				"current_control_us": 0.582,
-				"current_physics_ms": 1.848,
+				"base_control_us": 0.588,
+				"base_physics_ms": 1.485,
+				"current_control_us": 1.249,
+				"current_physics_ms": 1.549,
 				"trial": 3
 			},
 			{
-				"base_control_us": 0.595,
-				"base_physics_ms": 1.823,
-				"current_control_us": 0.56,
-				"current_physics_ms": 1.794,
+				"base_control_us": 0.575,
+				"base_physics_ms": 1.506,
+				"current_control_us": 0.596,
+				"current_physics_ms": 1.516,
 				"trial": 4
 			},
 			{
-				"base_control_us": 0.567,
-				"base_physics_ms": 1.82,
-				"current_control_us": 0.62,
-				"current_physics_ms": 1.817,
+				"base_control_us": 0.58,
+				"base_physics_ms": 1.542,
+				"current_control_us": 0.579,
+				"current_physics_ms": 1.509,
 				"trial": 5
 			}
 		],
-		"physics_base_ms": 1.823,
-		"physics_change_percent": 0.27,
-		"physics_current_ms": 1.828,
+		"physics_base_ms": 1.542,
+		"physics_change_percent": -0.58,
+		"physics_current_ms": 1.533,
 		"trials": 5
 	},
 	"physics": {

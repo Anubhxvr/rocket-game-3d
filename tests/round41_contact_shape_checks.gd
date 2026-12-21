@@ -425,10 +425,10 @@ func _performance_checks() -> void:
 		var pair: Dictionary = _run_perf_pair(wt, proj, home_base, home_cur, "%d_%d" % [OS.get_process_id(), trial + 1])
 		var rb: Dictionary = pair.get("base", {})
 		var rc: Dictionary = pair.get("current", {})
-		var b1 := float((rb.get("targets_1", {}) as Dictionary).get("median_ms", 0.0))
-		var c1 := float((rc.get("targets_1", {}) as Dictionary).get("median_ms", 0.0))
-		var b3 := float((rb.get("targets_3", {}) as Dictionary).get("median_ms", 0.0))
-		var c3 := float((rc.get("targets_3", {}) as Dictionary).get("median_ms", 0.0))
+		var b1 := float((rb.get("targets_1", {}) as Dictionary).get("min_ms", 0.0))
+		var c1 := float((rc.get("targets_1", {}) as Dictionary).get("min_ms", 0.0))
+		var b3 := float((rb.get("targets_3", {}) as Dictionary).get("min_ms", 0.0))
+		var c3 := float((rc.get("targets_3", {}) as Dictionary).get("min_ms", 0.0))
 		if b1 <= 0.0 or c1 <= 0.0 or b3 <= 0.0 or c3 <= 0.0:
 			check(false, "paired trial %d returned numbers: base=%s current=%s" % [trial + 1, str(rb), str(rc)])
 		if int((rc.get("targets_1", {}) as Dictionary).get("builds_during", 1)) != 0 or int((rc.get("targets_3", {}) as Dictionary).get("builds_during", 1)) != 0:

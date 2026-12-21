@@ -107,50 +107,50 @@
 	},
 	"performance": {
 		"base_commit": "309e5d880680de216a184b1d6402a8d398b37eca",
-		"base_one_median_ms": 0.573,
-		"base_three_median_ms": 0.539,
-		"current_one_median_ms": 0.573,
-		"current_three_median_ms": 0.548,
+		"base_one_median_ms": 0.354,
+		"base_three_median_ms": 0.36,
+		"current_one_median_ms": 0.36,
+		"current_three_median_ms": 0.363,
 		"limit_percent": 5.0,
-		"one_change_percent": 0.0,
+		"one_change_percent": 1.69,
 		"pairs": [
 			{
-				"base_one_ms": 0.6,
-				"base_three_ms": 0.524,
-				"current_one_ms": 0.594,
-				"current_three_ms": 0.537,
+				"base_one_ms": 0.362,
+				"base_three_ms": 0.368,
+				"current_one_ms": 0.354,
+				"current_three_ms": 0.355,
 				"trial": 1
 			},
 			{
-				"base_one_ms": 0.534,
-				"base_three_ms": 0.555,
-				"current_one_ms": 0.549,
-				"current_three_ms": 0.548,
+				"base_one_ms": 0.352,
+				"base_three_ms": 0.354,
+				"current_one_ms": 0.363,
+				"current_three_ms": 0.363,
 				"trial": 2
 			},
 			{
-				"base_one_ms": 0.608,
-				"base_three_ms": 0.611,
-				"current_one_ms": 0.51,
-				"current_three_ms": 0.617,
+				"base_one_ms": 0.354,
+				"base_three_ms": 0.358,
+				"current_one_ms": 0.36,
+				"current_three_ms": 0.363,
 				"trial": 3
 			},
 			{
-				"base_one_ms": 0.54,
-				"base_three_ms": 0.528,
-				"current_one_ms": 0.573,
-				"current_three_ms": 0.532,
+				"base_one_ms": 0.357,
+				"base_three_ms": 0.36,
+				"current_one_ms": 0.37,
+				"current_three_ms": 0.367,
 				"trial": 4
 			},
 			{
-				"base_one_ms": 0.573,
-				"base_three_ms": 0.539,
-				"current_one_ms": 0.615,
-				"current_three_ms": 0.584,
+				"base_one_ms": 0.354,
+				"base_three_ms": 0.363,
+				"current_one_ms": 0.356,
+				"current_three_ms": 0.376,
 				"trial": 5
 			}
 		],
-		"three_change_percent": 1.67,
+		"three_change_percent": 0.83,
 		"trials": 5
 	},
 	"shape_accuracy": [

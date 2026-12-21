@@ -28,13 +28,12 @@ func _record(id: String, design) -> Dictionary:
 func _measure_frames(frames: int) -> float:
 	for i in 60:
 		await physics_frame
-	var samples: Array = []
+	var best := 1e9
 	for i in frames:
 		var t0 := Time.get_ticks_usec()
 		await physics_frame
-		samples.append(float(Time.get_ticks_usec() - t0) / 1000.0)
-	samples.sort()
-	return float(samples[frames / 2])
+		best = minf(best, float(Time.get_ticks_usec() - t0) / 1000.0)
+	return best
 
 
 func run() -> void:
@@ -75,9 +74,9 @@ func run() -> void:
 				quit(1)
 				return
 		var builds0 := int(gm.contact_build_count)
-		var median := await _measure_frames(1200)
+		var best_ms := await _measure_frames(1200)
 		var builds_during := int(gm.contact_build_count) - builds0
-		out["targets_%d" % count] = {"median_ms": snappedf(median, 0.0001), "builds_during": builds_during}
+		out["targets_%d" % count] = {"min_ms": snappedf(best_ms, 0.0001), "builds_during": builds_during}
 		for id in recs:
 			gm.remove_contact_target(str(id))
 		await process_frame

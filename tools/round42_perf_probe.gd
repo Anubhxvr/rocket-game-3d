@@ -48,28 +48,23 @@ func run() -> void:
 	vehicle.is_manual_attitude_assist = false
 	for i in 30:
 		await physics_frame
-	var ctrl_samples: Array = []
+	var ctrl_best := 1e9
 	for trial in 7:
 		var t0 := Time.get_ticks_usec()
 		for i in 3000:
 			gm._process_manual_flight_inputs(DT)
-		ctrl_samples.append(float(Time.get_ticks_usec() - t0) / 3000.0)
-	ctrl_samples.sort()
-	var phys_trials: Array = []
+		ctrl_best = minf(ctrl_best, float(Time.get_ticks_usec() - t0) / 3000.0)
+	var phys_best := 1e9
 	for trial in 5:
 		for i in 20:
 			await physics_frame
-		var samples: Array = []
 		for i in 240:
 			var t0 := Time.get_ticks_usec()
 			await physics_frame
-			samples.append(float(Time.get_ticks_usec() - t0) / 1000.0)
-		samples.sort()
-		phys_trials.append(float(samples[120]))
-	phys_trials.sort()
+			phys_best = minf(phys_best, float(Time.get_ticks_usec() - t0) / 1000.0)
 	var out := {
-		"control_usec_per_call": snappedf(float(ctrl_samples[3]), 0.001),
-		"physics_frame_ms": snappedf(float(phys_trials[2]), 0.0001),
+		"control_usec_min": snappedf(ctrl_best, 0.001),
+		"physics_ms_min": snappedf(phys_best, 0.0001),
 	}
 	print("PAIRED_PROBE=" + JSON.stringify(out))
 	main.queue_free()
