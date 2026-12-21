@@ -4,6 +4,7 @@ extends Control
 ## All state comes from HUDController; this control only presents and routes taps.
 
 const T = preload("res://scripts/ui_tokens.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 
 ## Round 42: the RCS row is its own cached control so the parent HUD redraw
 ## does not pay for it when the row text has not changed.
@@ -70,28 +71,54 @@ func _ensure_rcs_row() -> void:
 
 func apply_layout(p: Vector2) -> void:
 	vp = p if p.x >= 100.0 and p.y >= 100.0 else Vector2(844, 390)
-	phone = vp.x <= 900.0 or vp.y <= 480.0
-	var rail_x: float = 784.0 if phone else vp.x - 84.0
-	var stage_x: float = 586.0 if phone else rail_x - 340.0
+	phone = vp.x <= 980.0 or vp.y <= 560.0
+	var safe_cur: Rect2 = SafeArea.for_viewport(vp)
+	var rail_x: float = (safe_cur.end.x - 60.0) if phone else safe_cur.end.x - 84.0
+	var stage_x: float = (rail_x - 80.0) if phone else rail_x - 340.0
 	var clear: Rect2
 	if phone:
 		# Round 31: keep every HUD card clear of the phone touch controls.
 		# Top-left card sits between the phase pill and the Pause/More row.
-		clear = Rect2(340, 167, 142, 103)
+		clear = Rect2(maxf(340.0, safe_cur.position.x + 8.0), maxf(167.0, safe_cur.position.y + 159.0), 142, 103)
 	else:
 		clear = Rect2(320, 154, maxf(320.0, rail_x - 36.0 - 320.0), 406)
-	zones = {
-		"safe": Rect2(44, 10, 784, 360) if phone else Rect2(24, 20, vp.x - 48.0, vp.y - 40.0),
-		"top": Rect2(44, 10, 784, 32) if phone else Rect2(24, 20, vp.x - 48.0, 48),
-		"clear": clear,
-		"telemetry": Rect2(44, 56, 200, 88) if phone else Rect2(24, 590, 264, 110),
-		"advanced": Rect2(44, 56, 200, 112) if phone else Rect2(24, 500, 276, 200),
-		"throttle": Rect2(248, 118, 224, 48) if phone else Rect2(stage_x - 436.0, 628, 400, 72),
-		"stage": Rect2(704, 236, 64, 64) if phone else Rect2(stage_x, 612, 72, 72),
-		"rail": Rect2(784, 126, 44, 104) if phone else Rect2(rail_x, 220, 60, 120),
-	}
+	if phone:
+		var lx: float = maxf(44.0, safe_cur.position.x)
+		var ty: float = safe_cur.position.y
+		var ps: float = minf(vp.x / 874.0, vp.y / 402.0)
+		var pad_x: float = clampf(500.0 * ps + safe_cur.position.x - (vp.x - safe_cur.end.x), safe_cur.position.x, maxf(safe_cur.position.x, safe_cur.end.x - maxf(88.0, 150.0 * ps)))
+		var thr_x: float = clampf(pad_x - 10.0 - 224.0, lx, maxf(lx, safe_cur.end.x - 224.0))
+		zones = {
+			"safe": Rect2(lx, ty, maxf(300.0, safe_cur.size.x - maxf(0.0, lx - safe_cur.position.x)), safe_cur.size.y),
+			"top": Rect2(lx, ty + 2.0, maxf(300.0, safe_cur.size.x - 16.0), 32),
+			"clear": clear,
+			"telemetry": Rect2(lx, ty + 50.0, 200, 88),
+			"advanced": Rect2(lx, ty + 50.0, 200, 112),
+			"throttle": Rect2(thr_x, ty + 124.0, 224, 48),
+			"stage": Rect2(stage_x, ty + 232.0, 64, 64),
+			"rail": Rect2(rail_x, ty + 120.0, 44, 104),
+		}
+	else:
+		var wl: float = safe_cur.position.x + 24.0
+		var wtop: float = safe_cur.position.y
+		var wbot: float = safe_cur.end.y
+		var wtx: float = maxf(stage_x - 408.0, safe_cur.position.x + 384.0)
+		var wtw: float = maxf(280.0, stage_x - 8.0 - wtx)
+		zones = {
+			"safe": Rect2(wl, wtop + 16.0, maxf(300.0, safe_cur.size.x - 48.0), maxf(200.0, safe_cur.size.y - 32.0)),
+			"top": Rect2(wl, wtop + 16.0, maxf(300.0, safe_cur.size.x - 48.0), 48),
+			"clear": clear,
+			"telemetry": Rect2(wl, wbot - 130.0, 264, 110),
+			"advanced": Rect2(wl, wbot - 220.0, 276, 200),
+			"throttle": Rect2(wtx, wbot - 92.0, wtw, 72),
+			"stage": Rect2(stage_x, wbot - 108.0, 72, 72),
+			"rail": Rect2(rail_x, wtop + 220.0, 60, 120),
+		}
 	# Round 42 RCS row: independent strip, clear of all old cards and text.
-	rcs_rect = Rect2(44, 43, 200, 12) if phone else Rect2(24, 104, 276, 24)
+	if phone:
+		rcs_rect = Rect2(maxf(44.0, safe_cur.position.x), safe_cur.position.y + 38.0, 200, 12)
+	else:
+		rcs_rect = Rect2(safe_cur.position.x + 24.0, safe_cur.position.y + 104.0, 276, 24)
 	zones["rcs"] = rcs_rect
 	_ensure_rcs_row()
 	rcs_row.position = rcs_rect.position
@@ -101,8 +128,11 @@ func apply_layout(p: Vector2) -> void:
 
 func _next_rect() -> Rect2:
 	if phone:
-		return Rect2(272, 50, 300, 30)
-	return Rect2((vp.x - 340.0) * 0.5, 72, 340, 36)
+		var sr: Rect2 = SafeArea.for_viewport(vp)
+		var w: float = minf(300.0, sr.size.x - 16.0)
+		return Rect2(sr.position.x + (sr.size.x - w) * 0.5, maxf(50.0, sr.position.y + 42.0), w, 30)
+	var wr: Rect2 = SafeArea.for_viewport(vp)
+	return Rect2(wr.position.x + (wr.size.x - 340.0) * 0.5, wr.position.y + 72.0, 340, 36)
 
 func _message_rect(h_two: bool = false) -> Rect2:
 	var w: float = 320.0 if phone else 380.0
@@ -112,41 +142,43 @@ func _message_rect(h_two: bool = false) -> Rect2:
 		y = 66.0
 	elif h_two and not phone:
 		y = 100.0
-	return Rect2((vp.x - w) * 0.5, y, w, h)
+	if phone:
+		var sr: Rect2 = SafeArea.for_viewport(vp)
+		w = minf(w, sr.size.x - 16.0)
+		y = maxf(y, sr.position.y + 58.0)
+		return Rect2(sr.position.x + (sr.size.x - w) * 0.5, y, w, h)
+	var wr2: Rect2 = SafeArea.for_viewport(vp)
+	y = maxf(y, wr2.position.y + 20.0)
+	return Rect2(wr2.position.x + (wr2.size.x - w) * 0.5, wr2.position.y + y, w, h)
 
 func _top_rects() -> Dictionary:
 	var out := {}
 	if phone:
-		var pause_v := Rect2(796, 10, 32, 32)
-		var warp_v := Rect2(738, 10, 44, 32)
-		var auto_v := Rect2(684, 10, 52, 28)
+		var sr: Rect2 = SafeArea.for_viewport(vp)
+		var lx: float = maxf(44.0, sr.position.x)
+		var ty: float = sr.position.y + 2.0
+		var pause_r := Rect2(sr.end.x - 16.0 - 44.0, ty, 44, 44)
+		var warp_r := Rect2(pause_r.position.x - 8.0 - 44.0, ty, 44, 44)
+		var auto_r := Rect2(warp_r.position.x - 8.0 - 52.0, ty, 52, 44)
 		out = {
-			"phase": Rect2(44, 10, 190, 32),
-			"clock": Rect2(374, 10, 96, 32),
-			"auto": Rect2(684, 4, 52, 44), "auto_v": auto_v,
-			"warp": Rect2(738, 4, 44, 44), "warp_v": warp_v,
-			"pause": Rect2(788, 4, 40, 44), "pause_v": pause_v,
+			"phase": Rect2(lx, ty + 6.0, 190, 32),
+			"clock": Rect2(sr.position.x + (sr.size.x - 96.0) * 0.5, ty + 6.0, 96, 32),
+			"auto": auto_r, "auto_v": Rect2(auto_r.position.x, ty + 8.0, 52, 28),
+			"warp": warp_r, "warp_v": Rect2(warp_r.position.x, ty + 6.0, 44, 32),
+			"pause": pause_r, "pause_v": pause_r,
 		}
-		# Keep all hit targets 44 wide and clear of the safe edge.
-		# Round 39 defect 5: the visible Pause button is the full 44 x 44 target.
-		out["pause"] = Rect2(784, 4, 44, 44)
-		out["pause_v"] = Rect2(784, 4, 44, 44)
-		out["warp"] = Rect2(736, 4, 44, 44)
-		out["warp_v"] = Rect2(737, 10, 44, 32)
-		out["auto"] = Rect2(680, 4, 52, 44)
-		out["auto_v"] = Rect2(680, 10, 52, 28)
 	else:
-		var rx: float = vp.x - 24.0
-		var pause_h := Rect2(rx - 44.0, 6, 44, 44)
-		var pause_v2 := pause_h
-		var warp_h := Rect2(pause_h.position.x - 8.0 - 44.0, 6, 44, 44)
-		var auto_h := Rect2(warp_h.position.x - 4.0 - 64.0, 6, 64, 44)
+		var ws: Rect2 = SafeArea.for_viewport(vp)
+		var wy: float = ws.position.y + 6.0
+		var pause_h := Rect2(ws.end.x - 24.0 - 44.0, wy, 44, 44)
+		var warp_h := Rect2(pause_h.position.x - 8.0 - 44.0, wy, 44, 44)
+		var auto_h := Rect2(warp_h.position.x - 8.0 - 64.0, wy, 64, 44)
 		out = {
-			"phase": Rect2(24, 20, 250, 48),
-			"clock": Rect2((vp.x - 120.0) * 0.5, 20, 120, 48),
-			"auto": auto_h, "auto_v": Rect2(auto_h.position.x, 20, 64, 32),
-			"warp": warp_h, "warp_v": Rect2(warp_h.position.x + 4.0, 20, 36, 32),
-			"pause": pause_h, "pause_v": pause_v2,
+			"phase": Rect2(ws.position.x + 24.0, ws.position.y + 20.0, 250, 48),
+			"clock": Rect2(ws.position.x + (ws.size.x - 120.0) * 0.5, ws.position.y + 20.0, 120, 48),
+			"auto": auto_h, "auto_v": Rect2(auto_h.position.x, wy + 14.0, 64, 32),
+			"warp": warp_h, "warp_v": Rect2(warp_h.position.x + 4.0, wy + 14.0, 36, 32),
+			"pause": pause_h, "pause_v": pause_h,
 		}
 	return out
 
@@ -165,12 +197,13 @@ func _build_controls() -> void:
 	if not hud.hide_pause():
 		controls.append({"id": "pause", "rect": top["pause"], "kind": "hit"})
 	if countdown:
-		var hold_r := Rect2((vp.x * 0.5) + 78.0, 62 if phone else 118, 72, 44)
+		var hold_sr: Rect2 = SafeArea.for_viewport(vp) if phone else Rect2()
+		var hold_r := Rect2(((vp.x * 0.5) + 78.0) if not phone else clampf((hold_sr.position.x + hold_sr.size.x * 0.5) + 38.0, hold_sr.position.x, hold_sr.end.x - 72.0), 62 if phone else 118, 72, 44)
 		controls.append({"id": "hold", "rect": hold_r, "kind": "hit"})
 		return
 	if docking:
 		var dock_size: float = 64.0 if phone else 72.0
-		var dkey := Rect2(706, 306, 64, 64) if phone else Rect2(zones["stage"].position, Vector2(dock_size, dock_size))
+		var dkey := Rect2(zones["stage"].position.x, maxf(zones["stage"].end.y, zones["safe"].end.y - 84.0), 64, 64) if phone else Rect2(zones["stage"].position, Vector2(dock_size, dock_size))
 		controls.append({"id": "dock", "rect": dkey, "kind": "hit", "disabled": not bool(hud.dock_state().get("all_green", false))})
 	else:
 		var na: String = str(hud.next_action_text())
@@ -201,8 +234,10 @@ func _build_controls() -> void:
 
 func _popover_rect() -> Rect2:
 	if phone:
-		return Rect2(vp.x - 44.0 - 232.0, 48, 232, 88)
-	return Rect2(vp.x - 24.0 - 232.0, 66, 232, 88)
+		var sr: Rect2 = SafeArea.for_viewport(vp)
+		return Rect2(sr.end.x - 8.0 - 232.0, sr.position.y + 48.0, minf(232.0, sr.size.x - 16.0), 88)
+	var wr3: Rect2 = SafeArea.for_viewport(vp)
+	return Rect2(wr3.end.x - 24.0 - 232.0, wr3.position.y + 66.0, 232, 88)
 
 func _box(r: Rect2, bg: Color = T.A_HUD_SURFACE, border: Color = T.A_HUD_BORDER, radius: int = T.A_HUD_RADIUS, bw: int = 1) -> void:
 	PerfFlightCounters.add_alloc("hud_draw", 1)

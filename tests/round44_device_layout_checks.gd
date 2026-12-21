@@ -648,14 +648,17 @@ func _flight_data() -> Dictionary:
 			continue
 		d["controls"].append({"id": cid, "rect": cc["rect"]})
 	for cc in tc.get_target_controls():
-		var cid2 := str(cc.get("id", ""))
-		var r2: Rect2 = cc.get("rect", Rect2())
+		var ctl := cc as Control
+		if ctl == null:
+			continue
+		var cid2 := str(ctl.name)
+		var r2: Rect2 = ctl.get_global_rect()
 		if cid2 == "" or not r2.has_area() or not tc.is_visible_in_tree():
 			continue
 		d["controls"].append({"id": cid2, "rect": r2})
-		var txt := str(cc.get("label", ""))
+		var txt := str(ctl.get("label_text"))
 		if txt.strip_edges() != "":
-			var fs: int = maxi(10, int(cc.get("font_size", 12)))
+			var fs: int = maxi(10, int(ctl.get("font_size") if ctl.get("font_size") != null else 12))
 			var font: Font = T.a_body_font(true)
 			var line_w := 0.0
 			var lines := 0

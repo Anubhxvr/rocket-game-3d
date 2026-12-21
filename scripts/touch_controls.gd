@@ -17,13 +17,10 @@ static func _b(v) -> bool:
 
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 const HapticsScript = preload("res://scripts/haptics.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 
 const DESIGN_SIZE := Vector2(1280.0, 720.0)
 const PHONE_REF := Vector2(874.0, 402.0)
-const PHONE_SAFE_LEFT := 62.0
-const PHONE_SAFE_RIGHT := 62.0
-const PHONE_SAFE_TOP := 8.0
-const PHONE_SAFE_BOTTOM := 21.0
 const STEER_ACTIONS := ["pitch_up", "pitch_down", "yaw_left", "yaw_right"]
 const TRANSLATE_ACTIONS := ["translate_fore", "translate_aft", "translate_left", "translate_right", "translate_up", "translate_down"]
 const HOLD_ACTIONS := ["roll_left", "roll_right", "translate_fore", "translate_aft"]
@@ -307,7 +304,7 @@ func _build_ui() -> void:
 	_make_button("BtnThrottleDown", "THR\n-", MAIN_BUTTON_SIZE, cyan)
 	_make_button("BtnStage", "STAGE\nHOLD", MAIN_BUTTON_SIZE, amber, STAGE_HOLD_TIME)
 	_make_button("BtnAutopilot", "AUTO\nPILOT", MAIN_BUTTON_SIZE, green)
-	_make_button("BtnCamera", "CAMERA", MAIN_BUTTON_SIZE, cyan, 0.0, 24)
+	_make_button("BtnCamera", "CAM", MAIN_BUTTON_SIZE, cyan, 0.0, 24)
 	_make_button("BtnPause", "PAUSE", SMALL_BUTTON_SIZE, amber, 0.0, 26)
 	_make_button("BtnMore", "MORE", SMALL_BUTTON_SIZE, cyan, 0.0, 26)
 	# Round 42 RCS controls. Mode and fine are toggles; the four axis buttons hold.
@@ -382,17 +379,7 @@ func _compute_safe_area() -> Rect2:
 		ov.position = ov.position.clamp(Vector2.ZERO, size)
 		ov.size = ov.size.clamp(Vector2.ZERO, size - ov.position)
 		return ov
-	var ds := DisplayServer.get_display_safe_area()
-	if ds.size.x <= 0 or ds.size.y <= 0:
-		return full
-	var win := DisplayServer.window_get_size()
-	if win.x <= 0 or win.y <= 0:
-		return full
-	if ds.position.x == 0 and ds.position.y == 0 and ds.size == win:
-		return full
-	var sx := size.x / float(win.x)
-	var sy := size.y / float(win.y)
-	var r := Rect2(Vector2(ds.position.x * sx, ds.position.y * sy), Vector2(ds.size.x * sx, ds.size.y * sy))
+	var r: Rect2 = SafeArea.for_viewport(size)
 	r.position = r.position.clamp(Vector2.ZERO, size)
 	r.size = r.size.clamp(Vector2.ZERO, size - r.position)
 	if r.size.x <= 1.0 or r.size.y <= 1.0:
@@ -439,7 +426,7 @@ func _place(c: Control, rect: Rect2, mode: String) -> void:
 	c.size = rect.size
 
 func _is_phone_layout() -> bool:
-	return size.x <= 900.0 or size.y <= 480.0
+	return size.x <= 980.0 or size.y <= 560.0
 
 func _layout() -> void:
 	if not _built or not is_inside_tree():
@@ -474,10 +461,10 @@ func _layout() -> void:
 	_place(_buttons["BtnCamera"], cam_rect, "br")
 	_place(_buttons["BtnAutopilot"], auto_rect, "br")
 
-	# Top-right: Pause, with More below it.
-	var pause_rect := Rect2(right - s, top, s, s)
-	_place(_buttons["BtnPause"], pause_rect, "tr")
-	_place(_buttons["BtnMore"], Rect2(right - s, top + s + 8.0, s, s), "tr")
+	# Top row: Pause and More left of centre, clear of HUD cards and top controls.
+	var pause_rect := Rect2(safe.position.x + 300.0, top, s, s)
+	_place(_buttons["BtnPause"], pause_rect, "tl")
+	_place(_buttons["BtnMore"], Rect2(pause_rect.position.x + s + 8.0, top, s, s), "tl")
 	# Round 42: RCS buttons sit outside the centre clear zone and all old targets.
 	for node_name in RCS_NAMES:
 		var rb := _buttons.get(node_name) as TouchButton
@@ -486,8 +473,8 @@ func _layout() -> void:
 	var rw := MIN_TARGET
 	var rx1 := safe.end.x - 410.0
 	var rx2 := rx1 + rw + 8.0
-	var ry := top + 84.0
-	_place(_buttons["BtnMove"], Rect2(left + 3.0 * (b + GAP), bottom - rw, rw, rw), "bl")
+	var ry := top + 104.0
+	_place(_buttons["BtnMove"], Rect2(safe.position.x + 712.0, top, rw, rw), "tl")
 	_place(_buttons["BtnFine"], Rect2(rx1, ry, rw, rw), "tl")
 	_place(_buttons["BtnFore"], Rect2(rx2, ry, rw, rw), "tl")
 	_place(_buttons["BtnAft"], Rect2(rx1, ry + rw + 8.0, rw, rw), "tl")
@@ -522,12 +509,12 @@ func _layout() -> void:
 ## Safe areas: left/right 62, bottom 21, top 8. Targets stay >= 88 px.
 func _layout_phone() -> void:
 	var s := minf(size.x / PHONE_REF.x, size.y / PHONE_REF.y)
-	var safe := Rect2(PHONE_SAFE_LEFT * s, PHONE_SAFE_TOP * s, size.x - (PHONE_SAFE_LEFT + PHONE_SAFE_RIGHT) * s, size.y - (PHONE_SAFE_TOP + PHONE_SAFE_BOTTOM) * s)
-	if safe_area_override.size.x > 1.0 and safe_area_override.size.y > 1.0:
-		safe = _compute_safe_area()
+	var safe := _compute_safe_area()
 	last_safe_rect = safe
-	var left := PHONE_SAFE_LEFT * s
-	var bottom := size.y - PHONE_SAFE_BOTTOM * s
+	var left := safe.position.x
+	var right := safe.end.x
+	var top := safe.position.y
+	var bottom := safe.end.y
 	var gap := 8.0
 	var main := maxf(MIN_TARGET, 88.0 * s)
 	var small := maxf(MIN_TARGET, 88.0 * s)
@@ -536,7 +523,7 @@ func _layout_phone() -> void:
 	_place(_buttons["BtnThrottleDown"], Rect2(left + main + gap, y_left, main, main), "tl")
 	_place(_buttons["BtnStage"], Rect2(left + 2.0 * (main + gap), y_left, main, main), "tl")
 	var pad_size := maxf(MIN_TARGET, 150.0 * s)
-	var pad_x := 500.0 * s
+	var pad_x := clampf(500.0 * s + safe.position.x - (size.x - right), safe.position.x, maxf(safe.position.x, right - pad_size))
 	var pad_y := bottom - 12.0 * s - pad_size
 	pad.custom_minimum_size = Vector2(pad_size, pad_size)
 	pad.size = Vector2(pad_size, pad_size)
@@ -544,21 +531,15 @@ func _layout_phone() -> void:
 	var auto_y := pad_y - gap - small
 	_place(_buttons["BtnAutopilot"], Rect2(pad_x, auto_y, small, small), "tl")
 	_place(_buttons["BtnCamera"], Rect2(pad_x + small + gap, auto_y, small, small), "tl")
-	var pause_y := 176.0 * s
-	_place(_buttons["BtnPause"], Rect2(left, pause_y, small, small), "tl")
-	_place(_buttons["BtnMore"], Rect2(left + small + gap, pause_y, small, small), "tl")
-	# Round 42 phone RCS controls. Mode sits in the Pause/More row. Fine, FORE and
-	# AFT use the clear right column. Roll halves use the free strip below the
-	# centre clear zone, left of the steering pad.
-	_place(_buttons["BtnMove"], Rect2(left + 2.0 * (small + gap), pause_y, small, small), "tl")
-	var col_x := size.x - PHONE_SAFE_RIGHT * s - small - 4.0
-	var col_y := 84.0 * s
-	_place(_buttons["BtnFine"], Rect2(col_x, col_y, small, small), "tl")
-	_place(_buttons["BtnFore"], Rect2(col_x, col_y + small + gap, small, small), "tl")
-	_place(_buttons["BtnAft"], Rect2(col_x, col_y + 2.0 * (small + gap), small, small), "tl")
+	# Top row: Pause, More, Move, then Fine/Fore/Aft RCS controls.
+	var row_y := top + 8.0
+	var top_names := ["BtnPause", "BtnMore", "BtnMove", "BtnFine", "BtnFore", "BtnAft"]
+	for i in top_names.size():
+		_place(_buttons[top_names[i]], Rect2(left + float(i) * (small + gap), row_y, small, small), "tl")
+	# Roll halves sit beside the throttle row, left of the steering pad.
 	var roll_x := left + 3.0 * (small + gap) + 3.0
 	var roll_w := clampf((pad_x - 3.0 - roll_x - 2.0) * 0.5, 44.0, small)
-	var roll_y := bottom - 12.0 * s - small
+	var roll_y := y_left
 	for node_name in ["BtnRollLeft", "BtnRollRight"]:
 		var rb := _buttons[node_name] as TouchButton
 		rb.custom_minimum_size = Vector2(roll_w, small)
@@ -568,8 +549,8 @@ func _layout_phone() -> void:
 		var item_size := Vector2(maxf(MIN_TARGET, 96.0 * s), maxf(MIN_TARGET, 88.0 * s))
 		var dw := item_size.x * 3.0 + gap * 2.0
 		var dh := item_size.y * 2.0 + gap
-		var dx := 254.0 * s
-		var dy := 54.0 * s
+		var dx := clampf(left + 245.0 * s, safe.position.x + 8.0, maxf(safe.position.x + 8.0, safe.end.x - dw - 8.0))
+		var dy := clampf(top + 46.0 * s, safe.position.y + 8.0, maxf(safe.position.y + 8.0, safe.end.y - dh - 8.0))
 		drawer.anchor_left = 0.0
 		drawer.anchor_right = 0.0
 		drawer.anchor_top = 0.0
