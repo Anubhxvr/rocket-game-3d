@@ -81,7 +81,7 @@ var variant_rows: Array = []
 var finish_buttons: Dictionary = {}
 var hotspot_buttons: Dictionary = {}
 var options_scroll: ScrollContainer = null
-var options_list: VBoxContainer = null
+var options_list: GridContainer = null
 var part_scroll: ScrollContainer = null
 var tiles_grid: VBoxContainer = null
 var variant_scroll: ScrollContainer = null
@@ -123,6 +123,7 @@ var last_ui_event: String = ""
 # Round 32 touch state. One primary finger drives one gesture; any extra finger
 # is ignored during a part drag and only joins a pinch in camera mode.
 var _touch_primary: int = -1
+var _swallow_touch: int = -1
 var _touch_mode: String = ""
 var _touch_family: String = ""
 var _touch_part_id: String = ""
@@ -366,8 +367,10 @@ func _build_right_zone() -> void:
 	variant_scroll.name = "VariantScroll"
 	variant_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	options_sheet.add_child(variant_scroll)
-	options_list = VBoxContainer.new()
-	options_list.add_theme_constant_override("separation", 4)
+	options_list = GridContainer.new()
+	options_list.columns = 1
+	options_list.add_theme_constant_override("h_separation", 8)
+	options_list.add_theme_constant_override("v_separation", 8)
 	variant_scroll.add_child(options_list)
 	btn_drag_grip = Button.new()
 	btn_drag_grip.name = "BtnDragOut"
@@ -442,7 +445,7 @@ func _build_right_zone() -> void:
 	var rows2 := [["title", "DESIGN"], ["dv", "DELTA-V"], ["twr", "TWR"], ["mass", "WET MASS"], ["thrust", "THRUST"], ["fuel", "PROPELLANT"]]
 	for pair in rows2:
 		var key := str(pair[0])
-		var lab := _new_label("StatLabel_" + key, str(pair[1]), 9, TEXT3, T.a_body_font(true))
+		var lab := _new_label("StatLabel_" + key, str(pair[1]), 10, TEXT3, T.a_body_font(true))
 		stats_panel.add_child(lab)
 		var val := _new_label("StatValue_" + key, "—", 11, TEXT1, T.a_mono_font())
 		stats_panel.add_child(val)
@@ -759,7 +762,9 @@ func _refresh_tiles() -> void:
 		menu_btn.add_theme_stylebox_override("normal", Kit.flat_box(Color(0, 0, 0, 0), 6, false, 0.0, 0.0))
 		menu_btn.add_theme_stylebox_override("hover", Kit.flat_box(SLATE_PLUS, 6, true, 0.0, 0.0))
 		menu_btn.add_theme_stylebox_override("pressed", Kit.flat_box(SLATE_PLUS, 6, true, 0.0, 0.0))
-		tile.add_child(menu_btn)
+		menu_btn.custom_minimum_size = Vector2(44, 44)
+		menu_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(menu_btn)
 		var fam_id := str(family)
 		menu_btn.pressed.connect(_on_tile_menu_pressed.bind(fam_id))
 		tile.button_down.connect(_on_tile_down.bind(fam_id))
@@ -806,7 +811,7 @@ func _refresh_options() -> void:
 		b.name = "Variant_" + pid
 		b.text = ""
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(228, 52)
+		b.custom_minimum_size = Vector2(228, 44)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		var active := pid == current_id
 		b.set_meta("active", active)
@@ -815,19 +820,19 @@ func _refresh_options() -> void:
 		b.add_theme_stylebox_override("pressed", Kit.flat_box(SLATE_PLUS, T.A_RADIUS_CARD, true, 6.0, 0.0))
 		options_list.add_child(b)
 		var nm := _new_label("VariantName", str(part.get("name", pid)), 11, TEXT1, T.a_body_font(true))
-		nm.position = Vector2(10, 4)
-		nm.size = Vector2(216, 18)
+		nm.position = Vector2(10, 3)
+		nm.size = Vector2(216, 16)
 		nm.tooltip_text = str(part.get("name", pid))
 		b.add_child(nm)
 		var delta_text: String = model.variant_delta(fam, pid) if _advanced else model.variant_delta_plain(fam, pid)
 		if active and not _advanced:
 			delta_text = "In use"
-		var delta := _new_label("VariantDelta", delta_text, 9, AMBER if active else TEXT2)
-		delta.position = Vector2(10, 23)
+		var delta := _new_label("VariantDelta", delta_text, 10, AMBER if active else TEXT2)
+		delta.position = Vector2(10, 21)
 		delta.size = Vector2(216, 15)
 		b.add_child(delta)
 		if _advanced:
-			var exact := _new_label("VariantExact", _exact_variant_line(fam, part), 8, TEXT3, T.a_mono_font())
+			var exact := _new_label("VariantExact", _exact_variant_line(fam, part), 10, TEXT3, T.a_mono_font())
 			exact.position = Vector2(10, 37)
 			exact.size = Vector2(216, 12)
 			b.add_child(exact)
@@ -936,7 +941,7 @@ func _refresh_hint() -> void:
 		if _advanced:
 			lbl_hint.text = "Drag a part onto the rocket. Drag empty space to turn the view. Pinch to zoom."
 		else:
-			lbl_hint.text = "Drag a part onto the rocket. Drag empty space to turn. Pinch to zoom."
+			lbl_hint.text = "Drag parts. Turn. Pinch."
 	if btn_undo != null:
 		btn_undo.disabled = not model.can_undo()
 	if btn_remove != null:
@@ -984,7 +989,7 @@ func apply_layout(vp: Vector2) -> void:
 	var W := safe.size.x
 	var H := safe.size.y
 	var top_h := 44.0 if agency_mode else 48.0
-	var left_w := 160.0 if not _compact else 152.0
+	var left_w := 220.0
 	var right_w := 284.0 if not _compact else 252.0
 	var gap := 8.0
 	# Top bar.
@@ -1001,13 +1006,13 @@ func apply_layout(vp: Vector2) -> void:
 	x += 100.0
 	# Compact top bar: keep every label readable and each target >= 44 px.
 	var compact_btn := _compact
-	var bw_back: float = 62.0 if compact_btn else 76.0
-	var bw_undo: float = 58.0 if compact_btn else 70.0
-	var bw_save: float = 54.0 if compact_btn else 68.0
-	var bw_remove: float = 76.0 if compact_btn else 92.0
-	var bw_use: float = (88.0 if compact_btn else 96.0) if agency_mode else (56.0 if compact_btn else 72.0)
+	var bw_back: float = 66.0 if compact_btn else 78.0
+	var bw_undo: float = 64.0 if compact_btn else 74.0
+	var bw_save: float = 62.0 if compact_btn else 70.0
+	var bw_remove: float = 82.0 if compact_btn else 96.0
+	var bw_use: float = 88.0
 	var bw_legacy: float = 104.0 if compact_btn else 128.0
-	var gap_btn: float = 4.0 if compact_btn else 6.0
+	var gap_btn: float = 8.0
 	var show_legacy: bool = _advanced and btn_legacy != null
 	var top_font: int = 10 if compact_btn else 12
 	var btn_y: float = 0.0 if agency_mode else 2.0
@@ -1016,9 +1021,10 @@ func apply_layout(vp: Vector2) -> void:
 		if b != null:
 			(b as Button).add_theme_font_size_override("font_size", top_font)
 	var right_x := W - 8.0
-	btn_use.position = Vector2(right_x - bw_use, btn_y)
-	btn_use.size = Vector2(bw_use, btn_h)
-	right_x -= bw_use + gap_btn
+	var _strip_open: bool = _compact and options_sheet != null and options_sheet.visible
+	var use_y: float = (H - minf(H - 56.0, maxf(200.0, floorf(H * 0.52))) - 52.0) if _strip_open else (H - 8.0 - 44.0)
+	btn_use.position = Vector2(W - 8.0 - bw_use, use_y)
+	btn_use.size = Vector2(bw_use, 44.0)
 	btn_save.position = Vector2(right_x - bw_save, btn_y)
 	btn_save.size = Vector2(bw_save, btn_h)
 	right_x -= bw_save + gap_btn
@@ -1053,14 +1059,14 @@ func apply_layout(vp: Vector2) -> void:
 		ptitle.size = Vector2(130, 14)
 		ptitle.add_theme_font_size_override("font_size", 11)
 	# 2 x 2 category chips, 44 px targets.
-	var cw := (left_w - 16.0 - 4.0) * 0.5
+	var cw := floorf((left_w - 16.0 - 8.0) * 0.5)
 	var chip_ids := ["engines", "tanks", "boosters", "utility"]
 	for i in chip_ids.size():
 		var cb := chip_buttons[chip_ids[i]] as Button
-		cb.position = Vector2(8.0 + float(i % 2) * (cw + 4.0), 16.0 + float(i / 2) * 48.0)
+		cb.position = Vector2(8.0 + float(i % 2) * (cw + 8.0), 16.0 + float(i / 2) * 52.0)
 		cb.size = Vector2(cw, 44.0)
 		cb.add_theme_font_size_override("font_size", 10)
-	var y := 112.0
+	var y := 124.0
 	if _advanced:
 		var sl := part_panel.get_node_or_null("AdvancedSearchLabel") as Control
 		if sl != null:
@@ -1069,14 +1075,14 @@ func apply_layout(vp: Vector2) -> void:
 			search_edit.position = Vector2(8, 110)
 			search_edit.size = Vector2(left_w - 16, 30)
 			search_edit.add_theme_font_size_override("font_size", 10)
-		y = 144.0
+		y = 156.0
 	if part_scroll != null:
 		part_scroll.position = Vector2(6, y)
 		part_scroll.size = Vector2(left_w - 12, maxf(44.0, part_panel.size.y - y - 6.0))
 	for fam_id in tile_buttons.keys():
 		var tb := tile_buttons[fam_id] as Button
 		if tb != null:
-			_layout_tile(tb, maxf(130.0, left_w - 18.0))
+			_layout_tile(tb, maxf(130.0, left_w - 18.0 - 52.0))
 
 	# Right zone: one panel at a time, no colour strip offset.
 	var panel_open: bool = (model != null and model.options_family != "") or specs_card.visible
@@ -1085,29 +1091,61 @@ func apply_layout(vp: Vector2) -> void:
 	var panel_h: float = maxf(180.0, H - panel_y - 10.0)
 	if not panel_open:
 		panel_h = minf(panel_h, 270.0)
-	options_sheet.position = Vector2(_sheet_right_x, panel_y)
-	options_sheet.size = Vector2(right_w, panel_h)
-	options_title.position = Vector2(10, 2)
-	options_title.size = Vector2(right_w - 58, 44)
-	btn_sheet_close.position = Vector2(right_w - 46, 2)
-	btn_sheet_close.size = Vector2(44, 44)
-	var sheet_h := options_sheet.size.y
-	btn_drag_grip.position = Vector2(10, sheet_h - 48.0)
-	btn_drag_grip.size = Vector2(right_w - 20.0, 44.0)
-	if variant_scroll != null:
-		variant_scroll.position = Vector2(8, 48)
-		variant_scroll.size = Vector2(right_w - 16.0, maxf(44.0, sheet_h - 102.0))
-	for vr in variant_rows:
-		var vb := vr as Button
-		if vb != null:
-			vb.custom_minimum_size = Vector2(maxf(220.0, right_w - 16.0), 52.0)
+	if _compact and part_scroll != null:
+		var st_h: float = minf(H - 56.0, maxf(200.0, floorf(H * 0.52)))
+		if options_sheet != null and options_sheet.visible:
+			var scroll_local_y: float = part_panel.position.y + part_scroll.position.y
+			part_scroll.size.y = maxf(44.0, H - st_h - 6.0 - scroll_local_y)
+	if _compact:
+		# Phone: options open as a bottom strip across the full safe width.
+		var strip_h: float = minf(H - 56.0, maxf(200.0, floorf(H * 0.52)))
+		options_sheet.position = Vector2(0.0, H - strip_h)
+		options_sheet.size = Vector2(W, strip_h)
+		options_title.position = Vector2(12, 0)
+		options_title.size = Vector2(W - 72, 44)
+		btn_sheet_close.position = Vector2(W - 8 - 44, 0)
+		btn_sheet_close.size = Vector2(44, 44)
+		var strip_hh := options_sheet.size.y
+		btn_drag_grip.position = Vector2(8, strip_hh - 48.0)
+		btn_drag_grip.size = Vector2(W - 16.0, 44.0)
+		if variant_scroll != null:
+			variant_scroll.position = Vector2(8, 48)
+			variant_scroll.size = Vector2(W - 16.0, maxf(44.0, strip_hh - 104.0))
+		options_list.columns = 2
+		var vcol_w: float = floorf((W - 8.0 * 3.0) * 0.5)
+		for vr in variant_rows:
+			var vb0 := vr as Button
+			if vb0 != null:
+				vb0.custom_minimum_size = Vector2(vcol_w, 44.0)
+		var sel_tile := tile_buttons.get(model.options_family, null) as Control
+		if sel_tile != null and part_scroll != null:
+			part_scroll.call_deferred("ensure_control_visible", sel_tile)
+	else:
+		options_sheet.position = Vector2(_sheet_right_x, panel_y)
+		options_sheet.size = Vector2(right_w, panel_h)
+		options_title.position = Vector2(10, 2)
+		options_title.size = Vector2(right_w - 58, 44)
+		btn_sheet_close.position = Vector2(right_w - 46, 2)
+		btn_sheet_close.size = Vector2(44, 44)
+		var sheet_h := options_sheet.size.y
+		btn_drag_grip.position = Vector2(10, sheet_h - 48.0)
+		btn_drag_grip.size = Vector2(right_w - 20.0, 44.0)
+		if variant_scroll != null:
+			variant_scroll.position = Vector2(8, 48)
+			variant_scroll.size = Vector2(right_w - 16.0, maxf(44.0, sheet_h - 102.0))
+		options_list.columns = 1
+		for vr in variant_rows:
+			var vb := vr as Button
+			if vb != null:
+				vb.custom_minimum_size = Vector2(maxf(220.0, right_w - 16.0), 52.0)
 	specs_card.position = Vector2(_sheet_right_x, panel_y)
 	specs_card.size = Vector2(right_w, panel_h)
 	_layout_specs(right_w, specs_card.size.y)
 	# Stats panel below the right zone; hidden while a right panel is open.
 	var stats_w := right_w
 	var stats_h := 108.0 if _compact else (126.0 if _advanced else 108.0)
-	stats_panel.position = Vector2(W - stats_w - 12.0, H - stats_h - 6.0)
+	var stats_bottom: float = H - 6.0 if not _compact else H - 8.0 - 44.0 - 8.0
+	stats_panel.position = Vector2(W - stats_w - 12.0, stats_bottom - stats_h)
 	stats_panel.size = Vector2(stats_w, stats_h)
 	stats_panel.visible = not (options_sheet.visible or specs_card.visible)
 	_layout_stats(stats_w, stats_h)
@@ -1124,11 +1162,11 @@ func apply_layout(vp: Vector2) -> void:
 	lbl_hint.add_theme_font_size_override("font_size", 10 if _compact else 11)
 	btn_options.position = Vector2(hw - hint_btn_w * 2.0 - 8.0, 1.0)
 	btn_options.size = Vector2(hint_btn_w, 44.0)
-	btn_specs.position = Vector2(hw - hint_btn_w - 4.0, 1.0)
+	btn_specs.position = Vector2(hw - hint_btn_w, 1.0)
 	btn_specs.size = Vector2(hint_btn_w, 44.0)
 	for hb in [btn_options, btn_specs]:
 		if hb != null:
-			(hb as Button).add_theme_font_size_override("font_size", 9 if _compact else 11)
+			(hb as Button).add_theme_font_size_override("font_size", 10 if _compact else 11)
 	# Advanced help rows above the hint bar (Advanced only, never in Simple).
 	if advanced_panel != null:
 		var adv_h := 88.0 if _compact else 92.0
@@ -1234,8 +1272,8 @@ func _layout_stats(w: float, h: float) -> void:
 		var cw := (w - 20.0) * 0.5
 		var ty := 26.0 + float(row) * 36.0
 		lab.position = Vector2(10.0 + col * cw, ty)
-		lab.size = Vector2(cw - 4.0, 12.0)
-		val.position = Vector2(10.0 + col * cw, ty + 12.0)
+		lab.size = Vector2(cw - 4.0, 14.0)
+		val.position = Vector2(10.0 + col * cw, ty + 15.0)
 		val.size = Vector2(cw - 4.0, 20.0)
 		i += 1
 
@@ -1257,8 +1295,8 @@ func _layout_tile(tile: Button, w: float) -> void:
 		role.position = Vector2(52, 23)
 		role.size = Vector2(maxf(30.0, w - 56.0), 16)
 	if menu != null:
-		# 44x44 target at the bottom-right of the 88 px row.
-		menu.position = Vector2(w - 46.0, ModelScript.PART_ROW_MIN_H - 46.0)
+		# 44x44 target sits beside the tile in its row, with an 8 px gap.
+		menu.custom_minimum_size = Vector2(44, 44)
 		menu.size = Vector2(44, 44)
 	if bar != null:
 		bar.size = Vector2(4, ModelScript.PART_ROW_MIN_H - 12.0)
@@ -1277,13 +1315,15 @@ func stage_free_rect() -> Rect2:
 	var layout_w: float = (ui.size.x if ui != null and ui.size.x > 1.0 else _vp.x)
 	var layout_h: float = (ui.size.y if ui != null and ui.size.y > 1.0 else _vp.y)
 	var right := layout_w - 4.0
-	if options_sheet != null and options_sheet.visible:
+	if options_sheet != null and options_sheet.visible and not _compact:
 		right = minf(right, options_sheet.position.x - 4.0)
 	if specs_card != null and specs_card.visible:
 		right = minf(right, specs_card.position.x - 4.0)
 	if stats_panel != null and stats_panel.visible:
 		right = minf(right, stats_panel.position.x - 4.0)
 	var bottom := layout_h - 4.0
+	if options_sheet != null and options_sheet.visible and _compact:
+		bottom = minf(bottom, options_sheet.position.y - 6.0)
 	if hint_bar != null:
 		bottom = minf(bottom, hint_bar.position.y - 4.0)
 	if advanced_panel != null and advanced_panel.visible:
@@ -1304,7 +1344,13 @@ func _refresh_hotspot_positions() -> void:
 	# They no longer cover the rocket or each other at 844x390.
 	var free: Rect2 = stage_free_rect()
 	var size: float = ModelScript.TARGET_MIN_PX
-	var step: float = size + 4.0
+	var step: float = size + 8.0
+	var h_cols: int = 2
+	if free.end.y - free.position.y < step * 3.0 - 8.0:
+		if free.end.x - free.position.x >= step * 6.0 - 8.0:
+			h_cols = 6
+		elif free.end.x - free.position.x >= step * 3.0 - 8.0:
+			h_cols = 3
 	var max_x := maxf(free.position.x, free.end.x - size)
 	var max_y := maxf(free.position.y, free.end.y - size)
 	for i in ModelScript.SOCKET_ORDER.size():
@@ -1312,8 +1358,8 @@ func _refresh_hotspot_positions() -> void:
 		if not hotspot_buttons.has(slot):
 			continue
 		var b := hotspot_buttons[slot] as Button
-		var col := i % 2
-		var row := int(i / 2)
+		var col := i % h_cols
+		var row := int(i / h_cols)
 		var p := Vector2(
 			clampf(free.position.x + float(col) * step, free.position.x, max_x),
 			clampf(free.position.y + float(row) * step, free.position.y, max_y))
@@ -1482,7 +1528,6 @@ func _on_selected_specs() -> void:
 
 func _close_options() -> void:
 	model.options_family = ""
-	model.selected_slot = ""
 	last_ui_event = "close_options"
 	_refresh_all()
 
@@ -1581,6 +1626,9 @@ func _input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.device == InputEvent.DEVICE_ID_EMULATION:
 			return
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and options_sheet != null and options_sheet.visible and not options_sheet.get_global_rect().has_point(mb.position):
+			_close_options()
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
 			if _press_family != "":
 				_press_family = ""
@@ -1648,9 +1696,12 @@ func _touch_hit(pos: Vector2) -> Dictionary:
 			var tile := tile_buttons[fam] as Button
 			if tile == null or not is_instance_valid(tile) or not tile.is_visible_in_tree():
 				continue
+			if part_scroll != null and not part_scroll.get_global_rect().has_point(pos):
+				continue
 			if not tile.get_global_rect().has_point(pos):
 				continue
-			var menu := tile.get_node_or_null("BtnTileMenu") as Button
+			var row_parent := tile.get_parent()
+			var menu := row_parent.get_node_or_null("BtnTileMenu") as Button if row_parent != null else null
 			if menu != null and menu.get_global_rect().has_point(pos):
 				# The 3-line button is a normal Button tap (mouse or finger).
 				out["mode"] = "menu"
@@ -1671,6 +1722,9 @@ func _touch_hit(pos: Vector2) -> Dictionary:
 		out["mode"] = "grip"
 		out["family"] = model.options_family
 		return out
+	if options_sheet != null and options_sheet.visible and options_sheet.get_global_rect().has_point(pos):
+		out["mode"] = "ignore"
+		return out
 	if _pos_in_ui(pos):
 		out["mode"] = "ignore"
 	return out
@@ -1684,6 +1738,12 @@ func _touch_distance() -> float:
 
 func _handle_touch(t: InputEventScreenTouch) -> void:
 	var pos := t.position
+	if not t.pressed and t.index == _swallow_touch:
+		_swallow_touch = -1
+		_touch_fingers.erase(t.index)
+		_touch_order.erase(t.index)
+		get_viewport().set_input_as_handled()
+		return
 	if t.pressed:
 		_touch_fingers[t.index] = pos
 		_touch_order.append(t.index)
@@ -1715,6 +1775,12 @@ func _begin_touch_primary(index: int, pos: Vector2) -> void:
 	_touch_last = pos
 	_touch_drag_started = false
 	_camera_locked_all = false
+	if options_sheet != null and options_sheet.visible and not options_sheet.get_global_rect().has_point(pos):
+		_close_options()
+		_touch_mode = "ignore"
+		_swallow_touch = index
+		get_viewport().set_input_as_handled()
+		return
 	var hit: Dictionary = _touch_hit(pos)
 	_touch_mode = str(hit.get("mode", "ignore"))
 	_touch_family = str(hit.get("family", ""))

@@ -201,12 +201,12 @@ func _test_ui() -> void:
 	check(ed.tile_buttons.has("booster_tank") and ed.tile_buttons.has("ship_tank"), "Tanks chip shows 2 tank tiles")
 	var tile := ed.tile_buttons["booster_tank"] as Button
 	check(tile.custom_minimum_size.x >= 64.0 and tile.custom_minimum_size.y >= 64.0, "tile is at least 68x64")
-	check(tile.find_child("BtnTileMenu", true, false) != null, "tile has a 3-line options button")
+	check(tile.get_parent().get_node_or_null("BtnTileMenu") != null, "tile has a 3-line options button")
 	var icon := tile.find_child("Icon", true, false) as TextureRect
 	check(icon != null and icon.texture != null, "tile has a rendered icon")
 	check((tile.find_child("Role", true, false) as Label).text == "STAGE 1 TANK", "tile shows role text")
 	# Three-line button opens the options sheet with variants and a Drag out grip.
-	var menu_btn := tile.find_child("BtnTileMenu", true, false) as Button
+	var menu_btn := tile.get_parent().get_node_or_null("BtnTileMenu") as Button
 	menu_btn.pressed.emit()
 	await _frames(1)
 	check(ed.options_sheet.visible and ed.model.options_family == "booster_tank", "3-line button opens tank options sheet")
@@ -370,7 +370,7 @@ func _test_usability_844() -> void:
 	await _frames(1)
 	var tank_tile := ed.tile_buttons["booster_tank"] as Button
 	check(tank_tile != null, "usability: booster tank tile is visible under Tanks")
-	(tank_tile.find_child("BtnTileMenu", true, false) as Button).pressed.emit()
+	(tank_tile.get_parent().get_node_or_null("BtnTileMenu") as Button).pressed.emit()
 	await _frames(1)
 	check(ed.options_sheet.visible, "usability: 3-line button opens tank options")
 	var heavy_row := ed.options_list.find_child("Variant_heavy_1300", true, false) as Button

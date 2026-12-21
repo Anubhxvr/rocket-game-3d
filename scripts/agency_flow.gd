@@ -19,6 +19,7 @@ const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const DesignScript = preload("res://scripts/rocket_design.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
 const ContentDBScript = preload("res://scripts/content_db.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 
 const FLYIN_DURATION := 1.6
 const FADE_DURATION := 0.24
@@ -136,16 +137,9 @@ func set_safe_area_world(rect: Rect2) -> void:
 func apply_safe_area(vp: Vector2) -> void:
 	if editor == null or not is_instance_valid(editor):
 		return
-	var rect := Rect2(0, 0, vp.x, vp.y)
+	var rect: Rect2 = SafeArea.for_viewport(vp)
 	if safe_rect_override.size.x > 1.0 and safe_rect_override.size.y > 1.0:
 		rect = safe_rect_override
-	else:
-		var ds := DisplayServer.get_display_safe_area()
-		var win := DisplayServer.window_get_size()
-		if ds.size.x > 1 and ds.size.y > 1 and win.x > 0 and win.y > 0:
-			var sx: float = vp.x / float(win.x)
-			var sy: float = vp.y / float(win.y)
-			rect = Rect2(float(ds.position.x) * sx, float(ds.position.y) * sy, float(ds.size.x) * sx, float(ds.size.y) * sy)
 	editor.safe_area_world = rect
 	editor.apply_layout(vp)
 
@@ -281,7 +275,7 @@ func _ensure_board() -> void:
 	mission_board.add_child(lbl_world)
 	lbl_dv = _mk_label("BoardDv", "Needs 0 m/s", 10, T.A_TEXT1, true)
 	mission_board.add_child(lbl_dv)
-	lbl_reason = _mk_label("BoardReason", "", 9, T.A_TEXT2, false)
+	lbl_reason = _mk_label("BoardReason", "", 10, T.A_TEXT2, false)
 	lbl_reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_reason.clip_text = true
 	mission_board.add_child(lbl_reason)
@@ -303,7 +297,7 @@ func layout_mission_board() -> void:
 		return
 	var W: float = editor.last_safe_rect.size.x if editor.last_safe_rect.size.x > 1.0 else editor._vp.x
 	var compact: bool = W <= 900.0
-	var left_w: float = 160.0 if not compact else 152.0
+	var left_w: float = 220.0
 	var right_w: float = 284.0 if not compact else 252.0
 	var gap: float = 8.0
 	var bx: float = left_w + gap * 2.0

@@ -225,7 +225,7 @@ func _test_full_touch_build() -> void:
 	# 4. Ship tank: 3-line button tap -> Options -> one-tap variant -> grip drag onto socket.
 	await _tap(_button_pt(ed.chip_buttons["tanks"] as Button))
 	var ship_tile := ed.tile_buttons["ship_tank"] as Button
-	var menu_btn := ship_tile.get_node("BtnTileMenu") as Button
+	var menu_btn := ship_tile.get_parent().get_node("BtnTileMenu") as Button
 	await _tap(_button_pt(menu_btn))
 	check(ed.options_sheet.visible and ed.model.options_family == "ship_tank", "tap on the 3-line button opens tank Options")
 	var long_row := ed.options_list.find_child("Variant_long_600", true, false) as Button
@@ -263,9 +263,11 @@ func _test_full_touch_build() -> void:
 	var heavy_row := ed.options_list.find_child("Variant_heavy_1300", true, false) as Button
 	await _tap(_button_pt(heavy_row))
 	check(ed.model.design.booster_tank_id == "heavy_1300", "one tap swaps the booster tank variant")
-	# Second tap on the same part = Specs.
+	# Tap outside closes the options strip; SPECS opens the specs card.
 	await _tap(_hotspot_pt(ed, "booster_tank"))
-	check(ed.specs_card.visible and ed.model.options_family == "", "second tap on the same part opens Specs")
+	check(not ed.options_sheet.visible, "tap outside closes the options strip")
+	await _tap(_button_pt(ed.btn_specs))
+	check(ed.specs_card.visible and ed.model.options_family == "", "SPECS opens Specs after the strip closes")
 	check(ed.specs_finish_panel.visible, "tank Specs shows the 10 finishes")
 	await _tap(_button_pt(ed.finish_buttons["gold_foil"] as Button))
 	check(ed.model.design.booster_finish == "gold_foil", "one tap on a finish swatch changes the tank finish")
@@ -300,11 +302,11 @@ func _test_full_touch_build() -> void:
 	check(ed.model.design.fins_id != "" and ed.model.design.is_complete(), "fins placed again with a finger after undo")
 	await _close_right_panel(ed)
 
-	# 9. Remove + undo through touch taps.
+	# 9. Remove + undo through touch taps; REMOVE closes the options strip and acts.
 	await _tap(_hotspot_pt(ed, "nose"))
 	check(ed.model.selected_slot == "nose" and ed.options_sheet.visible, "Options open before remove")
 	await _tap(_button_pt(ed.btn_remove))
-	check(ed.model.design.nose_id == "" and ed.last_ui_event == "remove", "touch tap on REMOVE removes the selected part")
+	check(not ed.options_sheet.visible and ed.model.design.nose_id == "" and ed.last_ui_event == "remove", "touch tap on REMOVE closes strip and removes the selected part")
 	await _tap(_button_pt(ed.btn_undo))
 	check(ed.model.design.nose_id != "", "UNDO restores the removed part")
 
@@ -483,7 +485,7 @@ func _test_tap_specs_and_advanced() -> void:
 	# Simple vs Advanced rows at 844x390.
 	check(not ed.advanced_panel.visible, "Simple hides the Advanced help rows")
 	var simple_hint: String = ed.lbl_hint.text
-	check(simple_hint.contains("Drag a part") and simple_hint.contains("Pinch to zoom"), "Simple hint is plain words: " + simple_hint)
+	check(simple_hint.contains("Drag parts") and simple_hint.contains("Pinch"), "Simple hint is plain words: " + simple_hint)
 	check(not simple_hint.contains("450") and not simple_hint.contains("orbit"), "Simple hint has no technical terms")
 	for slot in ed.hotspot_buttons.keys():
 		check((ed.hotspot_buttons[slot] as Button).text == "≡", "Simple hot-spot uses the plain symbol")
@@ -539,9 +541,10 @@ func _test_layout_sizes() -> void:
 			var tr: Rect2 = tile.get_global_rect()
 			check(tr.size.y >= 88.0 - 0.5 and tr.size.x >= Model.TARGET_MIN_PX, "part row >= 88 px " + str(fam) + tag + ": " + str(tr.size))
 			check(panel.encloses(tr), "part row inside panel " + str(fam) + tag)
-			var menu := tile.get_node_or_null("BtnTileMenu") as Button
+			var menu := tile.get_parent().get_node_or_null("BtnTileMenu") as Button
 			var mr: Rect2 = menu.get_global_rect()
-			check(mr.size.x >= 44.0 and mr.size.y >= 44.0 and tr.encloses(mr), "3-line button >= 44 px inside row " + str(fam) + tag + ": " + str(mr))
+			var row_r: Rect2 = (tile.get_parent() as Control).get_global_rect()
+			check(mr.size.x >= 44.0 and mr.size.y >= 44.0 and row_r.encloses(mr) and row_r.encloses(tr) and mr.position.x >= tr.end.x + 7.5, "3-line button >= 44 px beside tile with 8 px gap " + str(fam) + tag + ": " + str(mr))
 		for cid in ed.chip_buttons.keys():
 			var cb := ed.chip_buttons[cid] as Button
 			check(cb.size.x >= 44.0 and cb.size.y >= 44.0 and panel.encloses(cb.get_global_rect()), "chip >= 44 px " + str(cid) + tag)
@@ -581,7 +584,11 @@ func _test_layout_sizes() -> void:
 		for vr in ed.variant_rows:
 			var vb := vr as Button
 			check(vb.get_global_rect().size.y >= 44.0, "variant row >= 44 px" + tag)
-			check(sheet.encloses(vb.get_global_rect()), "variant row inside options sheet" + tag)
+			if sz.x <= 900.0:
+				var vr_r: Rect2 = vb.get_global_rect()
+				check(vr_r.position.x >= sheet.position.x and vr_r.end.x <= sheet.end.x and vr_r.position.y >= sheet.position.y, "variant row fits options strip width" + tag)
+			else:
+				check(sheet.encloses(vb.get_global_rect()), "variant row inside options sheet" + tag)
 		# Specs open with finish grid: grid clear of the top bar, targets >= 44, hot-spots clear.
 		ed._on_selected_specs()
 		await _frames(1)

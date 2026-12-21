@@ -318,7 +318,7 @@ func _test_pictures() -> void:
 	check(icon != null and icon.texture != null and icon.texture == ed._part_picture(fitted, "booster_tank"), "tile icon is the fitted booster tank picture")
 	var before_tex: Texture2D = icon.texture
 	# Open options, swap to Heavy Booster Tank, and check the tile picture changes.
-	(tile.find_child("BtnTileMenu", true, false) as Button).pressed.emit()
+	(tile.get_parent().get_node_or_null("BtnTileMenu") as Button).pressed.emit()
 	await _frames(1)
 	var row := ed.options_list.find_child("Variant_heavy_1300", true, false) as Button
 	check(row != null, "Heavy Booster Tank row exists")
@@ -335,8 +335,8 @@ func _test_pictures() -> void:
 	var loaded_before := int(ed.get_picture_stats().loaded)
 	ed._part_picture("heavy_1300", "booster_tank")
 	check(int(ed.get_picture_stats().loaded) == loaded_before, "picture cache hit does not reload")
-	# A real tile drag shows the dragged part's picture (not a generic icon).
-	(tile.find_child("BtnTileMenu", true, false) as Button).pressed.emit()
+	# Close the options strip, then a real tile drag shows the dragged part's picture.
+	(ed.btn_sheet_close as Button).pressed.emit()
 	await _frames(1)
 	var from: Vector2 = _tile_pt(ed, "booster_tank")
 	var to: Vector2 = _slot_pt(ed, "booster_engine")
