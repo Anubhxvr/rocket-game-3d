@@ -126,7 +126,8 @@ func apply_layout() -> void:
 	var w: float = maxf(size.x, 320.0)
 	var h: float = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
 	var pad: float = T.A_SPACE_2 if compact else T.A_SPACE_4
-	var safe: Rect2 = SafeArea.for_viewport(get_viewport_rect().size)
+	var vp_sz: Vector2 = get_viewport_rect().size
+	var safe: Rect2 = SafeArea.for_viewport(Vector2(w, maxf(vp_sz.y, size.y)))
 	var btn_w: float = 92.0 if compact else 112.0
 	var help_w: float = 84.0 if compact else 96.0
 	var by: float = maxf(safe.position.y, (h - T.A_CONTROL_MIN) * 0.5)
