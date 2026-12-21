@@ -1,5 +1,5 @@
 {
-	"checks": 142,
+	"checks": 138,
 	"collision": [
 		{
 			"contact_count": 1,
@@ -106,53 +106,52 @@
 		}
 	},
 	"performance": {
-		"before": {
-			"base_commit": "8e81a20",
-			"godot": "4.7.2-stable (official)",
-			"one": {
-				"collision_shapes": 1.0,
-				"frames": 400.0,
-				"mean_ms": 0.4198,
-				"median_ms": 0.417,
-				"p95_ms": 0.473,
-				"targets": 1.0
+		"base_commit": "309e5d880680de216a184b1d6402a8d398b37eca",
+		"base_one_median_ms": 0.573,
+		"base_three_median_ms": 0.539,
+		"current_one_median_ms": 0.573,
+		"current_three_median_ms": 0.548,
+		"limit_percent": 5.0,
+		"one_change_percent": 0.0,
+		"pairs": [
+			{
+				"base_one_ms": 0.6,
+				"base_three_ms": 0.524,
+				"current_one_ms": 0.594,
+				"current_three_ms": 0.537,
+				"trial": 1
 			},
-			"probe": "unchanged base worktree: same frozen FlightController active craft + old CraftContactProxy, 400 steady physics frames, 60 Hz",
-			"three": {
-				"collision_shapes": 3.0,
-				"frames": 400.0,
-				"mean_ms": 0.4482,
-				"median_ms": 0.436,
-				"p95_ms": 0.558,
-				"targets": 3.0
+			{
+				"base_one_ms": 0.534,
+				"base_three_ms": 0.555,
+				"current_one_ms": 0.549,
+				"current_three_ms": 0.548,
+				"trial": 2
+			},
+			{
+				"base_one_ms": 0.608,
+				"base_three_ms": 0.611,
+				"current_one_ms": 0.51,
+				"current_three_ms": 0.617,
+				"trial": 3
+			},
+			{
+				"base_one_ms": 0.54,
+				"base_three_ms": 0.528,
+				"current_one_ms": 0.573,
+				"current_three_ms": 0.532,
+				"trial": 4
+			},
+			{
+				"base_one_ms": 0.573,
+				"base_three_ms": 0.539,
+				"current_one_ms": 0.615,
+				"current_three_ms": 0.584,
+				"trial": 5
 			}
-		},
-		"one_change_percent": -2.64,
-		"targets_1": {
-			"builds_during_frames": 0,
-			"frames": 400,
-			"mean_ms": 0.4138,
-			"median_ms": 0.406,
-			"p95_ms": 0.488,
-			"trial_medians_ms": [
-				0.404,
-				0.406,
-				0.406
-			]
-		},
-		"targets_3": {
-			"builds_during_frames": 0,
-			"frames": 400,
-			"mean_ms": 0.3904,
-			"median_ms": 0.384,
-			"p95_ms": 0.46,
-			"trial_medians_ms": [
-				0.365,
-				0.384,
-				0.395
-			]
-		},
-		"three_change_percent": -11.93
+		],
+		"three_change_percent": 1.67,
+		"trials": 5
 	},
 	"shape_accuracy": [
 		{

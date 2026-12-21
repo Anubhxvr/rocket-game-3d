@@ -1,5 +1,5 @@
 {
-	"base_commit": "211b88cfc0dfd86c377f26f8353d767c509248b7",
+	"base_commit": "309e5d880680de216a184b1d6402a8d398b37eca",
 	"bindings": {
 		"clashes": [],
 		"rows": [
@@ -33,7 +33,7 @@
 			"toggle_fine_mode=button:2"
 		]
 	},
-	"checks": 127,
+	"checks": 129,
 	"controls_after": {
 		"1280x720": {
 			"min_side_px": 88.0,
@@ -950,22 +950,52 @@
 		}
 	},
 	"perf": {
-		"control_after_us": 0.711,
-		"control_before_us": 1.213,
-		"control_change_percent": -41.38,
-		"control_trials_us": [
-			0.705,
-			0.711,
-			0.723
+		"base_commit": "309e5d880680de216a184b1d6402a8d398b37eca",
+		"control_base_us": 0.595,
+		"control_change_percent": -2.18,
+		"control_current_us": 0.582,
+		"limit_percent": 5.0,
+		"pairs": [
+			{
+				"base_control_us": 0.567,
+				"base_physics_ms": 1.831,
+				"current_control_us": 0.591,
+				"current_physics_ms": 1.877,
+				"trial": 1
+			},
+			{
+				"base_control_us": 0.597,
+				"base_physics_ms": 1.804,
+				"current_control_us": 0.56,
+				"current_physics_ms": 1.828,
+				"trial": 2
+			},
+			{
+				"base_control_us": 0.6,
+				"base_physics_ms": 1.831,
+				"current_control_us": 0.582,
+				"current_physics_ms": 1.848,
+				"trial": 3
+			},
+			{
+				"base_control_us": 0.595,
+				"base_physics_ms": 1.823,
+				"current_control_us": 0.56,
+				"current_physics_ms": 1.794,
+				"trial": 4
+			},
+			{
+				"base_control_us": 0.567,
+				"base_physics_ms": 1.82,
+				"current_control_us": 0.62,
+				"current_physics_ms": 1.817,
+				"trial": 5
+			}
 		],
-		"physics_after_ms": 1.623,
-		"physics_before_ms": 1.918,
-		"physics_change_percent": -15.38,
-		"physics_trials_ms": [
-			1.507,
-			1.623,
-			1.763
-		]
+		"physics_base_ms": 1.823,
+		"physics_change_percent": 0.27,
+		"physics_current_ms": 1.828,
+		"trials": 5
 	},
 	"physics": {
 		"att_tolerance_radps": 0.001,

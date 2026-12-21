@@ -369,6 +369,109 @@ func _row_text(hud, needle: String) -> String:
 			return str(t.get("text", ""))
 	return ""
 
+const PAIR_BASE_COMMIT := "309e5d880680de216a184b1d6402a8d398b37eca"
+const PAIR_TRIALS := 5
+const PAIR_LIMIT_PERCENT := 5.0
+const PAIR_PROBE := "tools/round42_perf_probe.gd"
+
+func _run_output(exe: String, args: Array) -> Dictionary:
+	var out: Array = []
+	var code: int = OS.execute(exe, args, out, true)
+	var text := ""
+	for s in out:
+		text += str(s)
+	return {"code": code, "text": text}
+
+func _probe_json(text: String) -> Dictionary:
+	var parsed: Dictionary = {}
+	for line in text.split("\n"):
+		if line.begins_with("PAIRED_PROBE="):
+			var v = JSON.parse_string(line.substr(13))
+			if v is Dictionary:
+				parsed = v
+	return parsed
+
+func _run_perf_pair(wt: String, proj: String, home_base: String, home_cur: String, tag: String) -> Dictionary:
+	var exe := OS.get_executable_path()
+	var log_b: String = "/tmp/r43_r42_pair_%s_b.log" % tag
+	var log_c: String = "/tmp/r43_r42_pair_%s_c.log" % tag
+	var base_cmd: String = "env XDG_DATA_HOME=%s %s --headless --path %s --fixed-fps 60 --script res://%s > %s 2>&1" % [home_base, exe, wt, PAIR_PROBE, log_b]
+	var cur_cmd: String = "env XDG_DATA_HOME=%s %s --headless --path %s --fixed-fps 60 --script res://%s > %s 2>&1" % [home_cur, exe, proj, PAIR_PROBE, log_c]
+	# Start base and current probes at the same time so both see the same machine load.
+	var cmd: String = base_cmd + " & p1=$!; " + cur_cmd + " & p2=$!; wait $p1; c1=$?; wait $p2; c2=$?; echo $c1:$c2"
+	var out: Array = []
+	OS.execute("bash", ["-c", cmd], out, true)
+	var rb: Dictionary = _probe_json(FileAccess.get_file_as_string(log_b))
+	var rc: Dictionary = _probe_json(FileAccess.get_file_as_string(log_c))
+	return {"base": rb, "current": rc, "codes": str(out).strip_edges()}
+
+func _paired_performance_checks() -> void:
+	var proj: String = ProjectSettings.globalize_path("res://").trim_suffix("/")
+	var wt: String = "/tmp/r43_r42_wt_%d" % OS.get_process_id()
+	var out: Dictionary = {"base_commit": PAIR_BASE_COMMIT, "trials": PAIR_TRIALS, "limit_percent": PAIR_LIMIT_PERCENT, "pairs": []}
+	if DirAccess.dir_exists_absolute(wt):
+		_run_output("git", ["-C", proj, "worktree", "remove", "--force", wt])
+	var add: Dictionary = _run_output("git", ["-C", proj, "worktree", "add", "--detach", wt, PAIR_BASE_COMMIT])
+	check(int(add.get("code", 1)) == 0, "paired base worktree added at %s: %s" % [PAIR_BASE_COMMIT, str(add.get("text", "")).right(300)])
+	if int(add.get("code", 1)) != 0:
+		report["perf"] = out
+		return
+	var src_text: String = FileAccess.get_file_as_string("res://" + PAIR_PROBE)
+	DirAccess.make_dir_recursive_absolute(wt + "/tools")
+	var fbase := FileAccess.open(wt + "/" + PAIR_PROBE, FileAccess.WRITE)
+	if fbase != null:
+		fbase.store_string(src_text)
+		fbase.close()
+	var imp: Dictionary = _run_output(OS.get_executable_path(), ["--headless", "--path", wt, "--import"])
+	check(int(imp.get("code", 1)) == 0, "paired base worktree import ok")
+	var home_base: String = "/tmp/r43_r42_home_base_%d" % OS.get_process_id()
+	var home_cur: String = "/tmp/r43_r42_home_cur_%d" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(home_base)
+	DirAccess.make_dir_recursive_absolute(home_cur)
+	var base_ctrl: Array = []
+	var cur_ctrl: Array = []
+	var base_phys: Array = []
+	var cur_phys: Array = []
+	for trial in PAIR_TRIALS:
+		await process_frame
+		var pair: Dictionary = _run_perf_pair(wt, proj, home_base, home_cur, "%d_%d" % [OS.get_process_id(), trial + 1])
+		var rb: Dictionary = pair.get("base", {})
+		var rc: Dictionary = pair.get("current", {})
+		var bc := float(rb.get("control_usec_per_call", 0.0))
+		var cc := float(rc.get("control_usec_per_call", 0.0))
+		var bp := float(rb.get("physics_frame_ms", 0.0))
+		var cp := float(rc.get("physics_frame_ms", 0.0))
+		if bc <= 0.0 or cc <= 0.0 or bp <= 0.0 or cp <= 0.0:
+			check(false, "paired trial %d returned numbers: base=%s current=%s" % [trial + 1, str(rb), str(rc)])
+		base_ctrl.append(bc)
+		cur_ctrl.append(cc)
+		base_phys.append(bp)
+		cur_phys.append(cp)
+		(out["pairs"] as Array).append({"trial": trial + 1, "base_control_us": bc, "current_control_us": cc, "base_physics_ms": bp, "current_physics_ms": cp})
+		print("R42_PERF_PAIR trial=%d control_base_us=%.4f control_current_us=%.4f physics_base_ms=%.4f physics_current_ms=%.4f" % [trial + 1, bc, cc, bp, cp])
+	base_ctrl.sort()
+	cur_ctrl.sort()
+	base_phys.sort()
+	cur_phys.sort()
+	var bcm: float = float(base_ctrl[PAIR_TRIALS / 2])
+	var ccm: float = float(cur_ctrl[PAIR_TRIALS / 2])
+	var bpm: float = float(base_phys[PAIR_TRIALS / 2])
+	var cpm: float = float(cur_phys[PAIR_TRIALS / 2])
+	var ctrl_change: float = (ccm - bcm) / maxf(bcm, 0.000001) * 100.0
+	var phys_change: float = (cpm - bpm) / maxf(bpm, 0.000001) * 100.0
+	check(ctrl_change <= PAIR_LIMIT_PERCENT, "paired control step regressed %.2f%%" % ctrl_change)
+	check(phys_change <= PAIR_LIMIT_PERCENT, "paired physics step regressed %.2f%%" % phys_change)
+	print("R42_PERF_MEDIAN control_base_us=%.4f control_current_us=%.4f control_change=%.2f%% physics_base_ms=%.4f physics_current_ms=%.4f physics_change=%.2f%%" % [bcm, ccm, ctrl_change, bpm, cpm, phys_change])
+	out["control_base_us"] = snappedf(bcm, 0.001)
+	out["control_current_us"] = snappedf(ccm, 0.001)
+	out["control_change_percent"] = snappedf(ctrl_change, 0.01)
+	out["physics_base_ms"] = snappedf(bpm, 0.0001)
+	out["physics_current_ms"] = snappedf(cpm, 0.0001)
+	out["physics_change_percent"] = snappedf(phys_change, 0.01)
+	report["perf"] = out
+	_run_output("git", ["-C", proj, "worktree", "remove", "--force", wt])
+	_run_output("git", ["-C", proj, "worktree", "prune"])
+
 func run() -> void:
 	before = JSON.parse_string(FileAccess.get_file_as_string("res://docs/round42_before.json"))
 	check(not before.is_empty(), "docs/round42_before.json missing")
@@ -580,50 +683,11 @@ func run() -> void:
 	print("R42_SAVE file_version=%d save_cfg_version=%d hint_ids=%d hint_added=%s v4_saved=%s v4_loaded=%s v4_name='%s' schema_keys=%s" % [int(loaded.get("version", 0)), SaveStore.VERSION, SaveStore.HINT_IDS.size(), str(SaveStore.HINT_IDS.has("rcs_translation")), str(saved), str(loaded_ok), str((loaded.get("craft", []) as Array)[0].get("name", "")), str(schema_keys)])
 	report["save"] = {"v4_version": int(loaded.get("version", 0)), "v4_loaded": loaded_ok, "save_cfg_version": SaveStore.VERSION, "hint_ids": SaveStore.HINT_IDS.size(), "schema_keys": schema_keys}
 
-	# Performance: same methods as docs/round42_before.json.
-	_gm.set_physics_process(false)
-	_gm.selected_vehicle = vehicle
-	vehicle.is_autopilot = false
-	vehicle.rcs_translation_mode = false
-	vehicle.cmd_translation = Vector3.ZERO
-	vehicle.cmd_pitch = 0.0
-	vehicle.cmd_yaw = 0.25
-	vehicle.cmd_roll = 0.0
-	vehicle.is_manual_attitude_assist = false
-	for i in 30:
-		await physics_frame
-	var ctrl_samples: Array = []
-	for trial in 7:
-		var t0 := Time.get_ticks_usec()
-		for i in 3000:
-			_gm._process_manual_flight_inputs(DT)
-		ctrl_samples.append(float(Time.get_ticks_usec() - t0) / 3000.0)
-	ctrl_samples.sort()
-	var phys_trials: Array = []
-	for trial in 5:
-		for i in 20:
-			await physics_frame
-		var samples: Array = []
-		for i in 240:
-			var t0 := Time.get_ticks_usec()
-			await physics_frame
-			samples.append(float(Time.get_ticks_usec() - t0) / 1000.0)
-		samples.sort()
-		phys_trials.append(float(samples[120]))
-	phys_trials.sort()
-	var ctrl_before: float = float(before.get("perf_before", {}).get("control_usec_per_call", 0.0))
-	var phys_before: float = float(before.get("perf_before", {}).get("physics_frame_ms_median", 0.0))
-	var ctrl_after: float = float(ctrl_samples[3])
-	var phys_after: float = float(phys_trials[2])
-	var ctrl_change: float = (ctrl_after - ctrl_before) / maxf(ctrl_before, 0.000001) * 100.0
-	var phys_change: float = (phys_after - phys_before) / maxf(phys_before, 0.000001) * 100.0
-	check(ctrl_change <= 5.0, "control step regressed %.2f%%" % ctrl_change)
-	check(phys_change <= 5.0, "physics step regressed %.2f%%" % phys_change)
-	print("R42_PERF control_before_us=%.4f control_after_us=%.4f control_change=%.2f%% physics_before_ms=%.4f physics_after_ms=%.4f physics_change=%.2f%%" % [ctrl_before, ctrl_after, ctrl_change, phys_before, phys_after, phys_change])
-	report["perf"] = {"control_before_us": ctrl_before, "control_after_us": snappedf(ctrl_after, 0.001), "control_change_percent": snappedf(ctrl_change, 0.01), "physics_before_ms": phys_before, "physics_after_ms": snappedf(phys_after, 0.0001), "physics_change_percent": snappedf(phys_change, 0.01), "control_trials_us": [snappedf(float(ctrl_samples[0]), 0.001), snappedf(float(ctrl_samples[3]), 0.001), snappedf(float(ctrl_samples[6]), 0.001)], "physics_trials_ms": [snappedf(float(phys_trials[0]), 0.0001), snappedf(float(phys_trials[2]), 0.0001), snappedf(float(phys_trials[4]), 0.0001)]}
+	# Performance: paired worktree trials, interleaved base/current, medians.
+	await _paired_performance_checks()
 
 	# Cleanup and result files.
-	report["base_commit"] = str(before.get("base_commit", ""))
+	report["base_commit"] = PAIR_BASE_COMMIT
 	report["checks"] = checks
 	report["failures"] = failures
 	var f := FileAccess.open("res://docs/round42_measured.json", FileAccess.WRITE)

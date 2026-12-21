@@ -352,47 +352,116 @@ func _measure_frames(frames: int) -> Dictionary:
 	}
 
 
+const PAIR_BASE_COMMIT := "309e5d880680de216a184b1d6402a8d398b37eca"
+const PAIR_TRIALS := 5
+const PAIR_LIMIT_PERCENT := 5.0
+const PAIR_PROBE := "tools/round41_perf_probe.gd"
+
+
+func _run_output(exe: String, args: Array) -> Dictionary:
+	var out: Array = []
+	var code: int = OS.execute(exe, args, out, true)
+	var text := ""
+	for s in out:
+		text += str(s)
+	return {"code": code, "text": text}
+
+
+func _probe_json(text: String) -> Dictionary:
+	var parsed: Dictionary = {}
+	for line in text.split("\n"):
+		if line.begins_with("PAIRED_PROBE="):
+			var v = JSON.parse_string(line.substr(13))
+			if v is Dictionary:
+				parsed = v
+	return parsed
+
+
+func _run_perf_pair(wt: String, proj: String, home_base: String, home_cur: String, tag: String) -> Dictionary:
+	var exe := OS.get_executable_path()
+	var log_b: String = "/tmp/r43_r41_pair_%s_b.log" % tag
+	var log_c: String = "/tmp/r43_r41_pair_%s_c.log" % tag
+	var base_cmd: String = "env XDG_DATA_HOME=%s %s --headless --path %s --fixed-fps 60 --script res://%s > %s 2>&1" % [home_base, exe, wt, PAIR_PROBE, log_b]
+	var cur_cmd: String = "env XDG_DATA_HOME=%s %s --headless --path %s --fixed-fps 60 --script res://%s > %s 2>&1" % [home_cur, exe, proj, PAIR_PROBE, log_c]
+	# Start base and current probes at the same time so both see the same machine load.
+	var cmd: String = base_cmd + " & p1=$!; " + cur_cmd + " & p2=$!; wait $p1; c1=$?; wait $p2; c2=$?; echo $c1:$c2"
+	var out: Array = []
+	OS.execute("bash", ["-c", cmd], out, true)
+	var rb: Dictionary = _probe_json(FileAccess.get_file_as_string(log_b))
+	var rc: Dictionary = _probe_json(FileAccess.get_file_as_string(log_c))
+	return {"base": rb, "current": rc, "codes": str(out).strip_edges()}
+
+
 func _performance_checks() -> void:
-	var coastal = _design_by_name("Coastal Standard")
-	var lunar = _design_by_name("Lunar Scout")
-	var heavy = _design_by_name("Interplanetary Heavy")
-	active.global_transform = Transform3D(Basis.IDENTITY, Vector3.ZERO)
-	var out: Dictionary = {}
-	var before: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/round41_before_fair_perf.json"))
-	check(not before.is_empty(), "unchanged-code paired before baseline exists")
-	for count in [1, 3]:
-		var recs: Array = []
-		for i in count:
-			var d = coastal if i == 0 else (lunar if i == 1 else heavy)
-			var id := "perf_%d_%d" % [count, i]
-			recs.append(id)
-			check(gm.sync_contact_target(id, _record(id, d), Vector3(35.0 + 55.0 * i, 0.0, 0.0)), "perf target %s built" % id)
-		var builds0 := int(gm.contact_build_count)
-		var trials: Array = []
-		for trial in 3:
-			trials.append(await _measure_frames(400))
-		trials.sort_custom(func(a, b): return float(a.median_ms) < float(b.median_ms))
-		var m: Dictionary = (trials[1] as Dictionary).duplicate(true)
-		m["trial_medians_ms"] = [float((trials[0] as Dictionary).median_ms), float((trials[1] as Dictionary).median_ms), float((trials[2] as Dictionary).median_ms)]
-		var builds_during := int(gm.contact_build_count) - builds0
-		check(builds_during == 0, "perf %d targets: builds per 400 physics frames is 0" % count)
-		m["builds_during_frames"] = builds_during
-		out["targets_%d" % count] = m
-		for id in recs:
-			gm.remove_contact_target(str(id))
+	var proj: String = ProjectSettings.globalize_path("res://").trim_suffix("/")
+	var wt: String = "/tmp/r43_r41_wt_%d" % OS.get_process_id()
+	var out: Dictionary = {"base_commit": PAIR_BASE_COMMIT, "trials": PAIR_TRIALS, "limit_percent": PAIR_LIMIT_PERCENT, "pairs": []}
+	if DirAccess.dir_exists_absolute(wt):
+		_run_output("git", ["-C", proj, "worktree", "remove", "--force", wt])
+	var add: Dictionary = _run_output("git", ["-C", proj, "worktree", "add", "--detach", wt, PAIR_BASE_COMMIT])
+	check(int(add.get("code", 1)) == 0, "paired base worktree added at %s: %s" % [PAIR_BASE_COMMIT, str(add.get("text", "")).right(300)])
+	if int(add.get("code", 1)) != 0:
+		report["performance"] = out
+		return
+	var src_text: String = FileAccess.get_file_as_string("res://" + PAIR_PROBE)
+	DirAccess.make_dir_recursive_absolute(wt + "/tools")
+	var fbase := FileAccess.open(wt + "/" + PAIR_PROBE, FileAccess.WRITE)
+	if fbase != null:
+		fbase.store_string(src_text)
+		fbase.close()
+	var imp: Dictionary = _run_output(OS.get_executable_path(), ["--headless", "--path", wt, "--import"])
+	check(int(imp.get("code", 1)) == 0, "paired base worktree import ok")
+	var home_base: String = "/tmp/r43_r41_home_base_%d" % OS.get_process_id()
+	var home_cur: String = "/tmp/r43_r41_home_cur_%d" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(home_base)
+	DirAccess.make_dir_recursive_absolute(home_cur)
+	var base_one: Array = []
+	var cur_one: Array = []
+	var base_three: Array = []
+	var cur_three: Array = []
+	var builds_ok := true
+	for trial in PAIR_TRIALS:
 		await process_frame
-		await physics_frame
-	var one_before := float((before.get("one", {}) as Dictionary).get("median_ms", 0.0))
-	var three_before := float((before.get("three", {}) as Dictionary).get("median_ms", 0.0))
-	var one_after := float((out.get("targets_1", {}) as Dictionary).get("median_ms", 0.0))
-	var three_after := float((out.get("targets_3", {}) as Dictionary).get("median_ms", 0.0))
-	out["one_change_percent"] = snappedf((one_after - one_before) / maxf(0.0001, one_before) * 100.0, 0.01)
-	out["three_change_percent"] = snappedf((three_after - three_before) / maxf(0.0001, three_before) * 100.0, 0.01)
-	out["before"] = before
-	check(float(out.one_change_percent) <= 5.0, "one-target frame cost regression <= 5 percent: %.2f%%" % float(out.one_change_percent))
-	check(float(out.three_change_percent) <= 5.0, "three-target frame cost regression <= 5 percent: %.2f%%" % float(out.three_change_percent))
-	print("R41_PERF before_one=%.4f after_one=%.4f change=%.2f%% before_three=%.4f after_three=%.4f change=%.2f%%" % [one_before, one_after, float(out.one_change_percent), three_before, three_after, float(out.three_change_percent)])
+		var pair: Dictionary = _run_perf_pair(wt, proj, home_base, home_cur, "%d_%d" % [OS.get_process_id(), trial + 1])
+		var rb: Dictionary = pair.get("base", {})
+		var rc: Dictionary = pair.get("current", {})
+		var b1 := float((rb.get("targets_1", {}) as Dictionary).get("median_ms", 0.0))
+		var c1 := float((rc.get("targets_1", {}) as Dictionary).get("median_ms", 0.0))
+		var b3 := float((rb.get("targets_3", {}) as Dictionary).get("median_ms", 0.0))
+		var c3 := float((rc.get("targets_3", {}) as Dictionary).get("median_ms", 0.0))
+		if b1 <= 0.0 or c1 <= 0.0 or b3 <= 0.0 or c3 <= 0.0:
+			check(false, "paired trial %d returned numbers: base=%s current=%s" % [trial + 1, str(rb), str(rc)])
+		if int((rc.get("targets_1", {}) as Dictionary).get("builds_during", 1)) != 0 or int((rc.get("targets_3", {}) as Dictionary).get("builds_during", 1)) != 0:
+			builds_ok = false
+		base_one.append(b1)
+		cur_one.append(c1)
+		base_three.append(b3)
+		cur_three.append(c3)
+		(out["pairs"] as Array).append({"trial": trial + 1, "base_one_ms": b1, "current_one_ms": c1, "base_three_ms": b3, "current_three_ms": c3})
+		print("R41_PERF_PAIR trial=%d one_base=%.4f one_current=%.4f three_base=%.4f three_current=%.4f" % [trial + 1, b1, c1, b3, c3])
+	check(builds_ok, "perf builds per 1200 physics frames is 0")
+	base_one.sort()
+	cur_one.sort()
+	base_three.sort()
+	cur_three.sort()
+	var bo: float = float(base_one[PAIR_TRIALS / 2])
+	var co: float = float(cur_one[PAIR_TRIALS / 2])
+	var bt: float = float(base_three[PAIR_TRIALS / 2])
+	var ct: float = float(cur_three[PAIR_TRIALS / 2])
+	var ph_one: float = float((cur_one[PAIR_TRIALS / 2] - base_one[PAIR_TRIALS / 2]) / maxf(0.0001, base_one[PAIR_TRIALS / 2]) * 100.0)
+	var ph_three: float = float((cur_three[PAIR_TRIALS / 2] - base_three[PAIR_TRIALS / 2]) / maxf(0.0001, base_three[PAIR_TRIALS / 2]) * 100.0)
+	out["base_one_median_ms"] = snappedf(bo, 0.0001)
+	out["current_one_median_ms"] = snappedf(co, 0.0001)
+	out["one_change_percent"] = snappedf(ph_one, 0.01)
+	out["base_three_median_ms"] = snappedf(bt, 0.0001)
+	out["current_three_median_ms"] = snappedf(ct, 0.0001)
+	out["three_change_percent"] = snappedf(ph_three, 0.01)
+	check(ph_one <= PAIR_LIMIT_PERCENT, "paired one-target median regression <= 5 percent: %.2f%%" % ph_one)
+	check(ph_three <= PAIR_LIMIT_PERCENT, "paired three-target median regression <= 5 percent: %.2f%%" % ph_three)
+	print("R41_PERF_MEDIAN one_base=%.4f one_current=%.4f one_change=%.2f%% three_base=%.4f three_current=%.4f three_change=%.2f%%" % [bo, co, ph_one, bt, ct, ph_three])
 	report["performance"] = out
+	_run_output("git", ["-C", proj, "worktree", "remove", "--force", wt])
+	_run_output("git", ["-C", proj, "worktree", "prune"])
 
 
 func run() -> void:
