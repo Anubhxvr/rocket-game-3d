@@ -485,7 +485,8 @@ func _test_tap_specs_and_advanced() -> void:
 	# Simple vs Advanced rows at 844x390.
 	check(not ed.advanced_panel.visible, "Simple hides the Advanced help rows")
 	var simple_hint: String = ed.lbl_hint.text
-	check(simple_hint.contains("Drag parts") and simple_hint.contains("Pinch"), "Simple hint is plain words: " + simple_hint)
+	check(simple_hint.contains("Drag a part") and simple_hint.contains("Empty space turns") and simple_hint.contains("Two fingers zoom"), "Simple hint is whole-word guidance: " + simple_hint)
+	check(simple_hint.contains("Drag parts") == false and simple_hint.contains("Pinch") == false, "Simple hint has no clipped short wording: " + simple_hint)
 	check(not simple_hint.contains("450") and not simple_hint.contains("orbit"), "Simple hint has no technical terms")
 	for slot in ed.hotspot_buttons.keys():
 		check((ed.hotspot_buttons[slot] as Button).text == "≡", "Simple hot-spot uses the plain symbol")

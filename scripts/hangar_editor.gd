@@ -1,4 +1,5 @@
 extends Control
+const FillSwitchScript = preload("res://scripts/fill_switches.gd")
 ## Round 28 mouse/desktop 3D hangar editor. The 3D scene sits behind this
 ## Control; left part panel, right options/specs/colour zone and top actions
 ## use the "Cold vacuum, warm signal" tokens. Simple is default (UiDepth).
@@ -182,6 +183,8 @@ func _after_open() -> void:
 		scene.reset_camera()
 	apply_layout(_vp)
 	_refresh_all()
+	if is_inside_tree() and get_tree() != null and get_tree().root != null:
+		FillSwitchScript.apply_overrides(get_tree().root, true)
 
 func _exit_tree() -> void:
 	if scene != null and is_instance_valid(scene):
@@ -941,7 +944,7 @@ func _refresh_hint() -> void:
 		if _advanced:
 			lbl_hint.text = "Drag a part onto the rocket. Drag empty space to turn the view. Pinch to zoom."
 		else:
-			lbl_hint.text = "Drag parts. Turn. Pinch."
+			lbl_hint.text = "Drag a part to fit it. Empty space turns. Two fingers zoom."
 	if btn_undo != null:
 		btn_undo.disabled = not model.can_undo()
 	if btn_remove != null:

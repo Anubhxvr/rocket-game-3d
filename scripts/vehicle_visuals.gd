@@ -1,4 +1,5 @@
 extends RefCounted
+const FillSwitchScript = preload("res://scripts/fill_switches.gd")
 ## Round 6 vehicle visuals: variable per-engine Raptor/RVac bells, per-engine
 ## overlapping plumes, underside detail, hull/soot/hex-tile materials, landing
 ## legs, re-entry plasma/flap glow/trail, Max-Q collar/puffs, staging vent,
@@ -220,6 +221,13 @@ const PLUME_LOD_ON_ALT_M := 3200.0
 const PLUME_LOD_OFF_ALT_M := 3000.0
 
 static func plume_lod_for(alt: float, was_lod: bool, weak_gpu: bool, tier: int) -> bool:
+	var fill_mode := FillSwitchScript.plume_mode
+	if fill_mode == 1:
+		return false
+	if fill_mode == 2:
+		if was_lod:
+			return float(alt) > PLUME_LOD_OFF_ALT_M
+		return float(alt) > PLUME_LOD_ON_ALT_M
 	if not weak_gpu or int(tier) != TIER_HIGH:
 		return false
 	if was_lod:

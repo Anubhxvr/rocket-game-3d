@@ -56,6 +56,7 @@ const BOOT_RESOURCES: Array[String] = [
 ]
 
 signal boot_finished(ok: bool)
+const FillSwitchScript = preload("res://scripts/fill_switches.gd")
 
 var auto_start: bool = true
 var force_combo_rebuild: bool = false
@@ -376,6 +377,9 @@ func _on_runner_finished(ok: bool) -> void:
 		# Round 37 step 5: prebuild hidden screens after the title is visible.
 		if _menu != null and is_instance_valid(_menu) and _menu.has_method("schedule_deferred_hidden_prebuild"):
 			_menu.schedule_deferred_hidden_prebuild()
+		var sw := FillSwitchScript.apply_from_cmdline(main_node, _menu)
+		if not bool(sw.get("ok", false)):
+			push_error("FILL_SWITCH_ARG_ERROR " + str(sw.get("error", "unknown")))
 	else:
 		LoadingTrace.mark("boot_failed", {"step": runner.error_step if runner != null else "", "detail": runner.error_detail if runner != null else ""})
 	boot_ok = ok

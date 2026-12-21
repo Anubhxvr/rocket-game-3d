@@ -428,9 +428,7 @@ func active_shell_count() -> int:
 	var row := CloudDBScript.get_world(world_id)
 	if not bool(row.get("l1", false)):
 		return 0
-	if weak_gpu and tier == QualityTier.Tier.HIGH:
-		return int(CloudDBScript.shell_rules(tier, world_id, altitude_m, true).get("shells", 0))
-	return mini(int(row.get("shell_count", 0)), int(CloudDBScript.tier_layers(tier).get("l1_shells", 1)))
+	return int(CloudDBScript.shell_rules(tier, world_id, altitude_m, weak_gpu).get("shells", 0))
 
 func draw_call_proxy() -> int:
 	var count := 0

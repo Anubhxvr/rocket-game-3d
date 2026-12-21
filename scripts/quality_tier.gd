@@ -1,5 +1,6 @@
 class_name QualityTier
 extends RefCounted
+const FillSwitchScript = preload("res://scripts/fill_switches.gd")
 ## Three player quality presets: Low, Balanced, High.
 ##   HIGH     full look (native default on iPhone and Mac, Mobile renderer):
 ##            100% 3D scale, 64x128 ground grid, 4-octave clouds + cirrus,
@@ -442,6 +443,7 @@ static func apply(tier: int, main_node: Node, _menu_node: Node = null) -> void:
 			node.set_visual_tier(t)
 		elif "set_high_detail_plume" in node:
 			node.set_high_detail_plume(t == Tier.HIGH)
+	FillSwitchScript.apply_overrides(main_node, false)
 
 ## Called by GameManager after spawning a vehicle so new rockets get the preset look.
 static func configure_vehicle(body: Node) -> void:

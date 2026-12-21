@@ -1,5 +1,6 @@
 class_name CloudDB
 extends RefCounted
+const FillSwitchScript = preload("res://scripts/fill_switches.gd")
 ## Round 15 cloud data only. One row per world, tier layer table, R16 deck
 ## table, 64 km tile and whiteout caps. All cloud colours live here as hex;
 ## no other cloud file contains a colour literal.
@@ -253,9 +254,14 @@ static func shell_rules(tier: int, world_id: String, altitude_m: float, weak_gpu
 	var layer := tier_layers(t)
 	# High tier value is 2; keep CloudDB free of a QualityTier class dependency.
 	var stock_detail := t == 2 and bool(layer.get("l1_detail", false)) and world_id == "earth"
+	var alt := maxf(altitude_m, 0.0)
+	var fill_mode := FillSwitchScript.cloud_shell_mode
+	if fill_mode == 1:
+		return {"shells": base, "detail": stock_detail}
+	if fill_mode == 2 and alt < WEAK_SECOND_SHELL_ALT_M:
+		return {"shells": mini(base, 1), "detail": stock_detail}
 	if not weak_gpu or t != 2:
 		return {"shells": base, "detail": stock_detail}
-	var alt := maxf(altitude_m, 0.0)
 	if world_id == "earth":
 		var above_orbit := alt >= WEAK_SECOND_SHELL_ALT_M
 		return {"shells": mini(base, 2) if above_orbit else mini(base, 1), "detail": above_orbit and base >= 1}
