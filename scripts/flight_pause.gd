@@ -3,6 +3,7 @@ extends Control
 ## 320x318 at 844x390, 360x360 at 1280x720 and 1565x720. No blur, no chips.
 
 const T = preload("res://scripts/ui_tokens.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 
 var menu = null
 var hud = null
@@ -34,9 +35,10 @@ func apply_tier(_tier: int) -> void:
 func apply_layout(p: Vector2) -> void:
 	vp = p if p.x >= 100.0 and p.y >= 100.0 else Vector2(844, 390)
 	phone = vp.x <= 900.0 or vp.y <= 480.0
-	var w: float = 320.0 if phone else 360.0
-	var h: float = 318.0 if phone else 360.0
-	sheet_rect = Rect2((vp.x - w) * 0.5, (vp.y - h) * 0.5, w, h)
+	var safe: Rect2 = SafeArea.for_viewport(vp)
+	var w: float = minf(320.0 if phone else 360.0, safe.size.x)
+	var h: float = minf(334.0 if phone else 360.0, safe.size.y)
+	sheet_rect = Rect2(safe.position.x + (safe.size.x - w) * 0.5, safe.position.y + (safe.size.y - h) * 0.5, w, h)
 	_build_controls()
 	queue_redraw()
 
@@ -47,14 +49,14 @@ func _build_controls() -> void:
 	var r := sheet_rect
 	var x0: float = r.position.x + 16.0
 	var inner: float = r.size.x - 32.0
-	var y: float = r.position.y + 16.0
+	var y: float = r.position.y + 10.0
 	# Close X 44x44 at the top right.
-	controls.append({"id": "close", "rect": Rect2(r.end.x - 52.0, r.position.y + 8.0, 44, 44)})
-	# Segmented SIMPLE | ADVANCED: visual 36 high, hit 44.
-	var seg_y: float = y + 64.0
-	controls.append({"id": "seg_simple", "rect": Rect2(x0, seg_y - 4.0, 100, 44), "visual": Rect2(x0, seg_y, 100, 36)})
-	controls.append({"id": "seg_advanced", "rect": Rect2(x0 + 100.0, seg_y - 4.0, 100, 44), "visual": Rect2(x0 + 100.0, seg_y, 100, 36)})
-	var resume_y: float = seg_y + 44.0
+	controls.append({"id": "close", "rect": Rect2(r.end.x - 52.0, r.position.y + 6.0, 44, 44)})
+	# Segmented SIMPLE | ADVANCED: visual 36 high, hit 44, 8 px apart.
+	var seg_y: float = y + 54.0
+	controls.append({"id": "seg_simple", "rect": Rect2(x0, seg_y - 4.0, 96, 44), "visual": Rect2(x0, seg_y, 96, 36)})
+	controls.append({"id": "seg_advanced", "rect": Rect2(x0 + 104.0, seg_y - 4.0, 96, 44), "visual": Rect2(x0 + 104.0, seg_y, 96, 36)})
+	var resume_y: float = seg_y + 52.0
 	controls.append({"id": "resume", "rect": Rect2(x0, resume_y, inner, 48)})
 	var row_y: float = resume_y + 56.0
 	controls.append({"id": "save_exit", "rect": Rect2(x0, row_y, 140, 44)})
@@ -116,23 +118,23 @@ func _draw() -> void:
 	_box(r, Color(T.A_HUD_RAIL.r, T.A_HUD_RAIL.g, T.A_HUD_RAIL.b, 0.96), Color(1, 1, 1, 0.12), 16)
 	var x0: float = r.position.x + 16.0
 	var inner: float = r.size.x - 32.0
-	var y: float = r.position.y + 16.0
+	var y: float = r.position.y + 10.0
 	_txt("PAUSED", x0, y + 22.0, 20, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.08)
 	var ctx: String = str(hud.context_line()) if hud != null else "EARTH · ORBIT"
 	_txt(ctx, x0, y + 42.0, 12, T.A_HUD_TEXT2, false, true)
 	# Close X.
-	var cr := Rect2(r.end.x - 52.0, r.position.y + 8.0, 44, 44)
+	var cr := Rect2(r.end.x - 52.0, r.position.y + 6.0, 44, 44)
 	_box(cr, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
 	var cc := cr.get_center()
 	draw_line(cc + Vector2(-6, -6), cc + Vector2(6, 6), T.A_HUD_TEXT, 2.0, true)
 	draw_line(cc + Vector2(6, -6), cc + Vector2(-6, 6), T.A_HUD_TEXT, 2.0, true)
 	# Segmented SIMPLE | ADVANCED.
-	var seg_y: float = y + 64.0
+	var seg_y: float = y + 54.0
 	var advanced: bool = hud != null and hud.is_advanced()
 	var seg := Rect2(x0, seg_y, 200, 36)
 	_box(seg, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
-	var simple_r := Rect2(x0 + 2.0, seg_y + 2.0, 98, 32)
-	var adv_r := Rect2(x0 + 100.0, seg_y + 2.0, 98, 32)
+	var simple_r := Rect2(x0 + 2.0, seg_y + 2.0, 94, 32)
+	var adv_r := Rect2(x0 + 104.0, seg_y + 2.0, 94, 32)
 	if not advanced:
 		_box(simple_r, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 10, 0)
 	else:
@@ -140,7 +142,7 @@ func _draw() -> void:
 	_txt("SIMPLE", simple_r.position.x + simple_r.size.x * 0.5, simple_r.position.y + 21.0, 12, T.A_HUD_ON_ORANGE if not advanced else T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 0.06)
 	_txt("ADVANCED", adv_r.position.x + adv_r.size.x * 0.5, adv_r.position.y + 21.0, 12, T.A_HUD_ON_ORANGE if advanced else T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 0.06)
 	# Resume 48 full width orange.
-	var resume_y: float = seg_y + 44.0
+	var resume_y: float = seg_y + 52.0
 	var rr := Rect2(x0, resume_y, inner, 48)
 	_box(rr, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 12, 0)
 	_txt("Resume", rr.position.x + rr.size.x * 0.5, rr.position.y + 30.0, 15, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
@@ -159,7 +161,7 @@ func _draw() -> void:
 	var nr := Rect2(x0 + half + 8.0, help_y, half, 44)
 	_box(nr, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
 	_txt("New Rocket", nr.position.x + nr.size.x * 0.5, nr.position.y + 19.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
-	_txt("Keep this fleet flying", nr.position.x + nr.size.x * 0.5, nr.position.y + 33.0, 9, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("Keep this fleet flying", nr.position.x + nr.size.x * 0.5, nr.position.y + 35.0, 10, T.A_HUD_TEXT2, false, false, HORIZONTAL_ALIGNMENT_CENTER)
 	# Retry from pad / Discard flight: 32 px visual, 44 px hit.
 	var retry_y: float = help_y + 52.0
 	_txt("Retry from pad", x0 + half * 0.5, retry_y + 26.0, 13, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_CENTER)
