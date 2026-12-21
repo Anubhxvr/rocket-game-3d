@@ -834,28 +834,40 @@ func _child_perf() -> void:
 		fail_reason = "Intel High did not use the Intel path"
 	else:
 		var Design = load("res://scripts/rocket_design.gd")
-		gm.select_mission("earth_coastal_01")
-		for preset in Design.presets():
-			if str(preset.design_name) == "Coastal Standard":
-				gm.set_rocket_design(preset)
-				break
-		await _frames(2)
-		gm.start_mission_pre_audio()
-		gm.start_mission_prepare_world()
-		gm.start_mission_spawn_stack()
-		gm.start_mission_activate()
-		await _frames(8)
-		var stack = gm.get("current_stack")
-		if stack == null or not is_instance_valid(stack):
-			fail_reason = "no current stack"
+		var stack = null
+		if str(moment_def.get("scene", "flight")) == "menu":
+			# Round 51 menu row: title screen and pause menu, same sample method.
+			menu.show_title(true)
+			if menu.has_method("_refresh_resume_cards"):
+				menu._refresh_resume_cards()
+			if menu.has_method("_layout_responsive"):
+				menu._layout_responsive()
+			if bool(moment_def.get("pause", false)):
+				menu.show_pause(true)
+			await _frames(8)
 		else:
-			stack.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
-			stack.freeze = true
+			gm.select_mission(str(moment_def.get("mission", "earth_coastal_01")))
+			for preset in Design.presets():
+				if str(preset.design_name) == str(moment_def.get("rocket", "Coastal Standard")):
+					gm.set_rocket_design(preset)
+					break
+			await _frames(2)
+			gm.start_mission_pre_audio()
+			gm.start_mission_prepare_world()
+			gm.start_mission_spawn_stack()
+			gm.start_mission_activate()
+			await _frames(8)
+			stack = gm.get("current_stack")
+			if stack == null or not is_instance_valid(stack):
+				fail_reason = "no current stack"
+			else:
+				stack.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+				stack.freeze = true
+		if fail_reason == "":
 			var row := await _measure_row(tier_def, moment_def, main, gm, stack)
 			res.rows.append(row)
 			res.settings = row.get("active_settings", {})
 			failed = false
-			fail_reason = ""
 	res.error = fail_reason
 	_reset_hook_cleanup(failed, fail_reason)
 	_write_json(out_abs, res)
@@ -1053,26 +1065,30 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	result["evidence_scope"]["note"] = "Captured on a Mac with a real renderer. Metal paths are not proven in the cloud and stay unproven until this report exists."
 	result["stage_runs"] = []
 	var errors: Array = []
-	print("MAC_GATE stage 1/19 prepare safe temporary project copy")
+	var total_stages: int = Core.total_stage_count()
+	var guard_hit_reason := "whole command time guard (%d s) hit before stage start" % Core.WHOLE_LIMIT_SEC
+	var prep_t0 := Time.get_ticks_msec()
+	print("MAC_GATE stage 1/%d prepare safe temporary project copy (limit %d s)" % [total_stages, Core.stage_limit_for("prepare_copy")])
 	var sandbox_id := "AetherMacGateSandbox_%s_%d" % [run_id.replace("-", "").replace("_", ""), OS.get_process_id()]
 	var temp_root := OS.get_temp_dir()
 	var sandbox_root := temp_root.path_join("aether_mac_gate_" + run_id)
 	var copy_info := _prepare_sandbox(sandbox_root, sandbox_id)
+	var prep_elapsed := snappedf(float(Time.get_ticks_msec() - prep_t0) / 1000.0, 0.01)
 	if not bool(copy_info.ok):
 		printerr("MAC_GATE_COPY_FAILED " + str(copy_info.error))
-		_fail_coordinator(result, out_abs, shots_abs, "prepare_copy", str(copy_info.error), sandbox_root, sandbox_id)
+		var prep_fail: Array = [Core.stage_record("prepare_copy", false, "failed", str(copy_info.error), prep_elapsed, false, [])]
+		_fail_coordinator(result, out_abs, shots_abs, "prepare_copy", str(copy_info.error), sandbox_root, sandbox_id, prep_fail)
 		return
+	result.stage_runs.append(Core.stage_record("prepare_copy", true, "ok", "", prep_elapsed, false, [], {"import_mode": str(copy_info.get("import_mode", "full_import")), "cache_files": int(copy_info.get("cache_files", 0))}))
 	var import_mode := str(copy_info.get("import_mode", "full_import"))
 	# The import stage always runs. With a copied cache Godot only fills gaps.
-	print("MAC_GATE stage 2/19 import assets in the temporary copy (mode=%s, limit %d s)" % [import_mode, Core.IMPORT_LIMIT_SEC])
+	print("MAC_GATE stage 2/%d import assets in the temporary copy (mode=%s, limit %d s)" % [total_stages, import_mode, Core.stage_limit_for("sandbox_import")])
 	var imp_argv: Array = ["--headless", "--path", sandbox_root, "--import"]
-	var imp := await _run_raw_process(imp_argv, Core.IMPORT_LIMIT_SEC)
-	result.stage_runs.append({
-		"stage": "sandbox_import", "ok": bool(imp.ok), "overrun": bool(imp.overrun),
-		"elapsed_sec": imp.elapsed_sec, "error": imp.error, "argv": imp_argv,
-		"import_mode": import_mode, "import_limit_sec": Core.IMPORT_LIMIT_SEC,
+	var imp := await _run_raw_process(imp_argv, Core.stage_limit_for("sandbox_import"))
+	result.stage_runs.append(Core.stage_record("sandbox_import", bool(imp.ok), "ok" if bool(imp.ok) else ("killed" if bool(imp.overrun) else "failed"), str(imp.error), float(imp.elapsed_sec), bool(imp.overrun), imp_argv, {
+		"import_mode": import_mode, "import_limit_sec": Core.stage_limit_for("sandbox_import"),
 		"cache_files": int(copy_info.get("cache_files", 0)),
-	})
+	}))
 	if not bool(imp.ok):
 		printerr("MAC_GATE_IMPORT_FAILED " + str(imp.error) + " — stopped instead of running on a half copy.")
 		_fail_coordinator(result, out_abs, shots_abs, "sandbox_import", str(imp.error), sandbox_root, sandbox_id, result.stage_runs)
@@ -1083,13 +1099,15 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	var boot_runs: Array = []
 	for i in 3:
 		if _whole_guard_hit():
+			print("MAC_GATE stage %d/%d startup cold run %d/3 (limit %d s) skipped: whole command time guard" % [3 + i, total_stages, i + 1, Core.stage_limit_for("boot_%d" % (i + 1))])
 			boot_runs.append({"run": i + 1, "ok": false, "status": "skipped_whole_guard", "process_start_to_title_ms": null, "title_to_first_playable_ms": null, "error": "whole command time guard"})
+			result.stage_runs.append(Core.stage_record("startup_%d" % (i + 1), false, "skipped_whole_guard", guard_hit_reason, 0.0, false, [], {"run": i + 1}))
 			continue
 		_clear_sandbox_user(sandbox_id)
 		var res_path := tmp_results.path_join("boot_%d.json" % (i + 1))
-		print("MAC_GATE stage %d/19 startup cold run %d/3 (limit %d s)" % [3 + i, i + 1, Core.STARTUP_LIMIT_SEC])
-		var run := await _run_child_stage("boot_%d" % (i + 1), "boot-child", res_path, {"run": i + 1}, Core.STARTUP_LIMIT_SEC, sandbox_root, sandbox_id)
-		result.stage_runs.append({"stage": "startup_%d" % (i + 1), "ok": bool(run.ok), "overrun": bool(run.overrun), "elapsed_sec": run.elapsed_sec, "error": run.error, "argv": run.argv})
+		print("MAC_GATE stage %d/%d startup cold run %d/3 (limit %d s)" % [3 + i, total_stages, i + 1, Core.stage_limit_for("boot_%d" % (i + 1))])
+		var run := await _run_child_stage("boot_%d" % (i + 1), "boot-child", res_path, {"run": i + 1}, Core.stage_limit_for("boot_%d" % (i + 1)), sandbox_root, sandbox_id)
+		result.stage_runs.append(Core.stage_record("startup_%d" % (i + 1), bool(run.ok), str(run.get("status", "ok" if bool(run.ok) else "failed")), str(run.error), float(run.elapsed_sec), bool(run.overrun), run.argv, {"run": i + 1}))
 		var br: Dictionary = run.data if run.data is Dictionary and not (run.data as Dictionary).is_empty() else {}
 		if br.is_empty():
 			br = {"run": i + 1, "ok": false, "status": "overrun" if bool(run.overrun) else "failed", "process_start_to_title_ms": null, "title_to_first_playable_ms": null, "error": run.error, "title_wall": null}
@@ -1100,14 +1118,16 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	_clear_sandbox_user(sandbox_id)
 	# Screenshots stage.
 	var shots_res_path := tmp_results.path_join("shots.json")
-	print("MAC_GATE stage 6/19 screenshots (33 shots, limit %d s)" % Core.SHOTS_LIMIT_SEC)
+	print("MAC_GATE stage 6/%d screenshots (33 shots, limit %d s)" % [total_stages, Core.stage_limit_for("screenshots")])
 	if _whole_guard_hit():
 		errors.append("screenshots skipped: whole command time guard")
 		result.screenshots = _failed_shots_result(result.screenshots, "skipped_whole_guard")
+		result.stage_runs.append(Core.stage_record("screenshots", false, "skipped_whole_guard", guard_hit_reason, 0.0, false, []))
 	else:
-		var sr := await _run_child_stage("screenshots", "shot-child", shots_res_path, {"screenshots_dir": shots_abs}, Core.SHOTS_LIMIT_SEC, sandbox_root, sandbox_id)
-		result.stage_runs.append({"stage": "screenshots", "ok": bool(sr.ok), "overrun": bool(sr.overrun), "elapsed_sec": sr.elapsed_sec, "error": sr.error, "argv": sr.argv})
-		if sr.data is Dictionary and (sr.data as Dictionary).has("shots"):
+		var sr := await _run_child_stage("screenshots", "shot-child", shots_res_path, {"screenshots_dir": shots_abs}, Core.stage_limit_for("screenshots"), sandbox_root, sandbox_id)
+		result.stage_runs.append(Core.stage_record("screenshots", bool(sr.ok), str(sr.get("status", "ok" if bool(sr.ok) else "failed")), str(sr.error), float(sr.elapsed_sec), bool(sr.overrun), sr.argv))
+		# A killed child can leave no shots or a partial list. Never keep a gap.
+		if not bool(sr.overrun) and sr.data is Dictionary and (sr.data as Dictionary).has("shots") and ((sr.data as Dictionary).shots as Array).size() == Core.screenshot_entries("").size():
 			result.screenshots.shots = (sr.data as Dictionary).shots
 			result.screenshots.captured_count = (result.screenshots.shots as Array).size() - _failed_shot_count(result.screenshots.shots)
 			result.screenshots.failed_count = _failed_shot_count(result.screenshots.shots)
@@ -1122,17 +1142,20 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	for t in Core.TIERS:
 		for m in Core.MOMENTS:
 			var key := str(t.id) + "/" + str(m.id)
+			var perf_stage := "perf_%s_%s" % [str(t.id), str(m.id)]
 			if _whole_guard_hit():
+				print("MAC_GATE stage %d/%d frame capture %s / %s (limit %d s) skipped: whole command time guard" % [stage_no, total_stages, str(t.label), str(m.id), Core.stage_limit_for(perf_stage)])
 				perf_lookup[key] = _null_row(t, m, "skipped_whole_guard")
+				result.stage_runs.append(Core.stage_record(perf_stage, false, "skipped_whole_guard", guard_hit_reason, 0.0, false, [], {"tier": str(t.id), "moment": str(m.id)}))
 				stage_no += 1
 				continue
 			_clear_sandbox_user(sandbox_id)
 			var pres_path := tmp_results.path_join("perf_%s_%s.json" % [str(t.id), str(m.id)])
-			print("MAC_GATE stage %d/19 frame capture %s / %s (limit %d s)" % [stage_no, str(t.label), str(m.id), Core.STAGE_LIMIT_SEC])
-			var prun := await _run_child_stage("perf_%s_%s" % [str(t.id), str(m.id)], "perf-child", pres_path, {"tier": str(t.id), "moment": str(m.id)}, Core.STAGE_LIMIT_SEC, sandbox_root, sandbox_id)
+			print("MAC_GATE stage %d/%d frame capture %s / %s (limit %d s)" % [stage_no, total_stages, str(t.label), str(m.id), Core.stage_limit_for(perf_stage)])
+			var prun := await _run_child_stage(perf_stage, "perf-child", pres_path, {"tier": str(t.id), "moment": str(m.id)}, Core.stage_limit_for(perf_stage), sandbox_root, sandbox_id)
 			# Reset the tools-only hook in the coordinator too, even if the child failed or was killed.
 			Core.reset_stock_high_hook_after_stage(not bool(prun.ok), str(prun.error))
-			result.stage_runs.append({"stage": "perf_%s_%s" % [str(t.id), str(m.id)], "ok": bool(prun.ok), "overrun": bool(prun.overrun), "elapsed_sec": prun.elapsed_sec, "error": prun.error, "argv": prun.argv})
+			result.stage_runs.append(Core.stage_record(perf_stage, bool(prun.ok), str(prun.get("status", "ok" if bool(prun.ok) else "failed")), str(prun.error), float(prun.elapsed_sec), bool(prun.overrun), prun.argv, {"tier": str(t.id), "moment": str(m.id)}))
 			var pd: Dictionary = prun.data if prun.data is Dictionary else {}
 			if pd.is_empty():
 				perf_lookup[key] = _null_row(t, m, str(prun.error), true)
@@ -1152,16 +1175,18 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	var fb: Dictionary = result.fill_budget
 	if _whole_guard_hit():
 		var guard_msg := "fill stage skipped: whole command time guard"
+		print("MAC_GATE stage %d/%d fill budget probe %d rows (limit %d s, frames %d + warmup %d) skipped: whole command time guard" % [stage_no, total_stages, Core.fill_expected_rows().size(), Core.stage_limit_for("fill_budget"), Core.FILL_FRAMES, Core.FILL_WARMUP])
 		fb.failed_rows = ["fill stage: " + guard_msg]
 		fb["error"] = guard_msg
 		errors.append("fill_budget: " + guard_msg)
+		result.stage_runs.append(Core.stage_record("fill_budget", false, "skipped_whole_guard", guard_hit_reason, 0.0, false, []))
 	else:
 		_clear_sandbox_user(sandbox_id)
 		var fill_res_path := tmp_results.path_join("fill_budget.json")
-		print("MAC_GATE stage 19/19 fill budget probe %d rows (limit %d s, frames %d + warmup %d)" % [Core.fill_expected_rows().size(), Core.FILL_LIMIT_SEC, Core.FILL_FRAMES, Core.FILL_WARMUP])
-		var frun := await _run_child_stage("fill_budget", "fill-child", fill_res_path, {}, Core.FILL_LIMIT_SEC, sandbox_root, sandbox_id)
+		print("MAC_GATE stage %d/%d fill budget probe %d rows (limit %d s, frames %d + warmup %d)" % [stage_no, total_stages, Core.fill_expected_rows().size(), Core.stage_limit_for("fill_budget"), Core.FILL_FRAMES, Core.FILL_WARMUP])
+		var frun := await _run_child_stage("fill_budget", "fill-child", fill_res_path, {}, Core.stage_limit_for("fill_budget"), sandbox_root, sandbox_id)
 		Core.reset_stock_high_hook_after_stage(not bool(frun.ok), str(frun.error))
-		result.stage_runs.append({"stage": "fill_budget", "ok": bool(frun.ok), "overrun": bool(frun.overrun), "elapsed_sec": frun.elapsed_sec, "error": frun.error, "argv": frun.argv})
+		result.stage_runs.append(Core.stage_record("fill_budget", bool(frun.ok), str(frun.get("status", "ok" if bool(frun.ok) else "failed")), str(frun.error), float(frun.elapsed_sec), bool(frun.overrun), frun.argv))
 		var fd: Dictionary = frun.data if frun.data is Dictionary else {}
 		if fd.is_empty():
 			fb.failed_rows = ["fill stage: " + str(frun.error)]
@@ -1418,7 +1443,7 @@ func _run_child_stage(stage: String, role: String, result_path: String, extra: D
 	var pid := OS.create_process(OS.get_executable_path(), PackedStringArray(full))
 	if pid <= 0:
 		Core.reset_stock_high_hook_after_stage(true, "could not start child")
-		return {"ok": false, "overrun": false, "elapsed_sec": 0.0, "error": "could not start child process", "data": {}, "argv": user_args}
+		return {"ok": false, "overrun": false, "status": "failed", "elapsed_sec": 0.0, "error": "could not start child process", "data": {}, "argv": user_args}
 	var t0 := Time.get_ticks_msec()
 	var overrun := false
 	while OS.is_process_running(pid):
@@ -1433,13 +1458,13 @@ func _run_child_stage(stage: String, role: String, result_path: String, extra: D
 	var data := _read_json(result_path) if result_path != "" else {}
 	if overrun:
 		Core.reset_stock_high_hook_after_stage(true, "stage overrun")
-		return {"ok": false, "overrun": true, "elapsed_sec": snappedf(elapsed, 0.01), "error": "stage overran the %d s limit and was killed" % int(limit_sec), "data": data, "exit_code": code, "argv": user_args}
+		return {"ok": false, "overrun": true, "status": "killed", "elapsed_sec": snappedf(elapsed, 0.01), "error": "stage overran the %d s limit and was killed" % int(limit_sec), "data": data, "exit_code": code, "argv": user_args}
 	var err := ""
 	if code != 0:
 		err = str(data.get("error", "")) if data is Dictionary else ""
 		if err == "":
 			err = "child exited with code %d" % code
-	return {"ok": code == 0, "overrun": false, "elapsed_sec": snappedf(elapsed, 0.01), "error": err, "data": data, "exit_code": code, "argv": user_args}
+	return {"ok": code == 0, "overrun": false, "status": "ok" if code == 0 else "failed", "elapsed_sec": snappedf(elapsed, 0.01), "error": err, "data": data, "exit_code": code, "argv": user_args}
 
 func _dir_size_bytes(path_abs: String, excludes: Array) -> int:
 	var total := 0

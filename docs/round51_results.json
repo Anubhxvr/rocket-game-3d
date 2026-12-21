@@ -1,0 +1,29 @@
+{
+	"round": 51,
+	"base_commit": "d61fae9",
+	"changed": {
+		"tools/mac_gate_core.gd": "Single STAGE_LIMIT_TABLE holds every stage timeout and the whole-run guard: prepare_copy 300, sandbox_import 300, startup 240, screenshots 1800, perf 420, fill_budget 1800, whole_command 5400. Named constants, stage_limits() and stage_limit_for() read that table. MOMENTS adds coast (34000 m, throttle 0, Coastal Standard), near_planet (100000 m, throttle 0, Orbit Runner) and menu (title plus pause scene). total_stage_count() = 2 + 3 + 1 + tiers x moments + 1 = 31. stage_record() builds one failed/skipped/killed record with ok, status, overrun, reason, error, limit_sec and argv. missing_fields() checks perf size tiers x moments = 24.",
+		"tools/mac_gate.gd": "Every stage prints its stage number out of total and its limit from the core table. Every stage appends a stage_runs record, including prepare copy, killed/timeout children (status killed, ok=false, reason 'stage overran the N s limit and was killed') and stages skipped by the whole guard (status skipped_whole_guard, ok=false, reason with the 5400 s guard). Screenshots stage uses the failed 33-shot list when a child is killed or the shot list is partial, so no gap remains. Perf child sets up each moment from its fields: flight moments hold the stack at alt/throttle with the same 3 s warm-up, 20 s sample, focus check and counters; menu moment shows the title and pause menu and uses the same _measure_row path.",
+		"tests/round51_gate_tool_checks.gd": "New headless check script: new limits, single table, old 900/3600 literals gone, stage count 31, all stage log lines print limits, three new rows for every tier, killed/skipped stage records, and a real headless dry-run process with 24 perf cells and no fake FPS.",
+		"tests/round36_mac_gate_checks.gd": "Updated expected values only: 6 moments, 24 perf cells, screenshots 1800 s, whole guard 5400 s, stage_runs record source checks. No threshold or check removed."
+	},
+	"kept": "Perf method (3 s warm-up, 20 s sample, vsync off, adaptive scaling off, focus rule, RenderingServer counters), thresholds, 420/240/300 limits, 33 screenshots, 22 fill rows, all existing stages. No game code changed.",
+	"unverified": [
+		"Real Mac run: Metal renderer, real FPS rows for coast/near_planet/menu, 33 real PNGs and the fill stage were not run in this cloud runner.",
+		"Dry-run proves only argument, table, stage-count and JSON plumbing."
+	],
+	"checks": {
+		"round51_gate_tool_checks": {"checks": 118, "failures": 0},
+		"round36_mac_gate_checks": {"checks": 411, "failures": 0},
+		"dry_run_headless": {"exit": 0, "perf_rows": 24, "screenshots": 33, "limits": {"screenshots": 1800, "whole_command": 5400, "normal": 420, "startup": 240, "import": 300, "fill": 1800}}
+	},
+	"suite": {
+		"scripts": 82,
+		"passed": 81,
+		"failed": 1,
+		"runner": "4 workers, isolated XDG_DATA_HOME per script, --headless --fixed-fps 60",
+		"rerun_alone_pass": ["round16b_planet_checks 901/0", "round17_contact_checks 756/0", "round41_contact_shape_checks 138/0", "round24_craft_rails_fleet_checks 58/0", "round48_hangar_2d_checks 5712/0", "round45_fill_budget_checks 1238/0", "round46_audio_checks", "round47_build_details_checks"],
+		"cause_of_reruns": "Shared /tmp overlay filled from other chats' files during the parallel pass (git worktree add and save writes failed); all passed alone after cleanup. round24 hit the 1500 s timeout under contention and passed alone.",
+		"remaining_failure": "round3_checks fails only on 'macOS export zip missing' (environment, same as earlier rounds)."
+	}
+}

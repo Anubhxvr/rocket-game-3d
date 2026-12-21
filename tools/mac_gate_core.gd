@@ -14,17 +14,30 @@ static func reset_stock_high_hook_after_stage(failed: bool, reason: String = "")
 	return {"failed": failed, "reason": reason, "hook_reset": not QualityTierScript.force_full_gpu_path_for_tools}
 
 const ROUND := 36
-## One perf child boots a real window, warms up for 3 s and samples for 20 s.
-const STAGE_LIMIT_SEC := 420
-const STARTUP_LIMIT_SEC := 240
-## The screenshots child captures 33 shots in one process.
-const SHOTS_LIMIT_SEC := 900
-## Setup stages copy the project and fill the import cache. They get their own limit.
-const IMPORT_LIMIT_SEC := 300
-const WHOLE_LIMIT_SEC := 3600
-## Round 45 fill-budget child: 22 rows x at least 660 frames on a real Mac.
-## Only this stage uses this raised limit; the old limits above are unchanged.
-const FILL_LIMIT_SEC := 1800
+## Round 51: one table holds every stage timeout and the whole-run guard.
+## Edit a number here only. The named constants, stage_limits() and
+## stage_limit_for() all read this table.
+## prepare_copy / sandbox_import: setup stages.
+## startup: one cold boot child (3 runs).
+## screenshots: one child captures 33 shots (raised in round 51).
+## perf: one tier x moment child (warms up 3 s and samples 20 s).
+## fill_budget: 22 fill rows x at least 660 frames.
+## whole_command: guard for the whole run (raised in round 51).
+const STAGE_LIMIT_TABLE := {
+	"prepare_copy": 300,
+	"sandbox_import": 300,
+	"startup": 240,
+	"screenshots": 1800,
+	"perf": 420,
+	"fill_budget": 1800,
+	"whole_command": 5400,
+}
+const STAGE_LIMIT_SEC := STAGE_LIMIT_TABLE["perf"]
+const STARTUP_LIMIT_SEC := STAGE_LIMIT_TABLE["startup"]
+const SHOTS_LIMIT_SEC := STAGE_LIMIT_TABLE["screenshots"]
+const IMPORT_LIMIT_SEC := STAGE_LIMIT_TABLE["sandbox_import"]
+const WHOLE_LIMIT_SEC := STAGE_LIMIT_TABLE["whole_command"]
+const FILL_LIMIT_SEC := STAGE_LIMIT_TABLE["fill_budget"]
 const FILL_FRAMES := 600
 const FILL_WARMUP := 60
 const FILL_SWITCHES := ["default", "msaa_off", "fxaa_for_msaa", "hdr_off", "scale_085", "cloud_shell2_off_below_65k", "plume_stepdown_above_3_2k", "radiance_128", "shadows_off_static", "full_look"]
@@ -45,9 +58,14 @@ const SAMPLE_SEC := 20.0
 const BENCH_SIZE := [844, 390]
 const SHOT_SIZES := [[844, 390], [1280, 720], [1565, 720]]
 const MOMENTS := [
-	{"id": "pad", "alt_m": 5.0, "throttle": 0.0},
-	{"id": "ascent", "alt_m": 5000.0, "throttle": 0.85},
-	{"id": "vacuum", "alt_m": 34000.0, "throttle": 0.85},
+	{"id": "pad", "alt_m": 5.0, "throttle": 0.0, "scene": "flight", "mission": "earth_coastal_01", "rocket": "Coastal Standard"},
+	{"id": "ascent", "alt_m": 5000.0, "throttle": 0.85, "scene": "flight", "mission": "earth_coastal_01", "rocket": "Coastal Standard"},
+	{"id": "vacuum", "alt_m": 34000.0, "throttle": 0.85, "scene": "flight", "mission": "earth_coastal_01", "rocket": "Coastal Standard"},
+	## Round 51: coast (in orbit, engines off), near planet (close approach view) and
+	## menu (title and pause). Same child and same hold/sample method as pad and ascent.
+	{"id": "coast", "alt_m": 34000.0, "throttle": 0.0, "scene": "flight", "mission": "earth_coastal_01", "rocket": "Coastal Standard"},
+	{"id": "near_planet", "alt_m": 100000.0, "throttle": 0.0, "scene": "flight", "mission": "earth_orbit_01", "rocket": "Orbit Runner"},
+	{"id": "menu", "alt_m": 0.0, "throttle": 0.0, "scene": "menu", "mission": "", "rocket": "", "pause": true},
 ]
 const SCREENS := [
 	"title", "mission_control", "campaign", "space_agency_exterior",
@@ -94,24 +112,43 @@ const TIERS := [
 
 static func stage_limits() -> Dictionary:
 	return {
-		"normal": STAGE_LIMIT_SEC,
-		"startup": STARTUP_LIMIT_SEC,
-		"screenshots": SHOTS_LIMIT_SEC,
-		"import": IMPORT_LIMIT_SEC,
-		"fill": FILL_LIMIT_SEC,
-		"whole_command": WHOLE_LIMIT_SEC,
+		"normal": int(STAGE_LIMIT_TABLE["perf"]),
+		"startup": int(STAGE_LIMIT_TABLE["startup"]),
+		"screenshots": int(STAGE_LIMIT_TABLE["screenshots"]),
+		"import": int(STAGE_LIMIT_TABLE["sandbox_import"]),
+		"fill": int(STAGE_LIMIT_TABLE["fill_budget"]),
+		"whole_command": int(STAGE_LIMIT_TABLE["whole_command"]),
 	}
 
 static func stage_limit_for(stage_name: String) -> int:
 	if stage_name == "fill_budget":
-		return FILL_LIMIT_SEC
+		return int(STAGE_LIMIT_TABLE["fill_budget"])
 	if stage_name == "sandbox_import" or stage_name == "prepare_copy":
-		return IMPORT_LIMIT_SEC
-	if stage_name.begins_with("boot"):
-		return STARTUP_LIMIT_SEC
+		return int(STAGE_LIMIT_TABLE["sandbox_import"])
+	if stage_name.begins_with("boot") or stage_name.begins_with("startup"):
+		return int(STAGE_LIMIT_TABLE["startup"])
 	if stage_name.begins_with("screenshots"):
-		return SHOTS_LIMIT_SEC
-	return STAGE_LIMIT_SEC
+		return int(STAGE_LIMIT_TABLE["screenshots"])
+	return int(STAGE_LIMIT_TABLE["perf"])
+
+## Total stages in a real run: prepare copy, import, 3 cold startups, screenshots,
+## one perf child per tier and moment, and the fill-budget probe.
+static func total_stage_count() -> int:
+	return 2 + 3 + 1 + TIERS.size() * MOMENTS.size() + 1
+
+## One record per stage in stage_runs. A killed or timed-out stage sets ok=false,
+## overrun=true and keeps its reason so the JSON output has no silent gap.
+static func stage_record(stage: String, ok: bool, status: String, reason: String, elapsed_sec: float = 0.0, overrun: bool = false, argv: Array = [], extra: Dictionary = {}) -> Dictionary:
+	var rec := {
+		"stage": stage, "ok": ok, "status": status,
+		"overrun": overrun, "elapsed_sec": elapsed_sec,
+		"error": reason, "reason": reason,
+		"limit_sec": stage_limit_for(stage),
+		"argv": argv.duplicate(true),
+	}
+	for k in extra.keys():
+		rec[k] = extra[k]
+	return rec
 
 ## Builds the exact user arguments (after "--") for every child role. The
 ## coordinator launches children with this list and the checks feed the same
@@ -539,8 +576,9 @@ static func missing_fields(result: Dictionary) -> Array:
 		if not result.has(k):
 			miss.append(k)
 	if result.has("perf") and result.perf is Array:
-		if result.perf.size() != 12:
-			miss.append("perf.size==12")
+		var expected_perf := TIERS.size() * MOMENTS.size()
+		if result.perf.size() != expected_perf:
+			miss.append("perf.size==%d" % expected_perf)
 		for r in result.perf:
 			for k in ["tier", "tier_label", "moment", "applicable", "real_measurement", "avg_fps", "one_percent_low_fps", "worst_frame_ms", "median_frame_ms", "raw", "gpu_counters", "active_settings", "valid"]:
 				if not (r as Dictionary).has(k):
