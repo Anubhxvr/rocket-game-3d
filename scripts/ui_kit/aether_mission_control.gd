@@ -391,7 +391,11 @@ func apply_layout(vp: Vector2) -> void:
 	var content_y: float = safe.position.y + top_h + (8.0 if compact else 16.0)
 	var content_bottom: float = safe.end.y - (12.0 if compact else 24.0)
 	var content_h: float = maxf(120.0, content_bottom - content_y)
-	var left_w: float = minf(310.0 if compact else 430.0, safe.size.x * (0.34 if compact else 0.36))
+	var left_w: float = 310.0 if compact else 430.0
+	if compact and safe.size.x < 844.0:
+		left_w = minf(310.0, safe.size.x * 0.34)
+	elif not compact and safe.size.x < 1100.0:
+		left_w = minf(430.0, safe.size.x * 0.36)
 	var right_x: float = safe.position.x + margin + left_w + gap
 	var right_w: float = maxf(220.0, safe.end.x - margin - right_x)
 	# Earth limb: lower-right, kept behind cards.

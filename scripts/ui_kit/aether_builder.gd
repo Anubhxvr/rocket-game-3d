@@ -534,7 +534,7 @@ func apply_layout(vp: Vector2) -> void:
 	compact = vp.x <= 900.0 or vp.y <= 480.0
 	_top_h = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
 	var safe: Rect2 = SafeArea.for_viewport(vp)
-	_rail_w = 172.0 if compact else 220.0
+	_rail_w = 156.0 if compact else 220.0
 	_stats_w = 238.0 if compact else 320.0
 	var btn_px: int = T.A_TYPE_BUTTON_C if compact else T.A_TYPE_BUTTON_W
 	var title_px: int = T.A_TOPBAR_TITLE_C if compact else T.A_TOPBAR_TITLE_W

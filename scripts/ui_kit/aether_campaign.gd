@@ -506,7 +506,7 @@ func apply_layout(vp: Vector2) -> void:
 	var margin: float = T.A_MARGIN_C if compact else T.A_MARGIN_W
 	var gap: float = 20.0 if compact else 32.0
 	var left_w: float = 260.0 if compact else 340.0
-	var content_y: float = safe.position.y + top_h + (10.0 if compact else 18.0)
+	var content_y: float = safe.position.y + top_h + (12.0 if compact else 18.0)
 	var content_bottom: float = safe.end.y - (12.0 if compact else 24.0)
 	var content_h: float = maxf(120.0, content_bottom - content_y)
 	if top_bar != null:

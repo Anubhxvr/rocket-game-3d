@@ -355,10 +355,10 @@ func layout_now() -> void:
 	compact = vp.x <= 900.0 or vp.y <= 480.0
 	var top_h: float = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
 	var safe: Rect2 = SafeArea.for_viewport(vp)
-	var left_w: float = minf(280.0 if compact else 420.0, safe.size.x * 0.46)
+	var left_w: float = 280.0 if compact else 420.0
 	var pad: float = 16.0 if compact else 24.0
 	# Right 60% preview, no bordered frame.
-	preview_rect = Rect2(safe.position.x + left_w, safe.position.y + top_h, safe.size.x - left_w, safe.size.y - top_h)
+	preview_rect = Rect2(safe.position.x + safe.size.x * 0.40, safe.position.y + top_h, safe.size.x * 0.60, safe.size.y - top_h)
 	if left_panel != null:
 		left_panel.position = safe.position
 		left_panel.size = Vector2(left_w, safe.size.y)

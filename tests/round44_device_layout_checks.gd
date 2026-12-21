@@ -552,9 +552,8 @@ func _open_launch_sheet() -> void:
 
 func _open_campaign() -> void:
 	await _close_all()
-	_menu.show_title(false)
-	_menu._open_campaign("")
-	await _frames(8)
+	_menu._on_campaign_title_pressed()
+	await _frames(10)
 	await _measure_node(_menu._r22_campaign)
 
 func _open_mission_control() -> void:
