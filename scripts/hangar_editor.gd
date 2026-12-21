@@ -1155,17 +1155,21 @@ func apply_layout(vp: Vector2) -> void:
 	# Hint bar bottom centre between left panel and right zone.
 	var hx := left_w + gap * 2.0
 	var hw := maxf(160.0, W - hx - right_w - 28.0)
-	hint_bar.position = Vector2(hx, H - 52.0)
-	hint_bar.size = Vector2(hw, 46.0)
+	# Round 45: the whole-word phone hint wraps to more lines in a narrow safe
+	# box, so give the bar room for the wrapped text and keep the 44 px buttons.
+	var hint_bar_h: float = 88.0 if _compact else 52.0
+	hint_bar.position = Vector2(hx, H - hint_bar_h - 6.0)
+	hint_bar.size = Vector2(hw, hint_bar_h)
 	var hint_btn_w: float = 80.0 if _compact else 96.0
+	var hint_btn_y: float = floorf((hint_bar_h - 44.0) * 0.5)
 	lbl_hint.position = Vector2(8, 1.0)
-	lbl_hint.size = Vector2(maxf(40.0, hw - hint_btn_w * 2.0 - 20.0), 44.0)
+	lbl_hint.size = Vector2(maxf(40.0, hw - hint_btn_w * 2.0 - 20.0), hint_bar_h - 2.0)
 	lbl_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_hint.clip_text = true
 	lbl_hint.add_theme_font_size_override("font_size", 10 if _compact else 11)
-	btn_options.position = Vector2(hw - hint_btn_w * 2.0 - 8.0, 1.0)
+	btn_options.position = Vector2(hw - hint_btn_w * 2.0 - 8.0, hint_btn_y)
 	btn_options.size = Vector2(hint_btn_w, 44.0)
-	btn_specs.position = Vector2(hw - hint_btn_w, 1.0)
+	btn_specs.position = Vector2(hw - hint_btn_w, hint_btn_y)
 	btn_specs.size = Vector2(hint_btn_w, 44.0)
 	for hb in [btn_options, btn_specs]:
 		if hb != null:

@@ -1,8 +1,113 @@
 {
-	"date": "2026-12-20",
+	"date": "2026-12-21",
 	"dry_run_checks": {
 		"arguments_valid": true,
 		"errors": [],
+		"fill_contract": {
+			"argv": [
+				"--launch-wall=1766233200.125000",
+				"--sandbox-id=AetherMacGateSandbox_dryrun",
+				"--role=fill-child",
+				"--out=/workspace/chats/9ce4cb25448b6c1e99cc93bc/docs/screenshots/mac_gate_2026-12-21_103211/.dry_run_fill_child.json"
+			],
+			"child_started": false,
+			"expected_rows": [
+				{
+					"scene": "pad_idle_high",
+					"switch": "default"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "msaa_off"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "fxaa_for_msaa"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "hdr_off"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "scale_085"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "cloud_shell2_off_below_65k"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "plume_stepdown_above_3_2k"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "radiance_128"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "shadows_off_static"
+				},
+				{
+					"scene": "pad_idle_high",
+					"switch": "full_look"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "default"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "msaa_off"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "fxaa_for_msaa"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "hdr_off"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "scale_085"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "cloud_shell2_off_below_65k"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "plume_stepdown_above_3_2k"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "radiance_128"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "shadows_off_static"
+				},
+				{
+					"scene": "powered_ascent",
+					"switch": "full_look"
+				},
+				{
+					"scene": "near_planet",
+					"switch": "default"
+				},
+				{
+					"scene": "near_planet",
+					"switch": "full_look"
+				}
+			],
+			"frames_per_row": 600,
+			"limit_sec": 1800,
+			"parse_error": "",
+			"parsed_ok": true,
+			"role": "fill-child",
+			"warmup_frames": 60
+		},
 		"output_readback_ok": true,
 		"output_write_ok": true,
 		"scenes": [
@@ -57,13 +162,115 @@
 		"real_pixels": false,
 		"real_renderer": false
 	},
-	"generated_at": "2026-12-20T11:48:45Z",
+	"fill_budget": {
+		"failed_rows": [],
+		"frames_per_row": 600,
+		"limit_sec": 1800,
+		"mode": "dry_run",
+		"note": "DRY RUN only: fill rows are not measured and no child was started.",
+		"planned_rows": [
+			{
+				"scene": "pad_idle_high",
+				"switch": "default"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "msaa_off"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "fxaa_for_msaa"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "hdr_off"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "scale_085"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "cloud_shell2_off_below_65k"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "plume_stepdown_above_3_2k"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "radiance_128"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "shadows_off_static"
+			},
+			{
+				"scene": "pad_idle_high",
+				"switch": "full_look"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "default"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "msaa_off"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "fxaa_for_msaa"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "hdr_off"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "scale_085"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "cloud_shell2_off_below_65k"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "plume_stepdown_above_3_2k"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "radiance_128"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "shadows_off_static"
+			},
+			{
+				"scene": "powered_ascent",
+				"switch": "full_look"
+			},
+			{
+				"scene": "near_planet",
+				"switch": "default"
+			},
+			{
+				"scene": "near_planet",
+				"switch": "full_look"
+			}
+		],
+		"raw_lines": [],
+		"rows": [],
+		"summary_block": [],
+		"warmup_frames": 60
+	},
+	"generated_at": "2026-12-21T10:32:11Z",
 	"limits": {
+		"fill": 1800,
 		"import": 300,
-		"normal": 180,
-		"screenshots": 420,
-		"startup": 90,
-		"whole_command": 3000
+		"normal": 420,
+		"screenshots": 900,
+		"startup": 240,
+		"whole_command": 3600
 	},
 	"method": {
 		"adaptive_scaling": "disabled with QualityTier.probe_mode during every perf row",
@@ -98,11 +305,12 @@
 			"source": "same four start steps and hold positions as tools/perf_flight_probe.gd"
 		},
 		"stage_limits_sec": {
+			"fill": 1800,
 			"import": 300,
-			"normal": 180,
-			"screenshots": 420,
-			"startup": 90,
-			"whole_command": 3000
+			"normal": 420,
+			"screenshots": 900,
+			"startup": 240,
+			"whole_command": 3600
 		},
 		"vsync": "disabled inside the perf child during measurement",
 		"warmup_sec": 3.0,
@@ -878,21 +1086,21 @@
 		"headless": true,
 		"os": "Linux",
 		"os_version": "24.04",
-		"processor": "Intel(R) Xeon(R) E-2386G CPU @ 3.50GHz",
+		"processor": "AMD Ryzen 7 3800X 8-Core Processor",
 		"renderer_name": "headless_dummy"
 	},
 	"round": 36,
-	"run_id": "2026-12-20_114845_8566",
+	"run_id": "2026-12-21_103211_12574",
 	"schema_version": 1,
 	"schemas": {
-		"mac_gate": "e09b7fda58b689c173ece45db7f93fd67ff0b80e1c7bdb86298b3d311980f896",
-		"mac_gate_core": "11716047a4caee2824356b6c6ef89fc53abed733c6bd27b9eab8a4866505de6f"
+		"mac_gate": "ee623ee0a02f2a8e5513aa35509c78a64a4ff99bcd9f5b1e1e0a2e0ed94709b7",
+		"mac_gate_core": "6ad8d6eb841096cefeea81ad45e73a53acf2acdaf77b704ddf89ce24b33ad23e"
 	},
 	"screenshots": {
 		"capture_method": "viewport texture, no resize",
 		"captured_count": 0,
 		"failed_count": 0,
-		"folder": "docs/screenshots/mac_gate_2026-12-20_114845/",
+		"folder": "docs/screenshots/mac_gate_2026-12-21_103211/",
 		"profile": "stock High look",
 		"screens": [
 			"title",
@@ -915,7 +1123,7 @@
 				"error": "",
 				"file": "title_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/title_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/title_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "title",
 				"sha256": "",
@@ -932,7 +1140,7 @@
 				"error": "",
 				"file": "title_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/title_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/title_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "title",
 				"sha256": "",
@@ -949,7 +1157,7 @@
 				"error": "",
 				"file": "title_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/title_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/title_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "title",
 				"sha256": "",
@@ -966,7 +1174,7 @@
 				"error": "",
 				"file": "mission_control_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/mission_control_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/mission_control_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "mission_control",
 				"sha256": "",
@@ -983,7 +1191,7 @@
 				"error": "",
 				"file": "mission_control_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/mission_control_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/mission_control_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "mission_control",
 				"sha256": "",
@@ -1000,7 +1208,7 @@
 				"error": "",
 				"file": "mission_control_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/mission_control_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/mission_control_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "mission_control",
 				"sha256": "",
@@ -1017,7 +1225,7 @@
 				"error": "",
 				"file": "campaign_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/campaign_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/campaign_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "campaign",
 				"sha256": "",
@@ -1034,7 +1242,7 @@
 				"error": "",
 				"file": "campaign_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/campaign_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/campaign_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "campaign",
 				"sha256": "",
@@ -1051,7 +1259,7 @@
 				"error": "",
 				"file": "campaign_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/campaign_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/campaign_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "campaign",
 				"sha256": "",
@@ -1068,7 +1276,7 @@
 				"error": "",
 				"file": "space_agency_exterior_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/space_agency_exterior_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/space_agency_exterior_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "space_agency_exterior",
 				"sha256": "",
@@ -1085,7 +1293,7 @@
 				"error": "",
 				"file": "space_agency_exterior_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/space_agency_exterior_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/space_agency_exterior_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "space_agency_exterior",
 				"sha256": "",
@@ -1102,7 +1310,7 @@
 				"error": "",
 				"file": "space_agency_exterior_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/space_agency_exterior_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/space_agency_exterior_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "space_agency_exterior",
 				"sha256": "",
@@ -1119,7 +1327,7 @@
 				"error": "",
 				"file": "high_bay_editor_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/high_bay_editor_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/high_bay_editor_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "high_bay_editor",
 				"sha256": "",
@@ -1136,7 +1344,7 @@
 				"error": "",
 				"file": "high_bay_editor_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/high_bay_editor_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/high_bay_editor_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "high_bay_editor",
 				"sha256": "",
@@ -1153,7 +1361,7 @@
 				"error": "",
 				"file": "high_bay_editor_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/high_bay_editor_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/high_bay_editor_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "high_bay_editor",
 				"sha256": "",
@@ -1170,7 +1378,7 @@
 				"error": "",
 				"file": "flight_pad_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/flight_pad_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/flight_pad_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "flight_pad",
 				"sha256": "",
@@ -1187,7 +1395,7 @@
 				"error": "",
 				"file": "flight_pad_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/flight_pad_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/flight_pad_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "flight_pad",
 				"sha256": "",
@@ -1204,7 +1412,7 @@
 				"error": "",
 				"file": "flight_pad_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/flight_pad_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/flight_pad_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "flight_pad",
 				"sha256": "",
@@ -1221,7 +1429,7 @@
 				"error": "",
 				"file": "ascent_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/ascent_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/ascent_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "ascent",
 				"sha256": "",
@@ -1238,7 +1446,7 @@
 				"error": "",
 				"file": "ascent_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/ascent_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/ascent_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "ascent",
 				"sha256": "",
@@ -1255,7 +1463,7 @@
 				"error": "",
 				"file": "ascent_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/ascent_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/ascent_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "ascent",
 				"sha256": "",
@@ -1272,7 +1480,7 @@
 				"error": "",
 				"file": "vacuum_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/vacuum_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/vacuum_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "vacuum",
 				"sha256": "",
@@ -1289,7 +1497,7 @@
 				"error": "",
 				"file": "vacuum_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/vacuum_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/vacuum_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "vacuum",
 				"sha256": "",
@@ -1306,7 +1514,7 @@
 				"error": "",
 				"file": "vacuum_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/vacuum_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/vacuum_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "vacuum",
 				"sha256": "",
@@ -1323,7 +1531,7 @@
 				"error": "",
 				"file": "map_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/map_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/map_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "map",
 				"sha256": "",
@@ -1340,7 +1548,7 @@
 				"error": "",
 				"file": "map_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/map_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/map_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "map",
 				"sha256": "",
@@ -1357,7 +1565,7 @@
 				"error": "",
 				"file": "map_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/map_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/map_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "map",
 				"sha256": "",
@@ -1374,7 +1582,7 @@
 				"error": "",
 				"file": "results_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/results_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/results_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "results",
 				"sha256": "",
@@ -1391,7 +1599,7 @@
 				"error": "",
 				"file": "results_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/results_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/results_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "results",
 				"sha256": "",
@@ -1408,7 +1616,7 @@
 				"error": "",
 				"file": "results_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/results_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/results_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "results",
 				"sha256": "",
@@ -1425,7 +1633,7 @@
 				"error": "",
 				"file": "settings_844x390.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/settings_844x390.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/settings_844x390.png",
 				"sampled_unique_colors": null,
 				"screen": "settings",
 				"sha256": "",
@@ -1442,7 +1650,7 @@
 				"error": "",
 				"file": "settings_1280x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/settings_1280x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/settings_1280x720.png",
 				"sampled_unique_colors": null,
 				"screen": "settings",
 				"sha256": "",
@@ -1459,7 +1667,7 @@
 				"error": "",
 				"file": "settings_1565x720.png",
 				"mean_luma": null,
-				"path": "docs/screenshots/mac_gate_2026-12-20_114845/settings_1565x720.png",
+				"path": "docs/screenshots/mac_gate_2026-12-21_103211/settings_1565x720.png",
 				"sampled_unique_colors": null,
 				"screen": "settings",
 				"sha256": "",
@@ -1538,7 +1746,7 @@
 		"json_path": "docs/mac_gate_dry_run.json",
 		"likely_causes": [],
 		"note": "DRY RUN only. No FPS, GPU counter, pixel or startup value was measured.",
-		"screenshot_folder": "docs/screenshots/mac_gate_2026-12-20_114845/",
+		"screenshot_folder": "docs/screenshots/mac_gate_2026-12-21_103211/",
 		"worst_fps": null,
 		"worst_moment": null,
 		"worst_tier": null,
