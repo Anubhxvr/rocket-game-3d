@@ -204,6 +204,11 @@ var safe_area_override := Rect2():
 		safe_area_override = value
 		_layout()
 
+var _safe_cache_size: Vector2 = Vector2.ZERO
+var _safe_cache_override: Rect2 = Rect2()
+var _safe_cache_rev: int = -2
+var _safe_cache_rect: Rect2 = Rect2()
+
 var show_safe_area_debug := false:
 	set(value):
 		show_safe_area_debug = value
@@ -374,17 +379,24 @@ func _compute_safe_area() -> Rect2:
 	var full := Rect2(Vector2.ZERO, size)
 	if size.x <= 1.0 or size.y <= 1.0:
 		return full
+	var rev: int = SafeArea.current_revision()
+	if _safe_cache_size == size and _safe_cache_override == safe_area_override and _safe_cache_rev == rev and _safe_cache_rect.size.x > 1.0:
+		return _safe_cache_rect
+	var out := full
 	if safe_area_override.size.x > 1.0 and safe_area_override.size.y > 1.0:
 		var ov := safe_area_override
 		ov.position = ov.position.clamp(Vector2.ZERO, size)
 		ov.size = ov.size.clamp(Vector2.ZERO, size - ov.position)
-		return ov
-	var r: Rect2 = SafeArea.for_viewport(size)
-	r.position = r.position.clamp(Vector2.ZERO, size)
-	r.size = r.size.clamp(Vector2.ZERO, size - r.position)
-	if r.size.x <= 1.0 or r.size.y <= 1.0:
-		return full
-	return r
+		out = ov
+	else:
+		var r: Rect2 = SafeArea.for_viewport(size)
+		if r.size.x > 1.0 and r.size.y > 1.0:
+			out = r
+	_safe_cache_size = size
+	_safe_cache_override = safe_area_override
+	_safe_cache_rev = rev
+	_safe_cache_rect = out
+	return out
 
 ## Places a control relative to the safe-area edges. Anchors keep the control
 ## pinned to its edge if the window changes size before _layout runs.
@@ -462,7 +474,7 @@ func _layout() -> void:
 	_place(_buttons["BtnAutopilot"], auto_rect, "br")
 
 	# Top row: Pause and More left of centre, clear of HUD cards and top controls.
-	var pause_rect := Rect2(safe.position.x + 300.0, top, s, s)
+	var pause_rect := Rect2(safe.position.x + 280.0, top, s, s)
 	_place(_buttons["BtnPause"], pause_rect, "tl")
 	_place(_buttons["BtnMore"], Rect2(pause_rect.position.x + s + 8.0, top, s, s), "tl")
 	# Round 42: RCS buttons sit outside the centre clear zone and all old targets.

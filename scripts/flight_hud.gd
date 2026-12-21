@@ -57,6 +57,9 @@ func _init() -> void:
 	clip_contents = false
 
 var _layout_safe: Rect2 = Rect2()
+var _safe_cache_vp: Vector2 = Vector2.ZERO
+var _safe_cache_rev: int = -1
+var _safe_cache_rect: Rect2 = Rect2()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -74,7 +77,12 @@ func _ensure_rcs_row() -> void:
 func apply_layout(p: Vector2) -> void:
 	vp = p if p.x >= 100.0 and p.y >= 100.0 else Vector2(844, 390)
 	phone = vp.x <= 980.0 or vp.y <= 560.0
-	var safe_cur: Rect2 = SafeArea.for_viewport(vp)
+	var safe_rev: int = SafeArea.current_revision()
+	if _safe_cache_vp != vp or _safe_cache_rev != safe_rev or _safe_cache_rect.size.x <= 1.0:
+		_safe_cache_rect = SafeArea.for_viewport(vp)
+		_safe_cache_vp = vp
+		_safe_cache_rev = safe_rev
+	var safe_cur: Rect2 = _safe_cache_rect
 	_layout_safe = safe_cur
 	var rail_x: float = (safe_cur.end.x - 60.0) if phone else safe_cur.end.x - 84.0
 	var stage_x: float = (rail_x - 80.0) if phone else rail_x - 340.0
@@ -134,7 +142,7 @@ func _next_rect() -> Rect2:
 		var sr: Rect2 = _layout_safe if _layout_safe.size.x > 1.0 else SafeArea.for_viewport(vp)
 		var w: float = minf(300.0, sr.size.x - 16.0)
 		return Rect2(sr.position.x + (sr.size.x - w) * 0.5, maxf(50.0, sr.position.y + 42.0), w, 30)
-	var wr: Rect2 = SafeArea.for_viewport(vp)
+	var wr: Rect2 = _layout_safe if _layout_safe.size.x > 1.0 else SafeArea.for_viewport(vp)
 	return Rect2(wr.position.x + (wr.size.x - 340.0) * 0.5, wr.position.y + 72.0, 340, 36)
 
 func _message_rect(h_two: bool = false) -> Rect2:
@@ -146,11 +154,11 @@ func _message_rect(h_two: bool = false) -> Rect2:
 	elif h_two and not phone:
 		y = 100.0
 	if phone:
-		var sr: Rect2 = SafeArea.for_viewport(vp)
+		var sr: Rect2 = _layout_safe if _layout_safe.size.x > 1.0 else SafeArea.for_viewport(vp)
 		w = minf(w, sr.size.x - 16.0)
 		y = maxf(y, sr.position.y + 58.0)
 		return Rect2(sr.position.x + (sr.size.x - w) * 0.5, y, w, h)
-	var wr2: Rect2 = SafeArea.for_viewport(vp)
+	var wr2: Rect2 = _layout_safe if _layout_safe.size.x > 1.0 else SafeArea.for_viewport(vp)
 	y = maxf(y, wr2.position.y + 20.0)
 	return Rect2(wr2.position.x + (wr2.size.x - w) * 0.5, wr2.position.y + y, w, h)
 
@@ -171,7 +179,7 @@ func _top_rects() -> Dictionary:
 			"pause": pause_r, "pause_v": pause_r,
 		}
 	else:
-		var ws: Rect2 = SafeArea.for_viewport(vp)
+		var ws: Rect2 = _layout_safe if _layout_safe.size.x > 1.0 else SafeArea.for_viewport(vp)
 		var wy: float = ws.position.y + 6.0
 		var pause_h := Rect2(ws.end.x - 24.0 - 44.0, wy, 44, 44)
 		var warp_h := Rect2(pause_h.position.x - 8.0 - 44.0, wy, 44, 44)
@@ -200,7 +208,7 @@ func _build_controls() -> void:
 	if not hud.hide_pause():
 		controls.append({"id": "pause", "rect": top["pause"], "kind": "hit"})
 	if countdown:
-		var hold_sr: Rect2 = SafeArea.for_viewport(vp) if phone else Rect2()
+		var hold_sr: Rect2 = (_layout_safe if _layout_safe.size.x > 1.0 else SafeArea.for_viewport(vp)) if phone else Rect2()
 		var hold_r := Rect2(((vp.x * 0.5) + 78.0) if not phone else clampf((hold_sr.position.x + hold_sr.size.x * 0.5) + 38.0, hold_sr.position.x, hold_sr.end.x - 72.0), 62 if phone else 118, 72, 44)
 		controls.append({"id": "hold", "rect": hold_r, "kind": "hit"})
 		return

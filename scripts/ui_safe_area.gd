@@ -12,6 +12,7 @@ var _has_read: bool = false
 var _override: Rect2 = Rect2()
 var _has_override: bool = false
 var read_count: int = 0
+var revision: int = 0
 static var _service: Node = null
 
 func _ready() -> void:
@@ -34,6 +35,7 @@ func refresh() -> void:
 	_viewport_size = vp_size
 	_has_read = true
 	read_count += 1
+	revision += 1
 	if _has_override:
 		safe_rect = _sanitize(_override, vp_size)
 	else:
@@ -88,15 +90,22 @@ func set_override(rect: Rect2, vp_size: Vector2 = Vector2.ZERO) -> void:
 		_viewport_size = vp_size
 	_override = rect
 	_has_override = true
+	revision += 1
 	safe_rect = _sanitize(rect, _viewport_size if _viewport_size.x > 1.0 else Vector2(844, 390))
 	changed.emit()
 
 func clear_override() -> void:
 	_has_override = false
+	revision += 1
 	refresh()
 
 func override_active() -> bool:
 	return _has_override
+
+static func current_revision() -> int:
+	if _service != null and is_instance_valid(_service):
+		return int(_service.get("revision"))
+	return -1
 
 ## Screens call this during layout only. If the autoload is absent (standalone
 ## tooling), the result is the zero-inset full viewport.

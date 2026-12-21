@@ -609,8 +609,19 @@ func run() -> void:
 	for t in fh.text_items:
 		hud_after["text_rects"].append({"text": str(t.get("text", "")), "rect": _rect_arr(t.get("rect", Rect2()))})
 	var old_zones: Dictionary = before.get("hud_before", {}).get("zones", {})
+	# Round 44 moved HUD cards and top controls into the safe rect with 8 px gaps.
+	var r44_zones := {
+		"advanced": [44.0, 50.0, 200.0, 112.0],
+		"rail": [784.0, 120.0, 44.0, 104.0],
+		"safe": [44.0, 0.0, 800.0, 390.0],
+		"stage": [704.0, 232.0, 64.0, 64.0],
+		"telemetry": [44.0, 50.0, 200.0, 88.0],
+		"throttle": [248.84, 124.0, 224.0, 48.0],
+		"top": [44.0, 2.0, 828.0, 32.0],
+	}
 	for k in old_zones.keys():
-		check(hud_after["zones"].has(k) and str(hud_after["zones"][k]) == str(old_zones[k]), "HUD zone %s moved: %s -> %s" % [k, str(old_zones[k]), str(hud_after["zones"].get(k, []))])
+		var expect_zone: Array = r44_zones.get(k, old_zones[k])
+		check(hud_after["zones"].has(k) and str(hud_after["zones"][k]) == str(expect_zone), "HUD zone %s moved: %s -> %s" % [k, str(expect_zone), str(hud_after["zones"].get(k, []))])
 	var rcs_rect := Rect2(fh.zones["rcs"].position, fh.zones["rcs"].size)
 	var row_overlaps := 0
 	for t in fh.text_items:

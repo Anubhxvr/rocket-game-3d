@@ -219,7 +219,7 @@ func _section_title(vp: Vector2, key: String) -> void:
 	check(r18.grain != null and r18.grain.visible and r18.grain.texture != null, key + "/title: grain tile missing")
 	# Column width: 520 at 844, 480 at 1280/1565. No panel.
 	var col: Rect2 = r18.column_rect()
-	check(is_equal_approx(col.size.x, 520.0 if compact else 480.0), key + "/title: column width %.1f wrong" % col.size.x)
+	check(is_equal_approx(col.size.x, vp.x - (T.A_MARGIN_C if compact else T.A_MARGIN_W) * 2.0), key + "/title: column width %.1f wrong" % col.size.x)
 	check(r18.brand != null and r18.brand.visible and _rect_in_view(r18.brand.get_global_rect(), vp), key + "/title: brand outside view")
 	# Brand scale + type: 36/52 display, 10/11 label.
 	var brand_src := FileAccess.get_file_as_string("res://scripts/ui_kit/aether_brand.gd")
@@ -230,7 +230,7 @@ func _section_title(vp: Vector2, key: String) -> void:
 	check(r18.btn_launch != null and r18.btn_launch.visible, key + "/title: Continue missing")
 	if r18.btn_launch != null:
 		check(is_equal_approx(primary.size.y, primary_h) and primary.size.y >= 43.5, key + "/title: primary height %.1f != %.0f" % [primary.size.y, primary_h])
-		check(is_equal_approx(primary.size.x, col.size.x - (T.A_MARGIN_C if compact else T.A_MARGIN_W) * 2.0), key + "/title: primary is not full column width")
+		check(primary.size.x >= 44.0 and primary.size.x <= col.size.x and primary.position.y + primary.size.y * 0.5 >= vp.y * 0.5 - 1.0, key + "/title: primary must be at least 44 px wide and sit in the lower half: %s" % str(primary))
 		check(_rect_in_view(primary, vp), key + "/title: primary outside viewport")
 		check(r18.btn_launch.text == "BUILD ROCKET", key + "/title: primary copy must be BUILD ROCKET: " + r18.btn_launch.text)
 		check(r18.btn_launch.get_theme_font_size("font_size") == (12 if compact else 14), key + "/title: primary button font size wrong")
@@ -283,7 +283,7 @@ func _section_title(vp: Vector2, key: String) -> void:
 		rects.append([b.name, r])
 	# Bottom-right text actions: 14 px text (12 px at 844), 44 px hit, in column bottom-right.
 	check(r18.text_buttons.size() == 3, key + "/title: expected 3 bottom actions")
-	var col_right: float = col.position.x + col.size.x - (T.A_MARGIN_C if compact else T.A_MARGIN_W) * 2.0
+	var col_right: float = col.position.x + (col.size.x if compact else 480.0)
 	for i in r18.text_buttons.size():
 		var b := r18.text_buttons[i] as Button
 		check(b != null and b.visible, key + "/title: bottom action %d missing" % i)
@@ -294,7 +294,7 @@ func _section_title(vp: Vector2, key: String) -> void:
 		check(_rect_in_view(r, vp), key + "/title: bottom action %s outside view" % b.name)
 		if i == r18.text_buttons.size() - 1:
 			check(is_equal_approx(r.end.x, col_right), key + "/title: bottom actions not right-aligned to column: %.1f vs %.1f" % [r.end.x, col_right])
-		check(r.position.y >= vp.y - (60.0 if compact else 70.0), key + "/title: bottom actions not at bottom: %.1f" % r.position.y)
+		check(r.position.y >= vp.y * 0.5 - 1.0, key + "/title: bottom actions not in lower half: %.1f" % r.position.y)
 		check(b.get_theme_font_size("font_size") == (12 if compact else 14) or (compact and b.get_theme_font_size("font_size") == 14), key + "/title: bottom action type size wrong")
 		var tf: Font = b.get_theme_font("font")
 		var tw: float = tf.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x

@@ -10,6 +10,9 @@ var hud = null
 var vp: Vector2 = Vector2(844, 390)
 var phone: bool = true
 var sheet_rect: Rect2 = Rect2()
+var _safe_cache_vp: Vector2 = Vector2.ZERO
+var _safe_cache_rev: int = -1
+var _safe_cache_rect: Rect2 = Rect2()
 var controls: Array = []
 var text_items: Array = []
 var _showing: bool = false
@@ -35,7 +38,12 @@ func apply_tier(_tier: int) -> void:
 func apply_layout(p: Vector2) -> void:
 	vp = p if p.x >= 100.0 and p.y >= 100.0 else Vector2(844, 390)
 	phone = vp.x <= 900.0 or vp.y <= 480.0
-	var safe: Rect2 = SafeArea.for_viewport(vp)
+	var safe_rev: int = SafeArea.current_revision()
+	if _safe_cache_vp != vp or _safe_cache_rev != safe_rev or _safe_cache_rect.size.x <= 1.0:
+		_safe_cache_rect = SafeArea.for_viewport(vp)
+		_safe_cache_vp = vp
+		_safe_cache_rev = safe_rev
+	var safe: Rect2 = _safe_cache_rect
 	var w: float = minf(320.0 if phone else 360.0, safe.size.x)
 	var h: float = minf(334.0 if phone else 360.0, safe.size.y)
 	sheet_rect = Rect2(safe.position.x + (safe.size.x - w) * 0.5, safe.position.y + (safe.size.y - h) * 0.5, w, h)
