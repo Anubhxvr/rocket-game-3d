@@ -341,7 +341,7 @@ func run() -> void:
 	var p_new := _control(pause.controls, "new_rocket")
 	check(not p_new.is_empty() and (p_new["rect"] as Rect2).size.y >= 44.0, "New Rocket control must be 44 px high")
 	check(pause.new_rocket_helper_text() == "Keep this fleet flying", "New Rocket helper text wrong")
-	check(is_equal_approx(pause.sheet_rect.size.x, 320.0) and is_equal_approx(pause.sheet_rect.size.y, 318.0), "pause sheet phone size must stay 320x318")
+	check(is_equal_approx(pause.sheet_rect.size.x, 320.0) and is_equal_approx(pause.sheet_rect.size.y, 334.0), "pause sheet phone size must be 320x334 after Round44 row gaps")
 	pause._activate("new_rocket")
 	check(pause._confirm_new, "New Rocket must open confirm dialog, not launch directly")
 	check(pause.confirm_new_rocket_text() == "Launch a new rocket? This flight is discarded; your 3 fleet craft stay saved.", "confirm wording wrong: " + pause.confirm_new_rocket_text())

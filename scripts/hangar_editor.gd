@@ -1096,7 +1096,7 @@ func apply_layout(vp: Vector2) -> void:
 		if options_sheet != null and options_sheet.visible:
 			var scroll_local_y: float = part_panel.position.y + part_scroll.position.y
 			part_scroll.size.y = maxf(44.0, H - st_h - 6.0 - scroll_local_y)
-	if _compact:
+	if _compact and options_sheet != null and options_sheet.visible:
 		# Phone: options open as a bottom strip across the full safe width.
 		var strip_h: float = minf(H - 56.0, maxf(200.0, floorf(H * 0.52)))
 		options_sheet.position = Vector2(0.0, H - strip_h)

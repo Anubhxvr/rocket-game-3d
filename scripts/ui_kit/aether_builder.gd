@@ -582,7 +582,7 @@ func apply_layout(vp: Vector2) -> void:
 		if rail_scroll != null:
 			rail_scroll.position = Vector2(rp, rp)
 			rail_scroll.size = Vector2(_rail_w - rp * 2.0, body_h - rp * 2.0)
-		var cols: int = 2 if compact else 1
+		var cols: int = 1
 		var inner_rail: float = _rail_w - rp * 2.0
 		var col_w: float = inner_rail if cols == 1 else floorf((inner_rail - 8.0) * 0.5)
 		if rail_list != null:
@@ -590,8 +590,7 @@ func apply_layout(vp: Vector2) -> void:
 			rail_list.custom_minimum_size = Vector2(inner_rail, 0)
 		for cat in category_buttons.keys():
 			var rb := category_buttons[cat] as Button
-			rb.icon = null if compact else Kit.icon_texture(str(CAT_ICONS[cat]), 48)
-			rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if compact else TextServer.AUTOWRAP_OFF
+			rb.autowrap_mode = TextServer.AUTOWRAP_OFF
 			rb.custom_minimum_size = Vector2(col_w, T.A_CONTROL_MIN)
 			rb.size = Vector2(col_w, T.A_CONTROL_MIN)
 			rb.add_theme_font_size_override("font_size", T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W)
