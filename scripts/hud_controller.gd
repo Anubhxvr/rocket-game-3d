@@ -17,7 +17,7 @@ const UiDepthScript = preload("res://scripts/ui_depth.gd")
 const AutoLandScript = preload("res://scripts/auto_land.gd")
 
 const WARNING_PRIORITY := ["crash_imminent", "out_of_fuel", "off_course", "low_twr", "low_fuel"]
-const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing", "rcs_translation"]
+const HINT_IDS := ["steer", "throttle", "stage", "warp", "lights", "target", "landing", "rcs_translation"]
 const TOAST_FADE := 0.15
 const TOAST_MAX_QUEUE := 3
 # Round 23 HUD cadence: telemetry 12.5 Hz, radar 10 Hz, attitude 30 Hz.
@@ -121,17 +121,9 @@ func _build_layers() -> void:
 	flight_hud.hud = self
 	hud_layer.add_child(flight_hud)
 
-	map_layer = Control.new()
-	map_layer.name = "MapLayer"
-	map_layer.z_index = 20
-	map_layer.visible = false
-	map_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	map_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(map_layer)
-	orbit_map = OrbitMapScript.new()
-	orbit_map.name = "OrbitMap"
-	map_layer.add_child(orbit_map)
-	orbit_map.setup(game_manager, self)
+	# Round 48: the orbital map is removed from the flight path.
+	map_layer = null
+	orbit_map = null
 
 	pause_layer = Control.new()
 	pause_layer.name = "PauseLayer"
@@ -826,22 +818,9 @@ func set_throttle_ratio(ratio: float) -> void:
 # ---------------------------------------------------------------- map / pause
 
 func toggle_orbit_map() -> bool:
-	if _map_open:
-		close_orbit_map()
-		return false
-	_map_open = true
-	autopilot_popover_open = false
-	data_drawer_open = false
-	if orbit_map != null and orbit_map.has_method("open_map"):
-		orbit_map.open_map()
-	if map_layer != null:
-		map_layer.visible = true
-	if hud_layer != null:
-		hud_layer.visible = false
-	if touch_controls != null:
-		touch_controls.visible = false
-	_map_pulse = 0.4
-	return true
+	# Round 48: no map screen on the flight path.
+	close_orbit_map()
+	return false
 
 func close_orbit_map() -> void:
 	_map_open = false

@@ -156,7 +156,7 @@ func _draw() -> void:
 			_txt(label, cr.position.x + cr.size.x * 0.5, cr.position.y + cr.size.y * 0.5 + 5.0, 15, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_box(cr, T.A_HUD_SURFACE, T.A_HUD_BORDER, 12)
-			var label2: String = "RETRY" if id == "retry" else ("MISSION CONTROL" if id == "mission_control" else "TITLE")
+			var label2: String = "RETRY" if id == "retry" else ("HANGAR" if id == "mission_control" else "TITLE")
 			_txt(label2, cr.position.x + cr.size.x * 0.5, cr.position.y + cr.size.y * 0.5 + 5.0, 14, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _gui_input(event: InputEvent) -> void:

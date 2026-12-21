@@ -13,8 +13,6 @@ const ProfileScript = preload("res://scripts/profile.gd")
 const SafeAreaScript = preload("res://scripts/ui_safe_area.gd")
 
 const ROW_DEFS := [
-	["campaign", "Campaign", "flag"],
-	["mission_control", "Mission Control", "console"],
 	["hangar", "Hangar", "wrench"],
 	["tech_tree", "Tech Tree", "branch"],
 	["free_flight", "Free Flight", "rocket"],
@@ -117,7 +115,7 @@ func build() -> bool:
 	free.pressed.connect(func() -> void:
 		if menu.has_method("_play_ui"):
 			menu._play_ui("ui.tap")
-		menu._open_mission_control())
+		menu._open_hangar_2d())
 	var row_nodes := {
 		"campaign": campaign,
 		"mission_control": mc,

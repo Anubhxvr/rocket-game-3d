@@ -258,7 +258,7 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
-text = "MISSION CONTROL / TITLE"
+text = "SAVE & EXIT TO TITLE"
 
 [node name="SettingsPanel" type="Control" parent="PauseMenu"]
 visible = false
@@ -762,7 +762,7 @@ custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 13
-text = "MISSION CONTROL"
+text = "HANGAR"
 
 [node name="BtnTitle" type="Button" parent="ResultsScreen/Panel/VBox/ResultNav"]
 custom_minimum_size = Vector2(120, 44)

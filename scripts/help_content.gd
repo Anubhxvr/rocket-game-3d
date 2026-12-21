@@ -7,14 +7,15 @@ extends RefCounted
 const CATEGORIES := ["Quick Start", "Controls", "Flight", "Building", "Reference"]
 
 const QUICK_TOPIC_IDS := [
-	"quick_pick_rocket", "quick_check_pad", "quick_ignite_stage", "quick_reach_orbit",
-	"flight_throttle", "flight_staging", "flight_map", "flight_warp",
+	"hangar_2d", "quick_pick_rocket", "quick_check_pad", "quick_ignite_stage", "quick_reach_orbit",
+	"flight_throttle", "flight_staging", "flight_warp",
 	"flight_landing", "building_part_preview", "building_ghost", "building_stages",
 ]
 
 const SCREEN_ARTICLES := {
-	"title": "quick_pick_rocket",
-	"mission_control": "quick_check_pad",
+	"title": "hangar_2d",
+	"hangar_2d": "hangar_2d",
+	"mission_control": "hangar_2d",
 	"pad": "quick_check_pad",
 	"hud": "controls_flight",
 	"hud_hint": "controls_flight",
@@ -35,7 +36,6 @@ const HINT_ARTICLES := {
 	"steer": "controls_flight",
 	"throttle": "flight_throttle",
 	"stage": "flight_staging",
-	"map": "flight_map",
 	"warp": "flight_warp",
 	"lights": "controls_flight",
 	"target": "quick_reach_orbit",
@@ -43,6 +43,19 @@ const HINT_ARTICLES := {
 }
 
 const ARTICLES := [
+	{
+		"id": "hangar_2d",
+		"category": "Quick Start",
+		"title": "Build in the hangar",
+		"steps": [
+			"On a fresh pad, tap the amber action for Engine, then Tank, then Nose. Fins are optional and fill with the standard fin set.",
+			"Tap any slot, then tap one of its four part cards to install that part immediately.",
+			"Tap Target to choose the destination. HAVE, NEED, lift and READY use that target.",
+			"Tap Check Flight to read the Flight Check sheet, then Launch. Fix Rocket on the same pad always offers a live next step.",
+		],
+		"diagram": "controls",
+		"keywords": ["hangar", "build", "slot", "part", "target", "flight check", "launch", "fix rocket", "dv", "lift", "ready"],
+	},
 	{
 		"id": "quick_pick_rocket",
 		"category": "Quick Start",
@@ -107,14 +120,12 @@ const ARTICLES := [
 		"title": "Menus & builder",
 		"steps": [
 			"Open Help or close a panel|Escape|BACK / CLOSE",
-			"Rocket Builder from title|B|BUILDER",
-			"Mission Control from title|M|MISSION CONTROL",
+			"Open the hangar from title|Tap|BUILD ROCKET",
 			"Switch UI detail Simple / Advanced|H|PAUSE > Settings",
 			"Toggle lights|L|MORE > LIGHTS",
-			"Map view|M in flight|MAP",
-		],
+			],
 		"diagram": "controls",
-		"keywords": ["keyboard", "escape", "back", "builder", "mission control", "hud", "simple", "pro", "lights", "map", "touch"],
+		"keywords": ["keyboard", "escape", "back", "hangar", "builder", "hud", "simple", "pro", "lights", "touch"],
 	},
 	{
 		"id": "flight_throttle",
@@ -137,17 +148,6 @@ const ARTICLES := [
 		],
 		"diagram": "staging",
 		"keywords": ["stage", "staging", "separate", "booster", "ship", "enter", "hold", "switch", "v"],
-	},
-	{
-		"id": "flight_map",
-		"category": "Flight",
-		"title": "Map view",
-		"steps": [
-			"Tap MAP or M to see your orbit, apoapsis, periapsis and the target.",
-			"Tap MAP again to return to the flight camera.",
-		],
-		"diagram": "map",
-		"keywords": ["map", "orbit", "apoapsis", "periapsis", "target", "radar", "track"],
 	},
 	{
 		"id": "flight_warp",

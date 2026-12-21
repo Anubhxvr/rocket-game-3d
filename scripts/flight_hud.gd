@@ -223,12 +223,11 @@ func _build_controls() -> void:
 			controls.append({"id": "next_action", "rect": Rect2(nr.position.x - 8.0, nr.position.y - 7.0, nr.size.x + 16.0, 44), "kind": "hit"})
 		if hud.is_stage_armed():
 			controls.append({"id": "stage", "rect": zones["stage"], "kind": "hit"})
-	# Rail: MAP, CAM, and DATA only in Advanced.
+	# Rail: CAM, and DATA only in Advanced. Round 48 removes the MAP control.
 	var rail: Rect2 = zones["rail"]
 	var map_r := Rect2(rail.position.x, rail.position.y, 44, 48) if phone else Rect2(rail.position.x, rail.position.y, 52, 56)
-	var cam_y: float = rail.position.y + 56.0 if phone else rail.position.y + 64.0
+	var cam_y: float = rail.position.y
 	var cam_r := Rect2(map_r.position.x, cam_y, map_r.size.x, map_r.size.y)
-	controls.append({"id": "map", "rect": map_r, "kind": "hit"})
 	controls.append({"id": "cam", "rect": cam_r, "kind": "hit"})
 	if hud.is_advanced():
 		var data_y: float = cam_y + cam_r.size.y + 8.0
@@ -606,12 +605,12 @@ func _draw_rail(ts: Array) -> void:
 	var rail: Rect2 = zones["rail"]
 	for c in controls:
 		var id: String = str(c.get("id", ""))
-		if not id in ["map", "cam", "data"]:
+		if not id in ["cam", "data"]:
 			continue
 		var r: Rect2 = c["rect"]
-		var active: bool = (id == "data" and hud.data_drawer_open) or (id == "map" and hud.is_orbit_map_open())
+		var active: bool = (id == "data" and hud.data_drawer_open)
 		_box(r, T.A_HUD_SURFACE, T.A_HUD_ORANGE if active else T.A_HUD_BORDER, 12, 2 if active else 1)
-		var text: String = "MAP" if id == "map" else ("CAM" if id == "cam" else "DATA")
+		var text: String = "CAM" if id == "cam" else "DATA"
 		if id == "cam":
 			text = str(hud.camera_mode_text).to_upper()
 		_txt(text, r.position.x + r.size.x * 0.5, r.position.y + r.size.y * 0.5 + 4.0, label_px if id != "cam" else 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 0.04)

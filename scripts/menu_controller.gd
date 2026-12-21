@@ -43,6 +43,7 @@ const Round21MCScript = preload("res://scripts/ui_kit/aether_mission_control.gd"
 const Round22CampaignScript = preload("res://scripts/ui_kit/aether_campaign.gd")
 const LaunchPlanScript = preload("res://scripts/launch_plan.gd")
 const LaunchSheetScript = preload("res://scripts/ui_kit/aether_launch_sheet.gd")
+const Hangar2DScript = preload("res://scripts/ui_kit/aether_hangar_2d.gd")
 const Round22ResultsScript = preload("res://scripts/ui_kit/aether_results.gd")
 const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
 const LoadingRunnerScript = preload("res://scripts/loading_runner.gd")
@@ -159,6 +160,8 @@ var _lbl_rocket_compat: Label = null
 var _builder: RocketBuilder = null
 var _hangar_editor: Control = null
 var _agency: Control = null
+var _hangar_2d: Control = null
+var _last_hangar_launch_design: Dictionary = {}
 var _builder_return_screen: String = "title"
 # Round 10 interplanetary fleet overlay (hidden until opened from Mission Control).
 var _interplanetary_ui: Control = null
@@ -705,6 +708,8 @@ func show_title(visible_state: bool) -> void:
 		_stop_blocked_beat()
 		clear_launch_blocked()
 		_mc_open = false
+		if _hangar_2d != null and is_instance_valid(_hangar_2d):
+			_hangar_2d.visible = false
 		if _mission_control != null:
 			_mission_control.visible = false
 		if _builder != null and is_instance_valid(_builder):
@@ -717,6 +722,8 @@ func show_title(visible_state: bool) -> void:
 		_refresh_all()
 	else:
 		_mc_open = false
+		if _hangar_2d != null and is_instance_valid(_hangar_2d):
+			_hangar_2d.visible = false
 		if _mission_control != null:
 			_mission_control.visible = false
 		if _builder != null and is_instance_valid(_builder):
@@ -1422,7 +1429,7 @@ func _on_next_step_pressed() -> void:
 				_navigate_to_ladder_mission(_ladder_next_mission_id)
 		"ladder_back_campaign":
 			_finish_flight_if_possible()
-			_open_campaign_from_results(_ladder_next_mission_id)
+			show_title(true)
 		"next_mission":
 			_finish_flight_if_possible()
 			if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
@@ -1430,7 +1437,7 @@ func _on_next_step_pressed() -> void:
 			else:
 				$ResultsScreen.visible = false
 				show_title(true)
-			_open_mission_control()
+			_open_hangar_2d()
 		"stronger_rocket":
 			_finish_flight_if_possible()
 			$ResultsScreen.visible = false
@@ -1459,7 +1466,7 @@ func _connect_signals() -> void:
 	if btn_mission_control_title:
 		btn_mission_control_title.pressed.connect(_open_mission_control)
 	if btn_rocket_builder_title:
-		btn_rocket_builder_title.pressed.connect(func() -> void: _open_editor("title"))
+		btn_rocket_builder_title.pressed.connect(func() -> void: _open_hangar_2d())
 	if btn_resume:
 		btn_resume.pressed.connect(_on_resume_pressed)
 	if btn_restart_pause:
@@ -1639,7 +1646,113 @@ func _show_launch_gate_block(gate: Dictionary) -> void:
 ## Round 39: the Title primary button (and the legacy Title launch hooks) open
 ## the hangar first. The Launch Sheet owns the actual launch step.
 func _on_title_build_pressed() -> void:
-	_open_editor("title")
+	_open_hangar_2d()
+
+func _ensure_hangar_2d() -> void:
+	if _hangar_2d != null and is_instance_valid(_hangar_2d):
+		return
+	_hangar_2d = Hangar2DScript.new(self)
+	_hangar_2d.name = "Hangar2D"
+	add_child(_hangar_2d)
+	_hangar_2d.closed.connect(_on_hangar_2d_closed)
+	_hangar_2d.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _saved_design_for_hangar():
+	# Only a design the player saved in this save profile loads. A fresh profile
+	# must start on the empty pad even when older legacy files exist on disk.
+	var selected_name := str(SaveStoreScript.get_selected_rocket_name()).strip_edges()
+	var data: Dictionary = SaveStoreScript.load_data()
+	var raw_designs = data.get("designs", {})
+	if not (raw_designs is Dictionary) or not (raw_designs as Dictionary).has(selected_name):
+		return null
+	var raw = (raw_designs as Dictionary)[selected_name]
+	if not (raw is Dictionary):
+		return null
+	var row: Dictionary = raw
+	if str(row.get("design_name", "")).strip_edges() != selected_name:
+		return null
+	var d = RocketDesignScript.from_dict(row)
+	if d.is_complete():
+		return d
+	return null
+
+## Round 48: the only build screen before flight. A fresh profile opens an empty pad.
+func _open_hangar_2d(target_id: String = "") -> void:
+	_ensure_hangar_2d()
+	if _hangar_2d == null or not is_instance_valid(_hangar_2d):
+		return
+	_cancel_deferred_hidden_prebuild("open_hangar_2d")
+	_mc_open = false
+	_campaign_open = false
+	if _mission_control != null:
+		_mission_control.visible = false
+	if _campaign_view != null:
+		_campaign_view.visible = false
+	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
+		_tech_tree_ui.visible = false
+	if _builder != null and is_instance_valid(_builder):
+		_builder.visible = false
+	if _agency != null and is_instance_valid(_agency):
+		_agency.visible = false
+	$TitleScreen.visible = false
+	$PauseMenu.visible = false
+	$ResultsScreen.visible = false
+	$ControlsPanel.visible = false
+	if title_scene != null and title_scene.has_method("set_active"):
+		title_scene.set_active(false)
+	var hud := _hud_node()
+	if hud != null and is_instance_valid(hud):
+		hud.visible = false
+	if _hangar_2d.get_parent() == self:
+		move_child(_hangar_2d, get_child_count() - 1)
+	var tid := target_id
+	if tid == "" and is_instance_valid(game_manager) and game_manager.has_method("get_selected_mission_id"):
+		tid = str(LaunchPlanScript.world_for_mission(str(game_manager.get_selected_mission_id())))
+	if tid == "":
+		tid = "earth"
+	var seed_design = _saved_design_for_hangar()
+	_hangar_2d.open(seed_design, tid)
+	_hangar_2d.apply_layout(get_viewport_rect().size if is_inside_tree() else Vector2(844, 390))
+	_refresh_all()
+
+func _on_hangar_2d_closed() -> void:
+	show_title(true)
+	_refresh_all()
+
+func _play_part_place() -> void:
+	_play_ui("hangar.place")
+
+## Round 48: Flight Check Launch. Use the same ordered gates and loader as before.
+## The exact design shown by the sheet is selected before the loader starts.
+func launch_hangar_design(snapshot: Dictionary, mission_id: String) -> String:
+	if not is_instance_valid(game_manager):
+		return "The launch system is not ready."
+	if not MissionCatalogScript.get_ids().has(mission_id):
+		return "Pick a target before launching."
+	var design = RocketDesignScript.from_dict(snapshot)
+	_last_hangar_launch_design = design.to_dict()
+	game_manager.set_rocket_design(design)
+	var selected_ok := false
+	if game_manager.has_method("prepare_launch_selection"):
+		selected_ok = bool(game_manager.prepare_launch_selection(mission_id))
+	elif game_manager.has_method("select_mission"):
+		selected_ok = bool(game_manager.select_mission(mission_id))
+	if not selected_ok:
+		return "This flight is not open yet. Pick another target."
+	_mc_selected_mission_id = mission_id
+	var gate := _current_launch_gate()
+	if not gate.is_empty():
+		return str(gate.get("reason", "This launch is blocked."))
+	SaveStoreScript.save_design(design)
+	_last_hangar_launch_design = game_manager.get_rocket_design().to_dict()
+	_play_ui("ui.tap")
+	# Capture the hangar in the launch context before the loader hides it.
+	_launch_context = _capture_launch_context()
+	if _hangar_2d != null and is_instance_valid(_hangar_2d):
+		_hangar_2d.visible = false
+	_pending_sheet_mission = mission_id
+	_start_launch_staged()
+	return ""
 
 func _ensure_launch_sheet() -> void:
 	if _launch_sheet != null and is_instance_valid(_launch_sheet):
@@ -1937,7 +2050,7 @@ func _on_results_mission_control_pressed() -> void:
 	else:
 		$ResultsScreen.visible = false
 		show_title(true)
-	_open_mission_control()
+	_open_hangar_2d()
 	_refresh_resume_cards()
 
 func _on_results_title_pressed() -> void:
@@ -2742,6 +2855,8 @@ func _close_mission_control_to_title() -> void:
 	show_title(true)
 
 func _hide_overlays_for_flight() -> void:
+	if _hangar_2d != null and is_instance_valid(_hangar_2d):
+		_hangar_2d.visible = false
 	for path in ["TitleScreen", "PauseMenu", "ResultsScreen", "ControlsPanel"]:
 		var n := get_node_or_null(path) as Control
 		if n != null:
@@ -2791,6 +2906,7 @@ func _capture_launch_context() -> Dictionary:
 		"interplanetary": _interplanetary_ui != null and is_instance_valid(_interplanetary_ui) and _interplanetary_ui.visible,
 		"builder": _builder != null and is_instance_valid(_builder) and _builder.visible,
 		"agency": _agency != null and is_instance_valid(_agency) and _agency.visible,
+		"hangar_2d": _hangar_2d != null and is_instance_valid(_hangar_2d) and _hangar_2d.visible,
 		"launch_sheet": _pending_sheet_mission != "",
 		"launch_sheet_mission": _pending_sheet_mission,
 		"mc_open": _mc_open,
@@ -2838,6 +2954,8 @@ func _restore_menu_after_launch(close_loader: bool = true, clear_context: bool =
 			_launch_sheet.visible = false
 	if _agency != null and is_instance_valid(_agency):
 		_agency.visible = bool(ctx.get("agency", false))
+	if _hangar_2d != null and is_instance_valid(_hangar_2d):
+		_hangar_2d.visible = bool(ctx.get("hangar_2d", false))
 	var title_node := get_node_or_null("TitleScreen") as Control
 	if title_node != null:
 		title_node.visible = bool(ctx.get("title_screen", true))
@@ -4225,6 +4343,8 @@ func _layout_responsive() -> void:
 		vp = Vector2(1280, 720)
 	var compact := vp.x <= 900.0 or vp.y <= 480.0
 	var phone := vp.x <= 900.0
+	if _hangar_2d != null and is_instance_valid(_hangar_2d) and _hangar_2d.visible:
+		_hangar_2d.apply_layout(vp)
 	# Title panel: left glass card on desktop, full-width sheet on phone.
 	var title_panel := get_node_or_null("TitleScreen/Panel") as Control
 	if title_panel != null:
