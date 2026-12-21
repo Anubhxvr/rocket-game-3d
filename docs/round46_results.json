@@ -422,58 +422,58 @@
 		"note": "Headless paired frame work measures AudioManager and trigger work, not mixer output.",
 		"pairs": [
 			{
-				"base_hangar_ms": 0.545,
-				"base_menu_idle_ms": 0.494,
-				"base_pad_idle_ms": 0.716,
-				"base_powered_ascent_ms": 1.547,
-				"current_hangar_ms": 0.542,
-				"current_menu_idle_ms": 0.508,
-				"current_pad_idle_ms": 0.717,
-				"current_powered_ascent_ms": 1.493,
+				"base_hangar_ms": 0.541,
+				"base_menu_idle_ms": 0.468,
+				"base_pad_idle_ms": 0.761,
+				"base_powered_ascent_ms": 1.494,
+				"current_hangar_ms": 0.535,
+				"current_menu_idle_ms": 0.48,
+				"current_pad_idle_ms": 0.715,
+				"current_powered_ascent_ms": 1.495,
 				"trial": 1
 			},
 			{
-				"base_hangar_ms": 0.555,
-				"base_menu_idle_ms": 0.482,
-				"base_pad_idle_ms": 0.739,
-				"base_powered_ascent_ms": 1.541,
-				"current_hangar_ms": 0.543,
-				"current_menu_idle_ms": 0.488,
-				"current_pad_idle_ms": 0.735,
-				"current_powered_ascent_ms": 1.462,
+				"base_hangar_ms": 0.566,
+				"base_menu_idle_ms": 0.47,
+				"base_pad_idle_ms": 0.712,
+				"base_powered_ascent_ms": 1.65,
+				"current_hangar_ms": 0.537,
+				"current_menu_idle_ms": 0.504,
+				"current_pad_idle_ms": 0.762,
+				"current_powered_ascent_ms": 1.533,
 				"trial": 2
 			},
 			{
-				"base_hangar_ms": 0.551,
-				"base_menu_idle_ms": 0.494,
-				"base_pad_idle_ms": 0.758,
-				"base_powered_ascent_ms": 2.102,
-				"current_hangar_ms": 0.539,
-				"current_menu_idle_ms": 0.482,
-				"current_pad_idle_ms": 0.754,
-				"current_powered_ascent_ms": 1.949,
+				"base_hangar_ms": 0.542,
+				"base_menu_idle_ms": 0.504,
+				"base_pad_idle_ms": 0.729,
+				"base_powered_ascent_ms": 1.575,
+				"current_hangar_ms": 0.541,
+				"current_menu_idle_ms": 0.499,
+				"current_pad_idle_ms": 0.737,
+				"current_powered_ascent_ms": 1.564,
 				"trial": 3
 			},
 			{
-				"base_hangar_ms": 0.551,
-				"base_menu_idle_ms": 0.495,
-				"base_pad_idle_ms": 0.75,
-				"base_powered_ascent_ms": 1.615,
-				"current_hangar_ms": 0.533,
-				"current_menu_idle_ms": 0.487,
-				"current_pad_idle_ms": 0.761,
-				"current_powered_ascent_ms": 1.519,
+				"base_hangar_ms": 0.544,
+				"base_menu_idle_ms": 0.492,
+				"base_pad_idle_ms": 0.761,
+				"base_powered_ascent_ms": 1.567,
+				"current_hangar_ms": 0.553,
+				"current_menu_idle_ms": 0.481,
+				"current_pad_idle_ms": 0.772,
+				"current_powered_ascent_ms": 1.568,
 				"trial": 4
 			},
 			{
-				"base_hangar_ms": 0.563,
-				"base_menu_idle_ms": 0.496,
-				"base_pad_idle_ms": 0.732,
-				"base_powered_ascent_ms": 1.558,
-				"current_hangar_ms": 0.563,
-				"current_menu_idle_ms": 0.486,
-				"current_pad_idle_ms": 0.758,
-				"current_powered_ascent_ms": 1.562,
+				"base_hangar_ms": 0.552,
+				"base_menu_idle_ms": 0.491,
+				"base_pad_idle_ms": 0.747,
+				"base_powered_ascent_ms": 1.585,
+				"current_hangar_ms": 0.566,
+				"current_menu_idle_ms": 0.477,
+				"current_pad_idle_ms": 0.766,
+				"current_powered_ascent_ms": 1.477,
 				"trial": 5
 			}
 		],
@@ -485,24 +485,24 @@
 		],
 		"summary": {
 			"hangar_ms": {
-				"base_median_ms": 0.551,
-				"change_percent": -1.63,
-				"current_median_ms": 0.542
+				"base_median_ms": 0.544,
+				"change_percent": -0.55,
+				"current_median_ms": 0.541
 			},
 			"menu_idle_ms": {
-				"base_median_ms": 0.494,
-				"change_percent": -1.42,
-				"current_median_ms": 0.487
+				"base_median_ms": 0.491,
+				"change_percent": -2.04,
+				"current_median_ms": 0.481
 			},
 			"pad_idle_ms": {
-				"base_median_ms": 0.739,
-				"change_percent": 2.03,
-				"current_median_ms": 0.754
+				"base_median_ms": 0.747,
+				"change_percent": 2.01,
+				"current_median_ms": 0.762
 			},
 			"powered_ascent_ms": {
-				"base_median_ms": 1.558,
-				"change_percent": -2.5,
-				"current_median_ms": 1.519
+				"base_median_ms": 1.575,
+				"change_percent": -2.67,
+				"current_median_ms": 1.533
 			}
 		},
 		"trials": 5
