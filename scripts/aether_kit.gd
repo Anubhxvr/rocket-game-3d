@@ -119,6 +119,7 @@ static func _focus_box(radius: int, inset: float = 3.0) -> StyleBoxFlat:
 static func apply_primary(btn: Button) -> void:
 	if btn == null:
 		return
+	btn.set_meta("aether_style", "primary")
 	var normal := flat_box(T.A_AMBER, T.A_RADIUS_SHEET, false, 16.0, 0.0)
 	apply_single_shadow(normal)
 	var hover := normal.duplicate() as StyleBoxFlat

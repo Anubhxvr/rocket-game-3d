@@ -10,6 +10,7 @@ const Kit = preload("res://scripts/aether_kit.gd")
 const BrandScript = preload("res://scripts/ui_kit/aether_brand.gd")
 const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
+const SafeAreaScript = preload("res://scripts/ui_safe_area.gd")
 
 const ROW_DEFS := [
 	["campaign", "Campaign", "flag"],
@@ -274,78 +275,130 @@ func apply_layout(vp: Vector2) -> void:
 	if root == null or vp.x <= 0.0 or vp.y <= 0.0:
 		return
 	compact = vp.x <= 900.0 or vp.y <= 480.0
+	var safe: Rect2 = SafeAreaScript.for_viewport(vp)
+	var low: bool = safe.size.y < 480.0
 	var margin: float = T.A_MARGIN_C if compact else T.A_MARGIN_W
-	var col_w: float = 520.0 if compact else 480.0
-	var content_w: float = col_w - margin * 2.0
-	var top: float = T.A_SPACE_2 if compact else 32.0
+	var col_w: float = minf(520.0 if compact else 480.0, maxf(260.0, safe.size.x - margin * 2.0))
+	var top: float = T.A_SPACE_2 if compact else 24.0
 	var brand_h: float = 50.0 if compact else 72.0
 	var primary_h: float = T.A_CONTROL_MIN if compact else 56.0
 	var row_h: float = T.A_CONTROL_MIN if compact else 48.0
-	var gap_brand: float = T.A_SPACE_1 if compact else T.A_SPACE_4
-	var gap_primary: float = T.A_SPACE_1 if compact else T.A_SPACE_3
-	var bottom_margin: float = 10.0 if compact else 24.0
+	var gap_brand: float = T.A_SPACE_2
+	var gap_row: float = 10.0
+	var bottom_margin: float = T.A_SPACE_2
 	var row_font_px: int = T.A_TYPE_SECTION_C if compact else T.A_TYPE_SECTION_W
 	var btn_font_px: int = T.A_TYPE_BUTTON_C if compact else T.A_TYPE_BUTTON_W
-	var col_x: float = margin
-	_col_rect = Rect2(col_x, 0.0, col_w, vp.y)
-	var y: float = top
+	var col_x: float = safe.position.x + margin
+	var full_w: float = maxf(220.0, safe.size.x - margin * 2.0)
+	_col_rect = Rect2(col_x, safe.position.y, full_w, safe.size.y)
+	var y: float = safe.position.y + top
 	brand.position = Vector2(col_x, y)
-	brand.size = Vector2(content_w, brand_h)
+	brand.size = Vector2(minf(full_w, col_w), brand_h)
 	if brand.has_method("configure"):
 		brand.configure(compact)
 	y += brand_h + gap_brand
-	if btn_launch != null:
-		btn_launch.custom_minimum_size = Vector2(content_w, primary_h)
-		btn_launch.position = Vector2(col_x, y)
-		btn_launch.size = Vector2(content_w, primary_h)
-		btn_launch.add_theme_font_size_override("font_size", btn_font_px)
-	if btn_resume != null:
-		# Lower the old 88 px minimum before setting size, or Button clamps to 88.
-		btn_resume.custom_minimum_size = Vector2(content_w, primary_h)
-		btn_resume.position = Vector2(col_x, y)
-		btn_resume.size = Vector2(content_w, primary_h)
-		btn_resume.add_theme_font_size_override("font_size", btn_font_px)
-	y += primary_h + gap_primary
-	for b in rows:
-		var rb := b as Button
-		rb.position = Vector2(col_x, y)
-		rb.size = Vector2(content_w, row_h)
-		rb.custom_minimum_size = Vector2(content_w, row_h)
+	var row_xs: Array = []
+	var row_ys: Array = []
+	if low:
+		# 844x390: three rows left, two right, so the amber action stays in the
+		# lower half and every target keeps 8 px of clear space.
+		var grid_w: float = full_w
+		var cw: float = floorf((grid_w - gap_row) * 0.5)
+		for i in rows.size():
+			var col := 0 if i % 2 == 0 else 1
+			var r := i / 2
+			row_xs.append(col_x + float(col) * (cw + gap_row))
+			row_ys.append(y + float(r) * (row_h + gap_row))
+		var row_end: float = y + 3.0 * row_h + 2.0 * gap_row
+		var primary_y: float = maxf(row_end + gap_row, safe.position.y + safe.size.y * 0.5)
+		primary_y = minf(primary_y, safe.end.y - bottom_margin - T.A_CONTROL_MIN)
+		var widths_low: Array = []
+		var total_low: float = 0.0
+		var text_px_low: int = T.A_TYPE_BUTTON_C
+		for b in text_buttons:
+			var tb0 := b as Button
+			var tw0: float = T.a_body_font(false).get_string_size(tb0.text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_px_low).x
+			var bw0: float = maxf(T.A_CONTROL_MIN, tw0 + (48.0 if tb0.icon != null else 28.0))
+			widths_low.append(bw0)
+			total_low += bw0
+		total_low += float(maxi(0, text_buttons.size() - 1)) * gap_row
+		var primary_w: float = maxf(T.A_CONTROL_MIN, cw - total_low)
+		if btn_launch != null:
+			btn_launch.custom_minimum_size = Vector2(primary_w, primary_h)
+			btn_launch.position = Vector2(col_x, primary_y)
+			btn_launch.size = Vector2(primary_w, primary_h)
+			btn_launch.add_theme_font_size_override("font_size", btn_font_px)
+		if btn_resume != null:
+			btn_resume.custom_minimum_size = Vector2(primary_w, primary_h)
+			btn_resume.position = Vector2(col_x, primary_y)
+			btn_resume.size = Vector2(primary_w, primary_h)
+			btn_resume.add_theme_font_size_override("font_size", btn_font_px)
+		var bx_low: float = col_x + full_w - total_low
+		for i in text_buttons.size():
+			var tb := text_buttons[i] as Button
+			tb.position = Vector2(bx_low, primary_y)
+			tb.size = Vector2(float(widths_low[i]), T.A_CONTROL_MIN)
+			tb.custom_minimum_size = Vector2(float(widths_low[i]), T.A_CONTROL_MIN)
+			tb.add_theme_font_size_override("font_size", text_px_low)
+			bx_low += float(widths_low[i]) + gap_row
+	else:
+		for i in rows.size():
+			row_xs.append(col_x)
+			row_ys.append(y + float(i) * (row_h + gap_row))
+		var rows_end: float = y + float(rows.size()) * row_h + float(maxi(0, rows.size() - 1)) * gap_row
+		var text_px: int = T.A_TYPE_BUTTON_C if compact else T.A_TYPE_BUTTON_W
+		var widths: Array = []
+		var total_w: float = 0.0
+		for b in text_buttons:
+			var tb1 := b as Button
+			var tw1: float = T.a_body_font(false).get_string_size(tb1.text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_px).x
+			var bw1: float = maxf(T.A_CONTROL_MIN, tw1 + (48.0 if tb1.icon != null else 28.0))
+			widths.append(bw1)
+			total_w += bw1
+		total_w += float(maxi(0, text_buttons.size() - 1)) * gap_row
+		var primary_y2: float = maxf(rows_end + gap_row, safe.position.y + safe.size.y * 0.5)
+		primary_y2 = minf(primary_y2, safe.end.y - bottom_margin - T.A_CONTROL_MIN - gap_row - primary_h)
+		if btn_launch != null:
+			btn_launch.custom_minimum_size = Vector2(col_w, primary_h)
+			btn_launch.position = Vector2(col_x, primary_y2)
+			btn_launch.size = Vector2(col_w, primary_h)
+			btn_launch.add_theme_font_size_override("font_size", btn_font_px)
+		if btn_resume != null:
+			btn_resume.custom_minimum_size = Vector2(col_w, primary_h)
+			btn_resume.position = Vector2(col_x, primary_y2)
+			btn_resume.size = Vector2(col_w, primary_h)
+			btn_resume.add_theme_font_size_override("font_size", btn_font_px)
+		var bx: float = col_x + col_w - total_w
+		var by: float = primary_y2 + primary_h + gap_row
+		for i in text_buttons.size():
+			var tb2 := text_buttons[i] as Button
+			tb2.position = Vector2(bx, by)
+			tb2.size = Vector2(float(widths[i]), T.A_CONTROL_MIN)
+			tb2.custom_minimum_size = Vector2(float(widths[i]), T.A_CONTROL_MIN)
+			tb2.add_theme_font_size_override("font_size", text_px)
+			bx += float(widths[i]) + gap_row
+	for i in rows.size():
+		var rb := rows[i] as Button
+		var rw: float = full_w if low else col_w
+		if low:
+			var grid_w2: float = full_w
+			rw = floorf((grid_w2 - gap_row) * 0.5)
+		rb.position = Vector2(float(row_xs[i]), float(row_ys[i]))
+		rb.size = Vector2(rw, row_h)
+		rb.custom_minimum_size = Vector2(rw, row_h)
 		rb.add_theme_font_size_override("font_size", row_font_px)
 		Kit.apply_row(rb, compact)
-		y += row_h
-	# Settings / Help / Quit: 14 px text, 44 px hit targets, bottom-right of the column.
-	var text_px: int = T.A_TYPE_BUTTON_C if compact else T.A_TYPE_BUTTON_W
-	var widths: Array = []
-	var total_w: float = 0.0
-	for b in text_buttons:
-		var tb := b as Button
-		var f: Font = T.a_body_font(false)
-		var tw: float = f.get_string_size(tb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_px).x
-		var bw: float = maxf(T.A_CONTROL_MIN, tw + 26.0)
-		widths.append(bw)
-		total_w += bw
-	total_w += float(maxi(0, text_buttons.size() - 1)) * T.A_SPACE_1
-	var bx: float = col_x + content_w - total_w
-	var by: float = vp.y - bottom_margin - T.A_CONTROL_MIN
-	for i in text_buttons.size():
-		var tb := text_buttons[i] as Button
-		tb.position = Vector2(bx, by)
-		tb.size = Vector2(float(widths[i]), T.A_CONTROL_MIN)
-		tb.custom_minimum_size = Vector2(float(widths[i]), T.A_CONTROL_MIN)
-		tb.add_theme_font_size_override("font_size", text_px)
-		bx += float(widths[i]) + T.A_SPACE_1
-	# Pilot chip top-right.
+	# Pilot chip top-right, clear of the title block.
 	if pilot_chip != null and pilot_label != null:
 		pilot_label.add_theme_font_size_override("font_size", T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W)
 		pilot_label.add_theme_font_override("font", T.a_tracked(T.a_body_font(true), T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W, T.A_TRACK_LABEL_C if compact else T.A_TRACK_LABEL_W))
 		var pmin: Vector2 = pilot_chip.get_combined_minimum_size()
 		var chip_w: float = maxf(pmin.x, 120.0 if compact else 144.0)
 		var chip_h: float = 28.0 if compact else 32.0
-		pilot_chip.position = Vector2(vp.x - margin - chip_w, top)
+		pilot_chip.position = Vector2(safe.end.x - margin - chip_w, safe.position.y + top)
 		pilot_chip.size = Vector2(chip_w, chip_h)
 	# Scrim: 92% Void under the full text column, then fade to 0 left to right.
-	var hold_px: float = col_x + content_w
+	var hold_px: float = col_x + full_w
 	var fade_end_px: float = hold_px + (260.0 if compact else 420.0)
 	fade_end_px = minf(fade_end_px, vp.x)
 	var key := "%d:%d" % [int(vp.x), int(vp.y)]

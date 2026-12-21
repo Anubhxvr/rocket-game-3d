@@ -22,6 +22,7 @@ config/custom_user_dir_name="AetherSpaceProgram"
 [autoload]
 
 Audio="*res://scripts/audio_manager.gd"
+UISafeArea="*res://scripts/ui_safe_area.gd"
 
 [audio]
 
