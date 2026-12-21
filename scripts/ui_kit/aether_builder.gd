@@ -4,6 +4,7 @@ extends Control
 ## hidden, inert and populated for existing numeric/save tests.
 
 const T = preload("res://scripts/ui_tokens.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 const Kit = preload("res://scripts/aether_kit.gd")
 const PartCatalogScript = preload("res://scripts/part_catalog.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
@@ -43,7 +44,7 @@ var grid: TextureRect = null
 var halo: TextureRect = null
 var rail: Panel = null
 var rail_scroll: ScrollContainer = null
-var rail_list: VBoxContainer = null
+var rail_list: GridContainer = null
 var category_buttons: Dictionary = {}
 var sheet: Panel = null
 var sheet_title: Label = null
@@ -267,10 +268,12 @@ func _build_rail() -> void:
 	rail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	rail.add_child(rail_scroll)
-	rail_list = VBoxContainer.new()
+	rail_list = GridContainer.new()
 	rail_list.name = "R21RailList"
+	rail_list.columns = 1
 	rail_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rail_list.add_theme_constant_override("separation", 0)
+	rail_list.add_theme_constant_override("h_separation", 8)
+	rail_list.add_theme_constant_override("v_separation", 8)
 	rail_scroll.add_child(rail_list)
 	for cat in CATS:
 		var b := Button.new()
@@ -530,67 +533,75 @@ func apply_layout(vp: Vector2) -> void:
 		return
 	compact = vp.x <= 900.0 or vp.y <= 480.0
 	_top_h = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
-	_rail_w = 156.0 if compact else 220.0
+	var safe: Rect2 = SafeArea.for_viewport(vp)
+	_rail_w = 172.0 if compact else 220.0
 	_stats_w = 238.0 if compact else 320.0
 	var btn_px: int = T.A_TYPE_BUTTON_C if compact else T.A_TYPE_BUTTON_W
 	var title_px: int = T.A_TOPBAR_TITLE_C if compact else T.A_TOPBAR_TITLE_W
 	# Top bar.
 	if top_bg != null:
-		top_bg.position = Vector2.ZERO
-		top_bg.size = Vector2(vp.x, _top_h)
+		top_bg.position = safe.position
+		top_bg.size = Vector2(safe.size.x, _top_h)
 	if top_line != null:
-		top_line.position = Vector2(0, _top_h - 1.0)
-		top_line.size = Vector2(vp.x, 1.0)
+		top_line.position = Vector2(safe.position.x, safe.position.y + _top_h - 1.0)
+		top_line.size = Vector2(safe.size.x, 1.0)
 	var padx: float = 10.0 if compact else 16.0
+	var top_y: float = safe.position.y + maxf(0.0, (_top_h - T.A_CONTROL_MIN) * 0.5)
 	if lbl_title != null:
 		lbl_title.add_theme_font_size_override("font_size", title_px)
-		lbl_title.position = Vector2(padx, 0)
-		lbl_title.size = Vector2(94.0 if compact else 126.0, _top_h)
-	var line_x: float = padx + (96.0 if compact else 132.0)
-	var close_w: float = 64.0 if compact else 92.0
-	var tree_w: float = 60.0 if compact else 88.0
-	var help_w: float = 68.0 if compact else 92.0
-	var gap_top: float = 4.0 if compact else 8.0
-	var right_x: float = vp.x - padx
+		lbl_title.position = Vector2(safe.position.x + padx, top_y)
+		lbl_title.size = Vector2(94.0 if compact else 126.0, T.A_CONTROL_MIN)
+	var line_x: float = safe.position.x + padx + (94.0 if compact else 126.0) + 8.0
+	var close_w: float = 69.0 if compact else 92.0
+	var tree_w: float = 64.0 if compact else 88.0
+	var help_w: float = 80.0 if compact else 92.0
+	var gap_top: float = 8.0
+	var right_x: float = safe.end.x - padx
 	var close_x: float = right_x - close_w
 	var tree_x: float = close_x - gap_top - tree_w
 	var help_x: float = tree_x - gap_top - help_w
 	var line_w: float = maxf(96.0, help_x - gap_top - line_x)
 	if line_name != null:
-		line_name.position = Vector2(line_x, (_top_h - T.A_CONTROL_MIN) * 0.5)
+		line_name.position = Vector2(line_x, top_y)
 		line_name.size = Vector2(line_w, T.A_CONTROL_MIN)
 		line_name.custom_minimum_size = Vector2(96.0, T.A_CONTROL_MIN)
 		line_name.add_theme_font_size_override("font_size", T.A_TYPE_BODY_C if compact else T.A_TYPE_BODY_W)
 	for entry in [[btn_help, help_x, help_w], [btn_tree, tree_x, tree_w], [btn_close, close_x, close_w]]:
 		var b := entry[0] as Button
 		if b != null:
-			b.position = Vector2(float(entry[1]), (_top_h - T.A_CONTROL_MIN) * 0.5)
+			b.position = Vector2(float(entry[1]), top_y)
 			b.size = Vector2(float(entry[2]), T.A_CONTROL_MIN)
 			b.custom_minimum_size = Vector2(44.0, T.A_CONTROL_MIN)
 			b.add_theme_font_size_override("font_size", btn_px)
 	# Rail.
-	var body_h: float = vp.y - _top_h
+	var body_h: float = safe.size.y - _top_h
 	if rail != null:
-		rail.position = Vector2(0, _top_h)
+		rail.position = Vector2(safe.position.x, safe.position.y + _top_h)
 		rail.size = Vector2(_rail_w, body_h)
-		var rp: float = 8.0 if compact else 12.0
+		var rp: float = 6.0 if compact else 12.0
 		if rail_scroll != null:
 			rail_scroll.position = Vector2(rp, rp)
 			rail_scroll.size = Vector2(_rail_w - rp * 2.0, body_h - rp * 2.0)
+		var cols: int = 2 if compact else 1
+		var inner_rail: float = _rail_w - rp * 2.0
+		var col_w: float = inner_rail if cols == 1 else floorf((inner_rail - 8.0) * 0.5)
 		if rail_list != null:
-			rail_list.custom_minimum_size = Vector2(_rail_w - rp * 2.0, 0)
+			rail_list.columns = cols
+			rail_list.custom_minimum_size = Vector2(inner_rail, 0)
 		for cat in category_buttons.keys():
 			var rb := category_buttons[cat] as Button
-			rb.custom_minimum_size = Vector2(_rail_w - rp * 2.0, T.A_CONTROL_MIN)
-			rb.size = Vector2(_rail_w - rp * 2.0, T.A_CONTROL_MIN)
+			rb.icon = null if compact else Kit.icon_texture(str(CAT_ICONS[cat]), 48)
+			rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if compact else TextServer.AUTOWRAP_OFF
+			rb.custom_minimum_size = Vector2(col_w, T.A_CONTROL_MIN)
+			rb.size = Vector2(col_w, T.A_CONTROL_MIN)
 			rb.add_theme_font_size_override("font_size", T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W)
 	# Part sheet.
 	if sheet != null:
 		var sp: float = 8.0
-		var sx: float = _rail_w + (6.0 if compact else 10.0)
-		var sy: float = _top_h + sp
+		var sx: float = safe.position.x + _rail_w + (6.0 if compact else 10.0)
+		var sy: float = safe.position.y + _top_h + sp
 		var sw: float = 224.0 if compact else 288.0
-		var sh: float = maxf(120.0, vp.y - sy - sp)
+		var sh: float = maxf(120.0, safe.end.y - sy - sp)
 		sheet.position = Vector2(sx, sy)
 		sheet.size = Vector2(sw, sh)
 		var pad_s: float = 8.0
@@ -626,13 +637,13 @@ func apply_layout(vp: Vector2) -> void:
 				lbl.position = Vector2(46.0, 0)
 				lbl.size = Vector2(maxf(40.0, rw2 - 52.0), T.A_CONTROL_MIN)
 	# Centre preview + halo + badges.
-	var cx: float = _rail_w
-	var cw: float = maxf(80.0, vp.x - _rail_w - _stats_w)
-	_last_center_rect = Rect2(cx, _top_h, cw, body_h)
+	var cx: float = safe.position.x + _rail_w
+	var cw: float = maxf(80.0, safe.size.x - _rail_w - _stats_w)
+	_last_center_rect = Rect2(cx, safe.position.y + _top_h, cw, body_h)
 	if halo != null:
 		var hs: float = minf(cw * 0.94, body_h * 0.92)
 		hs = maxf(120.0, hs)
-		halo.position = Vector2(cx + (cw - hs) * 0.5, _top_h + (body_h - hs) * 0.5)
+		halo.position = Vector2(cx + (cw - hs) * 0.5, safe.position.y + _top_h + (body_h - hs) * 0.5)
 		halo.size = Vector2(hs, hs)
 	if preview_host != null:
 		preview_host.position = _last_center_rect.position
@@ -662,7 +673,7 @@ func apply_layout(vp: Vector2) -> void:
 			lbl_stage_1.size = Vector2(badge_w - 4.0, badge_h - 4.0)
 	# Telemetry panel.
 	if telemetry_panel != null:
-		telemetry_panel.position = Vector2(vp.x - _stats_w, _top_h)
+		telemetry_panel.position = Vector2(safe.end.x - _stats_w, safe.position.y + _top_h)
 		telemetry_panel.size = Vector2(_stats_w, body_h)
 		var tp: float = 14.0 if compact else 24.0
 		var inner_w: float = _stats_w - tp * 2.0

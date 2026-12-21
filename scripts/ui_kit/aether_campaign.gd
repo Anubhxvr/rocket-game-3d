@@ -6,6 +6,7 @@ extends Control
 const T = preload("res://scripts/ui_tokens.gd")
 const Kit = preload("res://scripts/aether_kit.gd")
 const TopBarScript = preload("res://scripts/ui_kit/aether_top_bar.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 const Motion = preload("res://scripts/ui_kit/aether_motion.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
 const InterplanetaryRulesScript = preload("res://scripts/interplanetary_rules.gd")
@@ -501,14 +502,15 @@ func apply_layout(vp: Vector2) -> void:
 	_last_vp = vp
 	compact = vp.x <= 900.0 or vp.y <= 480.0
 	var top_h: float = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
+	var safe: Rect2 = SafeArea.for_viewport(vp)
 	var margin: float = T.A_MARGIN_C if compact else T.A_MARGIN_W
 	var gap: float = 20.0 if compact else 32.0
 	var left_w: float = 260.0 if compact else 340.0
-	var content_y: float = top_h + (10.0 if compact else 18.0)
-	var content_bottom: float = vp.y - (12.0 if compact else 24.0)
+	var content_y: float = safe.position.y + top_h + (10.0 if compact else 18.0)
+	var content_bottom: float = safe.end.y - (12.0 if compact else 24.0)
 	var content_h: float = maxf(120.0, content_bottom - content_y)
 	if top_bar != null:
-		top_bar.position = Vector2.ZERO
+		top_bar.position = Vector2(0, safe.position.y)
 		top_bar.size = Vector2(vp.x, top_h)
 		top_bar.configure(compact, "Campaign", "Back", top_bar.chip_text)
 	# Baked Earth limb, lower-left, 25% of viewport width.
@@ -518,14 +520,14 @@ func apply_layout(vp: Vector2) -> void:
 		earth_limb.position = Vector2(0.0, vp.y - lh * 0.92)
 		earth_limb.size = Vector2(lw, lh)
 	# Ladder.
-	_left_rect = Rect2(margin, content_y, left_w, content_h)
+	_left_rect = Rect2(safe.position.x + margin, content_y, left_w, content_h)
 	var row_h: float = 44.0 if compact else 52.0
-	var row_gap: float = 4.0 if compact else 6.0
+	var row_gap: float = 8.0
 	for i in row_items.size():
 		var entry: Dictionary = row_items[i]
 		var b := entry["button"] as Button
 		var ry: float = content_y + float(i) * (row_h + row_gap)
-		b.position = Vector2(margin, ry)
+		b.position = Vector2(safe.position.x + margin, ry)
 		b.size = Vector2(left_w, row_h)
 		b.custom_minimum_size = Vector2(44.0, T.A_CONTROL_MIN)
 		(entry["icon"] as TextureRect).position = Vector2(10.0, (row_h - 16.0) * 0.5)
@@ -540,12 +542,12 @@ func apply_layout(vp: Vector2) -> void:
 		nm.size = Vector2(left_w - 64.0 - 10.0, row_h)
 		nm.add_theme_font_size_override("font_size", 14 if compact else 15)
 	if pictograms != null:
-		pictograms.position = Vector2(margin, vp.y - (12.0 if compact else 24.0) - 24.0)
+		pictograms.position = Vector2(safe.position.x + margin, content_bottom - 24.0)
 		pictograms.size = Vector2(116.0, 24.0)
 		pictograms.queue_redraw()
 	# Right detail, no outer card.
-	var rx: float = margin + left_w + gap
-	var rw: float = maxf(220.0, vp.x - margin - rx)
+	var rx: float = safe.position.x + margin + left_w + gap
+	var rw: float = maxf(220.0, safe.end.x - margin - rx)
 	_right_rect = Rect2(rx, content_y, rw, content_h)
 	var label_px: int = T.A_TYPE_LABEL_C if compact else T.A_TYPE_LABEL_W
 	var title_px: int = T.A_TYPE_TITLE_C if compact else T.A_TYPE_TITLE_W
@@ -591,7 +593,7 @@ func apply_layout(vp: Vector2) -> void:
 	var primary_w: float = 132.0 if compact else 168.0
 	var prev_w: float = 96.0 if compact else 116.0
 	var agap: float = 8.0 if compact else 12.0
-	btn_primary.position = Vector2(vp.x - margin - primary_w, by)
+	btn_primary.position = Vector2(safe.end.x - margin - primary_w, by)
 	btn_primary.size = Vector2(primary_w, btn_h)
 	btn_primary.custom_minimum_size = Vector2(44.0, T.A_CONTROL_MIN)
 	btn_primary.add_theme_font_size_override("font_size", T.A_TYPE_CARD_C if compact else T.A_TYPE_CARD_W)

@@ -8,6 +8,7 @@ const Kit = preload("res://scripts/aether_kit.gd")
 const UITokensScript = preload("res://scripts/ui_tokens.gd")
 const QualityTierScript = preload("res://scripts/quality_tier.gd")
 const HelpContentScript = preload("res://scripts/help_content.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 
 const STARFIELD := "res://assets/ui/r21_starfield.png"
 const ROCKET_HERO := "res://assets/ui/r21_rocket_hero.png"
@@ -353,13 +354,14 @@ func layout_now() -> void:
 		vp = Vector2(1280, 720)
 	compact = vp.x <= 900.0 or vp.y <= 480.0
 	var top_h: float = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
-	var left_w: float = 280.0 if compact else 420.0
+	var safe: Rect2 = SafeArea.for_viewport(vp)
+	var left_w: float = minf(280.0 if compact else 420.0, safe.size.x * 0.46)
 	var pad: float = 16.0 if compact else 24.0
 	# Right 60% preview, no bordered frame.
-	preview_rect = Rect2(vp.x * 0.40, top_h, vp.x * 0.60, vp.y - top_h)
+	preview_rect = Rect2(safe.position.x + left_w, safe.position.y + top_h, safe.size.x - left_w, safe.size.y - top_h)
 	if left_panel != null:
-		left_panel.position = Vector2.ZERO
-		left_panel.size = Vector2(left_w, vp.y)
+		left_panel.position = safe.position
+		left_panel.size = Vector2(left_w, safe.size.y)
 	var prev = builder.get("_preview") if builder.has_method("get") else null
 	if prev != null and is_instance_valid(prev) and prev.get_parent() == self:
 		prev.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -370,17 +372,17 @@ func layout_now() -> void:
 	var title_px: int = T.A_TOPBAR_TITLE_C if compact else T.A_TOPBAR_TITLE_W
 	if btn_back != null:
 		var bw: float = 92.0 if compact else 112.0
-		btn_back.position = Vector2(8.0 if compact else 16.0, (top_h - T.A_CONTROL_MIN) * 0.5)
+		btn_back.position = Vector2(safe.position.x + pad, safe.position.y + maxf(0.0, (top_h - T.A_CONTROL_MIN) * 0.5))
 		btn_back.size = Vector2(bw, T.A_CONTROL_MIN)
 		btn_back.custom_minimum_size = Vector2(44.0, T.A_CONTROL_MIN)
 		btn_back.add_theme_font_size_override("font_size", btn_px)
 	if lbl_title != null:
 		lbl_title.add_theme_font_size_override("font_size", title_px)
-		lbl_title.position = Vector2((8.0 if compact else 16.0) + (92.0 if compact else 112.0) + (8.0 if compact else 12.0), 0.0)
-		lbl_title.size = Vector2(left_w - lbl_title.position.x - 8.0, top_h)
+		lbl_title.position = Vector2(btn_back.position.x + btn_back.size.x + (10.0 if compact else 12.0), safe.position.y + maxf(0.0, (top_h - T.A_CONTROL_MIN) * 0.5))
+		lbl_title.size = Vector2(maxf(40.0, safe.position.x + left_w - lbl_title.position.x - pad), T.A_CONTROL_MIN)
 	# Info column.
-	var x: float = pad
-	var y: float = top_h + (10.0 if compact else 20.0)
+	var x: float = safe.position.x + pad
+	var y: float = safe.position.y + top_h + (10.0 if compact else 20.0)
 	var inner_w: float = left_w - pad * 2.0
 	var name_px: int = T.A_TYPE_TITLE_C if compact else T.A_TYPE_TITLE_W
 	if lbl_name != null:
@@ -421,9 +423,9 @@ func layout_now() -> void:
 		lbl_check.size = Vector2(inner_w - (26.0 if compact else 32.0), (20.0 if compact else 24.0) + 8.0)
 	# Buttons at the bottom of the left column.
 	var btn_h: float = T.A_CONTROL_MIN if compact else 56.0
-	var by: float = vp.y - (12.0 if compact else 24.0) - btn_h
-	var gap: float = T.A_SPACE_2 if compact else T.A_SPACE_3
-	var pre_w: float = 92.0 if compact else 140.0
+	var by: float = safe.end.y - (12.0 if compact else 24.0) - btn_h
+	var gap: float = 10.0
+	var pre_w: float = 100.0 if compact else 140.0
 	var enter_w: float = inner_w - pre_w - gap
 	if prev != null and is_instance_valid(prev) and prev.has_method("set_desired_height_px"):
 		prev.set_desired_height_px(250.0 if compact else 480.0, preview_rect.size.y)

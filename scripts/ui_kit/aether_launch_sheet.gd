@@ -6,6 +6,7 @@ extends Control
 ## Simple is the default. No animation, no per-frame work.
 
 const T = preload("res://scripts/ui_tokens.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 const Kit = preload("res://scripts/aether_kit.gd")
 const TopBarScript = preload("res://scripts/ui_kit/aether_top_bar.gd")
 const LaunchPlanScript = preload("res://scripts/launch_plan.gd")
@@ -14,7 +15,7 @@ const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 
 const COLS := 3
 const ROWS := 3
-const GAP_C := 6.0
+const GAP_C := 8.0
 const GAP_W := 12.0
 
 var menu = null
@@ -296,26 +297,27 @@ func apply_layout(vp: Vector2) -> void:
 		return
 	_last_vp = vp
 	compact = vp.x <= 900.0 or vp.y <= 480.0
+	var safe: Rect2 = SafeArea.for_viewport(vp)
 	var top_h: float = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
 	var margin: float = T.A_MARGIN_C if compact else 40.0
 	var gap: float = 16.0 if compact else 28.0
-	var content_y: float = top_h + (8.0 if compact else 18.0)
-	var content_bottom: float = vp.y - (12.0 if compact else 24.0)
+	var content_y: float = safe.position.y + top_h + (8.0 if compact else 18.0)
+	var content_bottom: float = safe.end.y - (12.0 if compact else 24.0)
 	var content_h: float = maxf(120.0, content_bottom - content_y)
-	var left_w: float = floorf((vp.x - margin * 2.0 - gap) * 0.546)
-	var right_x: float = margin + left_w + gap
-	var right_w: float = vp.x - margin - right_x
+	var left_w: float = floorf((safe.size.x - margin * 2.0 - gap) * 0.546)
+	var right_x: float = safe.position.x + margin + left_w + gap
+	var right_w: float = safe.end.x - margin - right_x
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if bg != null:
 		bg.position = Vector2.ZERO
 		bg.size = vp
 	if top_bar != null:
-		top_bar.position = Vector2.ZERO
+		top_bar.position = Vector2(0, safe.position.y)
 		top_bar.size = Vector2(vp.x, top_h)
 		top_bar.configure(compact, "LAUNCH ROCKET", "Back", "")
 		top_bar.btn_help.visible = false
 	if grid_panel != null:
-		grid_panel.position = Vector2(margin, content_y)
+		grid_panel.position = Vector2(safe.position.x + margin, content_y)
 		grid_panel.size = Vector2(left_w, content_h)
 	var pad: float = 10.0 if compact else 16.0
 	var head_h: float = 22.0 if compact else 28.0

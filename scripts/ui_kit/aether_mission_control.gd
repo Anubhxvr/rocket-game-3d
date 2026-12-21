@@ -3,6 +3,7 @@ extends Control
 ## Reuses the legacy buttons and data flow; old visuals stay hidden and inert.
 
 const T = preload("res://scripts/ui_tokens.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 const Kit = preload("res://scripts/aether_kit.gd")
 const TopBarScript = preload("res://scripts/ui_kit/aether_top_bar.gd")
 const PlanetPortraitScript = preload("res://scripts/planet_portrait_badge.gd")
@@ -379,19 +380,20 @@ func apply_layout(vp: Vector2) -> void:
 		return
 	compact = vp.x <= 900.0 or vp.y <= 480.0
 	var w: float = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
+	var safe: Rect2 = SafeArea.for_viewport(vp)
 	if top_bar != null:
-		top_bar.position = Vector2.ZERO
+		top_bar.position = Vector2(0, safe.position.y)
 		top_bar.size = Vector2(vp.x, w)
 		top_bar.configure(compact, "MISSION CONTROL", "Back", top_bar.chip_text)
 	var margin: float = T.A_MARGIN_C if compact else T.A_MARGIN_W
 	var top_h: float = w
 	var gap: float = T.A_SPACE_3 if compact else T.A_SPACE_4
-	var content_y: float = top_h + (8.0 if compact else 16.0)
-	var content_bottom: float = vp.y - (12.0 if compact else 24.0)
+	var content_y: float = safe.position.y + top_h + (8.0 if compact else 16.0)
+	var content_bottom: float = safe.end.y - (12.0 if compact else 24.0)
 	var content_h: float = maxf(120.0, content_bottom - content_y)
-	var left_w: float = 310.0 if compact else 430.0
-	var right_x: float = margin + left_w + gap
-	var right_w: float = maxf(220.0, vp.x - margin - right_x)
+	var left_w: float = minf(310.0 if compact else 430.0, safe.size.x * (0.34 if compact else 0.36))
+	var right_x: float = safe.position.x + margin + left_w + gap
+	var right_w: float = maxf(220.0, safe.end.x - margin - right_x)
 	# Earth limb: lower-right, kept behind cards.
 	if earth_limb != null:
 		var ew: float = minf(vp.x * 0.62, 768.0 if compact else 980.0)
@@ -400,7 +402,7 @@ func apply_layout(vp: Vector2) -> void:
 		earth_limb.size = Vector2(ew, eh)
 	# Active card.
 	if active_card != null:
-		active_card.position = Vector2(margin, content_y)
+		active_card.position = Vector2(safe.position.x + margin, content_y)
 		active_card.size = Vector2(left_w, content_h)
 		var pad: float = 16.0 if compact else 24.0
 		var disc_px: float = 64.0 if compact else 96.0
@@ -439,11 +441,11 @@ func apply_layout(vp: Vector2) -> void:
 		var gap_b: float = T.A_SPACE_2
 		var brief_w: float = (92.0 if compact else 132.0)
 		if btn_fly != null:
-			btn_fly.position = Vector2(pad, btn_y)
+			btn_fly.position = Vector2(safe.position.x + margin + pad, btn_y)
 			btn_fly.size = Vector2(left_w - pad * 2.0 - brief_w - gap_b, btn_h)
 			btn_fly.custom_minimum_size = Vector2(44.0, T.A_CONTROL_MIN)
 		if btn_brief != null:
-			btn_brief.position = Vector2(pad + left_w - pad * 2.0 - brief_w, btn_y)
+			btn_brief.position = Vector2(safe.position.x + margin + pad + left_w - pad * 2.0 - brief_w, btn_y)
 			btn_brief.size = Vector2(brief_w, btn_h)
 			btn_brief.custom_minimum_size = Vector2(44.0, T.A_CONTROL_MIN)
 	# Worlds panel.
@@ -512,6 +514,8 @@ func apply_layout(vp: Vector2) -> void:
 		var count_px: int = 10 if compact else T.A_TYPE_DATA_W
 		var bw: float = 96.0 if compact else 156.0
 		lbl_campaign_tag.add_theme_font_size_override("font_size", tag_px)
+		lbl_campaign_count.add_theme_font_size_override("font_size", count_px)
+		count_px = 13 if compact else 14
 		lbl_campaign_count.add_theme_font_size_override("font_size", count_px)
 		var tag_f: Font = lbl_campaign_tag.get_theme_font("font")
 		var tag_tw: float = tag_f.get_string_size(lbl_campaign_tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag_px).x if tag_f != null else 64.0

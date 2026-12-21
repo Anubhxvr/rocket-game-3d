@@ -9,6 +9,7 @@ signal help_pressed
 
 const T = preload("res://scripts/ui_tokens.gd")
 const Kit = preload("res://scripts/aether_kit.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 
 var compact: bool = true
 var bar_title: String = "Mission Control"
@@ -125,18 +126,20 @@ func apply_layout() -> void:
 	var w: float = maxf(size.x, 320.0)
 	var h: float = T.A_TOPBAR_C if compact else T.A_TOPBAR_W
 	var pad: float = T.A_SPACE_2 if compact else T.A_SPACE_4
+	var safe: Rect2 = SafeArea.for_viewport(get_viewport_rect().size)
 	var btn_w: float = 92.0 if compact else 112.0
 	var help_w: float = 84.0 if compact else 96.0
-	btn_back.position = Vector2(pad, (h - T.A_CONTROL_MIN) * 0.5)
+	var by: float = maxf(safe.position.y, (h - T.A_CONTROL_MIN) * 0.5)
+	btn_back.position = Vector2(safe.position.x + pad, by)
 	btn_back.size = Vector2(btn_w, T.A_CONTROL_MIN)
-	btn_help.position = Vector2(w - pad - help_w, (h - T.A_CONTROL_MIN) * 0.5)
+	btn_help.position = Vector2(safe.end.x - pad - help_w, by)
 	btn_help.size = Vector2(help_w, T.A_CONTROL_MIN)
 	var chip_w: float = 0.0
 	if panel_chip.visible:
 		var tw: float = lbl_chip.get_theme_font("font").get_string_size(lbl_chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, lbl_chip.get_theme_font_size("font_size")).x if lbl_chip.get_theme_font("font") != null else 96.0
 		chip_w = clampf(tw + 24.0, 64.0, 220.0)
 		var chip_h: float = 28.0
-		panel_chip.position = Vector2(btn_help.position.x - T.A_SPACE_2 - chip_w, (h - chip_h) * 0.5)
+		panel_chip.position = Vector2(btn_help.position.x - T.A_SPACE_2 - chip_w, by + (T.A_CONTROL_MIN - chip_h) * 0.5)
 		panel_chip.size = Vector2(chip_w, chip_h)
 	var title_x: float = btn_back.position.x + btn_back.size.x + (T.A_SPACE_2 if compact else T.A_SPACE_3)
 	var title_right: float = (panel_chip.position.x - T.A_SPACE_2) if panel_chip.visible else (btn_help.position.x - T.A_SPACE_2)
