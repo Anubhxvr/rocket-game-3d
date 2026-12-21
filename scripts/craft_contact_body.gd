@@ -187,6 +187,12 @@ static func measure_sections(body: RigidBody3D) -> Array:
 ## World-space port face from the drawn nose tip. Axis points out of the nose.
 static func port_face_pose(body: RigidBody3D) -> Dictionary:
 	var nose := body.get_node_or_null("Visuals/ShipSection/NoseCone") as MeshInstance3D
+	if nose == null:
+		nose = body.get_node_or_null("Visuals/NoseCone") as MeshInstance3D
+	if nose == null:
+		for raw in body.find_children("NoseCone", "MeshInstance3D", true, false):
+			nose = raw as MeshInstance3D
+			break
 	if nose == null or not (nose.mesh is CylinderMesh):
 		return {}
 	var mesh := nose.mesh as CylinderMesh

@@ -56,6 +56,9 @@ static func has_open_port(part) -> bool:
 	var v := _s(p, ["variant", "id"])
 	if bool(p.get("port_open", false)):
 		return true
+	# Round 43: the nose cone is the drawn and contact docking port face.
+	if t == "nose" or v == "nose" or v.ends_with("_nose"):
+		return true
 	if DOCKING_TYPES.has(t) or DOCKING_TYPES.has(v):
 		return true
 	return t.contains("docking") or v.contains("docking")

@@ -248,6 +248,8 @@ static func _candidate_data(el_a: Dictionary, el_b: Dictionary, sa: Dictionary, 
 	if a_a <= 0.0 or r1 <= 0.0 or r2 <= 0.0:
 		return {"ok": false, "reason": "Can't dock: orbit data is not valid."}
 	var period: float = TAU * sqrt(a_a * a_a * a_a / mu)
+	var a_b: float = float(el_b.get("a", a_a))
+	var target_period: float = TAU * sqrt(maxf(1.0, a_b) * maxf(1.0, a_b) * maxf(1.0, a_b) / mu)
 	var cands: Array = []
 	var same_orbit: bool = absf(r2 - r1) <= maxf(1000.0, 0.001 * maxf(r1, r2))
 	if same_orbit:
@@ -258,16 +260,17 @@ static func _candidate_data(el_a: Dictionary, el_b: Dictionary, sa: Dictionary, 
 			var ratio: float = 1.0 - theta / (TAU * float(k))
 			if ratio <= 0.05:
 				continue
-			var t_ph: float = period * ratio
-			var a_ph: float = a_a * pow(ratio, 2.0 / 3.0)
+			var t_ph: float = target_period * ratio
+			var a_ph: float = pow(maxf(1.0, mu * (t_ph / TAU) * (t_ph / TAU)), 1.0 / 3.0)
 			var rp_ph: float = a_ph * (1.0 - e_a)
 			if rp_ph <= r_safe:
 				continue
 			if float(k) * t_ph > MAX_WAIT_S:
 				continue
-			var v_circ: float = sqrt(mu / r1)
+			# Round 43: use the real current speed, not the circular approximation.
+			var v_now: float = OrbitMathScript.speed(sa)
 			var v_ph: float = sqrt(maxf(0.0, mu * (2.0 / r1 - 1.0 / a_ph)))
-			var dv1: float = absf(v_ph - v_circ)
+			var dv1: float = absf(v_ph - v_now)
 			var ahead_deg: float = rad_to_deg(_wrap2pi(theta))
 			cands.append({
 				"kind": "phasing", "k": k, "wait_s": 0.0, "trip_s": float(k) * t_ph,
@@ -489,6 +492,50 @@ static func simulate_terminal(st: Dictionary = {}, dt: float = 0.1, max_steps: i
 			return out
 		cur = out.get("state", cur)
 	return {"ok": false, "aborted": true, "captured": false, "craft_intact": true, "reason": "Docking aborted: terminal did not capture in time.", "state": cur}
+
+
+## Round 43: live Manual final approach driven by the real RCS translation
+## output (body frame delta-v in m/s), not a mock closing-speed profile.
+static func manual_live_step(session: Dictionary, dv_body: Vector3, dt: float, rcs_fuel_kg: float) -> Dictionary:
+	if bool(session.get("aborted", false)) or bool(session.get("captured", false)):
+		return session
+	var step_dt := clampf(dt, 0.001, 1.0)
+	var s: Dictionary = _terminal_defaults(session.get("terminal", {}))
+	var lx := float(s.get("lateral_x", 0.0))
+	var lz := float(s.get("lateral_z", 0.0))
+	var lvx := float(s.get("lateral_vx", 0.0)) + dv_body.x
+	var lvz := float(s.get("lateral_vz", 0.0)) + dv_body.z
+	lx += lvx * step_dt
+	lz += lvz * step_dt
+	var closing := float(s.get("closing_speed", 0.0)) + dv_body.y
+	var dist := maxf(0.0, float(s.get("distance", 0.0)) - closing * step_dt)
+	s["distance"] = dist
+	s["closing_speed"] = closing
+	s["lateral_x"] = lx
+	s["lateral_z"] = lz
+	s["lateral_vx"] = lvx
+	s["lateral_vz"] = lvz
+	s["lateral_offset"] = sqrt(lx * lx + lz * lz)
+	s["manual_input"] = not dv_body.is_zero_approx()
+	s["rcs_fuel"] = maxf(0.0, rcs_fuel_kg)
+	s["stop"] = false
+	s["collision_predicted"] = dist <= 0.05 and not can_capture(closing, float(s.get("lateral_offset", 0.0)), float(s.get("axis_error_deg", 0.0)))
+	var abort_reason := check_abort(s, "manual")
+	session["terminal"] = s
+	if abort_reason != "":
+		session["aborted"] = true
+		session["captured"] = false
+		session["craft_intact"] = true
+		session["phase"] = "aborted"
+		session["abort_reason"] = "Docking aborted: " + abort_reason
+		session["ok"] = false
+	else:
+		session["phase"] = "terminal"
+		if dist <= 0.05 and can_capture(closing, float(s.get("lateral_offset", 0.0)), float(s.get("axis_error_deg", 0.0))):
+			session["captured"] = true
+			session["phase"] = "captured"
+	session["readouts"] = session_readouts(session)
+	return session
 
 
 static func start_session(plan: Dictionary, mode: String = "auto") -> Dictionary:
@@ -814,12 +861,13 @@ static func dock(fleet, active_id: String, target_id: String, plan_result: Dicti
 	act_new["docked"] = true
 	act_new["mode"] = "orbit"
 	act_new["epoch"] = stop_ut
-	if stop_ut != ut:
-		var mu: float = RailsScript.body_mu(str(a.get("body", "earth")))
-		var st: Dictionary = RailsScript.state_at(a.get("orbit", {}) as Dictionary, float(a.get("epoch", 0.0)), stop_ut, mu)
-		var el: Dictionary = RailsScript.elements_from_state(st, mu)
-		if bool(el.get("valid", false)):
-			act_new["orbit"] = el.get("orbit", act_new.get("orbit", {}))
+	# Capture means terminal RCS matched the target velocity. The joined craft
+	# continues on the target orbit, not on the pre-docking transfer orbit.
+	var mu: float = RailsScript.body_mu(str(a.get("body", "earth")))
+	var sb_dock: Dictionary = RailsScript.state_for_craft(b, stop_ut)
+	var el_dock: Dictionary = RailsScript.elements_from_state(sb_dock, mu)
+	if bool(el_dock.get("valid", false)):
+		act_new["orbit"] = el_dock.get("orbit", act_new.get("orbit", {}))
 	for i in (fleet.craft_list() as Array).size():
 		var rec: Dictionary = fleet.craft_list()[i]
 		if str(rec.get("id", "")) == active_id:

@@ -336,6 +336,18 @@ func split_for_separation(booster_state: Dictionary = {}, ship_state: Dictionary
 		booster["docked"] = false
 		# Adopt the shared booster orbit as a separate orbital record.
 		booster["epoch"] = float(active.get("epoch", 0.0))
+		# Round 43: the active record is the ship alone, not the full stack.
+		var sparts: Array = []
+		for p in (active.get("parts", []) as Array):
+			if int((p as Dictionary).get("section", 0)) == 1:
+				var sp: Dictionary = (p as Dictionary).duplicate(true)
+				sp["section"] = 0
+				sparts.append(sp)
+		if not sparts.is_empty():
+			active["sections"] = [{"name": "Ship", "fuel_owner": true}]
+			active["parts"] = sparts
+			active["kind"] = "debris" if PartScript.is_debris_craft(active) else "ship"
+		active["docked"] = false
 		var added := StoreScript.add_craft(data, booster)
 		booster["kind"] = "debris" if PartScript.is_debris_craft(booster) else "ship"
 		if added != "" and PartScript.craft_has_landing_system(booster) and PartScript.craft_has_controller(booster):

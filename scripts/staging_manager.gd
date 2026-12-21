@@ -99,6 +99,9 @@ var _last_final_was_contact: bool = false
 var _pending_conclusion: Dictionary = {}
 ## Tests may set this to a fixed millisecond clock; -1 uses real monotonic time.
 var conclusion_clock_ms_override: int = -1
+## Round 43: orbital docking/refueling operations keep the mission live;
+## stable orbit alone must not open the results card mid-maneuver.
+var orbit_conclusion_deferred: bool = false
 var _handoff_emitted: bool = false
 var _stable_orbit_notified: bool = false
 
@@ -684,6 +687,13 @@ func _build_conclusion_results(b_status: int, s_status: int, elapsed_for_result:
 
 func _check_mission_conclusion() -> void:
 	if current_state != MissionState.SEPARATED_FLIGHT:
+		return
+	if orbit_enabled and orbit_conclusion_deferred:
+		_hold_timer = 0.0
+		_conclusion_pending = false
+		_pending_conclusion = {}
+		_conclusion_base_s = 0.0
+		_conclusion_contact_s = 0.0
 		return
 
 	var b_status := _stage_status(guidance_booster)

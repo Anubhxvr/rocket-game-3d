@@ -711,6 +711,28 @@ func _apply_actuators(delta: float) -> void:
 		propellant_mass = maxf(0.0, propellant_mass - rcs_fuel_used_step)
 		mass = dry_mass + propellant_mass
 
+## Round 43: one manual docking translation step using the same command budget,
+## fuel gate and propellant meter as the physics RCS allocator. Returns the
+## body-frame delta-v in m/s delivered this step. The live orbital ship is
+## frozen in 3D, so the docking session applies this real RCS output.
+func manual_docking_rcs_step(delta: float) -> Vector3:
+	if is_autopilot or propellant_mass <= 0.0 or delta <= 0.0 or cmd_translation.is_zero_approx():
+		rcs_translation_applied = Vector3.ZERO
+		rcs_translation_share = 0.0
+		rcs_fuel_used_step = 0.0
+		return Vector3.ZERO
+	var desired := _control_translation_request().limit_length(rcs_translation_accel)
+	var trans_share := desired.length() / maxf(rcs_translation_accel, 0.0001)
+	var available_share := propellant_mass / maxf(rcs_fuel_rate * delta, 0.000001)
+	var scale := clampf(available_share / maxf(trans_share, 0.000001), 0.0, 1.0)
+	rcs_translation_applied = desired * scale
+	rcs_translation_share = trans_share * scale
+	rcs_fuel_used_step = minf(propellant_mass, rcs_translation_share * rcs_fuel_rate * delta)
+	propellant_mass = maxf(0.0, propellant_mass - rcs_fuel_used_step)
+	mass = dry_mass + propellant_mass
+	return rcs_translation_applied * delta
+
+
 func steer_towards(desired_up_world: Vector3, kp: float = 4.0, kd: float = 2.8) -> void:
 	if propellant_mass <= 0.0 or recovery_result != "":
 		requested_torque = Vector3.ZERO

@@ -12,6 +12,7 @@ var active_body: Node3D = null
 var target_body: RigidBody3D = null
 var target_craft_id: String = ""
 var local_offset: Vector3 = Vector3.ZERO
+var local_basis: Basis = Basis.IDENTITY
 var has_engines: bool = false
 var has_aero: bool = false
 var has_flight_controller: bool = false
@@ -25,7 +26,7 @@ static func within_range(active_pos: Vector3, target_pos: Vector3, distance_m: f
 
 
 ## Build the real contact body once. Call again only for a new encounter.
-func attach_target(active: Node3D, target: RigidBody3D, craft_id: String, offset: Vector3 = Vector3.ZERO) -> bool:
+func attach_target(active: Node3D, target: RigidBody3D, craft_id: String, offset: Vector3 = Vector3.ZERO, basis: Basis = Basis.IDENTITY) -> bool:
 	if active == null or not is_instance_valid(active):
 		return false
 	if target == null or not is_instance_valid(target):
@@ -34,6 +35,7 @@ func attach_target(active: Node3D, target: RigidBody3D, craft_id: String, offset
 	target_body = target
 	target_craft_id = craft_id
 	local_offset = offset
+	local_basis = basis
 	# Keep the body out of physics until its first real pose is set.
 	target.collision_layer = 0
 	target.collision_mask = 0
@@ -85,4 +87,4 @@ func _sync_transform() -> void:
 	if target_body == null or not is_instance_valid(target_body):
 		return
 	# Local pose only. No per-physics-frame write and no allocation.
-	target_body.transform = Transform3D(Basis.IDENTITY, local_offset)
+	target_body.transform = Transform3D(local_basis, local_offset)

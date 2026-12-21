@@ -1721,6 +1721,8 @@ func _transfer_tick(dt: float) -> void:
 	if f != null:
 		res = f.commit_transfer(plan, _transfer_ctx())
 	if bool(res.get("ok", false)):
+		if game_manager != null and is_instance_valid(game_manager) and game_manager.has_method("sync_live_fuel_from_fleet"):
+			game_manager.sync_live_fuel_from_fleet()
 		var moved: float = float(res.get("moved", 0.0))
 		_transfer_open = false
 		_transfer_plan = {}
