@@ -27,6 +27,34 @@
 		}
 	},
 	"failures": [],
+	"layout_harness": {
+		"checks": 128,
+		"failures": 0,
+		"order_note": "844x390 is the first size checked.",
+		"profiles": [
+			"zero",
+			"left_heavy",
+			"right_heavy",
+			"both_notch"
+		],
+		"readout_checked_against": [
+			"part list",
+			"hint bar",
+			"selected-part panel",
+			"top bar"
+		],
+		"readout_overlap_failures": 0,
+		"rows": 168,
+		"script": "tests/round44_device_layout_checks.gd",
+		"sizes": [
+			"844x390",
+			"960x540",
+			"1280x720"
+		],
+		"status": "PASS"
+	},
+	"mac_command": "/Applications/Godot.app/Contents/MacOS/Godot --path . --script tools/mac_gate.gd",
+	"no_default_changes": "Look, layout, defaults, buses, save format, flight physics, docking, refueling, campaign, quality tiers and audio were kept. Save format untouched (save_store.gd not edited).",
 	"old_tests_updated": [
 		{
 			"file": "tests/round32_editor_touch_checks.gd",
@@ -38,58 +66,58 @@
 		"note": "Headless frame work at 60 fixed fps, 300 frames per scene after 20 warm-up frames. Idle delay is 8 s so drift does not start during the 5 s sample.",
 		"pairs": [
 			{
-				"base_hangar_ms": 0.545,
-				"base_menu_idle_ms": 0.475,
-				"base_pad_idle_ms": 0.755,
-				"base_powered_ascent_ms": 1.505,
-				"current_hangar_ms": 0.548,
-				"current_menu_idle_ms": 0.481,
-				"current_pad_idle_ms": 0.775,
-				"current_powered_ascent_ms": 1.499,
+				"base_hangar_ms": 0.514,
+				"base_menu_idle_ms": 0.448,
+				"base_pad_idle_ms": 0.701,
+				"base_powered_ascent_ms": 1.586,
+				"current_hangar_ms": 0.514,
+				"current_menu_idle_ms": 0.449,
+				"current_pad_idle_ms": 0.719,
+				"current_powered_ascent_ms": 1.517,
 				"trial": 1
 			},
 			{
-				"base_hangar_ms": 0.548,
-				"base_menu_idle_ms": 0.469,
-				"base_pad_idle_ms": 0.746,
-				"base_powered_ascent_ms": 1.506,
-				"current_hangar_ms": 0.537,
-				"current_menu_idle_ms": 0.481,
-				"current_pad_idle_ms": 0.717,
-				"current_powered_ascent_ms": 1.528,
+				"base_hangar_ms": 0.525,
+				"base_menu_idle_ms": 0.452,
+				"base_pad_idle_ms": 0.735,
+				"base_powered_ascent_ms": 1.652,
+				"current_hangar_ms": 0.53,
+				"current_menu_idle_ms": 0.456,
+				"current_pad_idle_ms": 0.729,
+				"current_powered_ascent_ms": 1.525,
 				"trial": 2
 			},
 			{
-				"base_hangar_ms": 0.515,
-				"base_menu_idle_ms": 0.483,
-				"base_pad_idle_ms": 0.721,
-				"base_powered_ascent_ms": 1.515,
-				"current_hangar_ms": 0.546,
-				"current_menu_idle_ms": 0.481,
-				"current_pad_idle_ms": 0.748,
-				"current_powered_ascent_ms": 1.496,
+				"base_hangar_ms": 0.527,
+				"base_menu_idle_ms": 0.465,
+				"base_pad_idle_ms": 0.714,
+				"base_powered_ascent_ms": 1.683,
+				"current_hangar_ms": 0.522,
+				"current_menu_idle_ms": 0.467,
+				"current_pad_idle_ms": 0.722,
+				"current_powered_ascent_ms": 1.508,
 				"trial": 3
 			},
 			{
-				"base_hangar_ms": 0.533,
-				"base_menu_idle_ms": 0.463,
-				"base_pad_idle_ms": 0.746,
-				"base_powered_ascent_ms": 1.49,
-				"current_hangar_ms": 0.536,
-				"current_menu_idle_ms": 0.478,
-				"current_pad_idle_ms": 0.69,
-				"current_powered_ascent_ms": 1.465,
+				"base_hangar_ms": 0.605,
+				"base_menu_idle_ms": 0.531,
+				"base_pad_idle_ms": 0.762,
+				"base_powered_ascent_ms": 1.499,
+				"current_hangar_ms": 0.523,
+				"current_menu_idle_ms": 0.453,
+				"current_pad_idle_ms": 0.81,
+				"current_powered_ascent_ms": 1.647,
 				"trial": 4
 			},
 			{
-				"base_hangar_ms": 0.538,
-				"base_menu_idle_ms": 0.448,
-				"base_pad_idle_ms": 0.74,
-				"base_powered_ascent_ms": 1.517,
-				"current_hangar_ms": 0.524,
-				"current_menu_idle_ms": 0.514,
-				"current_pad_idle_ms": 0.723,
-				"current_powered_ascent_ms": 1.457,
+				"base_hangar_ms": 0.534,
+				"base_menu_idle_ms": 0.549,
+				"base_pad_idle_ms": 0.798,
+				"base_powered_ascent_ms": 1.635,
+				"current_hangar_ms": 0.518,
+				"current_menu_idle_ms": 0.552,
+				"current_pad_idle_ms": 0.807,
+				"current_powered_ascent_ms": 1.599,
 				"trial": 5
 			}
 		],
@@ -101,24 +129,24 @@
 		],
 		"summary": {
 			"hangar_ms": {
-				"base_median_ms": 0.538,
-				"change_percent": -0.19,
-				"current_median_ms": 0.537
+				"base_median_ms": 0.527,
+				"change_percent": -0.95,
+				"current_median_ms": 0.522
 			},
 			"menu_idle_ms": {
-				"base_median_ms": 0.469,
-				"change_percent": 2.56,
-				"current_median_ms": 0.481
+				"base_median_ms": 0.465,
+				"change_percent": -1.94,
+				"current_median_ms": 0.456
 			},
 			"pad_idle_ms": {
-				"base_median_ms": 0.746,
-				"change_percent": -3.08,
-				"current_median_ms": 0.723
+				"base_median_ms": 0.735,
+				"change_percent": -0.82,
+				"current_median_ms": 0.729
 			},
 			"powered_ascent_ms": {
-				"base_median_ms": 1.506,
-				"change_percent": -0.66,
-				"current_median_ms": 1.496
+				"base_median_ms": 1.635,
+				"change_percent": -6.73,
+				"current_median_ms": 1.525
 			}
 		},
 		"trials": 5
@@ -150,7 +178,7 @@
 				"launch_sheet_dv_mps": 10555.2748099896,
 				"mass_t": 1255.0,
 				"payload_kg": 0.0,
-				"readout_advanced": "EARTH ORBIT · payload 0 kg · MASS 1255 t · DRY 105 t · WET 1255 t · 2 STAGES · DELTA-V 10555 m/s (S1 3337 + S2 7218)",
+				"readout_advanced": "EARTH ORBIT \u00b7 payload 0 kg \u00b7 MASS 1255 t \u00b7 DRY 105 t \u00b7 WET 1255 t \u00b7 2 STAGES \u00b7 DELTA-V 10555 m/s (S1 3337 + S2 7218)",
 				"readout_dv_mps": 10555.2748099896,
 				"stages": 2,
 				"wet_t": 1255.0
@@ -163,7 +191,7 @@
 				"launch_sheet_dv_mps": 11553.6654286103,
 				"mass_t": 2617.2,
 				"payload_kg": 0.0,
-				"readout_advanced": "EARTH ORBIT · payload 0 kg · MASS 2617 t · DRY 217 t · WET 2617 t · 2 STAGES · DELTA-V 11554 m/s (S1 4720 + S2 6834)",
+				"readout_advanced": "EARTH ORBIT \u00b7 payload 0 kg \u00b7 MASS 2617 t \u00b7 DRY 217 t \u00b7 WET 2617 t \u00b7 2 STAGES \u00b7 DELTA-V 11554 m/s (S1 4720 + S2 6834)",
 				"readout_dv_mps": 11553.6654286103,
 				"stages": 2,
 				"wet_t": 2617.2
@@ -176,7 +204,7 @@
 				"launch_sheet_dv_mps": 10578.2718961718,
 				"mass_t": 1766.8,
 				"payload_kg": 0.0,
-				"readout_advanced": "EARTH ORBIT · payload 0 kg · MASS 1767 t · DRY 167 t · WET 1767 t · 2 STAGES · DELTA-V 10578 m/s (S1 4003 + S2 6575)",
+				"readout_advanced": "EARTH ORBIT \u00b7 payload 0 kg \u00b7 MASS 1767 t \u00b7 DRY 167 t \u00b7 WET 1767 t \u00b7 2 STAGES \u00b7 DELTA-V 10578 m/s (S1 4003 + S2 6575)",
 				"readout_dv_mps": 10578.2718961718,
 				"stages": 2,
 				"wet_t": 1766.8
@@ -195,5 +223,38 @@
 		"note": "Before count is the old behavior: every SAVE and every successful USE wrote. After count is real editor write calls in the test sequence.",
 		"round47_actual_writes": 2,
 		"status_after_fade": "empty, modulate alpha reset to 1"
-	}
+	},
+	"suite": {
+		"final": "78/79 pass on final code; only round3_checks fails, environment-only missing macOS export zip.",
+		"first_pass_exit0": 74,
+		"first_pass_fail": 5,
+		"first_pass_failures": {
+			"round16b_planet_checks": "environment only: numpy missing (generator rerun)",
+			"round17_contact_checks": "environment only: numpy/Pillow missing (generator rerun)",
+			"round3_checks": "environment only: macOS export zip missing",
+			"round44_perf_pair_checks": "load timing only: startup +5.76% and flight frame +5.50% under 4-worker load",
+			"round45_fill_budget_checks": "load timing only: powered ascent +6.12% and map open +5.56% under 4-worker load"
+		},
+		"helpers_excluded": [
+			"audio.gd",
+			"native_mission.gd",
+			"visual_capture.gd",
+			"test_runner.gd"
+		],
+		"rerun_alone": {
+			"round16b_planet_checks": "PASS checks=901 failures=0 with /tmp/r41venv",
+			"round17_contact_checks": "PASS checks=756 failures=0 with /tmp/r41venv",
+			"round44_perf_pair_checks": "PASS checks=12 failures=0",
+			"round45_fill_budget_checks": "PASS checks=1238 failures=0"
+		},
+		"round47_new_test": "PASS 134/0 alone; round47 trial suite run PASS 134/0.",
+		"runner": "4 workers, 900 s cap per script",
+		"scripts_run": 79,
+		"timeouts": 0
+	},
+	"unverified": [
+		"Real Mac/iPhone rendering, HUD readability, touch feel and drift smoothness were not observed in the cloud VM.",
+		"Headless checks exercise drift timing through the test-only IdleDrift.test_force_runtime flag; the real non-headless Timer path was not run here.",
+		"Real user-facing audio was not heard; existing audio was unchanged."
+	]
 }
