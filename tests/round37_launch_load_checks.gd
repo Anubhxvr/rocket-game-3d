@@ -123,7 +123,8 @@ func _boot_main() -> bool:
 		await process_frame
 	check(deferred_done, "deferred hidden-screen prebuild finished after title_visible")
 	check(menu._mission_control != null and menu._campaign_view != null, "deferred prebuild built Mission Control and Campaign")
-	check(menu._r21_mc != null and menu._r22_campaign != null and menu._r18_title != null, "deferred prebuild built R21, R22 and R18 pieces")
+	check(menu._r22_campaign != null and menu._r18_title != null, "deferred prebuild built R22 campaign and R18 title pieces")
+	check(menu._r21_mc == null, "old R21 Mission Control stays lazy on the production title path")
 	var names: Array = []
 	for e in LoadingTraceScript.events:
 		names.append(str((e as Dictionary).get("event", "")))

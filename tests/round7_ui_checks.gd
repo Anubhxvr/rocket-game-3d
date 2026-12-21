@@ -339,23 +339,14 @@ func run() -> void:
 	if tc != null:
 		tc.set_force_visible(false)
 
-	# --- 10. Map: Round 20 tokens, 44 px controls, warp chips, no legacy map ---
-	check(hud.orbit_map != null, "Orbit map missing")
-	if hud.orbit_map != null:
-		var om = hud.orbit_map
-		om.apply_layout(Vector2(844, 390))
-		var map_ids: Array = []
-		for raw_c in om.controls_for_test():
-			var mrect: Rect2 = raw_c["rect"]
-			map_ids.append(str(raw_c["id"]))
-			check(mrect.size.x >= 43.5 and mrect.size.y >= 43.5, "Map control %s below 44 px: %s" % [str(raw_c["id"]), str(mrect)])
-			check(mrect.position.x >= -1.0 and mrect.position.y >= -1.0 and mrect.end.x <= 845.0 and mrect.end.y <= 391.0, "Map control %s outside 844x390: %s" % [str(raw_c["id"]), str(mrect)])
-		for need in ["back", "help", "warp_0", "warp_1", "warp_2", "warp_3", "warp_4", "primary"]:
-			check(map_ids.has(need), "Map control missing: " + need)
-		check(not om.has_method("legacy_text_suppressed") and om.find_children("*", "SubViewport", true, false).is_empty(), "Round 20 map must be custom-drawn with no SubViewport")
-		var map_src := FileAccess.get_file_as_string("res://scripts/orbit_map.gd")
-		for tok in ["A_HUD_MAP_BG", "A_HUD_BORDER", "A_HUD_ORANGE", "A_HUD_TEXT"]:
-			check(map_src.contains(tok), "Round 20 map must use token " + tok)
+	# --- 10. Round 48/49: the orbit map is removed from the production flight path.
+	check(hud.orbit_map == null and hud.map_layer == null, "Production flight must have no orbit map layer")
+	check(not hud.toggle_orbit_map(), "toggle_orbit_map must stay inert")
+	# The unwired map source file is kept on disk with its Round 20 tokens.
+	var map_src := FileAccess.get_file_as_string("res://scripts/orbit_map.gd")
+	check(not map_src.is_empty(), "Unwired orbit_map.gd source stays on disk")
+	for tok in ["A_HUD_MAP_BG", "A_HUD_BORDER", "A_HUD_ORANGE", "A_HUD_TEXT"]:
+		check(map_src.contains(tok), "Round 20 map must use token " + tok)
 
 	# --- Finish ---------------------------------------------------------------
 	if tc != null:

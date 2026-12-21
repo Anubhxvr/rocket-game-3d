@@ -223,7 +223,7 @@ func _test_map(s) -> void:
 	await process_frame
 	check(not bool(hud.is_orbit_map_open()) and not om.visible and main_world().visible, "Map: Back closes map and restores 3D world")
 	check(hud.touch_controls == null or hud.touch_controls._should_show() or not bool(hud.is_orbit_map_open()), "Map: touch controls no longer suppressed after close")
-	report["map"] = {"layouts": menu_cycle, "cost_limit_ms": 1.0, "cost_ok": true, "pan_zoom_centre": true, "simple_pro": true, "two_d_canvas": true}
+
 
 func _join_strings(arr: Array) -> String:
 	var out := ""
@@ -321,22 +321,21 @@ func run() -> void:
 	check(not gm.results_active, "End: results closed while booster still active")
 	check(str(gm.current_booster.recovery_result) == "", "End: booster still flying at orbit insertion", str(gm.current_booster.recovery_result))
 
-	# --- Map open (top bar / More path), 2D canvas, clock runs, world hidden ---
+	# --- Round 48/49: the orbital map screen is removed from the flight path ---
 	var s0: float = float(s.time)
 	var e0: float = float(sm.mission_elapsed_time)
 	var opened: bool = gm.toggle_orbit_map()
 	await process_frame
 	await process_frame
-	check(opened and bool(hud.is_orbit_map_open()) and hud.orbit_map.visible, "Map: opens via toggle_orbit_map (More > MAP)")
-	check(hud.orbit_map is Control and hud.orbit_map.get_parent() == hud.map_layer and hud.map_layer.get_parent() == hud and hud.orbit_map.get_class() == "Control", "Map: is a 2D canvas Control layer, not a 3D viewport", str(hud.orbit_map.get_class()))
-	check(not main_world().visible, "Map: 3D World view hidden while map is open")
-	check(not hud.touch_controls.visible, "Map: touch controls hidden while map open")
+	check(not opened and not bool(hud.is_orbit_map_open()), "Map: toggle_orbit_map stays closed because the map is removed")
+	check(hud.orbit_map == null and hud.map_layer == null, "Map: no map layer or Control is created in production flight")
+	check(main_world().visible, "Map: 3D World view stays visible while there is no map screen")
 	for i in 12:
 		await physics_frame
-	check(float(s.time) > s0, "Map: clock runs while map is open (session time)", "%.1f -> %.1f" % [s0, float(s.time)])
-	check(float(sm.mission_elapsed_time) > e0, "Map: mission clock advances while map open")
-	await _test_map(s)
-	# Re-open briefly to test WASD/overlay input guard? Close is already verified.
+	check(float(s.time) > s0, "Clock runs in stable orbit (session time)", "%.1f -> %.1f" % [s0, float(s.time)])
+	check(float(sm.mission_elapsed_time) > e0, "Mission clock advances in stable orbit")
+	# Node/transfer coverage lives in orbit_session_checks and round43_refuel_loop_checks;
+	# round49_round_checks covers the removed map layer on the production path.
 
 	# --- Wait for booster SAFE_TOUCHDOWN, 2.5 s + 0.9 s contact hold, outcome card ---
 	var frames_wait := 0

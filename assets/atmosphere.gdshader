@@ -22,7 +22,8 @@ uniform vec3 space_horizon = vec3(0.006, 0.015, 0.04);
 uniform vec3 rim_color = vec3(0.35, 0.62, 1.0);
 uniform vec3 sun_color = vec3(1.0, 0.96, 0.88);
 uniform vec3 sunset_color = vec3(1.0, 0.52, 0.25);
-uniform vec3 below_color = vec3(0.01, 0.02, 0.04);
+// Round 49: below the horizon uses the same horizon + haze seam as the ground sea far field.
+uniform vec3 below_color = vec3(0.58, 0.78, 0.94);
 uniform vec3 cloud_color = vec3(0.96, 0.97, 0.99);
 uniform vec3 star_color = vec3(1.0);
 uniform float cloud_amount = 0.0;
@@ -205,12 +206,17 @@ void sky() {
 	col += haze_color * band * (0.16 + 0.34 * smoothstep(0.02, 0.45, rel)) * atmo;
 
 	// Thin bright limb on the horizon; stays visible when the sky is already black.
+	// The below-horizon seam mix comes after this so the sky lands on the ground's
+	// exact far sea colour under the horizon.
 	float limb = exp(-up * 190.0);
 	col += rim_color * limb * (0.38 + 0.55 * smoothstep(0.01, 0.5, rel)) * atmo;
 
-	// Below the true horizon: fade quickly to space so the curved ground owns the view.
+	// Below the true horizon: fade to the same horizon + haze seam the ground
+	// shader uses at distance. The old dark navy below_color drew a wedge at the limb.
 	if (elev < 0.0) {
-		col = mix(col, below_color, smoothstep(0.0, 0.18, -elev));
+		vec3 seam_below = mix(horizon_color, haze_color, 0.5);
+		seam_below = mix(seam_below, space_horizon, smoothstep(0.10, 0.001, rel));
+		col = mix(col, seam_below, smoothstep(0.0, 0.18, -elev));
 	}
 
 	// --- Sun disc (0.5 degrees diameter), glow and sunset tint ---

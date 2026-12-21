@@ -245,12 +245,12 @@ func _section_title(vp: Vector2, label: String) -> void:
 			var r := b.get_global_rect()
 			check(r.size.x >= 43.5 and r.size.y >= 43.5, "%s/title: button %s below 44 px: %s" % [label, str(b.name), str(r)])
 			check(_rect_in_view(r, vp, 1.0), "%s/title: button %s outside viewport: %s" % [label, str(b.name), str(r)])
-	check(names_all.size() >= 9, "%s: expected >=9 visible title buttons, got %d" % [label, names_all.size()])
+	check(names_all.size() >= 7, "%s: expected >=7 visible title buttons, got %d" % [label, names_all.size()])
 	_check_hidden_names(title, ["Eyebrow", "Title", "Subtitle", "LblActiveMission", "LblActivePlanet", "LblMissionInfo", "LblRocketInfo", "LblProgress", "Brief"], label + "/title")
 	for nm in ["R18Title", "TitleBrand", "TitleScrim", "TitlePilotChip", "TitleLayout"]:
 		var c := title.find_child(nm, true, false) as Control
 		check(c != null and _in_viewport(c, vp), "%s: %s outside viewport or missing" % [label, nm])
-	check(r18.rows.size() == 5, "%s/title: expected 5 rows, got %d" % [label, r18.rows.size()])
+	check(r18.rows.size() == 3, "%s/title: expected 3 rows (Hangar/Tech Tree/Free Flight), got %d" % [label, r18.rows.size()])
 	var launch := title.find_child("BtnLaunch", true, false) as Button
 	if launch != null and launch.is_visible_in_tree():
 		check(launch.get_theme_color("font_color").a >= 0.99, label + ": BtnLaunch primary text must be visible")
@@ -593,25 +593,13 @@ func _section_flight(vp: Vector2, label: String) -> void:
 	for i in hud_rects.size():
 		for j in range(i + 1, hud_rects.size()):
 			check(not _overlap(hud_rects[i][1], hud_rects[j][1]), "%s/flight: HUD %s overlaps %s" % [label, str(hud_rects[i][0]), str(hud_rects[j][0])])
-	# Open Map through the HUD toggle.
+	# Round 48/49: the orbital map is removed from the production flight path.
 	var opened: bool = hud.toggle_orbit_map()
 	await _frames(6)
-	check(opened, label + "/map: toggle_orbit_map did not open")
-	check(hud.orbit_map != null and hud.orbit_map.visible, label + "/map: orbit_map not visible")
-	check(hud.is_orbit_map_open(), label + "/map: HUD map state not open")
-	check(not fhud.is_visible_in_tree(), label + "/map: HUD still visible over map")
-	var map = hud.orbit_map
-	var mr: Rect2 = map.map_rect()
-	check(mr.size.x > 40.0 and mr.size.y > 40.0 and _rect_in_view(mr, vp), "%s/map: map rect outside viewport: %s" % [label, str(mr)])
-	for c in map.controls_for_test():
-		var cr: Rect2 = c["rect"]
-		check(cr.size.x >= 43.5 and cr.size.y >= 43.5, "%s/map: control %s below 44 px: %s" % [label, str(c["id"]), str(cr)])
-		check(_rect_in_view(cr, vp), "%s/map: control %s outside viewport: %s" % [label, str(c["id"]), str(cr)])
-	# Close Map through HUD and check HUD returns.
-	var closed_toggle: bool = hud.toggle_orbit_map()
-	await _frames(4)
-	check(not closed_toggle and not map.visible, label + "/map: toggle_orbit_map did not close")
-	check(fhud.is_visible_in_tree(), label + "/map: HUD not restored after closing map")
+	check(not opened, label + "/map: toggle_orbit_map must stay inert")
+	check(hud.orbit_map == null and hud.map_layer == null, label + "/map: no map layer or Control in production flight")
+	check(not hud.is_orbit_map_open(), label + "/map: HUD map state stays closed")
+	check(fhud.is_visible_in_tree(), label + "/map: HUD stays visible because there is no map screen")
 	_gm.return_to_menu()
 	await _frames(8)
 	check(not _gm.is_game_active, label + "/flight: mission did not return to menu")

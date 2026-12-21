@@ -117,6 +117,7 @@ var top_back: Button = null
 var lbl_title: Label = null
 var btn_undo: Button = null
 var btn_help: Button = null
+var btn_start: Button = null
 var progress_panel: Panel = null
 var progress_labels: Array = []
 var hint_panel: Panel = null
@@ -138,6 +139,7 @@ var dv_bar_need: ColorRect = null
 var lbl_lift_label: Label = null
 var lbl_lift_value: Label = null
 var lbl_stat_parts: Label = null
+var btn_more: Button = null
 var bottom_panel: Panel = null
 var lbl_bottom_status: Label = null
 var btn_action: Button = null
@@ -152,6 +154,7 @@ var repair_sheet: Panel = null
 var lbl_repair_header: Label = null
 var btn_repair_close: Button = null
 var lbl_repair_msg: Label = null
+var lbl_repair_numbers: Label = null
 var btn_repair_action: Button = null
 var btn_repair_secondary: Button = null
 var btn_repair_target: Button = null
@@ -165,6 +168,14 @@ var btn_fc_back: Button = null
 var btn_fc_launch: Button = null
 var lbl_fc_error: Label = null
 var fc_snapshot: Dictionary = {}
+var advanced_panel: Panel = null
+var lbl_adv_header: Label = null
+var btn_adv_done: Button = null
+var adv_scroll: ScrollContainer = null
+var adv_box: VBoxContainer = null
+var btn_adv_add_stage: Button = null
+var btn_adv_remove_stage: Button = null
+var adv_rows_built: bool = false
 
 func _init(menu_ref = null) -> void:
 	menu = menu_ref
@@ -247,6 +258,9 @@ func _build() -> void:
 	btn_help.pressed.connect(func() -> void:
 		if menu != null and menu.has_method("show_help_article"):
 			menu.show_help_article("hangar_2d"))
+	btn_start = _text_button("Hangar2DStartChoice", "Start: Empty pad")
+	add_child(btn_start)
+	btn_start.pressed.connect(_on_start_choice_pressed)
 
 	progress_panel = _panel("Hangar2DProgress")
 	add_child(progress_panel)
@@ -349,6 +363,9 @@ func _build() -> void:
 	stats_panel.add_child(lbl_lift_value)
 	lbl_stat_parts = _label("Hangar2DPartsCount", "", T.a_body_font(false), 12, T.A_TEXT2)
 	stats_panel.add_child(lbl_stat_parts)
+	btn_more = _button("Hangar2DMore", "More details", false)
+	stats_panel.add_child(btn_more)
+	btn_more.pressed.connect(_on_more_pressed)
 
 	bottom_panel = _panel("Hangar2DBottom")
 	add_child(bottom_panel)
@@ -370,6 +387,7 @@ func _build() -> void:
 	_build_target_sheet()
 	_build_repair_sheet()
 	_build_flight_sheet()
+	_build_advanced_drawer()
 	visible = false
 
 func _build_target_sheet() -> void:
@@ -422,6 +440,8 @@ func _build_repair_sheet() -> void:
 	lbl_repair_msg.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	lbl_repair_msg.max_lines_visible = 4
 	repair_sheet.add_child(lbl_repair_msg)
+	lbl_repair_numbers = _label("RepairNumbers", "", T.a_mono_font(), 12, T.A_TEXT2)
+	repair_sheet.add_child(lbl_repair_numbers)
 	btn_repair_action = _button("RepairAction", "Use part", true)
 	repair_sheet.add_child(btn_repair_action)
 	btn_repair_action.pressed.connect(_on_action_pressed)
@@ -463,10 +483,112 @@ func _build_flight_sheet() -> void:
 	flight_sheet.add_child(btn_fc_launch)
 	btn_fc_launch.pressed.connect(_on_launch_pressed)
 
+func _build_advanced_drawer() -> void:
+	advanced_panel = _panel("AdvancedDrawer", 0.96)
+	advanced_panel.visible = false
+	add_child(advanced_panel)
+	lbl_adv_header = _label("AdvancedHeader", "ADVANCED", T.a_display_font(), 18, T.A_TEXT1)
+	advanced_panel.add_child(lbl_adv_header)
+	btn_adv_done = _button("AdvancedDone", "Done", true)
+	advanced_panel.add_child(btn_adv_done)
+	btn_adv_done.pressed.connect(_on_adv_done)
+	adv_scroll = ScrollContainer.new()
+	adv_scroll.name = "AdvancedScroll"
+	adv_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	adv_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	advanced_panel.add_child(adv_scroll)
+	adv_box = VBoxContainer.new()
+	adv_box.name = "AdvancedContent"
+	adv_box.add_theme_constant_override("separation", 6)
+	adv_scroll.add_child(adv_box)
+
+func _adv_label(text: String, mono: bool = false) -> Label:
+	var l := _label("AdvLabel", text, T.a_mono_font() if mono else T.a_body_font(false), 12, T.A_TEXT1 if mono else T.A_TEXT2)
+	l.clip_text = false
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(0, 18)
+	return l
+
+func _refresh_advanced() -> void:
+	if advanced_panel == null:
+		return
+	advanced_panel.visible = model != null and bool(model.advanced_open)
+	if model == null or not bool(model.advanced_open):
+		return
+	var info: Dictionary = model.advanced_info()
+	if adv_rows_built:
+		return
+	adv_rows_built = true
+	for ch in adv_box.get_children():
+		ch.queue_free()
+	adv_box.add_child(_adv_label("dv · %s" % str(info.get("dv", "")), true))
+	adv_box.add_child(_adv_label(str(info.get("dv_line", ""))))
+	for tile in info.get("tiles", []):
+		var row: Array = tile
+		adv_box.add_child(_adv_label("%s  %s" % [str(row[0]), str(row[1])], true))
+	for sr in info.get("stage_rows", []):
+		var srow: Dictionary = sr
+		adv_box.add_child(_adv_label("DECOUPLER BAND"))
+		adv_box.add_child(_adv_label("%s · %s" % [str(srow.get("name", "")), str(srow.get("dv", ""))], true))
+		adv_box.add_child(_adv_label("%s · %s · %s" % [str(srow.get("dry", "")), str(srow.get("wet", "")), str(srow.get("fuel", ""))]))
+	btn_adv_add_stage = _button("AdvancedAddStage", "Add stage", false)
+	btn_adv_add_stage.custom_minimum_size = Vector2(296, 44)
+	btn_adv_add_stage.disabled = not bool(info.get("can_add_stage", false))
+	btn_adv_add_stage.pressed.connect(_on_adv_add_stage)
+	adv_box.add_child(btn_adv_add_stage)
+	btn_adv_remove_stage = _button("AdvancedRemoveStage", "Remove last stage", false)
+	btn_adv_remove_stage.custom_minimum_size = Vector2(296, 44)
+	btn_adv_remove_stage.visible = bool(info.get("can_remove_stage", false))
+	btn_adv_remove_stage.pressed.connect(_on_adv_remove_stage)
+	adv_box.add_child(btn_adv_remove_stage)
+	adv_box.add_child(_adv_label("FULL PART LIST"))
+	for row2 in info.get("part_rows", []):
+		adv_box.add_child(_adv_label(str(row2)))
+
+func _on_more_pressed() -> void:
+	if model == null or _launching:
+		return
+	if bool(model.advanced_open):
+		model.close_advanced()
+	else:
+		model.open_advanced()
+	if menu != null and menu.has_method("_play_ui"):
+		menu._play_ui("ui.tap")
+	refresh()
+
+func _on_adv_done() -> void:
+	if model == null:
+		return
+	model.close_advanced()
+	if menu != null and menu.has_method("_play_ui"):
+		menu._play_ui("ui.tap")
+	refresh()
+
+func _on_adv_add_stage() -> void:
+	if model != null and model.add_stage():
+		adv_rows_built = false
+		refresh()
+
+func _on_adv_remove_stage() -> void:
+	if model != null and model.remove_last_stage():
+		adv_rows_built = false
+		refresh()
+
+func _on_start_choice_pressed() -> void:
+	if model == null or _launching:
+		return
+	var next := ModelScript.START_EMPTY if str(model.start_choice_label()).contains("First Rocket") else ModelScript.START_FIRST
+	model.apply_start_choice(next)
+	adv_rows_built = false
+	if menu != null and menu.has_method("_play_ui"):
+		menu._play_ui("ui.tap")
+	refresh()
+
 func open(design = null, target_id: String = "earth") -> void:
 	_last_launch_result = ""
 	_launching = false
-	model = ModelScript.new(design if design != null else ModelScript.empty_design(), target_id)
+	adv_rows_built = false
+	model = ModelScript.new(design, target_id)
 	_apply_saved_slot_if_any()
 	model.layer = ""
 	visible = true
@@ -482,7 +604,8 @@ func _apply_saved_slot_if_any() -> void:
 		model.hint_visible = true
 
 func load_design(design, target_id: String = "earth") -> void:
-	model = ModelScript.new(design, target_id)
+	adv_rows_built = false
+	model = ModelScript.new(design, target_id, ModelScript.START_EMPTY)
 	model.layer = ""
 	visible = true
 	refresh()
@@ -560,6 +683,16 @@ func _on_repair_secondary() -> void:
 	if model == null:
 		return
 	var rep: Dictionary = model.repair_info()
+	if str(rep.get("secondary_action_id", "")) == "change_target":
+		model.open_target()
+		refresh()
+		return
+	if str(rep.get("secondary_action_id", "")) == "repair_apply_lighter":
+		model.apply_repair(rep.get("secondary_repair", {}))
+		model.close_layer()
+		adv_rows_built = false
+		refresh()
+		return
 	var slot := str(rep.get("slot", "tank"))
 	model.close_layer()
 	model.select_slot(slot)
@@ -575,7 +708,10 @@ func _on_action_pressed() -> void:
 	var id := str(ro.get("action_id", ""))
 	if id == "choose":
 		var slot := str(ro.get("missing_slot", "engine"))
-		model.selected_slot = slot
+		if slot == "stage":
+			model.add_stage()
+		else:
+			model.selected_slot = slot
 		refresh()
 	elif id == "fix":
 		model.open_repair()
@@ -588,14 +724,25 @@ func _on_action_pressed() -> void:
 	elif id == "repair_apply":
 		var rep: Dictionary = model.repair_info()
 		if bool(rep.get("has_fix", false)):
-			model.install(str(rep.get("slot", "")), str(rep.get("part_id", "")))
+			model.apply_repair(rep)
 			model.close_layer()
+			adv_rows_built = false
 		refresh()
 	elif id == "repair_slot":
 		var reps: Dictionary = model.repair_info()
 		var slot2 := str(reps.get("slot", "engine"))
 		model.close_layer()
-		model.selected_slot = slot2
+		if slot2 == "stage":
+			model.add_stage()
+		else:
+			model.selected_slot = slot2
+		refresh()
+	elif id == "add_stage":
+		model.add_stage()
+		model.close_layer()
+		refresh()
+	elif id == "change_target":
+		model.open_target()
 		refresh()
 
 func _on_launch_pressed() -> void:
@@ -633,10 +780,12 @@ func refresh() -> void:
 		return
 	var ro: Dictionary = model.readout()
 	lbl_title.text = "HANGAR"
+	btn_start.text = model.start_choice_label()
 	lbl_hint.visible = bool(model.hint_visible)
 	lbl_hint.text = "Tap a slot, then pick a part."
 	btn_target.text = str(ro.get("target_button", "Target: Earth Orbit"))
 	# Top and progress.
+	var adv_open := bool(model.advanced_open)
 	if model.layer == "target":
 		scrim.visible = true
 		target_sheet.visible = true
@@ -657,6 +806,9 @@ func refresh() -> void:
 		target_sheet.visible = false
 		repair_sheet.visible = false
 		flight_sheet.visible = false
+	_refresh_advanced()
+	if advanced_panel != null:
+		advanced_panel.visible = adv_open
 	# Part cards.
 	var slot: String = str(model.selected_slot)
 	lbl_part_header.text = str(ModelScript.SLOT_HEADER.get(slot, "PARTS"))
@@ -712,7 +864,8 @@ func refresh() -> void:
 	lbl_bottom_status.text = str(ro.get("sentence", ""))
 	btn_action.text = str(ro.get("action", "Choose Engine"))
 	btn_action.disabled = false
-	btn_action.visible = str(model.layer) == ""
+	btn_action.visible = str(model.layer) == "" and not adv_open
+	btn_more.visible = true
 	# Bar values are computed by the layout pass.
 	_refresh_target_rows()
 	_refresh_repair()
@@ -764,6 +917,7 @@ func _refresh_repair() -> void:
 		return
 	var rep: Dictionary = model.repair_info()
 	lbl_repair_msg.text = str(rep.get("message", ""))
+	lbl_repair_numbers.text = str(rep.get("numbers", ""))
 	btn_repair_action.text = str(rep.get("action", "Back to Build"))
 	btn_repair_action.disabled = false
 	var sec := str(rep.get("secondary", ""))
@@ -838,6 +992,7 @@ func apply_layout(vp: Vector2) -> void:
 	_set_rect(lbl_title, ox + 76.0 * sx, oy, 180.0 * sx, 44.0)
 	_set_rect(btn_undo, ox + w - 144.0, oy, 72.0, 44.0)
 	_set_rect(btn_help, ox + w - 64.0, oy, 64.0, 44.0)
+	_set_rect(btn_start, ox + w - 328.0, oy, 176.0, 44.0)
 	# Second row: progress, hint, target.
 	var y2 := oy + 46.0 * sy
 	var progress_w := 268.0 * sx
@@ -898,22 +1053,23 @@ func apply_layout(vp: Vector2) -> void:
 	# Stats panel.
 	var pad := 12.0
 	var inner := stats_w - pad * 2.0
-	_set_rect(lbl_status, pad, 8.0, inner, 38.0)
-	_set_rect(lbl_dv_label, pad, 50.0, inner, 18.0)
-	_set_rect(lbl_dv_value, pad, 68.0, inner, 28.0)
-	_set_rect(dv_bar_bg, pad, 102.0, inner, 6.0)
+	_set_rect(lbl_status, pad, 4.0, inner, 30.0)
+	_set_rect(lbl_dv_label, pad, 34.0, inner, 16.0)
+	_set_rect(lbl_dv_value, pad, 50.0, inner, 28.0)
+	_set_rect(dv_bar_bg, pad, 80.0, inner, 6.0)
 	var ro: Dictionary = model.readout() if model != null else {}
 	var ratio: float = 0.0
 	var need_ratio: float = 0.0
 	if float(ro.get("need_dv", 0.0)) > 0.0:
 		ratio = clampf(float(ro.get("have_dv", 0.0)) / float(ro.get("need_dv", 0.0)), 0.0, 1.0)
 		need_ratio = clampf(1.0 / (float(ro.get("have_dv", 0.0)) / float(ro.get("need_dv", 0.0))), 0.0, 1.0) if float(ro.get("have_dv", 0.0)) > 0.0 else 1.0
-	_set_rect(dv_bar_fill, pad, 102.0, inner * ratio, 6.0)
+	_set_rect(dv_bar_fill, pad, 80.0, inner * ratio, 6.0)
 	dv_bar_fill.color = T.A_GO if bool(ro.get("bar_ok", false)) else T.A_STOP
-	_set_rect(dv_bar_need, pad + clampf(inner * need_ratio, 0.0, inner - 2.0), 100.0, 2.0, 10.0)
-	_set_rect(lbl_lift_label, pad, 118.0, inner, 18.0)
-	_set_rect(lbl_lift_value, pad, 136.0, inner, 24.0)
-	_set_rect(lbl_stat_parts, pad, 166.0, inner, 20.0)
+	_set_rect(dv_bar_need, pad + clampf(inner * need_ratio, 0.0, inner - 2.0), 78.0, 2.0, 10.0)
+	_set_rect(lbl_lift_label, pad, 90.0, inner, 16.0)
+	_set_rect(lbl_lift_value, pad, 106.0, inner, 24.0)
+	_set_rect(lbl_stat_parts, pad, 132.0, inner, 18.0)
+	_set_rect(btn_more, pad, 156.0, inner, 44.0)
 	# Bottom bar.
 	var yb := oy + 316.0 * sy
 	_set_rect(bottom_panel, ox, yb, w, 44.0)
@@ -927,6 +1083,7 @@ func apply_layout(vp: Vector2) -> void:
 	_layout_target_sheet(w, h)
 	_layout_repair_sheet(w, h)
 	_layout_flight_sheet(w, h)
+	_layout_advanced_drawer(w, h)
 	queue_redraw()
 
 func _place_slot(key: String, x: float, y: float, ww: float, hh: float) -> void:
@@ -973,14 +1130,32 @@ func _layout_repair_sheet(ww: float, hh: float) -> void:
 	var r := _sheet_rect(118.0, 50.0, 520.0, 268.0, ww, hh, 520.0, 268.0)
 	_set_rect(repair_sheet, r.position.x, r.position.y, r.size.x, r.size.y)
 	var sw := r.size.x
-	_set_rect(lbl_repair_header, 16.0, 8.0, sw - 80.0, 32.0)
+	_set_rect(lbl_repair_header, 16.0, 8.0, sw - 80.0, 40.0)
 	_set_rect(btn_repair_close, sw - 60.0, 8.0, 44.0, 44.0)
-	_set_rect(lbl_repair_msg, 16.0, 56.0, sw - 32.0, 58.0)
+	_set_rect(lbl_repair_msg, 16.0, 54.0, sw - 32.0, 44.0)
+	_set_rect(lbl_repair_numbers, 16.0, 100.0, sw - 32.0, 22.0)
 	var action_w: float = minf(220.0, maxf(120.0, sw - 32.0))
 	var sec_w: float = maxf(100.0, sw - 32.0 - action_w - 8.0)
-	_set_rect(btn_repair_secondary, 16.0, 150.0, sec_w, 44.0)
-	_set_rect(btn_repair_action, sw - 16.0 - action_w, 150.0, action_w, 44.0)
-	_set_rect(btn_repair_target, 16.0, 206.0, 200.0, 44.0)
+	_set_rect(btn_repair_secondary, 16.0, 126.0, sec_w, 44.0)
+	_set_rect(btn_repair_action, sw - 16.0 - action_w, 126.0, action_w, 44.0)
+	_set_rect(btn_repair_target, 16.0, 184.0, 200.0, 44.0)
+
+func _layout_advanced_drawer(ww: float, hh: float) -> void:
+	if advanced_panel == null:
+		return
+	var dw: float = minf(320.0, ww)
+	var dh: float = hh
+	var dx: float = _safe.position.x + ww - dw
+	var dy: float = _safe.position.y
+	_set_rect(advanced_panel, dx, dy, dw, dh)
+	_set_rect(lbl_adv_header, 16.0, 8.0, dw - 104.0, 44.0)
+	_set_rect(btn_adv_done, dw - 16.0 - 72.0, 8.0, 72.0, 44.0)
+	_set_rect(adv_scroll, 12.0, 58.0, dw - 24.0, maxf(44.0, dh - 68.0))
+	if adv_box != null:
+		adv_box.custom_minimum_size = Vector2(maxf(100.0, dw - 40.0), 0)
+	for ch in adv_box.get_children() if adv_box != null else []:
+		if ch is Button:
+			(ch as Button).custom_minimum_size = Vector2(maxf(120.0, dw - 40.0), 44.0)
 
 func _layout_flight_sheet(ww: float, hh: float) -> void:
 	var r := _sheet_rect(156.0, 60.0, 444.0, 244.0, ww, hh, 444.0, 244.0)

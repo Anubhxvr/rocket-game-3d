@@ -442,7 +442,8 @@ func apply_layout(vp: Vector2) -> void:
 			lbl_status.size = Vector2(left_w - pad * 2.0, stat_px + 8.0)
 		var btn_h: float = T.A_CONTROL_MIN if compact else 56.0
 		var btn_y: float = content_h - pad - btn_h
-		var gap_b: float = T.A_SPACE_2
+		# Keep an 8 px+ clear gap between BRIEF and the primary FLY target.
+		var gap_b: float = maxf(T.A_SPACE_2, 24.0)
 		var brief_w: float = (92.0 if compact else 132.0)
 		if btn_fly != null:
 			btn_fly.position = Vector2(safe.position.x + margin + pad, btn_y)

@@ -188,8 +188,8 @@ func _section_title(vp: Vector2, label: String, compact: bool) -> void:
 	check(_in_view(root, vp), label + "/title: R18Title outside viewport")
 	var panel := title.get_node_or_null("Panel") as Control
 	check(panel == null or not panel.visible, label + "/title: old glass panel still visible")
-	check(r18.rows.size() == 5, "%s/title: expected 5 rows, got %d" % [label, r18.rows.size()])
-	var expected_rows := ["BtnCampaign", "BtnMissionControl", "BtnRocketBuilder", "BtnTechTreeTitle", "BtnFreeFlightTitle"]
+	check(r18.rows.size() == 3, "%s/title: expected 3 rows (Hangar/Tech Tree/Free Flight), got %d" % [label, r18.rows.size()])
+	var expected_rows := ["BtnRocketBuilder", "BtnTechTreeTitle", "BtnFreeFlightTitle"]
 	for i in r18.rows.size():
 		var rb := r18.rows[i] as Button
 		check(rb != null and rb.visible and str(rb.name) == str(expected_rows[i]), "%s/title: row %d wrong: %s" % [label, i, str(rb.name) if rb != null else "null"])
@@ -418,7 +418,7 @@ func _section_flight(vp: Vector2, label: String, compact: bool) -> void:
 	await _frames(4)
 	var fhud = hud.flight_hud as Control
 	check(fhud != null and fhud.is_visible_in_tree(), label + "/hud: flight HUD layer missing")
-	check(hud.hud_layer.visible and not hud.map_layer.visible, label + "/hud: layer state wrong for flight")
+	check(hud.hud_layer.visible and hud.map_layer == null, label + "/hud: layer state wrong for flight")
 	check(hud.is_simple(), label + "/hud: default mode must be Simple")
 	for c in fhud.static_controls():
 		var rr: Rect2 = c["rect"]
@@ -436,20 +436,12 @@ func _section_flight(vp: Vector2, label: String, compact: bool) -> void:
 		check(_rect_in_view(rr2, vp), "%s/hud-pro: %s outside viewport: %s" % [label, str(c.get("id", "?")), str(rr2)])
 	hud.set_hud_mode("simple")
 	await _frames(3)
-	# Map screen.
+	# Round 48/49: map screen is removed; HUD stays in flight and no map opens.
 	var opened: bool = hud.toggle_orbit_map()
-	await _frames(8)
-	check(opened and hud.orbit_map != null and hud.orbit_map.visible, label + "/map: map did not open")
-	check(not hud.hud_layer.visible, label + "/map: HUD layer visible over map")
-	var map = hud.orbit_map
-	var mr: Rect2 = map.map_rect()
-	check(mr.size.x > 100.0 and mr.size.y > 60.0 and _rect_in_view(mr, vp), label + "/map: map rect outside viewport")
-	for c in map.controls_for_test():
-		var cr: Rect2 = c["rect"]
-		check(_rect_in_view(cr, vp), "%s/map: control %s outside viewport: %s" % [label, str(c["id"]), str(cr)])
-		check(cr.size.x >= 43.5 and cr.size.y >= 43.5, "%s/map: control %s below 44 px: %s" % [label, str(c["id"]), str(cr)])
-	hud.toggle_orbit_map()
 	await _frames(4)
+	check(not opened and hud.orbit_map == null and hud.map_layer == null, label + "/map: map stays removed")
+	check(hud.hud_layer.visible and hud.is_visible_in_tree(), label + "/map: HUD remains visible in flight")
+	await _frames(2)
 	_gm.return_to_menu()
 	await _frames(8)
 

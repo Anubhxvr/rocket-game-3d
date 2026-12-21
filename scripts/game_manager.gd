@@ -1417,7 +1417,7 @@ func apply_selected_preview_environment() -> void:
 		return
 	_apply_preview_environment()
 
-func set_rocket_design(design) -> void:
+func set_rocket_design(design, spawn_preview: bool = true) -> void:
 	if design == null:
 		rocket_design = RocketDesignScript.default_design()
 	else:
@@ -1425,7 +1425,7 @@ func set_rocket_design(design) -> void:
 	ProfileScript.set_selected_rocket_name(str(_current_design().design_name))
 	SaveStoreScript.set_selected_rocket_name(str(_current_design().design_name))
 	rocket_changed.emit(_current_design())
-	if not is_game_active and stack_scene:
+	if spawn_preview and not is_game_active and stack_scene:
 		_spawn_initial_stack()
 
 ## Load the saved mission and rocket selection. Round 8: SaveStore is the

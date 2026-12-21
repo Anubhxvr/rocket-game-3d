@@ -8,6 +8,7 @@ const CraftParts = preload("res://scripts/craft_parts.gd")
 const CraftStore = preload("res://scripts/craft_store.gd")
 const CraftRails = preload("res://scripts/craft_rails.gd")
 const OrbitMath = preload("res://scripts/orbit_math.gd")
+const OrbitMapScript = preload("res://scripts/orbit_map.gd")
 const SaveStore = preload("res://scripts/save_store.gd")
 const SettingsStore = preload("res://scripts/settings_store.gd")
 const Profile = preload("res://scripts/profile.gd")
@@ -198,13 +199,21 @@ func _make_target_in_same_orbit() -> String:
 func _open_map() -> void:
 	tc.set_force_visible(true)
 	await _frames(3)
-	if map == null or not map.is_open():
-		# Real touch path: More opens the drawer, then MAP opens the orbit map.
-		tc.simulate_tap("BtnMore", 0)
+	# Round 48/49: the production map layer is removed. The unwired map source
+	# stays on disk, so this refuel-loop test drives a standalone map Control
+	# through the same public _activate buttons; gameplay stays the real path.
+	if map == null or not is_instance_valid(map):
+		map = OrbitMapScript.new()
+		map.setup(gm, hud)
+		hud.add_child(map)
+		map.apply_layout(Vector2(844, 390))
+		hud.orbit_map = map
 		await _frames(2)
-		tc.simulate_tap("BtnMap", 0)
-		await _frames(3)
-	map = hud.orbit_map
+	if not map.is_open():
+		map.set_session(gm.get_orbit_session())
+		map.set_craft_fleet(gm.get_craft_fleet())
+		map.open_map()
+	map.visible = true
 	await _frames(2)
 
 

@@ -289,8 +289,8 @@ func run() -> void:
 	tc.simulate_tap("BtnMap", 0)
 	await process_frame
 	check(not tc.drawer_open and not tc.drawer.visible, "Drawer did not close after Map")
-	check(hud.is_orbit_map_open() != map_before, "Map item did not toggle the full-screen map")
-	hud.toggle_orbit_map()
+	check(not hud.is_orbit_map_open() and hud.orbit_map == null and hud.map_layer == null, "Map item is inert; production map stays removed")
+	check(not map_before, "No production map state before the Map tap")
 	await process_frame
 	# SAS
 	var sas_before: bool = vehicle.is_manual_attitude_assist

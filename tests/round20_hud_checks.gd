@@ -71,10 +71,10 @@ func run() -> void:
 	await _frames(2)
 
 	# 1. One root, four layers, no legacy HUD/mini-map nodes.
-	check(_hud.get_node_or_null("HudLayer") != null and _hud.get_node_or_null("MapLayer") != null, "HUD root layers missing")
+	check(_hud.get_node_or_null("HudLayer") != null and _hud.get_node_or_null("MapLayer") == null, "HUD root layers present and removed MapLayer absent")
 	check(_hud.get_node_or_null("PauseLayer") != null and _hud.get_node_or_null("ToastLayer") != null, "Pause/Toast layers missing")
-	check(_hud.hud_layer.z_index == 10 and _hud.map_layer.z_index == 20 and _hud.pause_layer.z_index == 30 and _hud.toast_layer.z_index == 40, "Layer order must be HUD 10, Map 20, Pause 30, Toast 40")
-	check(_hud.touch_controls != null and _hud.touch_controls.z_index > _hud.hud_layer.z_index and _hud.touch_controls.z_index < _hud.map_layer.z_index, "Touch controls must draw above HUD and below Map")
+	check(_hud.hud_layer.z_index == 10 and _hud.map_layer == null and _hud.pause_layer.z_index == 30 and _hud.toast_layer.z_index == 40, "Layer order must be HUD 10, Pause 30, Toast 40 with no Map layer")
+	check(_hud.touch_controls != null and _hud.touch_controls.z_index > _hud.hud_layer.z_index and _hud.touch_controls.z_index < _hud.pause_layer.z_index, "Touch controls must draw above HUD and below Pause")
 	for legacy in ["TopBar", "SimpleCluster", "TelemetryPanel", "RecoveryPanel", "MapContainer", "RadarMap", "NavballContainer", "R14HudOverlay"]:
 		check(_hud.find_child(legacy, true, false) == null, "Legacy HUD node still present: " + legacy)
 	check(_hud.get_node_or_null("TouchControls") != null, "TouchControls must stay under HUD root")
@@ -203,19 +203,19 @@ func run() -> void:
 		# HUD cost below 0.5 ms (headless script path, not GPU).
 		var cost: float = _hud_cost_ms()
 		check(cost < 0.5, "%s: HUD cost %.3f ms >= 0.5 ms" % [label, cost])
-		# Map layout checks at this size.
-		_hud.orbit_map.apply_layout(vp)
-		check(_hud.orbit_map.rail_rect.position.x >= _hud.orbit_map.plot_rect.end.x, label + ": map rail overlaps plot")
-		check(_hud.orbit_map.strip_rect.position.y >= _hud.orbit_map.orbit_rect.end.y - 0.5, label + ": map strip overlaps orbit")
-		# Map rail and keys fit without clipping.
-		for c in _hud.orbit_map.controls_for_test():
+		# Map source checks at this size (standalone, unwired from production HUD).
+		var om3 = OrbitMapScript.new()
+		om3.hud = _hud
+		om3.apply_layout(vp)
+		check(om3.rail_rect.position.x >= om3.plot_rect.end.x, label + ": map rail overlaps plot")
+		check(om3.strip_rect.position.y >= om3.orbit_rect.end.y - 0.5, label + ": map strip overlaps orbit")
+		for c in om3.controls_for_test():
 			var mr: Rect2 = c["rect"]
 			check(mr.position.x >= -0.5 and mr.position.y >= -0.5 and mr.end.x <= vp.x + 0.5 and mr.end.y <= vp.y + 0.5, "%s: map control %s outside viewport: %s" % [label, str(c["id"]), str(mr)])
 			check(mr.size.x >= 44.0 - 0.01 and mr.size.y >= 44.0 - 0.01, "%s: map target %s under 44x44" % [label, str(c["id"])])
-		# No old map keys.
-		for c in _hud.orbit_map.controls_for_test():
 			var cid: String = str(c["id"])
 			check(not cid in ["nudge", "apsis", "warp_node", "deorbit", "Apsis", "WarpNode", "Deorbit"], "%s: old map key still present: %s" % [label, cid])
+		om3.free()
 
 	# 4. Map orbit over 360 degrees at 844 and 1280: zero tag overlap, caps, no negative PE.
 	for vp in [Vector2(844, 390), Vector2(1280, 720)]:
@@ -262,15 +262,12 @@ func run() -> void:
 				check(not vtxt.contains("-"), "Rail value must never be negative: " + str(pair[0]) + "=" + vtxt)
 		map.free()
 
-	# 5. Map opens over HUD, hides layer 10, and closes back.
+	# 5. Round 48/49: map toggle is inert and HUD stays on the production path.
 	await _set_size(Vector2(844, 390))
 	var opened: bool = _hud.toggle_orbit_map()
 	await _frames(2)
-	check(opened and _hud.map_layer.visible and not _hud.hud_layer.visible, "Map did not replace HUD layer")
-	check(_hud.orbit_map.is_open(), "Map open state wrong")
-	_hud.toggle_orbit_map()
-	await _frames(2)
-	check(not _hud.map_layer.visible and _hud.hud_layer.visible, "HUD did not return after map close")
+	check(not opened and _hud.map_layer == null and _hud.orbit_map == null and _hud.hud_layer.visible, "Map toggle stays inert and HUD stays visible")
+	check(not _hud.is_orbit_map_open(), "Map open state stays false")
 
 	print("ROUND20_HUD_CHECKS %s checks=%d failures=%d" % ["PASS" if failures.is_empty() else "FAIL", checks_run, failures.size()])
 	if not failures.is_empty():

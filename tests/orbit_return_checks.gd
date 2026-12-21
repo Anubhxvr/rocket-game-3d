@@ -95,20 +95,15 @@ func run() -> void:
 			ev_entry_t = float(ev.get("time", -1.0))
 			break
 	check(ev_entry_t > float(s.time), "Deorbit predicts atmosphere entry event", "%.1f" % ev_entry_t)
-	# Map predicted event during deorbit coast.
+	# Round 48/49: the orbital map screen is removed from the flight path.
 	var opened: bool = gm.toggle_orbit_map()
 	await process_frame
-	var geom: Dictionary = hud.orbit_map._compute_geometry(true)
-	var map_txt := str(hud.orbit_map._next_event_short())
-	for tag in hud.orbit_map._tags():
-		map_txt += "\n" + str(tag.get("text", ""))
 	var has_entry_ev := false
 	for ev in s.events:
 		if ev is Dictionary and str(ev.get("type", "")) in ["atmosphere_entry", "impact"]:
 			has_entry_ev = true
-	var map_has_event := has_entry_ev and map_txt.strip_edges() != ""
-	check(opened and map_has_event, "Map shows a predicted deorbit event")
-	gm.toggle_orbit_map()
+	check(not opened and hud.orbit_map == null and hud.map_layer == null and not hud.is_orbit_map_open(), "Map removed while deorbit coast runs")
+	check(has_entry_ev, "Deorbit session keeps its predicted atmosphere entry/impact event")
 	await process_frame
 	# Wait for Jolt entry handoff (30 km) and track phases/landing.
 	var handoff_frames := 0

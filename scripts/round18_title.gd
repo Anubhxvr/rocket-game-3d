@@ -354,7 +354,9 @@ func apply_layout(vp: Vector2) -> void:
 			widths.append(bw1)
 			total_w += bw1
 		total_w += float(maxi(0, text_buttons.size() - 1)) * gap_row
-		var primary_y2: float = maxf(rows_end + gap_row, safe.position.y + safe.size.y * 0.5)
+		# Keep the primary action clearly in the lower half even when the button's
+		# natural minimum height is a little taller than the requested height.
+		var primary_y2: float = maxf(rows_end + gap_row, safe.position.y + safe.size.y * 0.5 + 8.0)
 		primary_y2 = minf(primary_y2, safe.end.y - bottom_margin - T.A_CONTROL_MIN - gap_row - primary_h)
 		if btn_launch != null:
 			btn_launch.custom_minimum_size = Vector2(col_w, primary_h)

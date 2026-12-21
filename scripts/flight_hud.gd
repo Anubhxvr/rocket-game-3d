@@ -36,7 +36,7 @@ class RcsRow extends Control:
 			_style.set_corner_radius_all(6)
 			_style.anti_aliasing = true
 		draw_style_box(_style, Rect2(Vector2.ZERO, size))
-		Tokens.a_hud_draw(self, Vector2(8.0, size.y * 0.5 + 3.0), label_text, 10, label_color, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.03)
+		Tokens.a_hud_draw(self, Vector2(8.0, size.y * 0.5 + 4.0), label_text, 12, label_color, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.03)
 
 var hud = null
 var vp: Vector2 = Vector2(844, 390)
@@ -127,7 +127,9 @@ func apply_layout(p: Vector2) -> void:
 		}
 	# Round 42 RCS row: independent strip, clear of all old cards and text.
 	if phone:
-		rcs_rect = Rect2(maxf(44.0, safe_cur.position.x), safe_cur.position.y + 38.0, 200, 12)
+		# Round 49: 12 px label needs an 18 px strip. Keep it under the top-right
+		# button cluster, clear of the top badge and the telemetry card.
+		rcs_rect = Rect2(maxf(safe_cur.position.x, safe_cur.end.x - 16.0 - 200.0), safe_cur.position.y + 50.0, 200, 18)
 	else:
 		rcs_rect = Rect2(safe_cur.position.x + 24.0, safe_cur.position.y + 104.0, 276, 24)
 	zones["rcs"] = rcs_rect
@@ -575,9 +577,9 @@ func _draw_rcs(_ts: Array) -> void:
 	# Record the same text item as other HUD text for layout checks, but the
 	# cached child owns the pixels and redraws only when this row changes.
 	if _record_text:
-		var baseline: float = rcs_rect.position.y + rcs_rect.size.y * 0.5 + 3.0
-		var w: float = T.a_hud_text_width(line, 10, true, false, 0.03)
-		text_items.append({"text": line, "px": 10, "color": col, "rect": Rect2(rcs_rect.position.x + 8.0, baseline - 10.0, w, 12.0)})
+		var baseline: float = rcs_rect.position.y + rcs_rect.size.y * 0.5 + 4.0
+		var w: float = T.a_hud_text_width(line, 12, true, false, 0.03)
+		text_items.append({"text": line, "px": 12, "color": col, "rect": Rect2(rcs_rect.position.x + 8.0, baseline - 12.0, w, 15.0)})
 	_ensure_rcs_row()
 	rcs_row.position = rcs_rect.position
 	rcs_row.size = rcs_rect.size

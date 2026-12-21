@@ -195,14 +195,12 @@ func run() -> void:
 	check(hud.text_updates == first_updates, "HUD rewrote unchanged text (%d -> %d)" % [first_updates, hud.text_updates])
 	hud.visible = false
 
-	# Round 20: the in-flight mini-map is deleted; Map is a full-screen layer.
+	# Round 48: the orbital map layer is removed from the flight path.
 	hud.visible = true
 	var opened: bool = hud.toggle_orbit_map()
 	await process_frame
-	check(opened and hud.map_layer.visible and not hud.hud_layer.visible, "Full-screen map did not replace HUD")
-	hud.toggle_orbit_map()
-	await process_frame
-	check(hud.hud_layer.visible and not hud.map_layer.visible, "HUD did not return after map close")
+	check(not opened and hud.map_layer == null and hud.orbit_map == null, "Removed orbital map stays unwired")
+	check(hud.hud_layer.visible, "HUD stays visible because there is no map layer to replace it")
 	hud.visible = false
 
 	main.queue_free()

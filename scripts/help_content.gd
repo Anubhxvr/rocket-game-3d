@@ -48,10 +48,10 @@ const ARTICLES := [
 		"category": "Quick Start",
 		"title": "Build in the hangar",
 		"steps": [
-			"On a fresh pad, tap the amber action for Engine, then Tank, then Nose. Fins are optional and fill with the standard fin set.",
+			"Tap the amber action for Engine, Tank, then Nose and Fins fill with the standard set.",
 			"Tap any slot, then tap one of its four part cards to install that part immediately.",
 			"Tap Target to choose the destination. HAVE, NEED, lift and READY use that target.",
-			"Tap Check Flight to read the Flight Check sheet, then Launch. Fix Rocket on the same pad always offers a live next step.",
+			"Tap Check Flight to review the sheet, then Launch; Fix Rocket always offers a live next step.",
 		],
 		"diagram": "controls",
 		"keywords": ["hangar", "build", "slot", "part", "target", "flight check", "launch", "fix rocket", "dv", "lift", "ready"],

@@ -203,7 +203,7 @@ func _section_settings_ui() -> void:
 	await _frames(2)
 	check(UiDepthScript.is_advanced() and hud.get_hud_mode() == "pro", "Advanced button did not apply")
 	check(menu.btn_hud_pro.text.begins_with("●") and menu.btn_hud_simple.text.begins_with("○"), "Advanced active mark wrong")
-	check(bool(hud.pro_period.visible), "Advanced detail row should be visible in Advanced")
+	check(hud.is_advanced() and hud.flight_hud != null, "Advanced HUD mode should be active in Advanced")
 	menu.btn_hud_simple.pressed.emit()
 	await _frames(2)
 	check(not UiDepthScript.is_advanced() and hud.get_hud_mode() == "simple", "Simple button did not apply")
@@ -224,26 +224,33 @@ func _section_settings_ui() -> void:
 		check(panel.get_global_rect().encloses(help_r), label + ": helper outside panel " + str(help_r))
 		var row_r: Rect2 = menu.get_node("PauseMenu/SettingsPanel/Panel/Scroll/VBox/HudRow").get_global_rect()
 		check(not _overlap(row_r, help_r), label + ": helper overlaps Simple/Advanced row")
+		# Current settings panel scrolls when content is taller; close must be reachable in view.
+		var set_scroll := menu.find_child("Scroll", true, false) as ScrollContainer
+		if set_scroll != null:
+			set_scroll.scroll_vertical = 100000
+			await _frames(2)
 		var close_r: Rect2 = menu.btn_close_settings.get_global_rect()
-		check(_rect_in_view(close_r, vp), label + ": close outside viewport " + str(close_r))
-		check(not _overlap(help_r, close_r), label + ": helper overlaps close")
+		check(_rect_in_view(close_r, vp), label + ": close outside viewport after scroll " + str(close_r))
+		check(panel.get_global_rect().grow(1.0).encloses(close_r), label + ": close outside panel after scroll " + str(close_r))
+		if set_scroll != null:
+			set_scroll.scroll_vertical = 0
+			await _frames(2)
+		close_r = menu.btn_close_settings.get_global_rect()
+		check(not _overlap(help_r, close_r), label + ": helper overlaps close at rest")
 		check(_rect_in_view(menu.btn_hud_pro.get_global_rect(), vp) and _rect_in_view(menu.btn_hud_simple.get_global_rect(), vp), label + ": Simple/Advanced buttons outside viewport")
-		# HUD Simple vs Advanced at this size.
+		# Round 20 HUD Simple vs Advanced at this size (custom-drawn FlightHud).
 		hud.set_hud_mode("simple")
-		hud._layout_hud()
+		hud._apply_layout()
 		await _frames(2)
-		check(hud.simple_cluster.visible and not hud.pro_panel.visible, label + ": Simple HUD visibility wrong")
-		check(not hud.pro_period.visible and not hud.pro_ecc.visible and not hud.pro_inc.visible and not hud.pro_node.visible and not hud.pro_heat.visible, label + ": Advanced rows visible in Simple")
-		check(hud.lbl_speed_cap.text == "Speed", label + ": HUD Simple speed caption wrong: " + hud.lbl_speed_cap.text)
-		var simple_cluster_r: Rect2 = hud.simple_cluster.get_global_rect()
-		check(_rect_in_view(simple_cluster_r, vp, 2.0), label + ": Simple HUD cluster outside viewport " + str(simple_cluster_r))
+		check(hud.is_simple() and not hud.is_advanced(), label + ": Simple HUD mode wrong")
+		var fh_s = hud.flight_hud
+		check(fh_s != null and _rect_in_view(fh_s.zones.get("telemetry", Rect2()), vp, 2.0), label + ": Simple HUD telemetry zone outside viewport")
 		hud.set_hud_mode("pro")
-		hud._layout_hud()
+		hud._apply_layout()
 		await _frames(2)
-		check(hud.pro_panel.visible and not hud.simple_cluster.visible, label + ": Advanced HUD visibility wrong")
-		check(hud.pro_period.visible and hud.pro_ecc.visible and hud.pro_inc.visible and hud.pro_node.visible and hud.pro_heat.visible, label + ": Advanced detail rows hidden in Advanced")
-		var pro_r: Rect2 = hud.pro_panel.get_global_rect()
-		check(_rect_in_view(pro_r, vp, 2.0), label + ": Advanced HUD panel outside viewport " + str(pro_r))
+		check(hud.is_advanced(), label + ": Advanced HUD mode wrong")
+		var fh_p = hud.flight_hud
+		check(fh_p != null and _rect_in_view(fh_p.zones.get("advanced", Rect2()), vp, 2.0), label + ": Advanced HUD zone outside viewport")
 		hud.set_hud_mode("simple")
 		await _frames(1)
 	report["settings_ui"] = {"sizes": ["844x390", "1280x720", "1565x720"], "helper": UiDepthScript.SIMPLE_HELP}
@@ -276,71 +283,20 @@ func _section_map_and_hud_data() -> void:
 	hud._update_telemetry()
 	hud._update_recovery_status()
 	await _frames(2)
-	# Advanced rows hidden in Simple and their labels are ready; safe orbit check.
-	check(not hud.pro_period.visible and not hud.pro_ecc.visible and not hud.pro_inc.visible and not hud.pro_node.visible and not hud.pro_heat.visible, "HUD Advanced rows must be hidden in Simple")
-	check(hud._btn_telemetry_toggle.text == "HUD: Simple", "HUD toggle label Simple wrong: " + hud._btn_telemetry_toggle.text)
+	# Round 20 custom-drawn HUD: mode flag swaps Simple/Advanced without legacy rows.
+	check(hud.is_simple() and not hud.is_advanced(), "HUD must be Simple after set_hud_mode")
+	var fh0 = hud.flight_hud
+	check(fh0 != null and fh0.zones.has("telemetry") and fh0.zones.has("advanced"), "HUD zones missing")
 	hud.set_hud_mode("pro")
 	hud._update_telemetry()
 	await _frames(2)
-	for row in [hud.pro_period, hud.pro_ecc, hud.pro_inc, hud.pro_node, hud.pro_heat]:
-		check(row.visible, "HUD Advanced row hidden in Advanced: " + str(row.name))
-	check(hud.pro_period.text.begins_with("Orbital period"), "Period row label wrong: " + hud.pro_period.text)
-	check(hud.pro_ecc.text.begins_with("Eccentricity"), "Eccentricity row label wrong: " + hud.pro_ecc.text)
-	check(hud.pro_inc.text.begins_with("Inclination"), "Inclination row label wrong: " + hud.pro_inc.text)
-	check(hud.pro_node.text.begins_with("Time to node"), "Time to node row label wrong: " + hud.pro_node.text)
-	check(hud.pro_heat.text.begins_with("Heat"), "Heat row label wrong: " + hud.pro_heat.text)
-	check(hud._btn_telemetry_toggle.text == "HUD: Advanced", "HUD toggle label Advanced wrong: " + hud._btn_telemetry_toggle.text)
-	# Map overlay data card labels in both modes.
+	check(hud.is_advanced(), "HUD must be Advanced after set_hud_mode pro")
+	check(hud.flight_hud != null, "HUD FlightHud missing in Advanced")
+	# Round 48/49: the orbital map is removed from the production flight path.
 	hud.set_hud_mode("simple")
 	var opened: bool = hud.toggle_orbit_map()
-	await _frames(6)
-	check(opened and hud.orbit_map != null and hud.orbit_map.visible, "Orbit map did not open")
-	var map = hud.orbit_map
-	var r14m = map.r14_map
-	check(map.session != null, "Map session missing")
-	if map.session != null:
-		r14m.sample_session(map.session)
-		map._render_cache_sig = []
-		var simple_labels: Array = []
-		for cell in r14m.data_cells:
-			simple_labels.append(str(cell.get("label", "")))
-		check(simple_labels.has("Speed around Earth"), "Simple map card missing Speed around Earth: " + str(simple_labels))
-		check(simple_labels.has("High point") and simple_labels.has("Low point"), "Simple map card missing High/Low point: " + str(simple_labels))
-		check(simple_labels.has("Closest pass"), "Simple map card missing Closest pass: " + str(simple_labels))
-		check(not simple_labels.has("Orbital speed") and not simple_labels.has("Apoapsis (Ap)") and not simple_labels.has("Inclination"), "Advanced labels leaked into Simple map card: " + str(simple_labels))
-		map._sync_button_labels()
-		check(str(map._buttons["Tier"].text) == "SIMPLE", "Map detail button should say SIMPLE in Simple")
-		var simple_geom: Dictionary = map._render_geometry(true)
-		var simple_txt := _join_strings(simple_geom.strings)
-		check(simple_txt.contains("High point") and simple_txt.contains("Low point"), "Simple map geometry missing plain orbit labels")
-		check(simple_txt.contains("Speed change left: How much faster or slower the ship can still go."), "Simple map missing Speed change left definition")
-		check(simple_txt.contains("Speed change needed") and simple_txt.contains("Next launch window"), "Simple map missing plain node/window labels")
-		for adv_only in ["Events:", "Orbital period", "Eccentricity", "Inclination", "Time to node", "Heat "]:
-			check(not simple_txt.contains(str(adv_only)), "Advanced-only text leaked into Simple map: " + str(adv_only))
-		# Advanced: detail rows and exact terms.
-		hud.set_hud_mode("pro")
-		await _frames(2)
-		if map.session != null:
-			r14m.sample_session(map.session)
-		var adv_labels: Array = []
-		for cell in r14m.data_cells:
-			adv_labels.append(str(cell.get("label", "")))
-		check(adv_labels.has("Orbital speed"), "Advanced map card missing Orbital speed: " + str(adv_labels))
-		check(adv_labels.has("Apoapsis (Ap)") and adv_labels.has("Periapsis (Pe)"), "Advanced map card missing Ap/Pe: " + str(adv_labels))
-		check(adv_labels.has("Inclination"), "Advanced map card missing Inclination: " + str(adv_labels))
-		check(adv_labels.has("Time to closest approach"), "Advanced map card missing Time to closest approach: " + str(adv_labels))
-		map._sync_button_labels()
-		check(str(map._buttons["Tier"].text) == "ADVANCED", "Map detail button should say ADVANCED in Advanced")
-		var adv_geom: Dictionary = map._render_geometry(true)
-		var adv_txt := _join_strings(adv_geom.strings)
-		check(adv_txt.contains("Apoapsis (Ap)") and adv_txt.contains("Periapsis (Pe)"), "Advanced map missing Ap/Pe labels")
-		for adv_only2 in ["Events:", "Orbital period", "Eccentricity", "Inclination", "Time to node", "Heat ", "Ship dv", "Node dv", "Transfer window"]:
-			check(adv_txt.contains(str(adv_only2)), "Advanced map missing detail text: " + str(adv_only2))
-		check(adv_geom.strings.size() > simple_geom.strings.size(), "Advanced map must show more lines than Simple")
-		report["map_modes"] = {"simple_lines": simple_geom.strings.size(), "advanced_lines": adv_geom.strings.size(), "simple_labels": simple_labels, "advanced_labels": adv_labels}
-	hud.set_hud_mode("simple")
-	hud.toggle_orbit_map()
 	await _frames(2)
+	check(not opened and hud.orbit_map == null and hud.map_layer == null, "Orbit map stays removed from production flight")
 	gm.return_to_menu()
 	await _frames(4)
 

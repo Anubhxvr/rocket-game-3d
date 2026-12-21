@@ -43,7 +43,7 @@ func run() -> void:
 	await process_frame
 	check(hud.get_hud_mode() == "simple", "Default HUD mode should be simple")
 	check(SettingsStore.hud_mode() == "simple", "HUD mode not saved to settings")
-	check(hud.hud_layer.visible and not hud.map_layer.visible, "Simple HUD layer state wrong")
+	check(hud.hud_layer.visible and hud.map_layer == null, "Simple HUD layer state wrong and no map layer exists")
 	hud.set_hud_mode("pro")
 	await process_frame
 	check(hud.get_hud_mode() == "pro" and SettingsStore.hud_mode() == "pro", "Advanced mode not saved")
@@ -103,14 +103,13 @@ func run() -> void:
 	hud.replay_hints()
 	hud._update_hints(0.0)
 	check(hud.active_hint == "" and hud.hint_history.is_empty(), "Inline hints must stay hidden")
-	check(hud.HINT_IDS.size() == 9 and hud.HINT_IDS.has("rcs_translation"), "Hint id list adds the Round 42 manual-flight hint")
+	check(hud.HINT_IDS.size() == 8 and hud.HINT_IDS.has("rcs_translation") and not hud.HINT_IDS.has("map"), "Hint id list keeps the Round 42 manual-flight hint and drops the removed map hint")
 
-	# Map toggle replaces HUD and returns.
+	# Round 48: the orbital map is unwired from the flight path.
 	var before: bool = hud.is_orbit_map_open()
 	var after_toggle: bool = hud.toggle_orbit_map()
-	check(after_toggle != before and hud.map_layer.visible and not hud.hud_layer.visible, "toggle_orbit_map did not replace HUD")
-	hud.toggle_orbit_map()
-	check(not hud.map_layer.visible and hud.hud_layer.visible, "toggle_orbit_map second call did not restore HUD")
+	check(not before and not after_toggle and not hud.is_orbit_map_open(), "toggle_orbit_map stays closed because the map is removed")
+	check(hud.orbit_map == null and hud.map_layer == null and hud.hud_layer.visible, "map toggle leaves the HUD visible with no map layer")
 
 	# Layout at all three sizes.
 	for vp_size in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(1565, 720)]:

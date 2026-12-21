@@ -403,43 +403,28 @@ func run() -> void:
 	await process_frame
 	check(title_screen.visible and not mc.visible, "Title screen not shown after leaving Mission Control")
 	var btn_launch_title2 := _find_button(menu, "BtnLaunch")
-	var lbl_block_title := _find_label(menu, "LblLaunchBlocked")
-	check(lbl_block_title != null, "Title launch-blocked label missing")
 	if btn_launch_title2 != null:
 		btn_launch_title2.pressed.emit()
 	await process_frame
 	check(not gm.is_game_active, "Title BUILD ROCKET never starts the game")
-	var agency_t = menu.get("_agency")
-	check(agency_t != null and is_instance_valid(agency_t) and agency_t.visible, "Title BUILD ROCKET opens the Hangar")
-	if agency_t != null and agency_t.has_method("skip_transition"):
-		agency_t.skip_transition()
-	await process_frame
-	var hangar_launch = agency_t.launch_button() if agency_t != null and agency_t.has_method("launch_button") else null
-	check(hangar_launch != null and not hangar_launch.disabled, "Hangar LAUNCH button stays live for a blocked rocket")
-	if hangar_launch != null:
-		hangar_launch.pressed.emit()
-	await process_frame
-	var tsheet = menu.get("_launch_sheet")
-	check(tsheet != null and is_instance_valid(tsheet) and tsheet.visible, "Hangar LAUNCH opens the Launch Sheet")
-	if tsheet != null:
-		(tsheet.world_buttons["jupiter"] as Button).pressed.emit()
-	await process_frame
-	var tm: Dictionary = tsheet.measure_rects() if tsheet != null else {}
-	check(tsheet != null and str(tm.get("selected_planet", "")) == "jupiter" and str(tm.get("status_text", "")) == "CANNOT REACH THIS WORLD" and str(tm.get("reason_text", "")).contains("Jupiter"), "Title path sheet shows the plain reason for Jupiter: " + str(tm.get("reason_text", "")) + " / " + str(tm.get("status_text", "")))
-	if tsheet != null:
-		tsheet.btn_launch.pressed.emit()
-	await process_frame
-	check(not gm.is_game_active, "Blocked Launch from the sheet starts no game")
-	check(menu.is_blocked_beat_active(), "Title blocked launch beat did not start")
-	if lbl_block_title != null:
-		check(lbl_block_title.visible and lbl_block_title.text.contains("Jupiter") and lbl_block_title.text.contains("too weak"), "Title blocked message incomplete: " + lbl_block_title.text)
-		check(lbl_block_title.modulate.a < 1.0, "Title blocked message should blink at the start")
-	menu._process(0.4)
-	check(not menu.is_blocked_beat_active(), "Title blocked beat did not end")
-	if lbl_block_title != null:
-		check(lbl_block_title.visible and is_equal_approx(lbl_block_title.modulate.a, 1.0), "Title blocked message not steady after blink")
-	menu.show_title(true)
-	await process_frame
+	var h2d = menu.get("_hangar_2d")
+	check(h2d != null and is_instance_valid(h2d) and h2d.visible, "Title BUILD ROCKET opens the 2D Hangar")
+	if h2d != null:
+		h2d.load_design(RocketDesignScript.default_design(), "jupiter")
+		await process_frame
+		check(str(h2d.model.target_id) == "jupiter", "Hangar opens on the selected Jupiter target: " + str(h2d.model.target_id))
+		check(h2d.btn_action.visible and not h2d.btn_action.disabled, "Hangar amber action stays live for a blocked rocket")
+		h2d._on_action_pressed()
+		await process_frame
+		check(h2d.repair_sheet.visible, "Blocked Jupiter rocket opens the Repair sheet")
+		var rep_j: Dictionary = h2d.model.repair_info()
+		var msg_j := str(rep_j.get("message", ""))
+		check(msg_j.contains("Jupiter") and (msg_j.to_lower().contains("weak") or msg_j.to_lower().contains("lighter") or msg_j.to_lower().contains("short")), "Hangar repair shows the plain reason for Jupiter: " + msg_j)
+		check(h2d.btn_repair_action != null and not h2d.btn_repair_action.disabled and h2d.btn_repair_action.text != "", "Blocked Jupiter repair has a live amber fix")
+		check(not gm.is_game_active, "Blocked Jupiter rocket starts no flight")
+		h2d.close()
+		await process_frame
+	check(title_screen.visible, "Title returns after closing the 2D Hangar")
 	var titan: RocketDesign = null
 	for preset in RocketDesignScript.presets():
 		if preset is RocketDesign and str(preset.design_name) == "Titan Ultra":
@@ -450,8 +435,6 @@ func run() -> void:
 		gm.set_rocket_design(titan)
 		await process_frame
 		check(gm.can_launch_selected(), "Titan Ultra on Jupiter should be launchable")
-		if lbl_block_title != null:
-			check(not lbl_block_title.visible and lbl_block_title.text == "", "Title blocked message not cleared after rocket change")
 		if lbl_block_mc != null:
 			check(not lbl_block_mc.visible and lbl_block_mc.text == "", "Mission Control blocked message not cleared after rocket change")
 		# Title active mission/planet updated for Jupiter.
@@ -464,15 +447,11 @@ func run() -> void:
 	if btn_builder_title != null:
 		btn_builder_title.pressed.emit()
 	await process_frame
-	var editor: Control = menu.find_child("HangarEditorRoot", true, false) as Control
-	check(editor != null and editor.visible, "Hangar editor did not open from title")
-	if editor != null:
-		var close_btn := _find_button(editor, "BtnHangarBack")
-		check(close_btn != null, "Hangar editor back button missing")
-		if close_btn != null:
-			close_btn.pressed.emit()
-			await process_frame
-		check(not editor.visible, "Hangar editor still visible after close")
+	check(h2d != null and h2d.visible, "Hangar did not open from title")
+	if h2d != null and h2d.visible:
+		h2d.close()
+		await process_frame
+		check(not h2d.visible, "Hangar still visible after close")
 	check(title_screen.visible, "Title screen not visible after closing builder")
 	# Round 28: the old 2D Builder/Hangar path still opens from the menu API.
 	menu.open_legacy_builder("title")
@@ -494,6 +473,8 @@ func run() -> void:
 	if build_btn != null:
 		build_btn.pressed.emit()
 		await process_frame
+		var editor: Control = menu.find_child("HangarEditorRoot", true, false) as Control
+		check(editor != null, "Legacy Mission Control build editor missing")
 		if editor != null:
 			check(editor.visible, "Hangar editor not visible from Mission Control")
 			var close_h := _find_button(editor, "BtnHangarBack")
@@ -575,11 +556,10 @@ func run() -> void:
 	if btn_next != null:
 		btn_next.pressed.emit()
 		await process_frame
-		check(not results.visible and mc.visible and not gm.is_game_active, "NEXT MISSION did not open Mission Control cleanly")
-	back_btn = _find_button(mc, "BtnMissionControlBack")
-	if back_btn != null:
-		back_btn.pressed.emit()
-		await process_frame
+		check(not results.visible and h2d != null and h2d.visible and not gm.is_game_active, "NEXT MISSION did not open the 2D Hangar cleanly")
+		if h2d != null and h2d.visible:
+			h2d.close()
+			await process_frame
 
 	# Fail: low TWR -> pick a stronger rocket.
 	menu.set_result_context({"mission_name": "Jupiter Cloud Deck", "planet_name": "Jupiter", "failure_reason": "Rocket cannot lift off: TWR 0.63 at Jupiter", "booster_error": 0.0, "ship_error": 0.0, "xp_gained": 0, "rank": "Pilot"})
@@ -593,10 +573,9 @@ func run() -> void:
 	if btn_next != null:
 		btn_next.pressed.emit()
 		await process_frame
-		check(not results.visible and editor != null and editor.visible, "BUILD ROCKET next step did not open the Hangar editor")
-		var close_b := _find_button(editor, "BtnHangarBack")
-		if close_b != null:
-			close_b.pressed.emit()
+		check(not results.visible and h2d != null and h2d.visible, "BUILD ROCKET next step did not open the 2D Hangar")
+		if h2d != null and h2d.visible:
+			h2d.close()
 			await process_frame
 	if title_screen.visible == false:
 		if is_instance_valid(gm):
@@ -623,10 +602,9 @@ func run() -> void:
 	if res_mc_btn != null:
 		res_mc_btn.pressed.emit()
 		await process_frame
-	check(not results.visible and mc.visible and not gm.is_game_active, "Results Mission Control button path failed")
-	back_btn = _find_button(mc, "BtnMissionControlBack")
-	if back_btn != null:
-		back_btn.pressed.emit()
+	check(not results.visible and h2d != null and h2d.visible and not gm.is_game_active, "Results Mission Control button path failed")
+	if h2d != null and h2d.visible:
+		h2d.close()
 		await process_frame
 	menu.show_results(false, 80.0, 0.0, 0.0, false, true)
 	await process_frame

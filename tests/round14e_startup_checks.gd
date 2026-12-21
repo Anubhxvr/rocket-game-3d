@@ -201,21 +201,29 @@ func _section_launch_and_title() -> void:
 			launch_click_before += 1
 	gm._input(ev)
 	await _frames(2)
-	var ent_agency = menu.get("_agency")
-	check(ent_agency != null and is_instance_valid(ent_agency) and ent_agency.visible, "Enter on title opens the Hangar (BUILD ROCKET)")
-	if ent_agency != null and ent_agency.has_method("skip_transition"):
-		ent_agency.skip_transition()
-	await _frames(2)
-	var ent_launch = ent_agency.launch_button() if ent_agency != null and ent_agency.has_method("launch_button") else null
-	check(ent_launch != null, "Enter flow: Hangar LAUNCH button present")
-	if ent_launch != null:
-		ent_launch.pressed.emit()
-	await _frames(2)
-	var ent_sheet = menu.get("_launch_sheet")
-	check(ent_sheet != null and is_instance_valid(ent_sheet) and ent_sheet.visible, "Enter flow: Launch Sheet opens")
-	check(menu._launch_screen == null and not gm.is_game_active, "Launch Sheet opens no loader or flight before its Launch button")
-	if ent_sheet != null:
-		ent_sheet.btn_launch.pressed.emit()
+	# Round 48/49: Enter opens the 2D Hangar and Flight Check replaces the Launch Sheet.
+	var ent_h2d = menu.get("_hangar_2d")
+	check(ent_h2d != null and is_instance_valid(ent_h2d) and ent_h2d.visible, "Enter on title opens the 2D Hangar (BUILD ROCKET)")
+	if ent_h2d != null:
+		var ent_design = null
+		for preset in RocketDesignScript.presets():
+			if str(preset.design_name) == "Orbit Runner":
+				ent_design = RocketDesignScript.from_dict(preset.to_dict())
+				break
+		if ent_design == null:
+			ent_design = RocketDesignScript.default_design()
+		ent_h2d.load_design(ent_design, "earth")
+		await _frames(2)
+		ent_h2d._on_action_pressed()
+		await _frames(2)
+	check(ent_h2d != null and ent_h2d.flight_sheet != null and ent_h2d.flight_sheet.visible, "Enter flow: Flight Check opens from the 2D Hangar")
+	check(menu._launch_screen == null and not gm.is_game_active, "Flight Check opens no loader or flight before its Launch button")
+	if ent_h2d != null and ent_h2d.flight_sheet.visible:
+		ent_h2d._on_launch_pressed()
+	for i in 30:
+		if menu._launch_screen != null:
+			break
+		await process_frame
 	check(menu._launch_screen != null, "Enter launch did not open the staged launch loader")
 	check(not gm.is_game_active, "Enter launch started gameplay synchronously")
 	var seen_labels: Array = []

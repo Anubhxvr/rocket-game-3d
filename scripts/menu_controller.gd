@@ -19,7 +19,6 @@ const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
-const HangarEditorScript = preload("res://scripts/hangar_editor.gd")
 const SpaceAgencyScene = preload("res://scenes/space_agency.tscn")
 const InterplanetaryUIScript = preload("res://scripts/interplanetary_ui.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
@@ -39,10 +38,8 @@ const SaveStoreScript = preload("res://scripts/save_store.gd")
 const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
 const Round13UIScript = preload("res://scripts/round13_ui.gd")
 const Round18TitleScript = preload("res://scripts/round18_title.gd")
-const Round21MCScript = preload("res://scripts/ui_kit/aether_mission_control.gd")
 const Round22CampaignScript = preload("res://scripts/ui_kit/aether_campaign.gd")
 const LaunchPlanScript = preload("res://scripts/launch_plan.gd")
-const LaunchSheetScript = preload("res://scripts/ui_kit/aether_launch_sheet.gd")
 const Hangar2DScript = preload("res://scripts/ui_kit/aether_hangar_2d.gd")
 const Round22ResultsScript = preload("res://scripts/ui_kit/aether_results.gd")
 const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
@@ -375,7 +372,8 @@ func _deferred_hidden_prebuild_step() -> void:
 	elif stage == 2:
 		_ensure_round12_ui()
 	elif stage == 3:
-		_ensure_round21_mc()
+		# Old Mission Control stays lazy: the production title path never loads it.
+		pass
 	elif stage == 4:
 		_ensure_round22_campaign()
 	elif stage == 5:
@@ -406,8 +404,6 @@ func _ensure_hidden_screens_built() -> void:
 			_r13.build_campaign(_campaign_view)
 	if stage < 2:
 		_ensure_round12_ui()
-	if stage < 3:
-		_ensure_round21_mc()
 	if stage < 4:
 		_ensure_round22_campaign()
 	if stage < 5:
@@ -1443,7 +1439,7 @@ func _on_next_step_pressed() -> void:
 			$ResultsScreen.visible = false
 			if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
 				game_manager.return_to_menu()
-			_open_editor("title")
+			_open_hangar_2d()
 		_:
 			if is_instance_valid(game_manager) and _b(game_manager.get("results_active")):
 				_on_restart_pressed()
@@ -1731,7 +1727,8 @@ func launch_hangar_design(snapshot: Dictionary, mission_id: String) -> String:
 		return "Pick a target before launching."
 	var design = RocketDesignScript.from_dict(snapshot)
 	_last_hangar_launch_design = design.to_dict()
-	game_manager.set_rocket_design(design)
+	# The loader spawns the one flight stack; skip the preview respawn here.
+	game_manager.set_rocket_design(design, false)
 	var selected_ok := false
 	if game_manager.has_method("prepare_launch_selection"):
 		selected_ok = bool(game_manager.prepare_launch_selection(mission_id))
@@ -1757,7 +1754,10 @@ func launch_hangar_design(snapshot: Dictionary, mission_id: String) -> String:
 func _ensure_launch_sheet() -> void:
 	if _launch_sheet != null and is_instance_valid(_launch_sheet):
 		return
-	_launch_sheet = LaunchSheetScript.new(self)
+	var ls_script = load("res://scripts/ui_kit/aether_launch_sheet.gd")
+	if ls_script == null:
+		return
+	_launch_sheet = ls_script.new(self)
 	if not _launch_sheet.build():
 		_launch_sheet = null
 
@@ -2102,9 +2102,7 @@ func _ensure_round13_ui() -> void:
 	var t5: int = Time.get_ticks_usec()
 	_ensure_round18_title()
 	_mark_boot_substep("r13_r18_title", t5)
-	var t6: int = Time.get_ticks_usec()
-	_ensure_round21_mc()
-	_mark_boot_substep("r13_r21_mc", t6)
+	_mark_boot_substep("r13_r21_mc", Time.get_ticks_usec())
 
 func _ensure_round22_campaign() -> void:
 	if _campaign_view == null:
@@ -2126,7 +2124,10 @@ func _ensure_round18_title() -> void:
 
 func _ensure_round21_mc() -> void:
 	if _r21_mc == null:
-		_r21_mc = Round21MCScript.new(self)
+		var mc_script = load("res://scripts/ui_kit/aether_mission_control.gd")
+		if mc_script == null:
+			return
+		_r21_mc = mc_script.new(self)
 	if _r21_mc.get_parent() == null:
 		_r21_mc.build()
 
@@ -2346,7 +2347,10 @@ func _legacy_builder_flag() -> bool:
 func _ensure_hangar_editor() -> void:
 	if _hangar_editor != null and is_instance_valid(_hangar_editor):
 		return
-	_hangar_editor = HangarEditorScript.new()
+	var he_script = load("res://scripts/hangar_editor.gd")
+	if he_script == null:
+		return
+	_hangar_editor = he_script.new()
 	_hangar_editor.name = "HangarEditorRoot"
 	add_child(_hangar_editor)
 	_hangar_editor.setup(game_manager if is_instance_valid(game_manager) else null)
@@ -2813,6 +2817,7 @@ func _toggle_planet_facts() -> void:
 
 func _open_mission_control() -> void:
 	_ensure_hidden_screens_built()
+	_ensure_round21_mc()
 	if _mission_control == null:
 		return
 	if _campaign_view != null:
@@ -3301,6 +3306,7 @@ func _build_campaign_card(view: Dictionary, compact: bool, wrap_cols: int) -> Bu
 
 func _open_campaign(focus_mission_id: String = "") -> void:
 	_ensure_hidden_screens_built()
+	_ensure_round21_mc()
 	if _campaign_view == null:
 		return
 	# Round 39 defect 1: the Campaign screen is full-screen; always hide the Title
@@ -4011,11 +4017,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var controls_visible := ($ControlsPanel as Control).visible if has_node("ControlsPanel") else false
 	if not $TitleScreen.visible or controls_visible:
 		return
-	if code == KEY_M:
-		_open_mission_control()
-		get_viewport().set_input_as_handled()
-	elif code == KEY_B:
-		_open_editor("title")
+	if code == KEY_M or code == KEY_B:
+		_open_hangar_2d()
 		get_viewport().set_input_as_handled()
 
 # ---------------------------------------------------------------- style & options

@@ -278,6 +278,7 @@ func _test_scene_flow() -> void:
 	check(menu.btn_launch.visible and not menu._resume_btn_title.visible, "Continue is visible after New Rocket")
 	# (1b) Coastal Standard launches on first press with no rebuild.
 	SaveStoreScript.clear_flight_slot()
+	SaveStoreScript.save_design(RocketDesignScript.default_design())
 	SaveStoreScript.set_selected_rocket_name("Coastal Standard")
 	SaveStoreScript.set_selected_mission_id("earth_coastal_01")
 	gm.restore_saved_selection()
@@ -288,24 +289,24 @@ func _test_scene_flow() -> void:
 	check(menu.btn_launch.visible and not menu._resume_btn_title.visible, "title shows Start Mission with no saved flight")
 	check(gm.can_launch_selected(), "Coastal Standard passes launch guard after unlock: " + str(gm.get_launch_block_reason()))
 	menu.btn_launch.pressed.emit()
+	await _frames(4)
+	# Round 48/49: Title BUILD ROCKET opens the 2D Hangar with the saved rocket.
+	var h29 = menu.get("_hangar_2d")
+	check(h29 != null and is_instance_valid(h29) and h29.visible, "Title BUILD ROCKET opens the 2D Hangar")
+	check(h29 != null and str(h29.model.design.design_name) == "Coastal Standard", "2D Hangar opens the saved Coastal Standard")
+	var la29 = h29.btn_action if h29 != null else null
+	check(la29 != null and la29.is_visible_in_tree() and not la29.disabled, "2D Hangar main action is live")
+	if h29 != null:
+		h29._on_action_pressed()
 	await _frames(2)
-	var a29 = menu.get("_agency")
-	if a29 != null and a29.has_method("skip_transition"):
-		a29.skip_transition()
-	await _frames(2)
-	var la29 = a29.launch_button() if a29 != null and a29.has_method("launch_button") else null
-	check(la29 != null, "Title BUILD ROCKET opens the Hangar with LAUNCH")
-	if la29 != null:
-		la29.pressed.emit()
-	await _frames(2)
-	var s29 = menu.get("_launch_sheet")
-	check(s29 != null and is_instance_valid(s29) and s29.visible, "Hangar LAUNCH opens the Launch Sheet")
-	if s29 != null:
-		s29.btn_launch.pressed.emit()
+	var s29 = h29.flight_sheet if h29 != null else null
+	check(s29 != null and is_instance_valid(s29) and s29.visible, "2D Hangar action opens Flight Check")
+	if s29 != null and s29.visible:
+		h29._on_launch_pressed()
 	var started: bool = await _wait_game_active(gm)
-	check(started, "Coastal Standard launches with no rebuild after the Launch Sheet")
-	if started:
-		check(str(gm.get_selected_mission_id()) == "earth_coastal_01", "first-press launch keeps Coastal mission")
+	check(started, "Coastal Standard launches with no rebuild after Flight Check")
+	if started and h29 != null:
+		check(str(gm.get_selected_mission_id()) == h29.model.target_mission(), "first-press launch keeps the 2D Hangar target mission: %s vs %s" % [str(gm.get_selected_mission_id()), h29.model.target_mission()])
 	# (1c) Pause autosaves, then Discard flight confirm clears the slot and Continue returns.
 	gm.toggle_pause()
 	await _frames(3)

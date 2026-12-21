@@ -161,7 +161,7 @@ static func apply_theme(theme: PlanetTheme, world_node: Node3D, environment_worl
 			sm.set_shader_parameter("rim_color", _v3(t.sky_rim))
 			sm.set_shader_parameter("sun_color", _v3(t.sun_color))
 			sm.set_shader_parameter("sunset_color", _v3(t.sunset_color))
-			sm.set_shader_parameter("below_color", _v3(t.sky_space_zenith.darkened(0.1)))
+			sm.set_shader_parameter("below_color", _v3(t.sky_horizon.lerp(t.sky_haze, 0.5)))
 			sm.set_shader_parameter("cloud_color", _v3(t.cloud_color))
 			sm.set_shader_parameter("star_color", Vector3(1.0, 0.97, 0.92))
 			sm.set_shader_parameter("cloud_amount", cloud_amt)

@@ -418,7 +418,8 @@ func run() -> void:
 		for st0 in steps:
 			if str(st0).contains("|"):
 				table_article = true
-		check(table_article or steps.size() <= 2, "Non-table Help article must stay at max 2 sentence cards: " + aid)
+		var max_cards: int = 4 if aid == "hangar_2d" else 2
+		check(table_article or steps.size() <= max_cards, "Non-table Help article must stay at max %d sentence cards: %s" % [max_cards, aid])
 		check(not table_article or steps.size() <= 12, "Help table has too many rows: " + aid)
 		for st in steps:
 			var raw := str(st)
@@ -429,16 +430,22 @@ func run() -> void:
 			check(sentence_count(text) <= 2, "Help card must have max 2 sentences (%s): %s" % [aid, raw])
 			check(text.length() <= 110, "Help card line too long for 3 lines (%s): %s" % [aid, raw])
 		check(not (art.get("keywords", []) as Array).is_empty(), "Help article needs keywords: " + aid)
-	# Quick Start is exactly four one-sentence steps with diagrams.
+	# Quick Start is exactly five one-sentence steps with diagrams (Round 48 added the 2D hangar).
 	var quick: Array = HelpContentScript.articles_in_category("Quick Start")
-	check(quick.size() == 4, "Quick Start must contain exactly 4 step articles, got %d" % quick.size())
+	check(quick.size() == 5, "Quick Start must contain exactly 5 step articles, got %d" % quick.size())
 	var quick_titles: Array = []
 	for q in quick:
 		var qa := q as Dictionary
 		quick_titles.append(str(qa.get("title", "")))
-		check((qa.get("steps", []) as Array).size() == 1, "Quick Start step must be one sentence: " + str(qa.get("title", "")))
-		check(sentence_count(str((qa.get("steps", [""]) as Array)[0])) == 1, "Quick Start step must be exactly one sentence: " + str(qa.get("title", "")))
-	check(quick_titles == ["Pick a rocket", "Check the pad", "Ignite and stage", "Reach orbit"], "Quick Start titles mismatch: " + str(quick_titles))
+		var qsteps: Array = qa.get("steps", []) as Array
+		if str(qa.get("id", "")) == "hangar_2d":
+			check(qsteps.size() == 4, "Quick Start hangar guide has four short cards, got %d" % qsteps.size())
+			for qst in qsteps:
+				check(sentence_count(str(qst)) <= 2, "Quick Start hangar card must be at most two sentences: " + str(qst))
+		else:
+			check(qsteps.size() == 1, "Quick Start step must be one sentence: " + str(qa.get("title", "")))
+			check(sentence_count(str(qsteps[0])) == 1, "Quick Start step must be exactly one sentence: " + str(qa.get("title", "")))
+	check(quick_titles == ["Build in the hangar", "Pick a rocket", "Check the pad", "Ignite and stage", "Reach orbit"], "Quick Start titles mismatch: " + str(quick_titles))
 	# Controls touch + keyboard tables.
 	for cid in ["controls_flight", "controls_menus"]:
 		var cart: Dictionary = HelpContentScript.get_article(cid)
@@ -452,8 +459,9 @@ func run() -> void:
 	var flight_titles: Array = []
 	for a in HelpContentScript.articles_in_category("Flight"):
 		flight_titles.append(str((a as Dictionary).get("title", "")))
-	for want in ["Throttle", "Staging", "Map view", "Time warp", "Landing"]:
+	for want in ["Throttle", "Staging", "Time warp", "Landing"]:
 		check(flight_titles.has(want), "Flight Help missing topic: " + want)
+	check(not flight_titles.has("Map view"), "Removed map screen must not keep a Map view Help topic")
 	var build_titles: Array = []
 	for a in HelpContentScript.articles_in_category("Building"):
 		build_titles.append(str((a as Dictionary).get("title", "")))
@@ -466,7 +474,7 @@ func run() -> void:
 		check(ref_titles.has(want), "Reference Help missing topic: " + want)
 	# Search covers titles, keywords and body; no match is empty.
 	check(not HelpContentScript.search("throttle").is_empty() and HelpContentScript.search("throttle").any(func(x): return str((x as Dictionary).get("id", "")) == "flight_throttle"), "Search by title/keyword failed for throttle")
-	check(HelpContentScript.search("apoapsis").any(func(x): return str((x as Dictionary).get("id", "")) == "flight_map"), "Search by body failed for apoapsis")
+	check(HelpContentScript.search("softly").any(func(x): return str((x as Dictionary).get("id", "")) == "quick_reach_orbit"), "Search by body failed for softly")
 	check(HelpContentScript.search("100 km").any(func(x): return str((x as Dictionary).get("id", "")) == "quick_reach_orbit"), "Search by keyword failed for 100 km")
 	check(HelpContentScript.search("zzzz-no-such-topic").is_empty(), "No-match search must return empty")
 	# Every screen "?" and hint id resolves to an article.
@@ -474,8 +482,9 @@ func run() -> void:
 	for key in screen_keys.keys():
 		check(HelpContentScript.has_article(str(screen_keys[key])), "Screen id %s points at missing Help article %s" % [str(key), str(screen_keys[key])])
 	var hint_keys: Dictionary = HelpContentScript.HINT_ARTICLES
-	for hid in ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing"]:
+	for hid in ["steer", "throttle", "stage", "warp", "lights", "target", "landing"]:
 		check(hint_keys.has(hid) and HelpContentScript.has_article(str(hint_keys[hid])), "HUD hint %s has no Help article" % hid)
+	check(not hint_keys.has("map"), "Removed map hint must not keep a Help article")
 	check(HelpContentScript.category_list_text().contains("Quick Start") and HelpContentScript.category_list_text().contains("Reference"), "No-match category list must list all categories")
 
 	# ------------------------------------------------------------ 5. Main UI
@@ -524,9 +533,9 @@ func run() -> void:
 	check(help.get_current_article_id() == HelpContentScript.screen_article("title"), "Title '?' opened wrong article: " + help.get_current_article_id())
 	check(help.get_current_category() == "Quick Start", "Title Help should land in Quick Start")
 	check(help.get_topic_chips() != null and help.get_topic_chips().get_child_count() >= 4, "Quick Start needs topic shortcut chips")
-	check(help.get_current_article_id() == "quick_pick_rocket", "Quick Start default article mismatch")
+	check(help.get_current_article_id() == "hangar_2d", "Title Help default article mismatch")
 	var diagram := _find_label(help, "HelpReaderTitle")
-	check(diagram != null and diagram.text == "Pick a rocket", "Help reader title wrong")
+	check(diagram != null and diagram.text == "Build in the hangar", "Help reader title wrong")
 	# Search filters titles, keywords and body; no match shows "No match" + categories.
 	help.set_search("zzzz-no-such-topic")
 	await frames(2)

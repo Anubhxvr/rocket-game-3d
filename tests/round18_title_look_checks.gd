@@ -245,10 +245,10 @@ func _section_title(vp: Vector2, key: String) -> void:
 		check(dbl != null and dbl.bg_color.is_equal_approx(T.A_SLATE_PLUS) and dbl.border_width_left == 1, key + "/title: primary disabled style wrong")
 		check(foc != null and foc.border_width_left == 2 and not foc.draw_center, key + "/title: primary focus ring wrong")
 		check(r18.btn_launch.focus_mode == Control.FOCUS_ALL, key + "/title: primary cannot take keyboard focus")
-	# Rows: five quiet rows, 44/48 hit, 44/48 visible (Round 39), icon + label, Slate hover.
-	check(r18.rows.size() == 5, key + "/title: expected 5 rows, got %d" % r18.rows.size())
-	var expected_labels := ["Campaign", "Mission Control", "Hangar", "Tech Tree", "Free Flight"]
-	var expected_icons := ["flag", "console", "wrench", "branch", "rocket"]
+	# Round 48: three quiet rows (Hangar / Tech Tree / Free Flight), 44/48 hit, 44/48 visible (Round 39), icon + label, Slate hover.
+	check(r18.rows.size() == 3, key + "/title: expected 3 rows, got %d" % r18.rows.size())
+	var expected_labels := ["Hangar", "Tech Tree", "Free Flight"]
+	var expected_icons := ["wrench", "branch", "rocket"]
 	var rects: Array = [["primary", primary]]
 	for i in r18.rows.size():
 		var b := r18.rows[i] as Button

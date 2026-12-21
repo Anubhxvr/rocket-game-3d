@@ -20,7 +20,9 @@ const T = preload("res://scripts/ui_tokens.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
 
 const SIZES := [Vector2(844, 390), Vector2(960, 540), Vector2(1280, 720)]
-const ALL_SCREENS := ["title", "hangar", "hangar_editor", "launch_sheet", "campaign", "mission_control", "builder", "fleet_sheet", "flight", "pause", "settings"]
+## Round 48/49: the orbital map/fleet sheet is removed from the flight path.
+## Round 49 checks in tests/round49_round_checks.gd cover the removed map layer.
+const ALL_SCREENS := ["title", "hangar", "hangar_editor", "launch_sheet", "campaign", "mission_control", "builder", "flight", "pause", "settings"]
 const MIN_SIDE := 44.0
 const MIN_GAP := 8.0
 const MIN_TEXT := 10.0
@@ -464,9 +466,19 @@ func _add_custom_text(d: Dictionary, items: Array, prefix: String) -> void:
 # ---------------------------------------------------------------- screen adapters
 
 func _open_title() -> void:
+	# Reuse the open title between profiles of the same screen; _set_profile has
+	# already applied the new layout. This keeps the same rows/checks without
+	# rebuilding the title for every safe profile.
+	var r18_skip = _menu._r18_title
+	if r18_skip != null and is_instance_valid(r18_skip) and r18_skip.root != null and r18_skip.root.is_visible_in_tree() and _menu.get_node("TitleScreen").visible:
+		await _measure_title(r18_skip)
+		return
 	_menu.show_title(true)
 	await _frames(5)
 	var r18 = _menu._r18_title
+	await _measure_title(r18)
+
+func _measure_title(r18) -> void:
 	var d := {}
 	# Title nodes are adopted under R18Title; legacy hidden Title panel is skipped.
 	var controls: Array = []
@@ -520,6 +532,9 @@ func _close_all() -> void:
 			_hud.touch_controls.set_force_visible(false)
 
 func _open_hangar() -> void:
+	if _menu._builder != null and is_instance_valid(_menu._builder) and _menu._builder.visible and _menu._builder.r14_hangar != null and _menu._builder.r14_hangar.visible:
+		await _measure_node(_menu._builder.r14_hangar)
+		return
 	await _close_all()
 	_menu.show_title(false)
 	_menu._open_builder("title")
@@ -529,6 +544,12 @@ func _open_hangar() -> void:
 	await _measure_node(_menu._builder.r14_hangar)
 
 func _open_legacy_builder() -> void:
+	if _menu._builder != null and is_instance_valid(_menu._builder) and _menu._builder.visible and _menu._builder.r21_builder != null and _menu._builder.r21_builder.visible:
+		var rn_cached: Control = _menu._builder.r21_builder
+		var dc := _node_data(rn_cached, _size)
+		_scan_custom_in_node(rn_cached, dc, _size)
+		await _check_screen_data(dc)
+		return
 	await _close_all()
 	_menu.show_title(false)
 	_menu.open_legacy_builder("title")
@@ -543,6 +564,9 @@ func _scan_custom_in_node(root_node: Node, d: Dictionary, _vp: Vector2) -> void:
 	pass
 
 func _open_launch_sheet() -> void:
+	if _menu._launch_sheet != null and is_instance_valid(_menu._launch_sheet) and _menu._launch_sheet.visible:
+		await _measure_node(_menu._launch_sheet)
+		return
 	await _close_all()
 	_menu.show_title(false)
 	var mid := "earth_orbit_01"
@@ -551,12 +575,22 @@ func _open_launch_sheet() -> void:
 	await _measure_node(_menu._launch_sheet)
 
 func _open_campaign() -> void:
+	if _menu._r22_campaign != null and is_instance_valid(_menu._r22_campaign) and _menu._r22_campaign.visible:
+		_menu._r22_campaign.apply_layout(_size)
+		await _frames(2)
+		await _measure_node(_menu._r22_campaign)
+		return
 	await _close_all()
 	_menu._on_campaign_title_pressed()
 	await _frames(10)
 	await _measure_node(_menu._r22_campaign)
 
 func _open_mission_control() -> void:
+	if _menu._r21_mc != null and is_instance_valid(_menu._r21_mc) and _menu._r21_mc.visible:
+		_menu._r21_mc.apply_layout(_size)
+		await _frames(2)
+		await _measure_node(_menu._r21_mc)
+		return
 	await _close_all()
 	_menu.show_title(false)
 	_menu._open_mission_control()
@@ -564,6 +598,9 @@ func _open_mission_control() -> void:
 	await _measure_node(_menu._r21_mc)
 
 func _open_hangar_editor() -> void:
+	if _menu._agency != null and is_instance_valid(_menu._agency) and _menu._agency.visible and _menu._hangar_editor != null and _menu._hangar_editor.visible:
+		await _measure_hangar_editor()
+		return
 	await _close_all()
 	_menu.show_title(false)
 	_menu._ensure_agency()
@@ -572,6 +609,9 @@ func _open_hangar_editor() -> void:
 	if _menu._agency.has_method("skip_transition"):
 		_menu._agency.skip_transition()
 	await _frames(10)
+	await _measure_hangar_editor()
+
+func _measure_hangar_editor() -> void:
 	if _hud != null and _hud.touch_controls != null:
 		_hud.touch_controls.set_force_visible(false)
 	await _measure_node(_menu._hangar_editor)
@@ -769,7 +809,7 @@ func run() -> void:
 				_screen = sn
 				await _set_profile(p)
 				await groups[sn].call()
-	var flight_needed := _screen_enabled("flight") or _screen_enabled("fleet_sheet") or _screen_enabled("pause") or _screen_enabled("settings")
+	var flight_needed := _screen_enabled("flight") or _screen_enabled("pause") or _screen_enabled("settings")
 	if flight_needed:
 		await _set_size(SIZES[0])
 		await _start_flight()
@@ -782,22 +822,6 @@ func run() -> void:
 					_screen = "flight"
 					await _set_profile(p)
 					await _measure_flight_action("flight")
-		if _screen_enabled("fleet_sheet"):
-			if _hud.touch_controls != null:
-				_hud.touch_controls.set_force_visible(false)
-			_hud.toggle_orbit_map()
-			await _frames(4)
-			_hud.orbit_map.open_fleet_sheet()
-			await _frames(4)
-			for vp in SIZES:
-				await _set_size(vp)
-				for p in _profiles(vp):
-					_screen = "fleet_sheet"
-					await _set_profile(p)
-					await _measure_flight_action("fleet_sheet")
-			_hud.orbit_map.close_fleet_sheet()
-			_hud.toggle_orbit_map()
-			await _frames(2)
 		if _screen_enabled("pause"):
 			await _set_size(SIZES[0])
 			_gm.toggle_pause()

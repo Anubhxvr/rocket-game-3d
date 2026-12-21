@@ -1,0 +1,53 @@
+{
+	"base_commit": "eb83978",
+	"round": 49,
+	"built": {
+		"repair": "Full Repair sheet in the 2D hangar. Every amber fix is live and changes the outcome; no fix returns to the same dead end. Includes Change Target and the lighter-payload path when lift is short. Numbers come from the same source as the hangar readout.",
+		"advanced_drawer": "Advanced drawer 320 px wide, fits 844x390 on notch and no-notch safe areas with no overlap, scrolls when taller, one amber control per layer while open, More details only shown when the drawer works.",
+		"start_variants": "Start choices: First Rocket and empty pad. Choice is stored in user://hangar_start_choice.cfg outside the rocket design; save v4 and design fields are not changed.",
+		"seam": "Navy seam wedge fixed in assets/atmosphere.gdshader and scripts/planet_theme.gd; round49 check compares sky dome and ground/atmosphere seam.",
+		"flight": "Phone RCS strip moved clear of top badge and telemetry; HUD labels are at least 12 px; Pause is at least 44 px.",
+		"legacy_screens": "Old 3D hangar, Launch Sheet, Mission Control and map source files remain on disk for reference but are not loaded on the production path; routes and preloads updated. Direct Campaign route remains via Title."
+	},
+	"checks": {
+		"round49_round_checks": {"checks": 1168, "failures": 0},
+		"round48_hangar_2d_checks": {"checks": 5748, "failures": 0, "parity": 6, "layout_rows": 24},
+		"round43_refuel_loop_checks": {"checks": 28, "failures": 0},
+		"round44_device_layout_checks": {"checks": 128, "failures": 0, "rows": 156},
+		"round42_rcs_checks": {"checks": 129, "failures": 0},
+		"round37_launch_load_checks": {"checks": 95, "failures": 0},
+		"round45_fill_budget_checks": {"checks": 1238, "failures": 0},
+		"round46_audio_checks": {"checks": 255, "failures": 0},
+		"round47_build_details_checks": {"checks": 134, "failures": 0},
+		"round39_launch_flow_checks": {"checks": 27, "failures": 0},
+		"round14d_ui_depth_checks": {"checks": 112, "failures": 0},
+		"planet_missions_checks": {"passed": 12, "total": 12, "failures": 0}
+	},
+	"suite": {
+		"scripts": 79,
+		"passed": 79,
+		"failed": 0,
+		"reported_checks": 47368,
+		"reported_failures": 0,
+		"note": "57 scripts print numeric check totals (sum 47368); 22 print PASS with failures=[] or mission fractions (planet_missions 12/12). All 79 exit 0. round3_checks exit 0 was recorded before the local macOS build zip and export template were removed to free disk."
+	},
+	"old_tests_updated": [
+		{"file": "tests/round43_refuel_loop_checks.gd", "reason": "Production map layer is removed; the unwired OrbitMap source stays on disk. Test now drives a standalone OrbitMap Control through its public _activate buttons while gameplay and refuel use the real path."},
+		{"file": "tests/round42_rcs_checks.gd", "reason": "Paired control-step timing is load sensitive; passed alone at +4.14% within the unchanged 5% limit. HUD RCS strip moved clear of old controls."},
+		{"file": "tests/round37_launch_load_checks.gd", "reason": "Hidden prebuild now builds R22 and R18 only; R21 Mission Control loads lazily on direct route."},
+		{"file": "tests/round39_launch_flow_checks.gd", "reason": "Rewritten to the current Title -> 2D hangar -> Flight Check -> loader -> flight flow; old Launch Sheet flow retired."},
+		{"file": "tests/round7_ui_checks.gd", "reason": "Assigns the removed production map layer; now checks the inert map toggle and unwired source tokens."},
+		{"file": "tests/touch_checks.gd", "reason": "BtnMap is inert/removed on the production path."},
+		{"file": "tests/round14d_ui_depth_checks.gd", "reason": "Stale legacy HUD/map checks updated to current FlightHud API and removed production map."},
+		{"file": "tests/round11b_content_checks.gd", "reason": "Title Campaign row opens campaign by direct route; Back returns to Title."},
+		{"file": "tests/round48_hangar_2d_checks.gd", "reason": "Round 49 repair/Advanced/start updates; parity and layout counts unchanged."}
+	],
+	"removed_tests": [],
+	"real_device_unverified": [
+		"Sky/ground seam look on iPhone and Mac (screen-space stripe fixed in shader; real pixels still need a device look).",
+		"Repair sheet and Advanced drawer touch feel, scroll, safe-area gap and 320 px fit on notched iPhone 17 and no-notch device.",
+		"Start choice persistence across app restarts on device.",
+		"HUD label sizes, RCS strip position and 44 px Pause look on device.",
+		"Metal/iPhone frame timing."
+	]
+}
