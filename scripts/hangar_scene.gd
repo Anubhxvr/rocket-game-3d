@@ -8,6 +8,7 @@ const Visuals = preload("res://scripts/vehicle_visuals.gd")
 const Catalog = preload("res://scripts/part_catalog.gd")
 const Model = preload("res://scripts/hangar_editor_model.gd")
 const QualityTier = preload("res://scripts/quality_tier.gd")
+const IdleDriftScript = preload("res://scripts/idle_camera_drift.gd")
 
 const C_TOWER := Color("3A3F45")
 const C_MOUNT := Color("4B5158")
@@ -51,6 +52,14 @@ var agency_mode: bool = false
 var agency_set: Node3D = null
 var _env: Environment = null
 var _sun: DirectionalLight3D = null
+# Round 47 idle camera drift (hangar only, never flight).
+var _drift_enabled: bool = false
+var _drift_wait: float = 0.0
+var _drift_active: bool = false
+var _drift_yaw_offset: float = 0.0
+var _interaction_busy: bool = false
+var _rings_visible: bool = false
+var _drift_timer: Timer = null
 
 func build(design, tier: int = 2) -> void:
 	if _built:
@@ -66,6 +75,7 @@ func build(design, tier: int = 2) -> void:
 	_build_rocket(design)
 	_build_ghost()
 	_build_attach_rings()
+	_build_drift_timer()
 
 func _mat(color: Color, metallic: float = 0.0, roughness: float = 0.62) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -243,13 +253,14 @@ func _frame_camera() -> void:
 	var base_pos := Vector3(H * 0.15, H * 0.55, H * 1.8)
 	var target := Vector3(-H * 0.06, H * 0.45, 0.0)
 	var off := (base_pos - target) * _cam_zoom
-	off = off.rotated(Vector3.UP, _cam_yaw).rotated(Vector3.RIGHT, -_cam_pitch)
+	off = off.rotated(Vector3.UP, _cam_yaw + _drift_yaw_offset).rotated(Vector3.RIGHT, -_cam_pitch)
 	camera.position = target + off
 	if camera.position.distance_to(target) > 0.01:
 		camera.look_at(target, Vector3.UP)
 
 ## One-finger drag on empty space. Delta is in logical pixels.
 func orbit_by(delta_px: Vector2) -> void:
+	note_activity()
 	var a: Vector2 = Model.orbit_after(_cam_yaw, _cam_pitch, delta_px)
 	_cam_yaw = a.x
 	_cam_pitch = a.y
@@ -258,6 +269,7 @@ func orbit_by(delta_px: Vector2) -> void:
 
 ## Distance scale: factor above 1 moves the camera away.
 func zoom_by(factor: float) -> void:
+	note_activity()
 	_cam_zoom = Model.zoom_after(_cam_zoom, factor)
 	_frame_camera()
 	_wake_draw()
@@ -266,11 +278,145 @@ func reset_camera() -> void:
 	_cam_yaw = 0.0
 	_cam_pitch = 0.0
 	_cam_zoom = 1.0
+	_drift_yaw_offset = 0.0
+	_drift_wait = 0.0
+	_drift_active = false
+	_set_drift_render(false)
 	_frame_camera()
 	_wake_draw()
 
 func camera_orbit_state() -> Dictionary:
-	return {"yaw": _cam_yaw, "pitch": _cam_pitch, "zoom": _cam_zoom}
+	return {"yaw": _cam_yaw + _drift_yaw_offset, "pitch": _cam_pitch, "zoom": _cam_zoom}
+
+func _build_drift_timer() -> void:
+	if IdleDriftScript.is_headless():
+		return
+	_drift_timer = Timer.new()
+	_drift_timer.name = "HangarIdleDriftTimer"
+	_drift_timer.one_shot = true
+	_drift_timer.wait_time = IdleDriftScript.IDLE_DELAY_S
+	_drift_timer.timeout.connect(_on_drift_timeout)
+	add_child(_drift_timer)
+
+func _arm_drift_timer() -> void:
+	if _drift_timer == null:
+		return
+	_drift_timer.stop()
+	if not _drift_enabled or _interaction_busy or _drift_active:
+		return
+	if not IdleDriftScript.runtime_allowed() or not _drift_host_active():
+		return
+	_drift_timer.wait_time = IdleDriftScript.IDLE_DELAY_S
+	_drift_timer.start()
+
+func _on_drift_timeout() -> void:
+	if not _drift_can_run():
+		_arm_drift_timer()
+		return
+	_drift_wait = 0.0
+	_drift_active = true
+	_set_drift_render(true)
+	set_process(true)
+
+func set_drift_enabled(on: bool) -> void:
+	_drift_enabled = on
+	_drift_wait = 0.0
+	if not on:
+		_drift_active = false
+		if _drift_timer != null:
+			_drift_timer.stop()
+		_set_drift_render(false)
+		if not _rings_visible:
+			set_process(false)
+	else:
+		_arm_drift_timer()
+
+func set_interaction_busy(on: bool) -> void:
+	_interaction_busy = on
+	if on:
+		note_activity()
+	else:
+		_arm_drift_timer()
+
+func note_activity() -> void:
+	_drift_wait = 0.0
+	if _drift_active:
+		_drift_active = false
+		_set_drift_render(false)
+		if not _rings_visible:
+			set_process(false)
+	_arm_drift_timer()
+
+func _drift_host_active() -> bool:
+	var n: Node = get_parent()
+	while n != null:
+		if n is Control and str(n.name) == "HangarEditor":
+			var ctrl := n as Control
+			if not ctrl.visible:
+				return false
+			var ie = ctrl.get("interaction_enabled")
+			if ie != null and not bool(ie):
+				return false
+			return true
+		n = n.get_parent()
+	return true
+
+func _drift_can_run() -> bool:
+	if not _drift_enabled or _interaction_busy:
+		return false
+	if not _drift_host_active():
+		return false
+	if not is_inside_tree() or get_tree() == null or get_tree().paused:
+		return false
+	return IdleDriftScript.runtime_allowed()
+
+func _set_drift_render(on: bool) -> void:
+	var vp := get_viewport() as SubViewport
+	if vp == null:
+		return
+	if on:
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	elif not _interaction_busy:
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func advance_drift(delta: float) -> void:
+	if not _drift_can_run():
+		if _drift_active:
+			_drift_active = false
+			_set_drift_render(false)
+		_drift_wait = 0.0
+		return
+	var was: bool = _drift_active
+	var st: Dictionary = IdleDriftScript.step(_drift_wait, _drift_active, delta, IdleDriftScript.HANGAR_YAW_SPEED_RAD_S)
+	_drift_wait = float(st.get("wait_s", 0.0))
+	_drift_active = bool(st.get("active", false))
+	if _drift_active and not was:
+		_set_drift_render(true)
+		if _drift_timer != null:
+			_drift_timer.stop()
+		set_process(true)
+	elif was and not _drift_active:
+		_set_drift_render(false)
+	var dy := float(st.get("yaw_rad", 0.0))
+	if dy != 0.0:
+		_drift_yaw_offset += dy
+		_frame_camera()
+		_wake_draw()
+
+func is_drifting() -> bool:
+	return _drift_active
+
+func drift_wait_s() -> float:
+	return _drift_wait
+
+func drift_angle_rad() -> float:
+	return _drift_yaw_offset
+
+func drift_idle_delay_s() -> float:
+	return IdleDriftScript.IDLE_DELAY_S
+
+func drift_max_speed_rad_s() -> float:
+	return IdleDriftScript.MAX_ANGULAR_SPEED_RAD_S
 
 func _build_rocket(design) -> void:
 	if rocket_root != null and is_instance_valid(rocket_root):
@@ -469,8 +615,9 @@ func _build_attach_rings() -> void:
 
 func set_attach_rings_visible(on: bool) -> void:
 	# Ring pulse only runs while a drag is active; idle hangar does no per-frame
-	# ring work.
-	set_process(on)
+	# ring work. Round 47 uses _process only for rings or an active drift.
+	_rings_visible = on
+	set_process(on or _drift_active)
 	for raw in ring_nodes:
 		var node := (raw as Dictionary).get("node") as Node3D
 		if node != null:
@@ -541,12 +688,16 @@ func move_ghost(ndc: Vector2) -> Vector3:
 		ghost.position = p
 	return p
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if camera == null:
 		return
-	for raw in ring_nodes:
-		# pulsing only; process is enabled only while rings are visible
-		var e: Dictionary = raw
-		var node := e.get("node") as Node3D
-		if node != null and node.visible:
-			node.scale = Vector3.ONE * (1.1 + 0.12 * sin(Time.get_ticks_msec() * 0.00628))
+	if _rings_visible:
+		for raw in ring_nodes:
+			var e: Dictionary = raw
+			var node := e.get("node") as Node3D
+			if node != null and node.visible:
+				node.scale = Vector3.ONE * (1.1 + 0.12 * sin(Time.get_ticks_msec() * 0.00628))
+	if _drift_active:
+		advance_drift(delta)
+	if not _rings_visible and not _drift_active:
+		set_process(false)

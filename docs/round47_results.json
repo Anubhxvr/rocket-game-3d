@@ -1,0 +1,199 @@
+{
+	"base_commit": "a5db0d1fcef45a9dab4d8dd045fb1a0ffc67a42b",
+	"checks": 134,
+	"drift": {
+		"hangar": {
+			"idle_delay_s": 8.0,
+			"max_angular_speed_rad_s": 0.012,
+			"measured_angle_after_1s_rad": 0.012,
+			"reduce_motion_key": "reduce_motion",
+			"speed_rad_s": 0.012,
+			"stops_on": [
+				"key",
+				"touch",
+				"part hold",
+				"part drag",
+				"turntable drag",
+				"reduce_motion",
+				"pause"
+			]
+		},
+		"title": {
+			"idle_delay_s": 8.0,
+			"max_angular_speed_rad_s": 0.012,
+			"measured_angle_after_1s_rad": 0.008,
+			"reduce_motion_key": "reduce_motion",
+			"speed_rad_s": 0.008
+		}
+	},
+	"failures": [],
+	"old_tests_updated": [
+		{
+			"file": "tests/round32_editor_touch_checks.gd",
+			"reason": "SAVE status now reads SAVED as the round 47 fading note; the old Saved expectation was changed by the new save feedback requirement."
+		}
+	],
+	"paired_table": {
+		"limit_percent": 5.0,
+		"note": "Headless frame work at 60 fixed fps, 300 frames per scene after 20 warm-up frames. Idle delay is 8 s so drift does not start during the 5 s sample.",
+		"pairs": [
+			{
+				"base_hangar_ms": 0.545,
+				"base_menu_idle_ms": 0.475,
+				"base_pad_idle_ms": 0.755,
+				"base_powered_ascent_ms": 1.505,
+				"current_hangar_ms": 0.548,
+				"current_menu_idle_ms": 0.481,
+				"current_pad_idle_ms": 0.775,
+				"current_powered_ascent_ms": 1.499,
+				"trial": 1
+			},
+			{
+				"base_hangar_ms": 0.548,
+				"base_menu_idle_ms": 0.469,
+				"base_pad_idle_ms": 0.746,
+				"base_powered_ascent_ms": 1.506,
+				"current_hangar_ms": 0.537,
+				"current_menu_idle_ms": 0.481,
+				"current_pad_idle_ms": 0.717,
+				"current_powered_ascent_ms": 1.528,
+				"trial": 2
+			},
+			{
+				"base_hangar_ms": 0.515,
+				"base_menu_idle_ms": 0.483,
+				"base_pad_idle_ms": 0.721,
+				"base_powered_ascent_ms": 1.515,
+				"current_hangar_ms": 0.546,
+				"current_menu_idle_ms": 0.481,
+				"current_pad_idle_ms": 0.748,
+				"current_powered_ascent_ms": 1.496,
+				"trial": 3
+			},
+			{
+				"base_hangar_ms": 0.533,
+				"base_menu_idle_ms": 0.463,
+				"base_pad_idle_ms": 0.746,
+				"base_powered_ascent_ms": 1.49,
+				"current_hangar_ms": 0.536,
+				"current_menu_idle_ms": 0.478,
+				"current_pad_idle_ms": 0.69,
+				"current_powered_ascent_ms": 1.465,
+				"trial": 4
+			},
+			{
+				"base_hangar_ms": 0.538,
+				"base_menu_idle_ms": 0.448,
+				"base_pad_idle_ms": 0.74,
+				"base_powered_ascent_ms": 1.517,
+				"current_hangar_ms": 0.524,
+				"current_menu_idle_ms": 0.514,
+				"current_pad_idle_ms": 0.723,
+				"current_powered_ascent_ms": 1.457,
+				"trial": 5
+			}
+		],
+		"steps": [
+			"menu_idle_ms",
+			"hangar_ms",
+			"pad_idle_ms",
+			"powered_ascent_ms"
+		],
+		"summary": {
+			"hangar_ms": {
+				"base_median_ms": 0.538,
+				"change_percent": -0.19,
+				"current_median_ms": 0.537
+			},
+			"menu_idle_ms": {
+				"base_median_ms": 0.469,
+				"change_percent": 2.56,
+				"current_median_ms": 0.481
+			},
+			"pad_idle_ms": {
+				"base_median_ms": 0.746,
+				"change_percent": -3.08,
+				"current_median_ms": 0.723
+			},
+			"powered_ascent_ms": {
+				"base_median_ms": 1.506,
+				"change_percent": -0.66,
+				"current_median_ms": 1.496
+			}
+		},
+		"trials": 5
+	},
+	"pass": true,
+	"readout": {
+		"destination": "EARTH ORBIT",
+		"mission_id": "earth_orbit_01",
+		"note": "The readout uses the launch sheet's pre-selected Earth Orbit destination and its mission payload. Delta-v is exactly the launch sheet have_dv. If the mission payload changes, delta-v changes as shown in payload_sensitivity.",
+		"payload_kg": 0.0,
+		"payload_sensitivity": [
+			{
+				"alternate_dv_mps": 7337.73168121236,
+				"alternate_payload_kg": 100000.0,
+				"changes_with_payload": true,
+				"design": "Coastal Standard",
+				"destination": "EARTH ORBIT",
+				"launch_sheet_dv_mps": 10555.2748099896,
+				"launch_sheet_payload_kg": 0.0
+			}
+		],
+		"reduce_motion_key": "reduce_motion",
+		"rows": [
+			{
+				"design": "R47 Saved 1 Coastal Standard",
+				"destination": "EARTH ORBIT",
+				"dry_t": 105.0,
+				"launch_sheet_display": "Rocket delta-v  10555 m/s",
+				"launch_sheet_dv_mps": 10555.2748099896,
+				"mass_t": 1255.0,
+				"payload_kg": 0.0,
+				"readout_advanced": "EARTH ORBIT · payload 0 kg · MASS 1255 t · DRY 105 t · WET 1255 t · 2 STAGES · DELTA-V 10555 m/s (S1 3337 + S2 7218)",
+				"readout_dv_mps": 10555.2748099896,
+				"stages": 2,
+				"wet_t": 1255.0
+			},
+			{
+				"design": "R47 Saved 2 Interplanetary Heavy",
+				"destination": "EARTH ORBIT",
+				"dry_t": 217.2,
+				"launch_sheet_display": "Rocket delta-v  11554 m/s",
+				"launch_sheet_dv_mps": 11553.6654286103,
+				"mass_t": 2617.2,
+				"payload_kg": 0.0,
+				"readout_advanced": "EARTH ORBIT · payload 0 kg · MASS 2617 t · DRY 217 t · WET 2617 t · 2 STAGES · DELTA-V 11554 m/s (S1 4720 + S2 6834)",
+				"readout_dv_mps": 11553.6654286103,
+				"stages": 2,
+				"wet_t": 2617.2
+			},
+			{
+				"design": "R47 Saved 3 Titan Ultra",
+				"destination": "EARTH ORBIT",
+				"dry_t": 166.8,
+				"launch_sheet_display": "Rocket delta-v  10578 m/s",
+				"launch_sheet_dv_mps": 10578.2718961718,
+				"mass_t": 1766.8,
+				"payload_kg": 0.0,
+				"readout_advanced": "EARTH ORBIT · payload 0 kg · MASS 1767 t · DRY 167 t · WET 1767 t · 2 STAGES · DELTA-V 10578 m/s (S1 4003 + S2 6575)",
+				"readout_dv_mps": 10578.2718961718,
+				"stages": 2,
+				"wet_t": 1766.8
+			}
+		]
+	},
+	"round": 47,
+	"save_counts": {
+		"actions": [
+			"SAVE first",
+			"SAVE unchanged",
+			"edit + SAVE",
+			"USE unchanged saved design"
+		],
+		"baseline_writes_before_round47": 4,
+		"note": "Before count is the old behavior: every SAVE and every successful USE wrote. After count is real editor write calls in the test sequence.",
+		"round47_actual_writes": 2,
+		"status_after_fade": "empty, modulate alpha reset to 1"
+	}
+}

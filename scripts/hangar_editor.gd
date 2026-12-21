@@ -13,6 +13,7 @@ const SaveStoreScript = preload("res://scripts/save_store.gd")
 const DesignScript = preload("res://scripts/rocket_design.gd")
 const QualityTier = preload("res://scripts/quality_tier.gd")
 const UiDepth = preload("res://scripts/ui_depth.gd")
+const BuildReadoutScript = preload("res://scripts/build_readout.gd")
 
 signal closed
 signal legacy_builder_requested
@@ -64,6 +65,7 @@ var lbl_title: Label = null
 var lbl_design: Label = null
 var lbl_hint: Label = null
 var status_label: Label = null
+var readout_label: Label = null
 var btn_back: Button = null
 var btn_undo: Button = null
 var btn_remove: Button = null
@@ -137,6 +139,18 @@ var _touch_order: Array = []
 var _pinch_active: bool = false
 var _pinch_dist: float = 0.0
 var _camera_locked_all: bool = false
+# Round 47: live ship readout, quiet save note and write counter.
+const SAVE_NOTE_DURATION := 1.0
+const SAVE_NOTE_FADE := 0.35
+var _readout_last_key: String = ""
+var _readout_last: Dictionary = {}
+var _readout_change: Dictionary = {}
+var _readout_key: String = ""
+var _readout_pending: bool = false
+var _readout_pending_frames: int = 0
+var _save_note_active: bool = false
+var _save_note_t: float = 0.0
+var save_write_count: int = 0
 
 func _init() -> void:
 	name = "HangarEditor"
@@ -174,6 +188,8 @@ func open_editor(preload_design = null) -> void:
 		_build()
 	visible = true
 	_advanced = UiDepth.is_advanced()
+	if scene != null and scene.has_method("set_drift_enabled"):
+		scene.set_drift_enabled(true)
 	_refresh_all()
 	call_deferred("_after_open")
 
@@ -297,6 +313,10 @@ func _build_top_bar() -> void:
 	top_bar.add_child(btn_legacy)
 	status_label = _new_label("HangarStatus", "", 10, GO)
 	top_bar.add_child(status_label)
+	# Round 47: readout is its own line below the top bar, so it never overlaps it.
+	readout_label = _new_label("HangarReadout", "", 10, TEXT2)
+	readout_label.add_theme_color_override("font_color", TEXT2)
+	ui.add_child(readout_label)
 
 func _secondary_button(nm: String, text: String) -> Button:
 	var b := Button.new()
@@ -587,7 +607,20 @@ func _wake_viewport() -> void:
 	_set_viewport_mode(SubViewport.UPDATE_ALWAYS if _drag_active else SubViewport.UPDATE_ONCE)
 
 func _sync_process_state() -> void:
-	set_process(_drag_active or _hold_down)
+	set_process(_drag_active or _hold_down or _readout_pending or _save_note_active)
+	_sync_scene_busy()
+
+func _sync_scene_busy() -> void:
+	if scene == null or not scene.has_method("set_interaction_busy"):
+		return
+	var busy: bool = _drag_active or _hold_down or _touch_mode == "camera" or _touch_primary >= 0 or _press_family != ""
+	scene.set_interaction_busy(busy)
+
+func get_save_write_count() -> int:
+	return save_write_count
+
+func is_save_note_active() -> bool:
+	return _save_note_active
 
 func _make_part_icon(family: String) -> Texture2D:
 	if _icon_cache.has(family):
@@ -668,12 +701,14 @@ func _refresh_all() -> void:
 		stats_panel.visible = not (options_sheet.visible or specs_card.visible)
 	apply_layout(_vp)
 	_refresh_stats()
+	_refresh_readout()
 	_refresh_hint()
 	_refresh_advanced_rows()
 	_refresh_hotspots()
 	if scene != null and model != null:
 		scene.update_design(model.design)
 	_wake_viewport()
+	_sync_process_state()
 
 func _sync_advanced_visibility() -> void:
 	if advanced_panel != null:
@@ -920,6 +955,49 @@ func _refresh_stats() -> void:
 	(stats_labels["thrust"] as Dictionary)["label"].visible = _advanced
 	(stats_labels["thrust"] as Dictionary)["value"].visible = _advanced
 
+func _refresh_readout() -> void:
+	if readout_label == null or model == null:
+		return
+	var key := BuildReadoutScript.design_key(model.design)
+	if _readout_pending and key == _readout_key:
+		readout_label.text = BuildReadoutScript.format_pending(_advanced, not _readout_last.is_empty())
+		return
+	if not _readout_last.is_empty() and key == _readout_last_key:
+		_readout_pending = false
+		_readout_key = key
+		_readout_change = {}
+		readout_label.text = BuildReadoutScript.format_value(_readout_last, _advanced, {})
+		return
+	_readout_key = key
+	_readout_pending = true
+	var delay := maxi(0, BuildReadoutScript.eval_delay_frames)
+	if delay <= 0:
+		_complete_readout(key)
+		return
+	_readout_pending_frames = delay
+	readout_label.text = BuildReadoutScript.format_pending(_advanced, not _readout_last.is_empty())
+
+func _complete_readout(key: String) -> void:
+	if model == null or key != BuildReadoutScript.design_key(model.design):
+		return
+	var value: Dictionary = BuildReadoutScript.evaluate(model.design)
+	_readout_change = BuildReadoutScript.change_between(_readout_last, value) if not _readout_last.is_empty() else {}
+	_readout_last = value
+	_readout_last_key = key
+	_readout_pending = false
+	_readout_pending_frames = 0
+	if readout_label != null:
+		readout_label.text = BuildReadoutScript.format_value(_readout_last, _advanced, _readout_change)
+
+func get_readout_text() -> String:
+	return readout_label.text if readout_label != null else ""
+
+func get_readout_value() -> Dictionary:
+	return _readout_last.duplicate(true)
+
+func is_readout_pending() -> bool:
+	return _readout_pending
+
 func _refresh_hint() -> void:
 	if lbl_hint == null:
 		return
@@ -991,20 +1069,26 @@ func apply_layout(vp: Vector2) -> void:
 		ui.size = safe.size
 	var W := safe.size.x
 	var H := safe.size.y
-	var top_h := 44.0 if agency_mode else 48.0
+	var base_top_h := 44.0 if agency_mode else 48.0
+	var content_y := base_top_h + 21.0
+	var panel_top := content_y + 4.0
 	var left_w := 220.0
 	var right_w := 284.0 if not _compact else 252.0
 	var gap := 8.0
 	# Top bar.
 	top_bar.position = Vector2.ZERO
-	top_bar.size = Vector2(W, top_h)
+	top_bar.size = Vector2(W, base_top_h)
 	var top_line := top_bar.get_node_or_null("TopBarLine") as Control
 	if top_line != null:
-		top_line.position = Vector2(0, top_h - 1.0)
+		top_line.position = Vector2(0, base_top_h - 1.0)
 		top_line.size = Vector2(W, 1.0)
+	if readout_label != null:
+		readout_label.position = Vector2(8.0, base_top_h + 3.0)
+		readout_label.size = Vector2(maxf(40.0, W - 16.0), 18.0)
+		readout_label.add_theme_font_size_override("font_size", 10)
 	var x := 8.0
 	lbl_title.position = Vector2(x, 0)
-	lbl_title.size = Vector2(92, top_h)
+	lbl_title.size = Vector2(92, base_top_h)
 	lbl_title.tooltip_text = "Hangar"
 	x += 100.0
 	# Compact top bar: keep every label readable and each target >= 44 px.
@@ -1019,7 +1103,7 @@ func apply_layout(vp: Vector2) -> void:
 	var show_legacy: bool = _advanced and btn_legacy != null
 	var top_font: int = 10 if compact_btn else 12
 	var btn_y: float = 0.0 if agency_mode else 2.0
-	var btn_h: float = 44.0 if agency_mode else (top_h - 4.0)
+	var btn_h: float = 44.0 if agency_mode else (base_top_h - 4.0)
 	for b in [btn_back, btn_undo, btn_save, btn_remove, btn_use, btn_legacy]:
 		if b != null:
 			(b as Button).add_theme_font_size_override("font_size", top_font)
@@ -1047,15 +1131,15 @@ func apply_layout(vp: Vector2) -> void:
 	else:
 		btn_legacy.position = Vector2(-500, 0)
 	lbl_design.position = Vector2(x, 0)
-	lbl_design.size = Vector2(maxf(60.0, minf(192.0, right_x - x - 8.0)), top_h)
+	lbl_design.size = Vector2(maxf(60.0, minf(192.0, right_x - x - 8.0)), base_top_h)
 	lbl_design.tooltip_text = str(model.design.design_name)
 	lbl_design.clip_text = true
 	status_label.position = Vector2(x + lbl_design.size.x + 6.0, 0)
-	status_label.size = Vector2(maxf(0.0, right_x - status_label.position.x - 4.0), top_h)
+	status_label.size = Vector2(maxf(0.0, right_x - status_label.position.x - 4.0), base_top_h)
 
 	# Part panel.
-	part_panel.position = Vector2(gap, top_h + gap)
-	part_panel.size = Vector2(left_w, H - top_h - gap * 2.0)
+	part_panel.position = Vector2(gap, panel_top)
+	part_panel.size = Vector2(left_w, H - panel_top - gap)
 	var ptitle := part_panel.get_node_or_null("PartPanelTitle") as Label
 	if ptitle != null:
 		ptitle.position = Vector2(8, 2)
@@ -1069,7 +1153,7 @@ func apply_layout(vp: Vector2) -> void:
 		cb.position = Vector2(8.0 + float(i % 2) * (cw + 8.0), 16.0 + float(i / 2) * 52.0)
 		cb.size = Vector2(cw, 44.0)
 		cb.add_theme_font_size_override("font_size", 10)
-	var y := 124.0
+	var y := 120.0
 	if _advanced:
 		var sl := part_panel.get_node_or_null("AdvancedSearchLabel") as Control
 		if sl != null:
@@ -1081,7 +1165,7 @@ func apply_layout(vp: Vector2) -> void:
 		y = 156.0
 	if part_scroll != null:
 		part_scroll.position = Vector2(6, y)
-		part_scroll.size = Vector2(left_w - 12, maxf(44.0, part_panel.size.y - y - 6.0))
+		part_scroll.size = Vector2(left_w - 12, maxf(44.0, part_panel.size.y - y - 4.0))
 	for fam_id in tile_buttons.keys():
 		var tb := tile_buttons[fam_id] as Button
 		if tb != null:
@@ -1090,7 +1174,7 @@ func apply_layout(vp: Vector2) -> void:
 	# Right zone: one panel at a time, no colour strip offset.
 	var panel_open: bool = (model != null and model.options_family != "") or specs_card.visible
 	_sheet_right_x = W - right_w - 12.0
-	var panel_y: float = top_h + 8.0
+	var panel_y: float = panel_top
 	var panel_h: float = maxf(180.0, H - panel_y - 10.0)
 	if not panel_open:
 		panel_h = minf(panel_h, 270.0)
@@ -1208,7 +1292,7 @@ func _layout_specs(w: float, h: float) -> void:
 		stitle.size = Vector2(w - 58, 44)
 	btn_specs_close.position = Vector2(w - 46, 2)
 	btn_specs_close.size = Vector2(44, 44)
-	var y := 48.0
+	var y := 42.0
 	for key in order:
 		var e: Dictionary = specs_labels.get(key, {})
 		var lab := e.get("label") as Label
@@ -1221,7 +1305,7 @@ func _layout_specs(w: float, h: float) -> void:
 			lab.position = Vector2(10, y)
 			lab.size = Vector2(w - 20, 12)
 			y += 12.0
-			var hint_val_h := 28.0
+			var hint_val_h := 24.0
 			val.position = Vector2(10, y)
 			val.size = Vector2(w - 20, hint_val_h)
 			val.add_theme_font_size_override("font_size", 10)
@@ -1230,15 +1314,15 @@ func _layout_specs(w: float, h: float) -> void:
 			y += hint_val_h
 			continue
 		lab.position = Vector2(10, y)
-		lab.size = Vector2(70, 15)
+		lab.size = Vector2(70, 13)
 		lab.add_theme_font_size_override("font_size", 8)
 		val.position = Vector2(82, y - 1.0)
-		val.size = Vector2(w - 92, 17)
+		val.size = Vector2(w - 92, 15)
 		val.add_theme_font_size_override("font_size", 10)
 		if key == "part":
 			val.add_theme_font_override("font", T.a_body_font(true))
 			val.text = val.text.split(" · ")[0]
-		y += 17.0
+		y += 14.0
 	if specs_finish_panel != null:
 		var fy: float = minf(y + 2.0, maxf(44.0, h - 102.0))
 		if fy < y + 2.0:
@@ -1317,6 +1401,8 @@ func stage_free_rect() -> Rect2:
 	var top := 0.0
 	if top_bar != null:
 		top = top_bar.size.y + 4.0
+	if readout_label != null and readout_label.visible:
+		top = maxf(top, readout_label.position.y + readout_label.size.y + 4.0)
 	if agency_mode and agency_board_height > 0.0:
 		top += agency_board_height + 4.0
 	var layout_w: float = (ui.size.x if ui != null and ui.size.x > 1.0 else _vp.x)
@@ -1392,6 +1478,7 @@ func _on_tile_down(family: String) -> void:
 	_press_family = family
 	_press_pos = get_viewport().get_mouse_position()
 	_drag_active = false
+	_sync_scene_busy()
 
 func _on_tile_pressed(family: String) -> void:
 	if _suppress_family == family:
@@ -1508,6 +1595,22 @@ func _process(delta: float) -> void:
 		return
 	if not interaction_enabled:
 		return
+	if _readout_pending:
+		_readout_pending_frames -= 1
+		if _readout_pending_frames <= 0:
+			_complete_readout(_readout_key)
+	if _save_note_active and status_label != null:
+		if status_label.text != "SAVED":
+			_save_note_active = false
+			status_label.modulate.a = 1.0
+		else:
+			_save_note_t -= delta
+			if _save_note_t <= 0.0:
+				_save_note_active = false
+				status_label.text = ""
+				status_label.modulate.a = 1.0
+			else:
+				status_label.modulate.a = clampf(_save_note_t / SAVE_NOTE_FADE, 0.0, 1.0)
 	if _hold_down and _hold_slot != "" and not _hold_fired:
 		_hold_ms += delta * 1000.0
 		if _hold_ms >= ModelScript.LONG_PRESS_MS:
@@ -1518,6 +1621,7 @@ func _process(delta: float) -> void:
 			_refresh_all()
 	if scene != null and scene.ghost != null and scene.ghost.visible and _drag_active:
 		scene.ghost.rotate_y(delta * 0.8)
+	_sync_process_state()
 
 func _select_slot(slot: String) -> void:
 	model.selected_slot = slot
@@ -1565,16 +1669,33 @@ func _on_remove() -> void:
 		_refresh_all()
 
 func _on_save() -> void:
-	var ok := SaveStoreScript.save_design(model.design)
-	status_label.text = "Saved" if ok else "Could not save"
 	last_ui_event = "save"
+	if BuildReadoutScript.saved_matches(model.design):
+		status_label.modulate.a = 1.0
+		status_label.text = "No changes"
+		_save_note_active = false
+		_refresh_all()
+		return
+	var ok := SaveStoreScript.save_design(model.design)
+	if ok:
+		save_write_count += 1
+		status_label.modulate.a = 1.0
+		status_label.text = "SAVED"
+		_save_note_active = true
+		_save_note_t = SAVE_NOTE_DURATION
+	else:
+		status_label.modulate.a = 1.0
+		status_label.text = "Could not save"
+		_save_note_active = false
 	_refresh_all()
 
 func _on_use() -> void:
 	if not model.design.is_complete():
 		status_label.text = "Add the missing parts first"
 		return
-	SaveStoreScript.save_design(model.design)
+	if not BuildReadoutScript.saved_matches(model.design):
+		if SaveStoreScript.save_design(model.design):
+			save_write_count += 1
 	if game_manager != null and game_manager.has_method("set_rocket_design"):
 		game_manager.set_rocket_design(DesignScript.from_dict(model.design.to_dict()))
 	last_ui_event = "use"
@@ -1594,6 +1715,9 @@ func _close_editor() -> void:
 	visible = false
 	_drag_active = false
 	_press_family = ""
+	if scene != null and scene.has_method("set_drift_enabled"):
+		scene.set_drift_enabled(false)
+	_sync_scene_busy()
 	if drag_picture != null:
 		drag_picture.visible = false
 	_reset_touch_state()
@@ -1609,6 +1733,8 @@ func _close_editor() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible or not _built or not interaction_enabled:
 		return
+	if scene != null and scene.has_method("note_activity"):
+		scene.note_activity()
 	if event is InputEventScreenTouch:
 		_handle_touch(event as InputEventScreenTouch)
 		return
@@ -1811,6 +1937,7 @@ func _begin_touch_primary(index: int, pos: Vector2) -> void:
 			_on_hotspot_down(_touch_slot)
 		_:
 			pass
+	_sync_scene_busy()
 
 func _handle_touch_drag(d: InputEventScreenDrag) -> void:
 	var pos := d.position
@@ -1900,6 +2027,7 @@ func _end_touch_primary(pos: Vector2, canceled: bool) -> void:
 				_camera_locked_all = true
 		_:
 			pass
+	_sync_scene_busy()
 
 func _cancel_drag() -> void:
 	if not _drag_active:
@@ -2040,6 +2168,8 @@ func get_drag_destination_slot() -> String:
 
 func get_layout_rects() -> Dictionary:
 	return {
+		"top_bar": top_bar.get_global_rect(),
+		"readout": readout_label.get_global_rect() if readout_label != null else Rect2(),
 		"part_panel": part_panel.get_global_rect(),
 		"options": options_sheet.get_global_rect(),
 		"specs": specs_card.get_global_rect(),

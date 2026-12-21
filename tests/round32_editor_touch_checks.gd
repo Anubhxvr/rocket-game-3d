@@ -313,7 +313,7 @@ func _test_full_touch_build() -> void:
 	# 10. Save via touch tap and use (amber action) via touch tap.
 	ed.model.design.design_name = "Round32 Touch Rocket"
 	await _tap(_button_pt(ed.btn_save))
-	check(ed.last_ui_event == "save" and ed.status_label.text == "Saved", "touch tap on SAVE saves the design")
+	check(ed.last_ui_event == "save" and ed.status_label.text == "SAVED", "touch tap on SAVE saves the design with the round 47 SAVED note")
 	var saved_found := false
 	for row in SaveStore.design_dicts():
 		if str(row.get("design_name", "")) == "Round32 Touch Rocket":

@@ -10,6 +10,7 @@ const CloudSystemScript = preload("res://scripts/cloud_system.gd")
 const PlanetDBScript = preload("res://scripts/planet_db.gd")
 const PlanetVisualScript = preload("res://scripts/planet_visual.gd")
 const QualityTierScript = preload("res://scripts/quality_tier.gd")
+const IdleDriftScript = preload("res://scripts/idle_camera_drift.gd")
 const TitleAtmosphereShader = preload("res://assets/title_atmosphere.gdshader")
 const TitleSunHaloShader = preload("res://assets/title_sun_halo.gdshader")
 
@@ -49,6 +50,10 @@ var _backdrop_paused: bool = false
 var _triangles: int = 0
 var _shadowed_lights: int = 0
 var _ssao_enabled: bool = false
+# Round 47: slow idle camera drift around Earth; any input stops it in place.
+var _drift_wait: float = 0.0
+var _drift_active: bool = false
+var _drift_yaw_offset: float = 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -335,11 +340,65 @@ func _build_flare() -> void:
 	_viewport.add_child(_flare)
 	_triangles += 2
 
+func _input(event: InputEvent) -> void:
+	if not _active or _backdrop_paused or _tier == QualityTierScript.Tier.LOW:
+		return
+	var hit := false
+	if event is InputEventKey:
+		hit = true
+	elif event is InputEventScreenTouch:
+		hit = true
+	elif event is InputEventScreenDrag:
+		hit = true
+	elif event is InputEventMouseButton:
+		hit = true
+	elif event is InputEventMouseMotion:
+		hit = true
+	if hit:
+		note_activity()
+
 func _process(delta: float) -> void:
 	if not _active:
 		return
 	_elapsed += delta
+	advance_drift(delta)
 	_update_scene(_elapsed)
+
+func _drift_can_run() -> bool:
+	if not _active or _backdrop_paused or _tier == QualityTierScript.Tier.LOW:
+		return false
+	if not is_inside_tree() or get_tree() == null or get_tree().paused:
+		return false
+	return IdleDriftScript.runtime_allowed()
+
+func note_activity() -> void:
+	_drift_wait = 0.0
+	_drift_active = false
+
+func advance_drift(delta: float) -> void:
+	if not _drift_can_run():
+		_drift_wait = 0.0
+		_drift_active = false
+		return
+	var st: Dictionary = IdleDriftScript.step(_drift_wait, _drift_active, delta, IdleDriftScript.TITLE_YAW_SPEED_RAD_S)
+	_drift_wait = float(st.get("wait_s", 0.0))
+	_drift_active = bool(st.get("active", false))
+	_drift_yaw_offset += float(st.get("yaw_rad", 0.0))
+
+func is_drifting() -> bool:
+	return _drift_active
+
+func drift_wait_s() -> float:
+	return _drift_wait
+
+func drift_angle_rad() -> float:
+	return _drift_yaw_offset
+
+func drift_idle_delay_s() -> float:
+	return IdleDriftScript.IDLE_DELAY_S
+
+func drift_max_speed_rad_s() -> float:
+	return IdleDriftScript.MAX_ANGULAR_SPEED_RAD_S
 
 func _update_scene(t: float) -> void:
 	if _camera == null:
@@ -359,6 +418,9 @@ func _update_scene(t: float) -> void:
 			push = 1.0 - InterfaceStyle.ease_out((ignite_t - IGNITE_PUSH_DURATION - 0.4) / 2.4)
 	var forward := (CAMERA_TARGET - CAMERA_BASE).normalized()
 	var pos := CAMERA_BASE + Vector3(0.0, crane, 0.0) + forward * (base_dist * IGNITE_PUSH_RATIO * push)
+	if absf(_drift_yaw_offset) > 0.000001:
+		var earth_center := EARTH_CENTER + Vector3(_earth_offset_x, 0.0, 0.0)
+		pos = earth_center + (pos - earth_center).rotated(Vector3.UP, _drift_yaw_offset)
 	_camera.look_at_from_position(pos, CAMERA_TARGET + Vector3(0.0, crane * 0.35, 0.0), Vector3.UP)
 	if _flare_mat != null:
 		var glow := clampf(push, 0.0, 1.0)
@@ -374,6 +436,9 @@ func _update_scene(t: float) -> void:
 
 func set_active(active: bool) -> void:
 	_active = active
+	if active:
+		_drift_wait = 0.0
+		_drift_active = false
 	_apply_active_state()
 
 ## Round 14e: pause rendering/updates while an opaque menu sheet covers the title.

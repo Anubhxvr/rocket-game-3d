@@ -253,12 +253,7 @@ func _lift_class(mass_kg: float) -> String:
 	return "Super heavy"
 
 func _stage_count(design) -> int:
-	var count := 0
-	if str(design.get_slot_id("booster_engine")) != "":
-		count += 1
-	if str(design.get_slot_id("ship_engine")) != "":
-		count += 1
-	return maxi(1, count)
+	return preload("res://scripts/build_readout.gd").stage_count(design)
 
 func _fmt_int(n: int) -> String:
 	var neg: bool = n < 0

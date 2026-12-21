@@ -575,6 +575,24 @@ func _open_hangar_editor() -> void:
 	if _hud != null and _hud.touch_controls != null:
 		_hud.touch_controls.set_force_visible(false)
 	await _measure_node(_menu._hangar_editor)
+	# Round 47: the live readout is a separate line below the top bar and must
+	# not overlap the top bar, part list, hint bar or selected-part panels.
+	var ed = _menu._hangar_editor
+	var ro: Rect2 = ed.readout_label.get_global_rect() if ed.readout_label != null else Rect2()
+	check(ed.readout_label != null and ed.readout_label.is_visible_in_tree() and str(ed.readout_label.text).strip_edges() != "", "R47 hangar readout visible and filled at %s/%s" % [str(_size), _profile])
+	check(_inside_safe(ro, _safe.rect_for(_size)), "R47 hangar readout inside safe at %s/%s rect=%s" % [str(_size), _profile, str(ro)])
+	var blockers := {
+		"top_bar": ed.top_bar.get_global_rect(),
+		"part_panel": ed.part_panel.get_global_rect(),
+		"hint_bar": ed.hint_bar.get_global_rect(),
+		"stats_panel": ed.stats_panel.get_global_rect(),
+		"options_sheet": ed.options_sheet.get_global_rect(),
+		"specs_card": ed.specs_card.get_global_rect(),
+	}
+	for bkey in blockers.keys():
+		var br: Rect2 = blockers[bkey]
+		var overlap: bool = ro.position.x < br.end.x - 0.5 and ro.end.x > br.position.x + 0.5 and ro.position.y < br.end.y - 0.5 and ro.end.y > br.position.y + 0.5
+		check(not overlap, "R47 hangar readout overlaps %s at %s/%s readout=%s other=%s" % [str(bkey), str(_size), _profile, str(ro), str(br)])
 
 func _start_flight() -> void:
 	await _close_all()
