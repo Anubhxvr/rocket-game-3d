@@ -10,6 +10,8 @@ extends SceneTree
 const Core = preload("res://tools/mac_gate_core.gd")
 const QTS = preload("res://scripts/quality_tier.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
+const FillProbeScript = preload("res://scripts/fill_budget_probe.gd")
+const FillSwitchScript = preload("res://scripts/fill_switches.gd")
 
 var args: Dictionary = {}
 var _is_child := false
@@ -150,6 +152,15 @@ func _run_dry_run(out_arg: String, shots_abs: String, run_id: String, date_key: 
 		"scenes": [],
 		"errors": [],
 	}
+	var fargv: Array = Core.child_args("fill-child", shots_abs.path_join(".dry_run_fill_child.json"), {"launch_wall": 1766233200.125, "sandbox_id": "AetherMacGateSandbox_dryrun"})
+	var fparsed: Dictionary = Core.parse_args(PackedStringArray(fargv), ProjectSettings.globalize_path("res://"))
+	result.dry_run_checks["fill_contract"] = {
+		"role": "fill-child", "argv": fargv, "parsed_ok": bool(fparsed.ok), "parse_error": str(fparsed.error),
+		"child_started": false, "limit_sec": Core.FILL_LIMIT_SEC, "frames_per_row": Core.FILL_FRAMES,
+		"warmup_frames": Core.FILL_WARMUP, "expected_rows": Core.fill_expected_rows(),
+	}
+	if not bool(fparsed.ok) or str(fparsed.role) != "fill-child":
+		result.dry_run_checks.errors.append("fill-child argument contract rejected: " + str(fparsed.error))
 	var scenes: Array = result.dry_run_checks.scenes
 	scenes.append(_check_scene("res://scenes/main.tscn", ["GameManager", "CloudSystem", "WorldEnvironment", "UI/Menu", "UI/HUD"]))
 	scenes.append(_check_scene("res://scenes/boot.tscn", ["."]))
@@ -309,6 +320,14 @@ func _base_result(run_id: String, date_key: String, dry: bool, out_arg: String, 
 			"median_loader_process_waits": null,
 			"median_loader_post_draw_waits": null,
 		},
+		"fill_budget": {
+			"mode": "dry_run" if dry else "not_measured",
+			"note": "DRY RUN only: fill rows are not measured and no child was started." if dry else "Round 45 fill-budget probe rows.",
+			"frames_per_row": Core.FILL_FRAMES, "warmup_frames": Core.FILL_WARMUP,
+			"limit_sec": Core.FILL_LIMIT_SEC,
+			"planned_rows": Core.fill_expected_rows(),
+			"rows": [], "raw_lines": [], "summary_block": [], "failed_rows": [],
+		},
 		"screenshots": {
 			"folder": folder_display,
 			"sizes": ["844x390", "1280x720", "1565x720"],
@@ -354,6 +373,8 @@ func _run_child() -> void:
 			await _child_shots()
 		"perf-child":
 			await _child_perf()
+		"fill-child":
+			await _child_fill()
 		_:
 			quit(2)
 
@@ -1032,7 +1053,7 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	result["evidence_scope"]["note"] = "Captured on a Mac with a real renderer. Metal paths are not proven in the cloud and stay unproven until this report exists."
 	result["stage_runs"] = []
 	var errors: Array = []
-	print("MAC_GATE stage 1/18 prepare safe temporary project copy")
+	print("MAC_GATE stage 1/19 prepare safe temporary project copy")
 	var sandbox_id := "AetherMacGateSandbox_%s_%d" % [run_id.replace("-", "").replace("_", ""), OS.get_process_id()]
 	var temp_root := OS.get_temp_dir()
 	var sandbox_root := temp_root.path_join("aether_mac_gate_" + run_id)
@@ -1043,7 +1064,7 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 		return
 	var import_mode := str(copy_info.get("import_mode", "full_import"))
 	# The import stage always runs. With a copied cache Godot only fills gaps.
-	print("MAC_GATE stage 2/18 import assets in the temporary copy (mode=%s, limit %d s)" % [import_mode, Core.IMPORT_LIMIT_SEC])
+	print("MAC_GATE stage 2/19 import assets in the temporary copy (mode=%s, limit %d s)" % [import_mode, Core.IMPORT_LIMIT_SEC])
 	var imp_argv: Array = ["--headless", "--path", sandbox_root, "--import"]
 	var imp := await _run_raw_process(imp_argv, Core.IMPORT_LIMIT_SEC)
 	result.stage_runs.append({
@@ -1066,7 +1087,7 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 			continue
 		_clear_sandbox_user(sandbox_id)
 		var res_path := tmp_results.path_join("boot_%d.json" % (i + 1))
-		print("MAC_GATE stage %d/18 startup cold run %d/3 (limit %d s)" % [3 + i, i + 1, Core.STARTUP_LIMIT_SEC])
+		print("MAC_GATE stage %d/19 startup cold run %d/3 (limit %d s)" % [3 + i, i + 1, Core.STARTUP_LIMIT_SEC])
 		var run := await _run_child_stage("boot_%d" % (i + 1), "boot-child", res_path, {"run": i + 1}, Core.STARTUP_LIMIT_SEC, sandbox_root, sandbox_id)
 		result.stage_runs.append({"stage": "startup_%d" % (i + 1), "ok": bool(run.ok), "overrun": bool(run.overrun), "elapsed_sec": run.elapsed_sec, "error": run.error, "argv": run.argv})
 		var br: Dictionary = run.data if run.data is Dictionary and not (run.data as Dictionary).is_empty() else {}
@@ -1079,7 +1100,7 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	_clear_sandbox_user(sandbox_id)
 	# Screenshots stage.
 	var shots_res_path := tmp_results.path_join("shots.json")
-	print("MAC_GATE stage 6/18 screenshots (33 shots, limit %d s)" % Core.SHOTS_LIMIT_SEC)
+	print("MAC_GATE stage 6/19 screenshots (33 shots, limit %d s)" % Core.SHOTS_LIMIT_SEC)
 	if _whole_guard_hit():
 		errors.append("screenshots skipped: whole command time guard")
 		result.screenshots = _failed_shots_result(result.screenshots, "skipped_whole_guard")
@@ -1107,7 +1128,7 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 				continue
 			_clear_sandbox_user(sandbox_id)
 			var pres_path := tmp_results.path_join("perf_%s_%s.json" % [str(t.id), str(m.id)])
-			print("MAC_GATE stage %d/18 frame capture %s / %s (limit %d s)" % [stage_no, str(t.label), str(m.id), Core.STAGE_LIMIT_SEC])
+			print("MAC_GATE stage %d/19 frame capture %s / %s (limit %d s)" % [stage_no, str(t.label), str(m.id), Core.STAGE_LIMIT_SEC])
 			var prun := await _run_child_stage("perf_%s_%s" % [str(t.id), str(m.id)], "perf-child", pres_path, {"tier": str(t.id), "moment": str(m.id)}, Core.STAGE_LIMIT_SEC, sandbox_root, sandbox_id)
 			# Reset the tools-only hook in the coordinator too, even if the child failed or was killed.
 			Core.reset_stock_high_hook_after_stage(not bool(prun.ok), str(prun.error))
@@ -1127,6 +1148,46 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 			if not bool(prun.ok) and not (pd.has("applicable") and not bool(pd.applicable)):
 				errors.append("perf %s/%s: %s" % [str(t.id), str(m.id), str(prun.error)])
 			stage_no += 1
+	# Round 45 fill-budget stage, stage 19 of 19. Only this stage uses FILL_LIMIT_SEC.
+	var fb: Dictionary = result.fill_budget
+	if _whole_guard_hit():
+		var guard_msg := "fill stage skipped: whole command time guard"
+		fb.failed_rows = ["fill stage: " + guard_msg]
+		fb["error"] = guard_msg
+		errors.append("fill_budget: " + guard_msg)
+	else:
+		_clear_sandbox_user(sandbox_id)
+		var fill_res_path := tmp_results.path_join("fill_budget.json")
+		print("MAC_GATE stage 19/19 fill budget probe %d rows (limit %d s, frames %d + warmup %d)" % [Core.fill_expected_rows().size(), Core.FILL_LIMIT_SEC, Core.FILL_FRAMES, Core.FILL_WARMUP])
+		var frun := await _run_child_stage("fill_budget", "fill-child", fill_res_path, {}, Core.FILL_LIMIT_SEC, sandbox_root, sandbox_id)
+		Core.reset_stock_high_hook_after_stage(not bool(frun.ok), str(frun.error))
+		result.stage_runs.append({"stage": "fill_budget", "ok": bool(frun.ok), "overrun": bool(frun.overrun), "elapsed_sec": frun.elapsed_sec, "error": frun.error, "argv": frun.argv})
+		var fd: Dictionary = frun.data if frun.data is Dictionary else {}
+		if fd.is_empty():
+			fb.failed_rows = ["fill stage: " + str(frun.error)]
+			fb["error"] = str(frun.error)
+			errors.append("fill_budget: " + str(frun.error))
+		else:
+			fb.rows = fd.get("rows", [])
+			fb.raw_lines = fd.get("raw_lines", [])
+			fb.summary_block = fd.get("summary_block", [])
+			fb.failed_rows = fd.get("failed_rows", [])
+			fb.frames_per_row = fd.get("frames_per_row", Core.FILL_FRAMES)
+			fb.warmup_frames = fd.get("warmup_frames", Core.FILL_WARMUP)
+			fb["renderer"] = fd.get("renderer", "")
+			fb["tier"] = fd.get("tier", "")
+			fb["gpu_path"] = fd.get("gpu_path", "")
+			fb["mode"] = "measured"
+			if not bool(frun.ok) or not (fb.failed_rows as Array).is_empty():
+				if (fb.failed_rows as Array).is_empty():
+					fb.failed_rows = ["fill stage: " + str(frun.error)]
+				errors.append("fill_budget: " + (str(frun.error) if str(frun.error) != "" else str((fb.failed_rows as Array)[0])))
+	for fr_row in fb.failed_rows:
+		print("MAC_GATE_FILL_FAILED row=" + str(fr_row))
+	print("MAC_GATE_FILL_BLOCK_BEGIN")
+	for line in fb.summary_block:
+		print(str(line))
+	print("MAC_GATE_FILL_BLOCK_END")
 	var final_rows: Array = []
 	for t in Core.TIERS:
 		for m in Core.MOMENTS:
@@ -1162,6 +1223,72 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 	_cleanup_dir(tmp_results)
 	_print_coord_summary(result, out_abs, shots_abs)
 	quit(0 if errors.is_empty() else 2)
+
+func _child_fill() -> void:
+	var out_abs := _abs_path(str(args.out))
+	var res := {
+		"ok": false, "error": "", "status": "failed", "rows": [], "raw_lines": [],
+		"summary_block": [], "failed_rows": [], "errors": [],
+		"frames_per_row": Core.FILL_FRAMES, "warmup_frames": Core.FILL_WARMUP,
+		"renderer": QTS.renderer_label(), "display_server": DisplayServer.get_name(),
+		"user_data_dir": OS.get_user_data_dir(),
+	}
+	var main: Node = null
+	var failed := true
+	var fail_reason := "fill child did not finish"
+	_setup_sandbox_profile()
+	QTS.probe_mode = true
+	root.content_scale_size = Vector2i(Core.BENCH_SIZE[0], Core.BENCH_SIZE[1])
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	DisplayServer.window_set_size(Vector2i(Core.BENCH_SIZE[0], Core.BENCH_SIZE[1]))
+	root.size = Vector2i(Core.BENCH_SIZE[0], Core.BENCH_SIZE[1])
+	Engine.max_fps = 0
+	OS.low_processor_usage_mode = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(4)
+	var menu = main.get_node("UI/Menu")
+	var gm = main.get_node("GameManager")
+	# Keep the detected hardware path: Intel Mac uses High Intel as the default row.
+	menu._set_tier(2)
+	QTS.probe_mode = true
+	FillSwitchScript.reset_all()
+	await _frames(2)
+	if gm == null or menu == null:
+		fail_reason = "fill child could not find menu or GameManager"
+	else:
+		var probe = FillProbeScript.new()
+		probe.name = "FillBudgetProbe"
+		probe.main = main
+		root.add_child(probe)
+		await _frames(1)
+		var plan: Dictionary = probe.build_plan("gate", "all")
+		var pr: Dictionary = await probe.run_plan(plan, Core.FILL_FRAMES, Core.FILL_WARMUP)
+		res["rows"] = pr.get("rows", [])
+		res["raw_lines"] = pr.get("raw_lines", [])
+		res["summary_block"] = pr.get("summary_block", [])
+		res["failed_rows"] = pr.get("failed_rows", [])
+		res["errors"] = pr.get("errors", [])
+		res["frames_per_row"] = pr.get("frames_per_row", Core.FILL_FRAMES)
+		res["warmup_frames"] = pr.get("warmup_frames", Core.FILL_WARMUP)
+		res["renderer"] = pr.get("renderer", QTS.renderer_label())
+		res["headless"] = pr.get("headless", DisplayServer.get_name() == "headless")
+		res["tier"] = pr.get("tier", "")
+		res["gpu_path"] = pr.get("gpu_path", "")
+		failed = not bool(pr.get("ok", false))
+		fail_reason = "" if not failed else str(pr.get("error", "one or more fill rows failed"))
+	res["ok"] = not failed
+	res["status"] = "ok" if not failed else "failed_rows"
+	res["error"] = fail_reason
+	_reset_hook_cleanup(failed, fail_reason)
+	_write_json(out_abs, res)
+	print("MAC_GATE_CHILD fill ok=%s rows=%d failed=%d tier=\"%s\" renderer=%s" % [str(res.ok), (res.rows as Array).size(), (res.failed_rows as Array).size(), str(res.get("tier", "")), str(res.get("renderer", ""))])
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	if main != null and is_instance_valid(main):
+		main.queue_free()
+	await _frames(2)
+	quit(0 if bool(res.ok) else 1)
 
 func _whole_guard_hit() -> bool:
 	return float(Time.get_ticks_msec() - _run_started_ms) / 1000.0 >= float(Core.WHOLE_LIMIT_SEC)

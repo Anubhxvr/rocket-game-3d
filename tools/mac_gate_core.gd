@@ -22,6 +22,24 @@ const SHOTS_LIMIT_SEC := 900
 ## Setup stages copy the project and fill the import cache. They get their own limit.
 const IMPORT_LIMIT_SEC := 300
 const WHOLE_LIMIT_SEC := 3600
+## Round 45 fill-budget child: 22 rows x at least 660 frames on a real Mac.
+## Only this stage uses this raised limit; the old limits above are unchanged.
+const FILL_LIMIT_SEC := 1800
+const FILL_FRAMES := 600
+const FILL_WARMUP := 60
+const FILL_SWITCHES := ["default", "msaa_off", "fxaa_for_msaa", "hdr_off", "scale_085", "cloud_shell2_off_below_65k", "plume_stepdown_above_3_2k", "radiance_128", "shadows_off_static", "full_look"]
+const FILL_GATE_PLAN := {
+	"pad_idle_high": ["default", "msaa_off", "fxaa_for_msaa", "hdr_off", "scale_085", "cloud_shell2_off_below_65k", "plume_stepdown_above_3_2k", "radiance_128", "shadows_off_static", "full_look"],
+	"powered_ascent": ["default", "msaa_off", "fxaa_for_msaa", "hdr_off", "scale_085", "cloud_shell2_off_below_65k", "plume_stepdown_above_3_2k", "radiance_128", "shadows_off_static", "full_look"],
+	"near_planet": ["default", "full_look"],
+}
+
+static func fill_expected_rows() -> Array:
+	var out: Array = []
+	for scene_id in FILL_GATE_PLAN.keys():
+		for sw in FILL_GATE_PLAN[scene_id]:
+			out.append({"scene": str(scene_id), "switch": str(sw)})
+	return out
 const WARMUP_SEC := 3.0
 const SAMPLE_SEC := 20.0
 const BENCH_SIZE := [844, 390]
@@ -80,10 +98,13 @@ static func stage_limits() -> Dictionary:
 		"startup": STARTUP_LIMIT_SEC,
 		"screenshots": SHOTS_LIMIT_SEC,
 		"import": IMPORT_LIMIT_SEC,
+		"fill": FILL_LIMIT_SEC,
 		"whole_command": WHOLE_LIMIT_SEC,
 	}
 
 static func stage_limit_for(stage_name: String) -> int:
+	if stage_name == "fill_budget":
+		return FILL_LIMIT_SEC
 	if stage_name == "sandbox_import" or stage_name == "prepare_copy":
 		return IMPORT_LIMIT_SEC
 	if stage_name.begins_with("boot"):
@@ -241,7 +262,7 @@ static func parse_args(args: PackedStringArray, project_root: String = "") -> Di
 		out.error = "Internal role arguments are not accepted from the command line."
 		return out
 	if is_child:
-		if str(out.role) not in ["boot-child", "shot-child", "perf-child"]:
+		if str(out.role) not in ["boot-child", "shot-child", "perf-child", "fill-child"]:
 			out.ok = false
 			out.error = "Unknown internal role: " + str(out.role)
 			return out
@@ -514,7 +535,7 @@ static func build_summary(rows: Array, json_path: String, shots_folder: String, 
 
 static func missing_fields(result: Dictionary) -> Array:
 	var miss: Array = []
-	for k in ["round", "schema_version", "mode", "run_id", "generated_at", "platform", "evidence_scope", "method", "tiers", "perf", "startup", "screenshots", "summary"]:
+	for k in ["round", "schema_version", "mode", "run_id", "generated_at", "platform", "evidence_scope", "method", "tiers", "perf", "startup", "screenshots", "fill_budget", "summary"]:
 		if not result.has(k):
 			miss.append(k)
 	if result.has("perf") and result.perf is Array:
@@ -536,6 +557,10 @@ static func missing_fields(result: Dictionary) -> Array:
 				miss.append("screenshots." + k)
 		if result.screenshots.has("shots") and (result.screenshots.shots as Array).size() != 33:
 			miss.append("screenshots.shots==33")
+	if result.has("fill_budget") and result.fill_budget is Dictionary:
+		for k in ["rows", "raw_lines", "summary_block", "failed_rows", "frames_per_row", "warmup_frames", "limit_sec"]:
+			if not result.fill_budget.has(k):
+				miss.append("fill_budget." + k)
 	if result.has("summary") and result.summary is Dictionary:
 		for k in ["worst_tier", "worst_moment", "worst_fps", "likely_causes", "json_path", "screenshot_folder"]:
 			if not result.summary.has(k):

@@ -76,13 +76,28 @@ func _test_matrix() -> void:
 	check(CoreScript.SHOTS_LIMIT_SEC == 900, "screenshots child hard limit 900 s")
 	check(CoreScript.IMPORT_LIMIT_SEC == 300, "import setup limit 300 s")
 	check(CoreScript.WHOLE_LIMIT_SEC == 3600, "whole command guard 3600 s so long children still leave room for a real run")
+	check(CoreScript.FILL_LIMIT_SEC == 1800, "round 45 fill stage raises only its own limit to 1800 s")
+	check(CoreScript.stage_limit_for("fill_budget") == 1800, "fill_budget stage uses the 1800 s limit")
+	check(CoreScript.stage_limit_for("perf_high") == 420 and CoreScript.stage_limit_for("boot_1") == 240 and CoreScript.stage_limit_for("screenshots") == 900, "old stage limits stay unchanged")
+	var fill_rows: Array = CoreScript.fill_expected_rows()
+	check(fill_rows.size() == 22, "fill gate plan has 22 rows: 10 pad, 10 ascent, 2 near_planet")
+	var fill_has_near_full := false
+	var fill_has_pad_default := false
+	for fr in fill_rows:
+		if str(fr.scene) == "near_planet" and str(fr.switch) == "full_look":
+			fill_has_near_full = true
+		if str(fr.scene) == "pad_idle_high" and str(fr.switch) == "default":
+			fill_has_pad_default = true
+	check(fill_has_near_full and fill_has_pad_default, "fill gate plan keeps full_look near a default row at near_planet and pad")
+	check((CoreScript.FILL_GATE_PLAN["pad_idle_high"] as Array).has("full_look") and (CoreScript.FILL_GATE_PLAN["powered_ascent"] as Array).has("full_look"), "full_look runs at pad_idle_high and powered_ascent")
+	check((CoreScript.FILL_GATE_PLAN["near_planet"] as Array) == ["default", "full_look"], "near_planet runs default next to full_look only")
 	check(str(CoreScript.moment_by_id("vacuum").id) == "vacuum" and CoreScript.moment_by_id("bad").is_empty(), "moment lookup validates child args")
 	check(CoreScript.WARMUP_SEC == 3.0 and CoreScript.SAMPLE_SEC == 20.0, "warm-up 3 s and sample 20 s")
 	check(CoreScript.BENCH_SIZE == [844, 390], "benchmark window 844x390")
 	check(CoreScript.stage_limit_for("boot_1") == 240 and CoreScript.stage_limit_for("perf_low") == 420 and CoreScript.stage_limit_for("screenshots") == 900, "stage limits: boot 240 s, perf 420 s, screenshots 900 s")
 	check(CoreScript.stage_limit_for("sandbox_import") == 300 and CoreScript.stage_limit_for("prepare_copy") == 300, "import and copy setup stages use 300 s")
 	var lim: Dictionary = CoreScript.stage_limits()
-	check(int(lim.normal) == 420 and int(lim.startup) == 240 and int(lim.screenshots) == 900 and int(lim.import) == 300 and int(lim.whole_command) == 3600, "recorded limit table has every limit")
+	check(int(lim.normal) == 420 and int(lim.startup) == 240 and int(lim.screenshots) == 900 and int(lim.import) == 300 and int(lim.whole_command) == 3600 and int(lim.get("fill", 0)) == 1800, "recorded limit table has every limit")
 	check(CoreScript.is_blank_or_uniform(0.0, 12) and CoreScript.is_blank_or_uniform(0.5, 2), "blank or uniform image stats fail")
 	check(not CoreScript.is_blank_or_uniform(0.1, 40), "real image stats pass")
 
@@ -100,6 +115,8 @@ func _test_args_and_paths() -> void:
 	check(not bool(dm.ok) and str(dm.error).contains("valid --tier and --moment"), "child needs valid moment")
 	var dok: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=perf-child", "--tier=low", "--moment=pad", "--out=/tmp/x"]), "/tmp/p")
 	check(bool(dok.ok) and str(dok.moment) == "pad", "perf child tier and moment accepted")
+	var fu: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=fill-child", "--out=/tmp/x"]), "/tmp/p")
+	check(bool(fu.ok) and str(fu.role) == "fill-child" and str(fu.out) == "/tmp/x", "fill child role accepted")
 	var e: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=coordinator"]), "/tmp/p")
 	check(not bool(e.ok), "coordinator role cannot be passed by user")
 	var f: Dictionary = CoreScript.parse_args(PackedStringArray(["--role=boot-child", "--out=/tmp/x", "--launch-wall=1.5", "--run=2"]), "/tmp/p")
@@ -266,7 +283,7 @@ func _test_import_cache_rules() -> void:
 	var f: Dictionary = CoreScript.build_failure_result("run_1", "2026-12-20T00:00:00Z", "sandbox_import", "stage overran the 300 s limit and was killed")
 	check(bool(f.has("ok")) and bool(f.ok) == false, "failure report has ok false")
 	check(str(f.failed_stage) == "sandbox_import" and str(f.reason).contains("300 s"), "failure report names stage and reason")
-	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 3600 and int(f.limits.normal) == 420 and int(f.limits.startup) == 240 and int(f.limits.screenshots) == 900, "failure report carries all limits")
+	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 3600 and int(f.limits.normal) == 420 and int(f.limits.startup) == 240 and int(f.limits.screenshots) == 900 and int(f.limits.get("fill", 0)) == 1800, "failure report carries all limits")
 	var root2 := "/tmp/round36_child_argv_%d" % pid
 	_rm_tree(root2)
 	DirAccess.make_dir_recursive_absolute(root2)
@@ -325,7 +342,7 @@ func _test_failure_process() -> void:
 		var j: Dictionary = parsed
 		check(j.get("ok", true) == false, "failed-run JSON has ok false")
 		check(str(j.get("failed_stage", "")) == "dry_run" and str(j.get("reason", "")) != "", "failed-run JSON has failed stage and reason")
-		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 3600 and int(j.get("limits", {}).get("screenshots", 0)) == 900 and int(j.get("limits", {}).get("normal", 0)) == 420 and int(j.get("limits", {}).get("startup", 0)) == 240, "failed-run JSON carries the limits")
+		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 3600 and int(j.get("limits", {}).get("screenshots", 0)) == 900 and int(j.get("limits", {}).get("normal", 0)) == 420 and int(j.get("limits", {}).get("startup", 0)) == 240 and int(j.get("limits", {}).get("fill", 0)) == 1800, "failed-run JSON carries the limits")
 		check((j.get("errors", []) as Array).size() == 1, "failed-run JSON carries the error")
 	check(not DirAccess.dir_exists_absolute(bad_shots), "failed run creates no screenshot folder")
 	DirAccess.remove_absolute(out_path)
@@ -353,6 +370,8 @@ func _check_child_argv(label: String, role: String, out_path: String, extra: Dic
 		check(str(parsed.screenshots_dir) == str(opts.screenshots_dir), "shot child argv carries screenshots dir")
 	elif role == "perf-child":
 		check(str(parsed.tier) == str(opts.tier) and str(parsed.moment) == str(opts.moment), "perf child argv carries tier and moment: " + label)
+	elif role == "fill-child":
+		check(str(parsed.out) != "", "fill child argv carries its output path: " + label)
 	return parsed
 
 func _test_child_argv_contract() -> void:
@@ -371,7 +390,12 @@ func _test_child_argv_contract() -> void:
 			var pp: Dictionary = _check_child_argv(label, "perf-child", "/tmp/r36_perf_%s.json" % label, {"tier": str(t.id), "moment": str(m.id)})
 			if bool(pp.ok):
 				accepted_roles["perf-child"] = true
-	check(accepted_roles.size() == 3, "all three child roles pass the argv contract")
+	var fp: Dictionary = _check_child_argv("gate_plan", "fill-child", "/tmp/r45_fill.json", {})
+	if bool(fp.ok):
+		accepted_roles["fill-child"] = true
+	check(accepted_roles.size() == 4, "all four child roles pass the argv contract")
+	var fc_argv: Array = CoreScript.child_args("fill-child", "/tmp/r45_fill.json", {})
+	check(fc_argv.has("--role=fill-child") and fc_argv.has("--out=/tmp/r45_fill.json"), "fill child argv has role and out")
 	# The argv builder must not emit the old rejected name.
 	var boot_argv: Array = CoreScript.child_args("boot-child", "/tmp/x.json", {"run": 1})
 	check(boot_argv.has("--run=1") and not boot_argv.has("--run-id=1"), "boot argv uses the --run name only")
@@ -386,6 +410,7 @@ func _test_child_process_parser() -> void:
 		["boot", CoreScript.child_args("boot-child", out_path, {"run": 1, "launch_wall": 1.0, "sandbox_id": "AetherMacGateSandbox_test"})],
 		["shots", CoreScript.child_args("shot-child", out_path, {"screenshots_dir": "/tmp/round36_child_parser_shots_%d/" % pid, "launch_wall": 1.0, "sandbox_id": "AetherMacGateSandbox_test"})],
 		["perf", CoreScript.child_args("perf-child", out_path, {"tier": "low", "moment": "pad", "launch_wall": 1.0, "sandbox_id": "AetherMacGateSandbox_test"})],
+		["fill", CoreScript.child_args("fill-child", out_path, {"launch_wall": 1.0, "sandbox_id": "AetherMacGateSandbox_test"})],
 	]
 	for c in cases:
 		var r: Dictionary = _run_tool(c[1])
@@ -472,6 +497,22 @@ func _test_dry_run_process() -> void:
 	check(str(j.summary.screenshot_folder) != "", "dry-run summary names the screenshot folder")
 	check(bool(j.dry_run_checks.output_write_ok) and bool(j.dry_run_checks.output_readback_ok), "dry-run validates output write and readback")
 	check(bool(j.dry_run_checks.screenshot_folder_write_ok) and (j.dry_run_checks.errors as Array).is_empty(), "dry-run validates screenshot folder write and has no errors")
+	var fc: Dictionary = j.dry_run_checks.get("fill_contract", {})
+	check(not fc.is_empty() and str(fc.get("role", "")) == "fill-child" and bool(fc.get("parsed_ok", false)), "dry-run proves the fill-child argument contract")
+	check(str(fc.get("parse_error", "x")) == "" and bool(fc.get("child_started", true)) == false, "dry-run fill contract starts no child and has no parse error")
+	check(int(fc.get("limit_sec", 0)) == 1800 and int(fc.get("frames_per_row", 0)) == 600 and int(fc.get("warmup_frames", 0)) == 60, "dry-run fill contract carries 1800 s, 600 frames and 60 warmup")
+	check((fc.get("expected_rows", []) as Array).size() == 22, "dry-run fill contract lists 22 expected rows")
+	var fc_argv: Array = fc.get("argv", [])
+	var fc_parsed: Dictionary = CoreScript.parse_args(PackedStringArray(fc_argv), "/tmp/p")
+	var fc_out := ""
+	for a in fc_argv:
+		if str(a).begins_with("--out="):
+			fc_out = str(a).substr(6)
+	check(bool(fc_parsed.ok) and str(fc_parsed.role) == "fill-child" and fc_out != "" and str(fc_parsed.out) == fc_out, "dry-run fill argv parses with role and out")
+	check(str(j.fill_budget.get("mode", "")) == "dry_run" and (j.fill_budget.get("rows", []) as Array).is_empty(), "dry-run fill budget has no measured rows")
+	check((j.fill_budget.get("raw_lines", []) as Array).is_empty() and (j.fill_budget.get("summary_block", []) as Array).is_empty() and (j.fill_budget.get("failed_rows", []) as Array).is_empty(), "dry-run fill budget has no raw lines, summary block or failed rows")
+	check((j.fill_budget.get("planned_rows", []) as Array).size() == 22 and int(j.fill_budget.get("limit_sec", 0)) == 1800, "dry-run fill budget carries planned rows and limit")
+	check(int(j.limits.get("fill", 0)) == 1800 and int(j.limits.get("normal", 0)) == 420 and int(j.limits.get("startup", 0)) == 240 and int(j.limits.get("screenshots", 0)) == 900 and int(j.limits.get("import", 0)) == 300 and int(j.limits.get("whole_command", 0)) == 3600, "dry-run limits keep old values and add fill 1800")
 	var sc: Array = j.dry_run_checks.scenes
 	check(sc.size() == 3, "dry-run loads three scenes")
 	for s in sc:
@@ -511,6 +552,9 @@ func _test_dry_run_process() -> void:
 	check(gate_src.contains("\"argv\": imp_argv") and gate_src.contains("\"argv\": run.argv") and gate_src.contains("\"argv\": sr.argv") and gate_src.contains("\"argv\": prun.argv"), "every stage entry carries its argv")
 	check(gate_src.contains("\"elapsed_sec\": run.elapsed_sec") and gate_src.contains("\"elapsed_sec\": sr.elapsed_sec") and gate_src.contains("\"elapsed_sec\": prun.elapsed_sec") and gate_src.contains("\"elapsed_sec\": imp.elapsed_sec"), "every stage entry carries real elapsed seconds")
 	check(not gate_src.contains("_arg(") and not gate_src.contains("--run-id=%d"), "gate has no second argument parser for children")
+	check(gate_src.contains("fill-child") and gate_src.contains("Core.fill_expected_rows()") and gate_src.contains("Core.FILL_LIMIT_SEC"), "gate wires the fill child, plan and limit from core")
+	check(gate_src.contains("MAC_GATE_FILL_FAILED row=") and gate_src.contains("MAC_GATE_FILL_BLOCK_BEGIN") and gate_src.contains("MAC_GATE_FILL_BLOCK_END"), "gate prints failing fill rows above the compact block")
+	check(gate_src.contains("\"ok\": bool(frun.ok)") and gate_src.contains("\"elapsed_sec\": frun.elapsed_sec") and gate_src.contains("\"argv\": frun.argv"), "fill stage records ok, elapsed and argv")
 	check(gate_src.contains("_on_campaign_title_pressed()") and gate_src.contains("btn_primary.pressed.emit()"), "startup child uses the real Campaign to FLY path")
 	check(not gate_src.contains("menu._on_launch_pressed()"), "startup child no longer calls the direct title launch handler")
 	check(gate_src.contains("campaign_fly_request") and gate_src.contains("loader_before_stack_spawn") and gate_src.contains("loader_before_world_prepare"), "startup child records the loader-before-heavy-work trace marks")

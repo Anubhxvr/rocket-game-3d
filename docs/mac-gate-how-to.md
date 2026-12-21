@@ -6,7 +6,7 @@ Run this one line from the repository root on the Intel MacBook Air:
 /Applications/Godot.app/Contents/MacOS/Godot --path . --script tools/mac_gate.gd
 ```
 
-It takes about **10 to 14 minutes**, under 15 minutes. The first run can be slower while it copies the import cache. Do not click the game window or the terminal while it runs. Keep the Mac plugged in and awake. No input is needed.
+The older 18 stages take about **10 to 14 minutes**. Round 45 adds a 19th stage, the fill-budget probe: 22 rows at 600 measured frames each (plus 60 warm-up frames per row). That stage has its own 1,800-second limit, and the whole command keeps its 60-minute guard. The first run can be slower while it copies the import cache. Do not click the game window or the terminal while it runs. Keep the Mac plugged in and awake. No input is needed.
 
 It works on a clean pull of `main`. It does not need a `build/` folder, the macOS export zip, any test-only asset, or any file that is not in git. It needs only Godot 4.7.2 and macOS. There is no network use and no cost.
 
@@ -15,6 +15,9 @@ It works on a clean pull of `main`. It does not need a `build/` folder, the macO
 - `docs/mac_gate_<date>.json` — all raw numbers and a summary.
 - `docs/screenshots/mac_gate_<date>_<time>/` — 33 PNG files, one folder for this run.
 - A short summary in the terminal: slowest tier and moment, its FPS, and three likely causes.
+- A compact fill-budget block sorted by FPS, one line per row: scene, switch, runtime tier, FPS, median ms, draw calls and primitives. The same block lines are in the JSON `fill_budget.summary_block`, with the raw `R45_FILL` lines in `fill_budget.raw_lines`.
+
+The fill-budget stage runs every switch at `pad_idle_high` and `powered_ascent`, plus `default` and `full_look` at `near_planet`, so each `full_look` row sits next to the default row for the same scene. Every row prints the exact runtime tier string (including `High Intel` when GPU detection chose the Intel High path) and its switch list. Rows are comparable only when the tier matches the scene's default row; a different tier is marked `not_comparable` with the reason. `full_look` is the key row: it forces MSAA 2x, FXAA off, glow on, 3D scale 1.0, radiance 256, both cloud shells below 65 km, full plume detail and shadows on.
 
 Send back **the JSON file and the screenshot folder**. You can zip the folder. You do not need to send your saves.
 
@@ -45,7 +48,9 @@ The run uses a clearly named temporary copy of the runtime project with its own 
 
 The temporary copy reuses the project import cache in `.godot/imported` when it can. It copies only that cache, not the `.godot` editor state. If the cache is missing or not usable, it runs a full import.
 
-Every performance stage (one tier and one moment) stops at 420 seconds. The screenshots stage stops at 900 seconds. Every startup run stops at 240 seconds. The import and copy setup stages stop at 300 seconds. A stage that overruns is killed, recorded, and the run fails with a small JSON report. A whole-run guard stops new stages to finish inside 60 minutes (3,600 seconds). Each stage in the JSON records the exact command it ran and how many seconds it took.
+Every performance stage (one tier and one moment) stops at 420 seconds. The screenshots stage stops at 900 seconds. Every startup run stops at 240 seconds. The import and copy setup stages stop at 300 seconds. Only the Round 45 fill-budget stage uses a raised limit: 1,800 seconds, because 22 rows at 600 frames can take longer than 420 seconds on the Intel Mac. The other limits are unchanged. A stage that overruns is killed, recorded, and the run fails with a small JSON report. A whole-run guard stops new stages to finish inside 60 minutes (3,600 seconds). Each stage in the JSON records the exact command it ran and how many seconds it took.
+
+On a real renderer, a fill row fails when it has no frame time or no draw calls. The stage fails when any row fails, and every failing row is named at the top of the fill stage output before the summary block. Headless probe rows print tree counts and `no_renderer`; they never print a fake FPS and are not used for Mac evidence.
 
 If the run fails, it still writes a small JSON file with `ok: false`, the failed stage, the reason and the limits. It does not print paths for files that were not written. The last line is `MAC_GATE_DONE ok=false errors=<n>`, and the exit code is 2.
 
@@ -55,4 +60,4 @@ The cloud cannot test a real Mac screen, Metal graphics, real GPU counters or sc
 godot --headless --path . --script tools/mac_gate.gd -- --dry-run --out=docs/mac_gate_dry_run.json
 ```
 
-Dry-run writes null FPS and no PNGs. It proves the tool’s plumbing, **not** the real Mac run. Real-renderer code paths stay unproven until a real Mac report exists. One run is a snapshot; heat and other apps can move the numbers.
+Dry-run writes null FPS and no PNGs. It also validates the new `fill-child` argument contract and lists the 22 planned fill rows, without starting a child. It proves the tool’s plumbing, **not** the real Mac run. Real-renderer code paths stay unproven until a real Mac report exists. One run is a snapshot; heat and other apps can move the numbers.
