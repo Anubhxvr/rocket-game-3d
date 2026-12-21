@@ -10,12 +10,10 @@ const SafeArea = preload("res://scripts/ui_safe_area.gd")
 const ModelScript = preload("res://scripts/hangar_2d_model.gd")
 const DesignScript = preload("res://scripts/rocket_design.gd")
 const Catalog = preload("res://scripts/part_catalog.gd")
+const GridScript = preload("res://scripts/hangar_2d_grid.gd")
 
 class SlotButton extends Button:
-	const TT = preload("res://scripts/ui_tokens.gd")
 	var slot_id: String = ""
-	var filled: bool = false
-	var selected: bool = false
 	func _init() -> void:
 		text = ""
 		focus_mode = Control.FOCUS_ALL
@@ -28,52 +26,166 @@ class SlotButton extends Button:
 	func _empty_box() -> StyleBoxEmpty:
 		var sb := StyleBoxEmpty.new()
 		return sb
-	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		if selected:
-			draw_rect(Rect2(-2, -2, size.x + 4, size.y + 4), TT.A_CYAN, false, 2.0)
-			draw_rect(Rect2(size.x - 12, -2, 8, 4), TT.A_CYAN, true)
-		if not filled:
-			var col := Color(TT.A_CYAN.r, TT.A_CYAN.g, TT.A_CYAN.b, 0.75)
-			draw_dashed_line(Vector2(2, 2), Vector2(size.x - 2, 2), col, 1.0, 4.0)
-			draw_dashed_line(Vector2(size.x - 2, 2), Vector2(size.x - 2, size.y - 2), col, 1.0, 4.0)
-			draw_dashed_line(Vector2(size.x - 2, size.y - 2), Vector2(2, size.y - 2), col, 1.0, 4.0)
-			draw_dashed_line(Vector2(2, size.y - 2), Vector2(2, 2), col, 1.0, 4.0)
-			var c := size * 0.5 - Vector2(0, 7)
-			draw_line(c - Vector2(6, 0), c + Vector2(6, 0), TT.A_CYAN, 1.5)
-			draw_line(c - Vector2(0, 6), c + Vector2(0, 6), TT.A_CYAN, 1.5)
 
-class RocketArt extends Control:
+class GridView extends Control:
+	const GS = preload("res://scripts/hangar_2d_grid.gd")
 	const TT = preload("res://scripts/ui_tokens.gd")
-	var shown: Dictionary = {"nose": false, "tank": false, "engine": false, "fins": false}
-	func _draw() -> void:
-		if size.x < 10.0 or size.y < 10.0:
+	var layout: Dictionary = {}
+	var panel_size: Vector2 = Vector2(300, 214)
+	var scroll_px: float = 0.0
+	var selected_slot: String = ""
+	var two_stage: bool = false
+	var scroll_enabled: bool = false
+	var scroll_cb: Callable = Callable()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		clip_contents = true
+		focus_mode = Control.FOCUS_NONE
+
+	func _gui_input(event: InputEvent) -> void:
+		if not scroll_enabled:
 			return
-		# Pad line at stage local y=196 (global y=302 at 844x390).
-		draw_line(Vector2(size.x * 0.18, 196.0), Vector2(size.x * 0.82, 196.0), TT.A_LINE, 2.0)
-		var cx := size.x * 0.5
-		if bool(shown.get("tank", false)):
-			draw_rect(Rect2(cx - 26, 58, 52, 86), TT.A_SLATE_PLUS, true)
-			draw_rect(Rect2(cx - 26, 58, 52, 86), TT.A_TEXT2, false, 1.5)
-			draw_line(Vector2(cx - 26, 86), Vector2(cx + 26, 86), TT.A_CYAN, 1.0)
-			draw_line(Vector2(cx - 26, 116), Vector2(cx + 26, 116), TT.A_CYAN, 1.0)
-		if bool(shown.get("nose", false)):
-			var pts := PackedVector2Array([Vector2(cx - 20, 58), Vector2(cx, 22), Vector2(cx + 20, 58)])
-			draw_colored_polygon(pts, TT.A_TEXT2)
-			draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), TT.A_TEXT1, 1.5)
-		if bool(shown.get("engine", false)):
-			var ep := PackedVector2Array([Vector2(cx - 22, 144), Vector2(cx + 22, 144), Vector2(cx + 30, 176), Vector2(cx - 30, 176)])
-			draw_colored_polygon(ep, TT.A_TEXT3)
-			draw_polyline(PackedVector2Array([ep[0], ep[1], ep[2], ep[3], ep[0]]), TT.A_TEXT1, 1.5)
-			draw_line(Vector2(cx - 10, 176), Vector2(cx - 18, 190), TT.A_CYAN, 2.0)
-			draw_line(Vector2(cx + 10, 176), Vector2(cx + 18, 190), TT.A_CYAN, 2.0)
-		if bool(shown.get("fins", false)):
-			var fl := PackedVector2Array([Vector2(cx - 26, 128), Vector2(cx - 50, 164), Vector2(cx - 26, 164)])
-			var fr := PackedVector2Array([Vector2(cx + 26, 128), Vector2(cx + 50, 164), Vector2(cx + 26, 164)])
-			draw_colored_polygon(fl, TT.A_TEXT3)
-			draw_colored_polygon(fr, TT.A_TEXT3)
-			draw_polyline(fl, TT.A_TEXT2, 1.2)
-			draw_polyline(fr, TT.A_TEXT2, 1.2)
+		var c: float = GS.cell_px(panel_size)
+		var delta := 0.0
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				delta = c * 2.0
+			elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				delta = -c * 2.0
+			else:
+				return
+			accept_event()
+		elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			delta = -event.relative.y
+			accept_event()
+		elif event is InputEventScreenDrag:
+			delta = -event.relative.y
+			accept_event()
+		else:
+			return
+		if scroll_cb.is_valid():
+			scroll_cb.call(delta)
+
+	func _block_local(b: Dictionary, c: float, h: float) -> Rect2:
+		var x := float(int(b.get("col", 0))) * c
+		var top := h - float(int(b.get("row", 1)) - 1 + int(b.get("rows", 1))) * c + scroll_px
+		return Rect2(x, top, float(int(b.get("cols", 1))) * c, float(int(b.get("rows", 1))) * c)
+
+	func _draw() -> void:
+		if layout.is_empty() or panel_size.x < 10.0:
+			return
+		var c := GS.cell_px(panel_size)
+		var w := float(GS.GRID_COLS) * c
+		var h := float(GS.GRID_ROWS) * c
+		draw_rect(Rect2(0, 0, w, h), GS.INK_COLOR, true)
+		for i in range(GS.GRID_COLS + 1):
+			var a := GS.GRID_MAJOR_ALPHA if i % GS.MAJOR_EVERY == 0 else GS.GRID_ALPHA
+			var col := Color(GS.GRID_COLOR.r, GS.GRID_COLOR.g, GS.GRID_COLOR.b, a)
+			draw_line(Vector2(float(i) * c, 0.0), Vector2(float(i) * c, h), col, 1.0)
+		for j in range(GS.GRID_ROWS + 1):
+			var a2 := GS.GRID_MAJOR_ALPHA if j % GS.MAJOR_EVERY == 0 else GS.GRID_ALPHA
+			var col2 := Color(GS.GRID_COLOR.r, GS.GRID_COLOR.g, GS.GRID_COLOR.b, a2)
+			draw_line(Vector2(0.0, float(j) * c), Vector2(w, float(j) * c), col2, 1.0)
+		if two_stage:
+			var sep_row := int(layout.get("separator_row", 0))
+			var sy := h - float(sep_row) * c + scroll_px
+			if sy >= 0.0 and sy <= h:
+				draw_line(Vector2(0.0, sy), Vector2(w, sy), Color(GS.GRID_COLOR.r, GS.GRID_COLOR.g, GS.GRID_COLOR.b, GS.PAD_LINE_ALPHA), 1.5)
+		for raw in layout.get("blocks", []):
+			var b: Dictionary = raw
+			var r := _block_local(b, c, h)
+			if r.end.y < 0.0 or r.position.y > h:
+				continue
+			if bool(b.get("filled", false)):
+				_draw_filled(str(b.get("slot", "")), r)
+			else:
+				_draw_empty(b, r)
+		_draw_selected(c, h)
+		draw_line(Vector2(0.0, h - 1.0), Vector2(w, h - 1.0), Color(GS.GRID_COLOR.r, GS.GRID_COLOR.g, GS.GRID_COLOR.b, GS.PAD_LINE_ALPHA), 2.0)
+
+	func _draw_filled(slot: String, r: Rect2) -> void:
+		var x0 := r.position.x
+		var y0 := r.position.y
+		var x1 := r.end.x
+		var y1 := r.end.y
+		var ww := r.size.x
+		var hh := r.size.y
+		match slot:
+			"tank", "ship_tank":
+				draw_rect(r, TT.A_SLATE_PLUS, true)
+				draw_rect(r, TT.A_TEXT2, false, 1.5)
+				draw_line(Vector2(x0, y0 + hh / 3.0), Vector2(x1, y0 + hh / 3.0), TT.A_CYAN, 1.0)
+				draw_line(Vector2(x0, y0 + hh * 2.0 / 3.0), Vector2(x1, y0 + hh * 2.0 / 3.0), TT.A_CYAN, 1.0)
+			"nose":
+				var pts := PackedVector2Array([Vector2(x0, y1), Vector2((x0 + x1) * 0.5, y0), Vector2(x1, y1)])
+				draw_colored_polygon(pts, TT.A_TEXT2)
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), TT.A_TEXT1, 1.2)
+			"engine", "ship_engine":
+				var ep := PackedVector2Array([Vector2(x0 + ww * 0.15, y0), Vector2(x1 - ww * 0.15, y0), Vector2(x1, y1 - hh * 0.1), Vector2(x0, y1 - hh * 0.1)])
+				draw_colored_polygon(ep, TT.A_TEXT3)
+				draw_polyline(PackedVector2Array([ep[0], ep[1], ep[2], ep[3], ep[0]]), TT.A_TEXT1, 1.2)
+				draw_line(Vector2(x0 + ww * 0.35, y1 - hh * 0.1), Vector2(x0 + ww * 0.25, y1), TT.A_CYAN, 1.5)
+				draw_line(Vector2(x1 - ww * 0.35, y1 - hh * 0.1), Vector2(x1 - ww * 0.25, y1), TT.A_CYAN, 1.5)
+			"fins_left":
+				var fl := PackedVector2Array([Vector2(x1, y0), Vector2(x0, y1), Vector2(x1, y1)])
+				draw_colored_polygon(fl, TT.A_TEXT3)
+				draw_polyline(PackedVector2Array([fl[0], fl[1], fl[2], fl[0]]), TT.A_TEXT2, 1.0)
+			"fins_right":
+				var fr := PackedVector2Array([Vector2(x0, y0), Vector2(x1, y1), Vector2(x0, y1)])
+				draw_colored_polygon(fr, TT.A_TEXT3)
+				draw_polyline(PackedVector2Array([fr[0], fr[1], fr[2], fr[0]]), TT.A_TEXT2, 1.0)
+
+	func _draw_empty(b: Dictionary, r: Rect2) -> void:
+		var col := Color(TT.A_CYAN.r, TT.A_CYAN.g, TT.A_CYAN.b, 0.85)
+		var rr := Rect2(r.position.x + 1.0, r.position.y + 1.0, maxf(1.0, r.size.x - 2.0), maxf(1.0, r.size.y - 2.0))
+		var p_tl := rr.position
+		var p_tr := Vector2(rr.end.x, rr.position.y)
+		var p_br := rr.end
+		var p_bl := Vector2(rr.position.x, rr.end.y)
+		draw_dashed_line(p_tl, p_tr, col, 2.0, 4.0)
+		draw_dashed_line(p_tr, p_br, col, 2.0, 4.0)
+		draw_dashed_line(p_br, p_bl, col, 2.0, 4.0)
+		draw_dashed_line(p_bl, p_tl, col, 2.0, 4.0)
+		var font: Font = TT.a_body_font(true)
+		var label := str(b.get("label", ""))
+		if rr.size.y >= 26.0:
+			var ctr := r.position + r.size * 0.5
+			draw_line(ctr + Vector2(-5.0, -6.0), ctr + Vector2(5.0, -6.0), TT.A_CYAN, 1.5)
+			draw_line(ctr + Vector2(0.0, -11.0), ctr + Vector2(0.0, -1.0), TT.A_CYAN, 1.5)
+			draw_string(font, Vector2(r.position.x, r.end.y - 4.0), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, TT.A_TEXT3)
+		elif rr.size.x >= 20.0 and rr.size.y >= 10.0:
+			draw_string(font, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 4.0), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, TT.A_TEXT3)
+
+	func _draw_selected(c: float, h: float) -> void:
+		if selected_slot == "":
+			return
+		for raw in layout.get("blocks", []):
+			var b: Dictionary = raw
+			var slot := str(b.get("slot", ""))
+			var hit := slot == selected_slot or (selected_slot == "fins" and slot.begins_with("fins"))
+			if not hit:
+				continue
+			var r := _block_local(b, c, h)
+			if r.end.y < -4.0 or r.position.y > h + 4.0:
+				continue
+			draw_rect(Rect2(r.position.x - 2.0, r.position.y - 2.0, r.size.x + 4.0, r.size.y + 4.0), TT.A_AMBER, false, 2.0)
+			draw_rect(Rect2(r.end.x - 10.0, r.position.y - 3.0, 8.0, 4.0), TT.A_AMBER, true)
+
+class LegendLabel extends Control:
+	const TT = preload("res://scripts/ui_tokens.gd")
+	var text: String = ""
+	var font_px: int = 12
+	var color: Color = Color(0.435294, 0.494118, 0.568627, 1.0)
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+	func _draw() -> void:
+		if text == "":
+			return
+		var font: Font = TT.a_body_font(false)
+		var baseline := minf(size.y - 2.0, float(font_px) + 1.0)
+		draw_string(font, Vector2(0.0, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, size.x, font_px, color)
 
 class ThumbArt extends Control:
 	const TT = preload("res://scripts/ui_tokens.gd")
@@ -127,8 +239,14 @@ var part_panel: Panel = null
 var lbl_part_header: Label = null
 var card_buttons: Array = []
 var stage_panel: Panel = null
-var rocket_art: RocketArt = null
+var grid_view: GridView = null
 var slot_buttons: Dictionary = {}
+var lbl_grid_legend: LegendLabel = null
+var lbl_height: Label = null
+var lbl_stage1: Label = null
+var lbl_stage2: Label = null
+var grid_scroll_px: float = 0.0
+var grid_layout: Dictionary = {}
 var stats_panel: Panel = null
 var lbl_status: Label = null
 var lbl_dv_label: Label = null
@@ -314,23 +432,34 @@ func _build() -> void:
 		card_buttons.append({"button": b, "thumb": th, "name": nl, "effect": el, "check": cl})
 
 	stage_panel = _panel("Hangar2DStage")
+	stage_panel.clip_contents = true
 	add_child(stage_panel)
-	rocket_art = RocketArt.new()
-	rocket_art.name = "Rocket2DArt"
-	rocket_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage_panel.add_child(rocket_art)
+	grid_view = GridView.new()
+	grid_view.name = "Hangar2DGrid"
+	grid_view.scroll_cb = Callable(self, "_scroll_grid_by")
+	stage_panel.add_child(grid_view)
 	for slot in ["nose", "tank", "engine", "fins_left", "fins_right"]:
 		var sb := SlotButton.new()
 		sb.name = "Slot_" + slot
 		var base_slot := "fins" if slot.begins_with("fins") else str(slot)
 		sb.slot_id = base_slot
 		sb.pressed.connect(_on_slot_pressed.bind(base_slot))
-		stage_panel.add_child(sb)
-		var sl := _label("Label", base_slot.capitalize(), T.a_body_font(true), 12, T.A_TEXT2)
-		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sb.add_child(sl)
-		slot_buttons[slot] = {"button": sb, "label": sl}
+		grid_view.add_child(sb)
+		slot_buttons[slot] = {"button": sb}
+	lbl_grid_legend = LegendLabel.new()
+	lbl_grid_legend.name = "Hangar2DGridLegend"
+	lbl_grid_legend.text = GridScript.LEGEND_TEXT
+	lbl_grid_legend.font_px = 12
+	lbl_grid_legend.color = GridScript.LEGEND_COLOR
+	stage_panel.add_child(lbl_grid_legend)
+	lbl_stage1 = _label("Hangar2DStageBadge1", "S1", T.a_body_font(true), 12, T.A_CYAN)
+	lbl_stage1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_stage1.visible = false
+	stage_panel.add_child(lbl_stage1)
+	lbl_stage2 = _label("Hangar2DStageBadge2", "S2", T.a_body_font(true), 12, T.A_CYAN)
+	lbl_stage2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_stage2.visible = false
+	stage_panel.add_child(lbl_stage2)
 
 	stats_panel = _panel("Hangar2DStats")
 	add_child(stats_panel)
@@ -339,6 +468,9 @@ func _build() -> void:
 	lbl_status.clip_text = false
 	lbl_status.max_lines_visible = 2
 	stats_panel.add_child(lbl_status)
+	lbl_height = _label("Hangar2DHeight", "0 m", T.a_mono_font(), 12, GridScript.HEIGHT_COLOR)
+	lbl_height.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	stats_panel.add_child(lbl_height)
 	lbl_dv_label = _label("Hangar2DDvLabel", "dv - HAVE / NEED", T.a_body_font(true), 12, T.A_TEXT2)
 	stats_panel.add_child(lbl_dv_label)
 	lbl_dv_value = _label("Hangar2DDvValue", "0 / 0 m/s", T.a_mono_font(), 18, T.A_TEXT1)
@@ -832,26 +964,8 @@ func refresh() -> void:
 		var sb: StyleBoxFlat = Kit.flat_box(T.A_SLATE_PLUS if bool(c.get("equipped", false)) else T.A_SLATE, 6, true, 0.0, 0.0)
 		sb.border_color = T.A_CYAN if bool(c.get("equipped", false)) else T.A_LINE
 		b.add_theme_stylebox_override("normal", sb)
-	# Slot states.
-	var ev_d = model.design
-	var state_map := {
-		"nose": str(ev_d.get_slot_id("nose")) != "",
-		"tank": str(ev_d.get_slot_id("booster_tank")) != "",
-		"engine": str(ev_d.get_slot_id("booster_engine")) != "",
-		"fins": str(ev_d.get_slot_id("fins")) != "",
-	}
-	rocket_art.shown = state_map
-	rocket_art.queue_redraw()
-	for key in slot_buttons.keys():
-		var su: Dictionary = slot_buttons[key]
-		var sb2: SlotButton = su["button"] as SlotButton
-		var base_slot := str(sb2.slot_id)
-		sb2.filled = bool(state_map.get(base_slot, false))
-		sb2.selected = base_slot == slot
-		sb2.queue_redraw()
-		var sl: Label = su["label"] as Label
-		sl.text = "" if sb2.filled else str(ModelScript.SLOT_LABEL.get(base_slot, base_slot)).to_upper()
-		sl.visible = not sb2.filled
+	# Grid layout, slots and labels.
+	_refresh_grid_layout()
 	# Stats.
 	lbl_status.text = "%s\n%s" % [str(ro.get("status_title", "")), str(ro.get("status_sub", ""))]
 	lbl_status.add_theme_color_override("font_color", T.A_GO if bool(ro.get("ready", false)) else T.A_STOP)
@@ -1039,21 +1153,13 @@ func apply_layout(vp: Vector2) -> void:
 		var cl: Label = ui["check"] as Label
 		cl.position = Vector2(cw - 22.0, 2.0)
 		cl.size = Vector2(18.0, 18.0)
-	# Rocket stage: local art fills the panel; slots use base offsets.
-	rocket_art.position = Vector2.ZERO
-	rocket_art.size = stage_panel.size
-	var syr: float = stage_panel.size.y / 214.0
-	var tank_x: float = floorf(stage_panel.size.x * 0.5 - 40.0)
-	var center_x: float = stage_panel.size.x * 0.5
-	_place_slot("nose", center_x - 36.0, 6.0 * syr, 72.0, maxf(44.0, 44.0 * syr))
-	_place_slot("tank", tank_x, 54.0 * syr, 80.0, maxf(44.0, 96.0 * syr))
-	_place_slot("engine", center_x - 36.0, 154.0 * syr, 72.0, maxf(44.0, 44.0 * syr))
-	_place_slot("fins_left", tank_x - 44.0, 120.0 * syr, 44.0, maxf(44.0, 44.0 * syr))
-	_place_slot("fins_right", tank_x + 80.0, 120.0 * syr, 44.0, maxf(44.0, 44.0 * syr))
+	# Blue grid is panel-relative, never screen-fixed.
+	_refresh_grid_layout()
 	# Stats panel.
 	var pad := 12.0
 	var inner := stats_w - pad * 2.0
-	_set_rect(lbl_status, pad, 4.0, inner, 30.0)
+	_set_rect(lbl_status, pad, 4.0, inner - 68.0, 30.0)
+	_set_rect(lbl_height, pad + inner - 64.0, 4.0, 64.0, 18.0)
 	_set_rect(lbl_dv_label, pad, 34.0, inner, 16.0)
 	_set_rect(lbl_dv_value, pad, 50.0, inner, 28.0)
 	_set_rect(dv_bar_bg, pad, 80.0, inner, 6.0)
@@ -1086,16 +1192,74 @@ func apply_layout(vp: Vector2) -> void:
 	_layout_advanced_drawer(w, h)
 	queue_redraw()
 
-func _place_slot(key: String, x: float, y: float, ww: float, hh: float) -> void:
-	var ui: Dictionary = slot_buttons.get(key, {})
-	if ui.is_empty():
+func _refresh_grid_layout() -> void:
+	if stage_panel == null or grid_view == null:
 		return
-	var b: SlotButton = ui["button"] as SlotButton
-	b.position = Vector2(x, y)
-	b.size = Vector2(ww, hh)
-	var l: Label = ui["label"] as Label
-	l.position = Vector2(2.0, 2.0)
-	l.size = Vector2(ww - 4.0, hh - 4.0)
+	var psize: Vector2 = stage_panel.size
+	if psize.x < 10.0 or psize.y < 10.0:
+		return
+	var design = model.design if model != null else null
+	var two_stage: bool = model != null and bool(model.advanced_open) and GridScript.stage_two_present(design)
+	grid_layout = GridScript.stack_layout(design, two_stage)
+	var gr: Rect2 = GridScript.grid_rect(psize)
+	var max_scroll: float = GridScript.max_scroll_px(grid_layout, psize)
+	grid_scroll_px = clampf(grid_scroll_px, 0.0, max_scroll)
+	grid_view.position = gr.position
+	grid_view.size = gr.size
+	grid_view.panel_size = psize
+	grid_view.layout = grid_layout
+	grid_view.scroll_px = grid_scroll_px
+	grid_view.two_stage = two_stage
+	grid_view.scroll_enabled = GridScript.scroll_rows(grid_layout) > 0
+	grid_view.selected_slot = str(model.selected_slot) if model != null else ""
+	grid_view.queue_redraw()
+	var pad_map: Dictionary = GridScript.pads(grid_layout, psize, grid_scroll_px)
+	for raw_key in slot_buttons.keys():
+		var key := str(raw_key)
+		var su: Dictionary = slot_buttons[key]
+		var sb: SlotButton = su["button"] as SlotButton
+		var pr: Rect2 = pad_map.get(key, Rect2(0, 0, 0, 0))
+		if pr.size.x > 0.5 and pr.size.y > 0.5:
+			sb.visible = true
+			sb.position = pr.position - gr.position
+			sb.size = pr.size
+		else:
+			sb.visible = false
+			sb.position = Vector2.ZERO
+			sb.size = Vector2(1, 1)
+	if lbl_grid_legend != null:
+		lbl_grid_legend.position = Vector2(4.0, psize.y - GridScript.LABEL_BAND)
+		lbl_grid_legend.size = Vector2(maxf(40.0, psize.x - 8.0), GridScript.LABEL_BAND)
+		lbl_grid_legend.text = GridScript.LEGEND_TEXT
+		lbl_grid_legend.queue_redraw()
+	if lbl_height != null:
+		lbl_height.text = str(grid_layout.get("height_text", "0 m"))
+	var badge: Dictionary = GridScript.badge_rects(grid_layout, psize, grid_scroll_px)
+	var b1: Rect2 = badge.get("S1", Rect2(0, 0, 0, 0))
+	var b2: Rect2 = badge.get("S2", Rect2(0, 0, 0, 0))
+	for pair in [[lbl_stage1, b1], [lbl_stage2, b2]]:
+		var lab: Label = pair[0] as Label
+		var r: Rect2 = pair[1] as Rect2
+		if lab == null:
+			continue
+		if r.size.x > 0.5 and r.size.y > 0.5:
+			lab.visible = true
+			lab.position = r.position
+			lab.size = r.size
+		else:
+			lab.visible = false
+
+func _scroll_grid_by(delta_px: float) -> void:
+	if model == null or stage_panel == null or grid_view == null:
+		return
+	var max_scroll: float = GridScript.max_scroll_px(grid_layout, stage_panel.size)
+	if max_scroll <= 0.0:
+		return
+	var next_px: float = clampf(grid_scroll_px + delta_px, 0.0, max_scroll)
+	if absf(next_px - grid_scroll_px) < 0.001:
+		return
+	grid_scroll_px = next_px
+	_refresh_grid_layout()
 
 func _sheet_rect(local_x: float, local_y: float, local_w: float, local_h: float, ww: float, hh: float, base_w: float, base_h: float) -> Rect2:
 	var sx := ww / 784.0

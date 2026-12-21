@@ -1,0 +1,56 @@
+{
+	"base_commit": "51adc3d",
+	"round": 50,
+	"built": {
+		"grid_helper": "New scripts/hangar_2d_grid.gd: cell_px = max(1, min(15, floor((panel_w - 40) / 18), floor((panel_h - 18) / 14))), panel-relative grid rect, 18 x 14 world grid, snap rows = max(1, round(length_m / 10)), cols = max(1, round(2 * radius_m / 5)) for tanks, engine/nose take tank width, fins 1 cell each side of the engine row. Stack layout, real height text, stage bands, max scroll and non-overlapping slot pads all come from this one script.",
+		"grid_look": "Blue grid inside the stage panel only: #67D8EF lines at 14%, every 5th at 26%, pad line at 45%, Ink #0A111C background. Filled blocks use the existing 2D part drawing redrawn to whole cells. Empty blocks use a 2 px dashed cyan outline, plus icon and 12 px slot name. Selected slot keeps the 2 px amber outline 2 px outside the block plus the 8 px amber notch.",
+		"labels": "Legend label in the panel bottom band: '1 square = 5 m wide, 10 m high', 12 px #6F7E91 (drawn Control clipped to the 16 px band). Real height label e.g. '88 m', 12 px mono #A7B4C4, in the stats panel header beside the status label. Neither overlaps the grid or any control.",
+		"empty_pad": "Empty-pad start shows three sockets before any tap: engine row 1, tank rows 2 to 8 (default tank), nose rows 9 to 10. Fins sockets sit one cell each side of the engine row row 1.",
+		"advanced": "Advanced drawer shows two stage bands with a separator line and S1 / S2 badges in the left panel margin. Two-stage stacks taller than 14 rows scroll vertically by drag and mouse wheel, clamped to exactly (rows - 14) cells; horizontal drag does nothing. Simple mode shows one stage and no badges.",
+		"pads": "Invisible 44 x 44 slot pads centred on the block where space allows; pads clip into free grid space, never overlap each other, stay inside the stage panel and never cross the label band or bottom bar. 1-row engine/fins pads take the full 44 px pad band; at 14 rows the nose pad borrows 16 px from the tall tank pad so every pad stays 44 x 44 at the full profile.",
+		"unchanged": "Same stage/part/stats rects, part cards, amber action table, Flight Check and Repair sheets, Simple/Advanced rules, save v4 and old unwired 3D hangar, Launch Sheet, Mission Control and map files."
+	},
+	"approved_decisions_applied": [
+		"Grid is panel-relative with cell_px formula from the stage panel rect; 18 x 14 cols/rows everywhere; centred horizontally with 16 px bottom label band and at least 18 px left badge margin.",
+		"Labels: one legend line in the bottom band, height label in the stats panel header; no label overlaps the grid or a control.",
+		"Pads: no overlap first, inside panel, out of the bottom bar; each pad reaches at least 44 px on one axis and fills free space before it stops."
+	],
+	"formula_note": "The approved cell_px formula gives 14 px at the full 844x390 stage panel (300 x 214): floor((300 - 40) / 18) = 14 and floor((214 - 18) / 14) = 14. A 15 px cell would need 18*15 + 40 = 310 px width and 14*15 + 16 = 226 px height, more than the unchanged 300 x 214 panel. The formula was implemented as written; larger panels (960x540, 1280x720) reach the 15 px cap and right_heavy (288.8 x 213.4) gives 13 px as stated in the decision.",
+	"checks": {
+		"round50_blue_grid_checks": {"checks": 3035, "failures": 0},
+		"round48_hangar_2d_checks": {"checks": 5712, "failures": 0, "parity": 6, "layout_rows": 24, "note": "36 fewer checks than round 49 (5748) because the five old slot Label children are replaced by 12 px drawn names in the grid view; no threshold or test removed."},
+		"round49_round_checks": {"checks": 1168, "failures": 0},
+		"round43_refuel_loop_checks": {"checks": 28, "failures": 0},
+		"round44_device_layout_checks": {"checks": 128, "failures": 0},
+		"round42_rcs_checks": {"checks": 129, "failures": 0},
+		"round45_fill_budget_checks": {"checks": 1238, "failures": 0},
+		"round46_audio_checks": {"checks": 255, "failures": 0},
+		"round47_build_details_checks": {"checks": 134, "failures": 0},
+		"round9_builder_checks": {"checks": 3141, "failures": 0},
+		"round11_ui_feel_checks": {"checks": 952, "failures": 0},
+		"round16_cloud_flight_checks": {"checks": 703, "failures": 0},
+		"orbit_checks": {"passed": 58, "failures": 0},
+		"planet_missions_checks": {"passed": 12, "total": 12, "failures": 0},
+		"perf_checks": {"failures": 0},
+		"regression": {"failures": 0},
+		"scenario_sweep": {"failures": 0, "scenarios": 21}
+	},
+	"suite": {
+		"scripts": 81,
+		"standalone_definition": "All tests/*.gd except helper scripts audio.gd, native_mission.gd, visual_capture.gd, test_runner.gd and test_mission_simulation.gd.",
+		"passed": 80,
+		"failed": 1,
+		"first_4_worker_pass": "66 exit 0 in the first shared-home pass before the cloud runner restarted; timing and shared-save failures passed alone with isolated user data and --fixed-fps 60.",
+		"remaining_failure": "round3_checks fails only on 'macOS export zip missing' (build/macos/AetherSpaceProgram.zip is absent and no export template is installed in this runner). Same environment-only baseline failure recorded in rounds 29, 33, 38, 40-47; no code touched by round 50."
+	},
+	"old_tests_updated": [],
+	"removed_tests": [],
+	"real_device_unverified": [
+		"Grid, dashed sockets, filled part art and amber selection pixels on the real iPhone and Mac screens; headless proves rects and logic only.",
+		"Touch drag feel for vertical stack scroll past 14 rows and that horizontal drag does not move the stack on device.",
+		"Mouse wheel scroll feel on Mac.",
+		"44 px pad tap feel for small engine/fins sockets at 844x390 and notch profiles.",
+		"Stage badge (S1 / S2) look and label legibility in the 16 px bottom band and stats header on device.",
+		"Metal/iPhone frame timing."
+	]
+}
