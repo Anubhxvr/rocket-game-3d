@@ -1,0 +1,109 @@
+{
+  "base_commit": "5a2ff02",
+  "checks": 12,
+  "failures": [],
+  "limit_percent": 5.0,
+  "pairs": [
+    {
+      "base_flight_frame_ms": 1.481,
+      "base_flight_relayout_ms": 0.1,
+      "base_menu_idle_ms": 0.464,
+      "base_menu_relayout_ms": 12.933,
+      "base_startup_ms": 12055.0,
+      "current_flight_frame_ms": 1.512,
+      "current_flight_relayout_ms": 0.107,
+      "current_menu_idle_ms": 0.481,
+      "current_menu_relayout_ms": 12.853,
+      "current_startup_ms": 12106.0,
+      "trial": 1
+    },
+    {
+      "base_flight_frame_ms": 1.44,
+      "base_flight_relayout_ms": 0.12,
+      "base_menu_idle_ms": 0.459,
+      "base_menu_relayout_ms": 12.268,
+      "base_startup_ms": 9484.0,
+      "current_flight_frame_ms": 1.44,
+      "current_flight_relayout_ms": 0.103,
+      "current_menu_idle_ms": 0.452,
+      "current_menu_relayout_ms": 12.084,
+      "current_startup_ms": 9684.0,
+      "trial": 2
+    },
+    {
+      "base_flight_frame_ms": 1.448,
+      "base_flight_relayout_ms": 0.095,
+      "base_menu_idle_ms": 0.45,
+      "base_menu_relayout_ms": 12.48,
+      "base_startup_ms": 9328.0,
+      "current_flight_frame_ms": 1.479,
+      "current_flight_relayout_ms": 0.104,
+      "current_menu_idle_ms": 0.467,
+      "current_menu_relayout_ms": 12.061,
+      "current_startup_ms": 9337.0,
+      "trial": 3
+    },
+    {
+      "base_flight_frame_ms": 1.534,
+      "base_flight_relayout_ms": 0.097,
+      "base_menu_idle_ms": 0.477,
+      "base_menu_relayout_ms": 12.477,
+      "base_startup_ms": 9881.0,
+      "current_flight_frame_ms": 1.548,
+      "current_flight_relayout_ms": 0.106,
+      "current_menu_idle_ms": 0.453,
+      "current_menu_relayout_ms": 12.401,
+      "current_startup_ms": 10141.0,
+      "trial": 4
+    },
+    {
+      "base_flight_frame_ms": 1.539,
+      "base_flight_relayout_ms": 0.1,
+      "base_menu_idle_ms": 0.463,
+      "base_menu_relayout_ms": 11.871,
+      "base_startup_ms": 11333.0,
+      "current_flight_frame_ms": 1.481,
+      "current_flight_relayout_ms": 0.105,
+      "current_menu_idle_ms": 0.469,
+      "current_menu_relayout_ms": 12.031,
+      "current_startup_ms": 11853.0,
+      "trial": 5
+    }
+  ],
+  "pass": true,
+  "steps": [
+    "startup_ms",
+    "menu_idle_ms",
+    "menu_relayout_ms",
+    "flight_frame_ms",
+    "flight_relayout_ms"
+  ],
+  "summary": {
+    "flight_frame_ms": {
+      "base_median": 1.481,
+      "change_percent": 0.0,
+      "current_median": 1.481
+    },
+    "flight_relayout_ms": {
+      "base_median": 0.1,
+      "change_percent": 5.0,
+      "current_median": 0.105
+    },
+    "menu_idle_ms": {
+      "base_median": 0.463,
+      "change_percent": 0.86,
+      "current_median": 0.467
+    },
+    "menu_relayout_ms": {
+      "base_median": 12.477,
+      "change_percent": -3.15,
+      "current_median": 12.084
+    },
+    "startup_ms": {
+      "base_median": 9881.0,
+      "change_percent": 2.63,
+      "current_median": 10141.0
+    }
+  },
+  "trials": 5
+}

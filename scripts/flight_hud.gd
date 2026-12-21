@@ -56,6 +56,8 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
 	clip_contents = false
 
+var _layout_safe: Rect2 = Rect2()
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -73,6 +75,7 @@ func apply_layout(p: Vector2) -> void:
 	vp = p if p.x >= 100.0 and p.y >= 100.0 else Vector2(844, 390)
 	phone = vp.x <= 980.0 or vp.y <= 560.0
 	var safe_cur: Rect2 = SafeArea.for_viewport(vp)
+	_layout_safe = safe_cur
 	var rail_x: float = (safe_cur.end.x - 60.0) if phone else safe_cur.end.x - 84.0
 	var stage_x: float = (rail_x - 80.0) if phone else rail_x - 340.0
 	var clear: Rect2
@@ -128,7 +131,7 @@ func apply_layout(p: Vector2) -> void:
 
 func _next_rect() -> Rect2:
 	if phone:
-		var sr: Rect2 = SafeArea.for_viewport(vp)
+		var sr: Rect2 = _layout_safe if _layout_safe.size.x > 1.0 else SafeArea.for_viewport(vp)
 		var w: float = minf(300.0, sr.size.x - 16.0)
 		return Rect2(sr.position.x + (sr.size.x - w) * 0.5, maxf(50.0, sr.position.y + 42.0), w, 30)
 	var wr: Rect2 = SafeArea.for_viewport(vp)
@@ -154,7 +157,7 @@ func _message_rect(h_two: bool = false) -> Rect2:
 func _top_rects() -> Dictionary:
 	var out := {}
 	if phone:
-		var sr: Rect2 = SafeArea.for_viewport(vp)
+		var sr: Rect2 = _layout_safe if _layout_safe.size.x > 1.0 else SafeArea.for_viewport(vp)
 		var lx: float = maxf(44.0, sr.position.x)
 		var ty: float = sr.position.y + 2.0
 		var pause_r := Rect2(sr.end.x - 16.0 - 44.0, ty, 44, 44)

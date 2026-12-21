@@ -12,6 +12,7 @@ var _has_read: bool = false
 var _override: Rect2 = Rect2()
 var _has_override: bool = false
 var read_count: int = 0
+static var _service: Node = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -100,9 +101,12 @@ func override_active() -> bool:
 ## Screens call this during layout only. If the autoload is absent (standalone
 ## tooling), the result is the zero-inset full viewport.
 static func for_viewport(vp_size: Vector2) -> Rect2:
+	if _service != null and is_instance_valid(_service):
+		return _service.rect_for(vp_size)
 	var ml := Engine.get_main_loop() as SceneTree
 	if ml != null and ml.root != null:
 		var svc := ml.root.get_node_or_null("UISafeArea")
 		if svc != null and svc.has_method("rect_for"):
+			_service = svc
 			return svc.rect_for(vp_size)
 	return Rect2(Vector2.ZERO, vp_size)

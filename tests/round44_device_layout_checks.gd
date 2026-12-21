@@ -843,7 +843,10 @@ func _finish() -> void:
 		_main.queue_free()
 	await _frames(2)
 	var tag := "ROUND44_DEVICE_LAYOUT_CHECKS"
-	var f := FileAccess.open("res://docs/round44_after.json", FileAccess.WRITE)
+	var out_path := OS.get_environment("R44_OUT").strip_edges()
+	if out_path == "":
+		out_path = "res://docs/round44_after.json"
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"screens": _screen_filter_text(), "rows": _report_rows, "checks": checks, "failures": failures, "pass": failures.is_empty()}, "\t"))
 		f.close()

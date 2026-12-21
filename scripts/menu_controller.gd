@@ -9,6 +9,8 @@ static func _b(v) -> bool:
 
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const SafeArea = preload("res://scripts/ui_safe_area.gd")
+var _settings_styles_ready: bool = false
+var _settings_styles_compact: bool = false
 const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
@@ -4167,6 +4169,52 @@ func _set_ctrl_rect(ctrl: Control, rect: Rect2) -> void:
 	ctrl.position = rect.position
 	ctrl.size = rect.size
 
+func _apply_settings_styles(compact: bool) -> void:
+	var settings_scroll := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll") as ScrollContainer
+	if settings_scroll != null:
+		settings_scroll.clip_contents = true
+		settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		settings_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	var settings_vbox := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox") as VBoxContainer
+	if settings_vbox != null:
+		settings_vbox.add_theme_constant_override("separation", 8)
+		settings_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var settings_title := settings_vbox.get_node_or_null("Title") as Label if settings_vbox != null else null
+	if settings_title != null:
+		settings_title.add_theme_font_size_override("font_size", 18 if compact else 22)
+		settings_title.custom_minimum_size = Vector2(0, 24 if compact else 30)
+	if lbl_ui_detail_help != null:
+		lbl_ui_detail_help.add_theme_font_size_override("font_size", 11 if compact else 12)
+		lbl_ui_detail_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tab_row := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow") as HBoxContainer
+	if tab_row != null:
+		tab_row.add_theme_constant_override("separation", 8)
+		tab_row.custom_minimum_size = Vector2(0, 44)
+	for row_name in ["RowMaster", "RowMusic", "RowSfx", "HapticsRow"]:
+		var row := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/" + row_name) as HBoxContainer
+		if row != null:
+			row.add_theme_constant_override("separation", 8)
+			row.custom_minimum_size = Vector2(0, 44)
+			for ch in row.get_children():
+				if ch is Control:
+					(ch as Control).custom_minimum_size = Vector2((ch as Control).custom_minimum_size.x, 44)
+					if ch is Label:
+						(ch as Label).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	for cb in [check_mute, check_haptics, check_reduce_motion, check_shake]:
+		if cb != null:
+			cb.custom_minimum_size = Vector2(0, 44)
+			cb.add_theme_font_size_override("font_size", 14)
+			cb.set_meta("no_scale", true)
+	for sb in [btn_quality_low, btn_quality_balanced, btn_quality_high, btn_hud_simple, btn_hud_pro, btn_close_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_unlock_all_parts, btn_open_controls_from_settings, btn_replay_hints, btn_haptics_test]:
+		if sb != null:
+			sb.custom_minimum_size = Vector2(sb.custom_minimum_size.x, 44)
+			sb.add_theme_font_size_override("font_size", 13 if compact else 14)
+			sb.set_meta("no_scale", true)
+	for hdr in ["LblAudio", "LblGraphics", "LblHud", "LblControlsTab", "LblAccessibility"]:
+		var hl := settings_vbox.get_node_or_null(hdr) as Label if settings_vbox != null else null
+		if hl != null:
+			hl.custom_minimum_size = Vector2(0, 14)
+
 func _layout_responsive() -> void:
 	if not is_node_ready():
 		return
@@ -4246,52 +4294,10 @@ func _layout_responsive() -> void:
 			(ssb as StyleBoxFlat).content_margin_right = sm
 			(ssb as StyleBoxFlat).content_margin_top = sm
 			(ssb as StyleBoxFlat).content_margin_bottom = sm
-		var settings_scroll := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll") as ScrollContainer
-		if settings_scroll != null:
-			settings_scroll.clip_contents = true
-			settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-			settings_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-		var settings_vbox := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox") as VBoxContainer
-		if settings_vbox != null:
-			settings_vbox.add_theme_constant_override("separation", 8)
-			settings_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var settings_title := settings_vbox.get_node_or_null("Title") as Label if settings_vbox != null else null
-		if settings_title != null:
-			settings_title.add_theme_font_size_override("font_size", 18 if compact else 22)
-			settings_title.custom_minimum_size = Vector2(0, 24 if compact else 30)
-		if lbl_ui_detail_help != null:
-			lbl_ui_detail_help.add_theme_font_size_override("font_size", 11 if compact else 12)
-			lbl_ui_detail_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var tab_row := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow") as HBoxContainer
-		if tab_row != null:
-			tab_row.add_theme_constant_override("separation", 8)
-			tab_row.custom_minimum_size = Vector2(0, 44)
-		for row_name in ["RowMaster", "RowMusic", "RowSfx", "HapticsRow"]:
-			var row := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/" + row_name) as HBoxContainer
-			if row != null:
-				row.add_theme_constant_override("separation", 8)
-				row.custom_minimum_size = Vector2(0, 44)
-				for ch in row.get_children():
-					if ch is Control:
-						(ch as Control).custom_minimum_size = Vector2((ch as Control).custom_minimum_size.x, 44)
-						if ch is Label:
-							(ch as Label).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		for cb in [check_mute, check_haptics, check_reduce_motion, check_shake]:
-			if cb != null:
-				cb.custom_minimum_size = Vector2(0, 44)
-				cb.add_theme_font_size_override("font_size", 14)
-				cb.set_meta("no_scale", true)
-		for sb in [btn_quality_low, btn_quality_balanced, btn_quality_high, btn_hud_simple, btn_hud_pro, btn_close_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_unlock_all_parts, btn_open_controls_from_settings, btn_replay_hints, btn_haptics_test]:
-			if sb != null:
-				sb.custom_minimum_size = Vector2(sb.custom_minimum_size.x, 44)
-				sb.add_theme_font_size_override("font_size", 13 if compact else 14)
-				sb.set_meta("no_scale", true)
-		for hdr in ["LblAudio", "LblGraphics", "LblHud", "LblControlsTab", "LblAccessibility"]:
-			var hl := settings_vbox.get_node_or_null(hdr) as Label if settings_vbox != null else null
-			if hl != null:
-				hl.custom_minimum_size = Vector2(0, 14)
-		if settings_p.has_method("apply_layout"):
-			settings_p.call("apply_layout", vp)
+		if not _settings_styles_ready or _settings_styles_compact != compact:
+			_settings_styles_ready = true
+			_settings_styles_compact = compact
+			_apply_settings_styles(compact)
 	_layout_top_message_lane()
 	# Controls panel.
 	var controls_p := get_node_or_null("ControlsPanel/Panel") as Control
