@@ -8,7 +8,7 @@ const TouchControlsScript = preload("res://scripts/touch_controls.gd")
 
 const MAIN_NAMES := ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause"]
 const DRAWER_NAMES := ["BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]
-const ALL_NAMES := ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]
+const ALL_NAMES := ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMove", "BtnFine", "BtnFore", "BtnAft", "BtnRollLeft", "BtnRollRight", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]
 
 var failures: Array[String] = []
 
@@ -153,7 +153,7 @@ func run() -> void:
 				check(not rects_overlap(c3.get_global_rect(), centre, 0.5), "%s intrudes into centre at %s: %s" % [node_name, str(vp), str(c3.get_global_rect())])
 		# Main rects array matches the seven main controls.
 		check(tc.get_main_button_rects().size() == 7, "get_main_button_rects must return 6 main controls + Pause")
-		check(tc.get_all_target_rects().size() == ALL_NAMES.size(), "get_all_target_rects count wrong")
+		check(tc.get_all_target_rects(true).size() == ALL_NAMES.size(), "get_all_target_rects count wrong")
 
 	# --- Safe area recompute + debug overlay ---------------------------------
 	tc.show_safe_area_debug = true

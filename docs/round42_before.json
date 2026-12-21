@@ -1,0 +1,403 @@
+{
+	"base_commit": "211b88cfc0dfd86c377f26f8353d767c509248b7",
+	"controls_before": {
+		"1280x720": {
+			"BtnAutopilot": [
+				1028.0,
+				388.0,
+				112.0,
+				112.0
+			],
+			"BtnCamera": [
+				1152.0,
+				388.0,
+				112.0,
+				112.0
+			],
+			"BtnMore": [
+				1168.0,
+				120.0,
+				96.0,
+				96.0
+			],
+			"BtnPause": [
+				1168.0,
+				16.0,
+				96.0,
+				96.0
+			],
+			"BtnStage": [
+				264.0,
+				600.0,
+				112.0,
+				112.0
+			],
+			"BtnThrottleDown": [
+				140.0,
+				600.0,
+				112.0,
+				112.0
+			],
+			"BtnThrottleUp": [
+				16.0,
+				600.0,
+				112.0,
+				112.0
+			],
+			"SteerPad": [
+				1064.0,
+				512.0,
+				200.0,
+				200.0
+			]
+		},
+		"844x390": {
+			"BtnAutopilot": [
+				482.84,
+				117.28,
+				88.0,
+				88.0
+			],
+			"BtnCamera": [
+				578.84,
+				117.28,
+				88.0,
+				88.0
+			],
+			"BtnMore": [
+				155.87,
+				169.96,
+				88.0,
+				88.0
+			],
+			"BtnPause": [
+				59.87,
+				169.96,
+				88.0,
+				88.0
+			],
+			"BtnStage": [
+				251.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"BtnThrottleDown": [
+				155.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"BtnThrottleUp": [
+				59.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"SteerPad": [
+				482.84,
+				213.28,
+				144.85,
+				144.85
+			]
+		},
+		"844x390_insets": {
+			"BtnAutopilot": [
+				482.84,
+				117.28,
+				88.0,
+				88.0
+			],
+			"BtnCamera": [
+				578.84,
+				117.28,
+				88.0,
+				88.0
+			],
+			"BtnMore": [
+				155.87,
+				169.96,
+				88.0,
+				88.0
+			],
+			"BtnPause": [
+				59.87,
+				169.96,
+				88.0,
+				88.0
+			],
+			"BtnStage": [
+				251.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"BtnThrottleDown": [
+				155.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"BtnThrottleUp": [
+				59.87,
+				270.13,
+				88.0,
+				88.0
+			],
+			"SteerPad": [
+				482.84,
+				213.28,
+				144.85,
+				144.85
+			]
+		}
+	},
+	"delta_v_before": {
+		"Cargo Hauler": 8021.181,
+		"Coastal Standard": 7337.7317,
+		"Heaviest": 8780.2144,
+		"Interplanetary Heavy": 8620.1264,
+		"Lightest": 5984.2454,
+		"Lunar Scout": 5862.116,
+		"Orbit Runner": 9227.9754,
+		"Tanker XL": 8106.4355,
+		"Titan Ultra": 7697.8274
+	},
+	"hud_before": {
+		"text_rects": [
+			{
+				"rect": [
+					66.0,
+					18.0,
+					51.0,
+					14.4
+				],
+				"text": "ASCENT"
+			},
+			{
+				"rect": [
+					400.5,
+					18.0,
+					43.0,
+					15.6
+				],
+				"text": "T+0:01"
+			},
+			{
+				"rect": [
+					694.0,
+					16.0,
+					32.0,
+					14.4
+				],
+				"text": "AUTO"
+			},
+			{
+				"rect": [
+					752.0,
+					18.0,
+					14.0,
+					14.4
+				],
+				"text": "1x"
+			},
+			{
+				"rect": [
+					54.0,
+					60.0,
+					64.0,
+					14.4
+				],
+				"text": "ALTITUDE"
+			},
+			{
+				"rect": [
+					54.0,
+					74.0,
+					13.0,
+					26.4
+				],
+				"text": "9"
+			},
+			{
+				"rect": [
+					71.0,
+					84.0,
+					11.0,
+					14.4
+				],
+				"text": "m"
+			},
+			{
+				"rect": [
+					54.0,
+					101.0,
+					42.0,
+					14.4
+				],
+				"text": "SPEED"
+			},
+			{
+				"rect": [
+					54.0,
+					113.0,
+					11.0,
+					20.4
+				],
+				"text": "6"
+			},
+			{
+				"rect": [
+					68.0,
+					118.0,
+					22.0,
+					14.4
+				],
+				"text": "m/s"
+			},
+			{
+				"rect": [
+					54.0,
+					128.0,
+					106.0,
+					14.4
+				],
+				"text": "STAGE 1/2 \u00b7 STACK"
+			},
+			{
+				"rect": [
+					258.0,
+					120.0,
+					67.0,
+					14.4
+				],
+				"text": "THROTTLE"
+			},
+			{
+				"rect": [
+					426.0,
+					119.0,
+					36.0,
+					15.6
+				],
+				"text": "100%"
+			},
+			{
+				"rect": [
+					258.0,
+					144.0,
+					58.0,
+					14.4
+				],
+				"text": "FUEL 99%"
+			},
+			{
+				"rect": [
+					793.0,
+					142.0,
+					26.0,
+					14.4
+				],
+				"text": "MAP"
+			},
+			{
+				"rect": [
+					786.5,
+					198.0,
+					39.0,
+					14.4
+				],
+				"text": "CHASE"
+			}
+		],
+		"zones": {
+			"advanced": [
+				44.0,
+				56.0,
+				200.0,
+				112.0
+			],
+			"clear": [
+				340.0,
+				167.0,
+				142.0,
+				103.0
+			],
+			"rail": [
+				784.0,
+				126.0,
+				44.0,
+				104.0
+			],
+			"safe": [
+				44.0,
+				10.0,
+				784.0,
+				360.0
+			],
+			"stage": [
+				704.0,
+				236.0,
+				64.0,
+				64.0
+			],
+			"telemetry": [
+				44.0,
+				56.0,
+				200.0,
+				88.0
+			],
+			"throttle": [
+				248.0,
+				118.0,
+				224.0,
+				48.0
+			],
+			"top": [
+				44.0,
+				10.0,
+				784.0,
+				32.0
+			]
+		}
+	},
+	"no_rcs_mission_before": {
+		"delta_v_mps": 4528.3959,
+		"mass_kg": 405234.8438,
+		"propellant_kg": 305234.8445,
+		"steps": 900
+	},
+	"perf_before": {
+		"control_usec_per_call": 1.213,
+		"physics_frame_ms_median": 1.918,
+		"method": "paired clean Round 41 worktree at 211b88c, 3 interleaved runs; per-run median of 7x3000 control calls and 3x300 physics frames; before column is the median of the 3 base run medians",
+		"base_runs": [
+			{
+				"control_usec": 1.213,
+				"physics_ms": 1.766
+			},
+			{
+				"control_usec": 1.33,
+				"physics_ms": 1.918
+			},
+			{
+				"control_usec": 0.653,
+				"physics_ms": 1.95
+			}
+		],
+		"after_runs_same_session": [
+			{
+				"control_usec": 0.722,
+				"physics_ms": 2.079
+			},
+			{
+				"control_usec": 0.729,
+				"physics_ms": 1.605
+			},
+			{
+				"control_usec": 0.751,
+				"physics_ms": 1.445
+			}
+		]
+	}
+}

@@ -1526,6 +1526,14 @@ func _setup_default_inputs() -> void:
 		"toggle_attitude_assist": [KEY_T],
 		"restart_mission": [KEY_R],
 		"pause_game": [KEY_ESCAPE],
+		"translate_fore": [KEY_I],
+		"translate_aft": [KEY_K],
+		"translate_left": [KEY_J],
+		"translate_right": [KEY_L],
+		"translate_up": [KEY_U],
+		"translate_down": [KEY_O],
+		"toggle_translation_mode": [KEY_H],
+		"toggle_fine_mode": [KEY_F],
 	}
 	for action: String in mappings:
 		if not InputMap.has_action(action):
@@ -1536,6 +1544,44 @@ func _setup_default_inputs() -> void:
 				var ev := InputEventKey.new()
 				ev.physical_keycode = keycode as Key
 				InputMap.action_add_event(action, ev)
+	# Round 42 gamepad map. Left stick rotates, right stick translates (x lateral,
+	# y fore/aft), bumpers roll, D-pad up/down moves vertically, Y/FINE and X/MOVE.
+	var joy_axes := {
+		"yaw_left": [JOY_AXIS_LEFT_X, -1.0], "yaw_right": [JOY_AXIS_LEFT_X, 1.0],
+		"pitch_up": [JOY_AXIS_LEFT_Y, -1.0], "pitch_down": [JOY_AXIS_LEFT_Y, 1.0],
+		"translate_left": [JOY_AXIS_RIGHT_X, -1.0], "translate_right": [JOY_AXIS_RIGHT_X, 1.0],
+		"translate_fore": [JOY_AXIS_RIGHT_Y, -1.0], "translate_aft": [JOY_AXIS_RIGHT_Y, 1.0],
+	}
+	var joy_buttons := {
+		"roll_left": JOY_BUTTON_LEFT_SHOULDER, "roll_right": JOY_BUTTON_RIGHT_SHOULDER,
+		"translate_up": JOY_BUTTON_DPAD_UP, "translate_down": JOY_BUTTON_DPAD_DOWN,
+		"toggle_translation_mode": JOY_BUTTON_Y, "toggle_fine_mode": JOY_BUTTON_X,
+	}
+	for action: String in joy_axes:
+		if not InputMap.has_action(action):
+			continue
+		var has_axis := false
+		for existing in InputMap.action_get_events(action):
+			if existing is InputEventJoypadMotion and int((existing as InputEventJoypadMotion).axis) == int(joy_axes[action][0]):
+				has_axis = true
+				break
+		if not has_axis:
+			var jm := InputEventJoypadMotion.new()
+			jm.axis = int(joy_axes[action][0]) as JoyAxis
+			jm.axis_value = float(joy_axes[action][1])
+			InputMap.action_add_event(action, jm)
+	for action: String in joy_buttons:
+		if not InputMap.has_action(action):
+			continue
+		var has_button := false
+		for existing in InputMap.action_get_events(action):
+			if existing is InputEventJoypadButton and int((existing as InputEventJoypadButton).button_index) == int(joy_buttons[action]):
+				has_button = true
+				break
+		if not has_button:
+			var jb := InputEventJoypadButton.new()
+			jb.button_index = int(joy_buttons[action]) as JoyButton
+			InputMap.action_add_event(action, jb)
 
 func _connect_platform_signals() -> void:
 	if platform_a:
@@ -1976,9 +2022,12 @@ func _release_flight_inputs() -> void:
 		selected_vehicle.cmd_pitch = 0.0
 		selected_vehicle.cmd_yaw = 0.0
 		selected_vehicle.cmd_roll = 0.0
+		selected_vehicle.cmd_translation = Vector3.ZERO
+		selected_vehicle.rcs_translation_mode = false
+		selected_vehicle.rcs_fine_mode = false
 	if camera_controller:
 		camera_controller.is_mouse_dragging = false
-	for action in ["pitch_up", "pitch_down", "yaw_left", "yaw_right", "roll_left", "roll_right", "throttle_up", "throttle_down"]:
+	for action in ["pitch_up", "pitch_down", "yaw_left", "yaw_right", "roll_left", "roll_right", "throttle_up", "throttle_down", "translate_fore", "translate_aft", "translate_left", "translate_right", "translate_up", "translate_down"]:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 
@@ -2037,7 +2086,7 @@ func _input(event: InputEvent) -> void:
 	# Manual input drops orbital time warp to 1x immediately.
 	var orbit_session_now = get_orbit_session()
 	if orbit_session_now != null and float(orbit_session_now.warp_multiplier) > 1.0:
-		for action in ["throttle_up", "throttle_down", "toggle_engine", "cut_engine", "pitch_up", "pitch_down", "yaw_left", "yaw_right", "roll_left", "roll_right", "toggle_attitude_assist"]:
+		for action in ["throttle_up", "throttle_down", "toggle_engine", "cut_engine", "pitch_up", "pitch_down", "yaw_left", "yaw_right", "roll_left", "roll_right", "toggle_attitude_assist", "translate_fore", "translate_aft", "translate_left", "translate_right", "translate_up", "translate_down", "toggle_translation_mode", "toggle_fine_mode"]:
 			if InputMap.has_action(action) and event.is_action_pressed(action):
 				orbit_session_now.on_manual_input()
 				_warp_index = 0
@@ -2064,6 +2113,7 @@ func _input(event: InputEvent) -> void:
 			selected_vehicle.cmd_pitch = 0.0
 			selected_vehicle.cmd_yaw = 0.0
 			selected_vehicle.cmd_roll = 0.0
+			selected_vehicle.cmd_translation = Vector3.ZERO
 			selected_vehicle.is_autopilot = not selected_vehicle.is_autopilot
 			if hud_controller:
 				hud_controller.show_notification("%s Autopilot: %s" % [selected_vehicle.vehicle_name, "ON" if selected_vehicle.is_autopilot else "MANUAL"])
@@ -2075,6 +2125,22 @@ func _input(event: InputEvent) -> void:
 			selected_vehicle.is_manual_attitude_assist = not selected_vehicle.is_manual_attitude_assist
 			if hud_controller:
 				hud_controller.show_notification("Attitude Assist (SAS): %s" % ("ON" if selected_vehicle.is_manual_attitude_assist else "OFF"))
+		return
+
+	# RCS translation mode and fine mode. Fine exists in Advanced only.
+	if event.is_action_pressed("toggle_translation_mode"):
+		if selected_vehicle and is_instance_valid(selected_vehicle) and not selected_vehicle.is_autopilot:
+			selected_vehicle.rcs_translation_mode = not selected_vehicle.rcs_translation_mode
+			selected_vehicle.cmd_translation = Vector3.ZERO
+			if hud_controller:
+				hud_controller.show_notification("RCS: %s" % ("MOVE" if selected_vehicle.rcs_translation_mode else "ROTATE"))
+		return
+	if event.is_action_pressed("toggle_fine_mode"):
+		if selected_vehicle and is_instance_valid(selected_vehicle) and not selected_vehicle.is_autopilot:
+			if hud_controller and hud_controller.has_method("is_advanced") and hud_controller.is_advanced():
+				selected_vehicle.rcs_fine_mode = not selected_vehicle.rcs_fine_mode
+				if hud_controller:
+					hud_controller.show_notification("RCS FINE: %s" % ("ON (20%)" if selected_vehicle.rcs_fine_mode else "OFF"))
 		return
 
 	# Manual engine controls (active only when in manual mode)
@@ -2207,14 +2273,22 @@ func _process_manual_flight_inputs(_delta: float) -> void:
 	var pitch := Input.get_axis("pitch_down", "pitch_up")
 	var yaw := Input.get_axis("yaw_right", "yaw_left")
 	var roll := Input.get_axis("roll_left", "roll_right")
-
 	selected_vehicle.cmd_pitch = pitch
 	selected_vehicle.cmd_yaw = yaw
 	selected_vehicle.cmd_roll = roll
 	selected_vehicle.gimbal_pitch = -pitch * 0.8
 	selected_vehicle.gimbal_yaw = -yaw * 0.8
-
-	if AudioManagerScript.instance and (absf(pitch) > 0.1 or absf(yaw) > 0.1 or absf(roll) > 0.1):
+	# Rotation mode keeps the old small path. Translation axes are read only
+	# while MOVE is on; every mode/release path clears cmd_translation.
+	if not selected_vehicle.rcs_translation_mode:
+		if AudioManagerScript.instance and (absf(pitch) > 0.1 or absf(yaw) > 0.1 or absf(roll) > 0.1):
+			AudioManagerScript.instance.play_event("rcs.puff")
+		return
+	var lateral := Input.get_axis("translate_left", "translate_right")
+	var fore := Input.get_axis("translate_aft", "translate_fore")
+	var dorsal := Input.get_axis("translate_down", "translate_up")
+	selected_vehicle.cmd_translation = Vector3(lateral, fore, dorsal).limit_length(1.0)
+	if AudioManagerScript.instance and (absf(pitch) > 0.1 or absf(yaw) > 0.1 or absf(roll) > 0.1 or selected_vehicle.cmd_translation.length() > 0.1):
 		AudioManagerScript.instance.play_event("rcs.puff")
 
 func _toggle_viewed_vehicle() -> void:
@@ -2222,6 +2296,7 @@ func _toggle_viewed_vehicle() -> void:
 		selected_vehicle.cmd_pitch = 0.0
 		selected_vehicle.cmd_yaw = 0.0
 		selected_vehicle.cmd_roll = 0.0
+		selected_vehicle.cmd_translation = Vector3.ZERO
 	# After staging, toggle between Booster and Ship
 	if staging_manager.current_state == StagingManagerScript.MissionState.SEPARATED_FLIGHT or staging_manager.current_state == StagingManagerScript.MissionState.MISSION_COMPLETE:
 		if selected_vehicle == current_booster:

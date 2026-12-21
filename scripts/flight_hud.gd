@@ -9,6 +9,7 @@ var hud = null
 var vp: Vector2 = Vector2(844, 390)
 var phone: bool = true
 var zones: Dictionary = {}
+var rcs_rect: Rect2 = Rect2()
 var controls: Array = []
 var text_items: Array = []
 var _typed_text: Array = []
@@ -47,6 +48,9 @@ func apply_layout(p: Vector2) -> void:
 		"stage": Rect2(704, 236, 64, 64) if phone else Rect2(stage_x, 612, 72, 72),
 		"rail": Rect2(784, 126, 44, 104) if phone else Rect2(rail_x, 220, 60, 120),
 	}
+	# Round 42 RCS row: independent strip, clear of all old cards and text.
+	rcs_rect = Rect2(44, 43, 200, 12) if phone else Rect2(24, 104, 276, 24)
+	zones["rcs"] = rcs_rect
 	_build_controls()
 	queue_redraw()
 
@@ -213,6 +217,7 @@ func _draw() -> void:
 			_draw_next(ts)
 			_draw_simple_status(ts)
 		_draw_telemetry(ts)
+		_draw_rcs(ts)
 		_draw_throttle(ts)
 		if hud.is_stage_armed():
 			_draw_stage_key(ts)
@@ -330,7 +335,7 @@ func countdown_label_rect(label_px: int = 0, held: bool = false) -> Rect2:
 	var line := "LAUNCH HELD" if held else "AUTOMATIC LAUNCH"
 	var tw: float = T.a_hud_text_width(line, px, true, false, 0.08)
 	if phone:
-		return Rect2(44.0, 52.0, tw + 24.0, 30.0)
+		return Rect2(44.0, 58.0, tw + 24.0, 30.0)
 	return Rect2(24.0, 76.0, tw + 24.0, 30.0)
 
 func _draw_liftoff(ts: Array) -> void:
@@ -462,6 +467,23 @@ func _draw_throttle(ts: Array) -> void:
 	var ftrack_y: float = top + 42.0 if phone else top + 58.0
 	draw_rect(Rect2(x0, ftrack_y, inner_w, 4.0), Color(1, 1, 1, 0.12), true)
 	draw_rect(Rect2(x0, ftrack_y, inner_w * fuel, 4.0), T.A_HUD_CYAN, true)
+
+func _draw_rcs(_ts: Array) -> void:
+	if rcs_rect.size.x < 1.0:
+		return
+	var d: Dictionary = hud.telemetry()
+	var empty: bool = bool(d.get("rcs_empty", false))
+	var move: bool = bool(d.get("rcs_move", false))
+	var fine: bool = bool(d.get("rcs_fine", false))
+	var line := "RCS EMPTY · NO CONTROL"
+	if not empty:
+		line = "RCS %s" % ("MOVE" if move else "ROT")
+		if fine:
+			line += " · FINE"
+		line += " · FUEL %d%%" % int(d.get("rcs_fuel_pct", 100))
+	var col: Color = T.A_HUD_AMBER if (empty or fine) else T.A_HUD_TEXT2
+	_box(rcs_rect, T.A_HUD_SURFACE, T.A_HUD_BORDER, 6)
+	_txt(line, rcs_rect.position.x + 8.0, rcs_rect.position.y + rcs_rect.size.y * 0.5 + 3.0, 10, col, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.03)
 
 func _draw_stage_key(ts: Array) -> void:
 	var label_px: int = ts[0]

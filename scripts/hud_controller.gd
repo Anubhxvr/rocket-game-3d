@@ -17,7 +17,7 @@ const UiDepthScript = preload("res://scripts/ui_depth.gd")
 const AutoLandScript = preload("res://scripts/auto_land.gd")
 
 const WARNING_PRIORITY := ["crash_imminent", "out_of_fuel", "off_course", "low_twr", "low_fuel"]
-const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing"]
+const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing", "rcs_translation"]
 const TOAST_FADE := 0.15
 const TOAST_MAX_QUEUE := 3
 # Round 23 HUD cadence: telemetry 12.5 Hz, radar 10 Hz, attitude 30 Hz.
@@ -60,6 +60,7 @@ var text_updates: int = 0
 var banner_timer: float = 0.0
 var active_hint: String = ""
 var hint_history: Array[String] = []
+var _rcs_hint_timer: float = 0.0
 var active_warning: Dictionary = {}
 var autopilot_popover_open: bool = false
 var data_drawer_open: bool = false
@@ -282,6 +283,8 @@ func _compute_warning() -> Dictionary:
 	var fuel_ratio: float = float(v.propellant_mass) / maxf(1.0, float(v.max_propellant))
 	if (clearance < 250.0 and vy < -8.0) or (alt < 600.0 and vy < -12.0):
 		return _make_warning("crash_imminent", "red", "CRASH IMMINENT · PULL UP", 1)
+	if fuel_ratio <= 0.0 and not bool(v.is_autopilot):
+		return _make_warning("out_of_fuel", "red", "RCS EMPTY · NO CONTROL", 2)
 	if fuel_ratio <= 0.01 and (alt > 50.0 or vy < -1.0 or bool(v.engine_ignited)):
 		return _make_warning("out_of_fuel", "red", "OUT OF FUEL", 2)
 	var guide = _active_guidance()
@@ -336,8 +339,18 @@ func _update_recovery_status() -> void:
 func _update_warnings(_delta: float = 0.0) -> void:
 	active_warning = _compute_warning()
 
-func _update_hints(_delta: float = 0.0) -> void:
+func _update_hints(delta: float = 0.0) -> void:
 	active_hint = ""
+	if _rcs_hint_timer > 0.0:
+		_rcs_hint_timer = maxf(0.0, _rcs_hint_timer - delta)
+		active_hint = "RCS: MOVE translates. FINE uses 20% in Advanced."
+	if not is_instance_valid(active_vehicle) or bool(active_vehicle.is_autopilot):
+		return
+	if not SettingsStore.has_seen_hint("rcs_translation"):
+		SettingsStore.mark_hint_seen("rcs_translation")
+		_rcs_hint_timer = 6.0
+		active_hint = "RCS: MOVE translates. FINE uses 20% in Advanced."
+		show_hint("MANUAL FLIGHT", "MOVE translates. FINE uses 20% in Advanced.", 5.0)
 
 # ---------------------------------------------------------------- state for views
 
@@ -575,6 +588,7 @@ func telemetry() -> Dictionary:
 		"node_dv_text": "--", "alt_text": "0 m", "speed_text": "0 m/s", "vs_text": "0 m/s", "twr_text": "0.00",
 		"touchdown_speed_mps": booster_touchdown_speed_mps,
 		"touchdown_speed_text": "--" if booster_touchdown_speed_mps < 0.0 else "%.1f m/s" % booster_touchdown_speed_mps,
+		"rcs_move": false, "rcs_fine": false, "rcs_empty": false, "rcs_fuel_pct": 100,
 	}
 	if is_instance_valid(active_vehicle):
 		var v = active_vehicle
@@ -608,6 +622,10 @@ func telemetry() -> Dictionary:
 		d["speed_text"] = _fmt_speed(spd)
 		d["vs_text"] = "%+.1f m/s" % vs
 		d["stage_name"] = str(v.vehicle_name).to_upper()
+		d["rcs_move"] = bool(v.get("rcs_translation_mode"))
+		d["rcs_fine"] = bool(v.get("rcs_fine_mode"))
+		d["rcs_empty"] = float(v.propellant_mass) <= 0.0
+		d["rcs_fuel_pct"] = int(round(clampf(float(v.propellant_mass) / maxf(1.0, float(v.max_propellant)), 0.0, 1.0) * 100.0))
 	if orbit_session != null:
 		var apo: float = float(orbit_session.apoapsis_alt())
 		var peri: float = float(orbit_session.periapsis_alt())
@@ -702,6 +720,18 @@ func show_toast(title: String, detail: String = "", severity: String = "info", d
 		_toast_queue.append(item)
 	while _toast_queue.size() > TOAST_MAX_QUEUE:
 		_toast_queue.pop_back()
+
+## First-use hints go ahead of queued notices so a full queue cannot drop them.
+func show_hint(title: String, detail: String, duration: float = 5.0) -> void:
+	var item := {"title": title, "detail": detail, "severity": "info", "duration": duration}
+	if _toast_current.is_empty():
+		_toast_current = item
+		_toast_elapsed = 0.0
+		_toast_duration = duration
+	else:
+		_toast_queue.push_front(item)
+		while _toast_queue.size() > TOAST_MAX_QUEUE:
+			_toast_queue.pop_back()
 
 func _process_toasts(delta: float) -> void:
 	if _toast_current.is_empty():
@@ -914,6 +944,7 @@ func _process(delta: float) -> void:
 			show_toast("BOOSTER TOUCHDOWN", "%.1f m/s" % tspd, "success", 2.5)
 	_process_toasts(delta)
 	_update_warnings(delta)
+	_update_hints(delta)
 	# Landing verdict on first contact.
 	if is_instance_valid(active_vehicle):
 		var v = active_vehicle
@@ -947,7 +978,8 @@ func _process(delta: float) -> void:
 	_redraw_accum += delta
 	if _redraw_accum >= HUD_REDRAW_INTERVAL_S:
 		_redraw_accum = 0.0
-		var sig := "%s|%s|%s|%s|%s|%s|%s" % [phase_badge(), clock_text(), str(telemetry().get("alt_text", "")), str(telemetry().get("speed_text", "")), str(autopilot_popover_open), str(data_drawer_open), str(_toast_current.get("title", ""))]
+		var td: Dictionary = telemetry()
+		var sig := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [phase_badge(), clock_text(), str(td.get("alt_text", "")), str(td.get("speed_text", "")), str(autopilot_popover_open), str(data_drawer_open), str(_toast_current.get("title", "")), str(td.get("rcs_move", false)), str(td.get("rcs_fine", false)), str(td.get("rcs_fuel_pct", 100))]
 		if sig != str(_sig.get("frame", "")):
 			_sig["frame"] = sig
 			text_updates += 1

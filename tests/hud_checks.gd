@@ -103,7 +103,7 @@ func run() -> void:
 	hud.replay_hints()
 	hud._update_hints(0.0)
 	check(hud.active_hint == "" and hud.hint_history.is_empty(), "Inline hints must stay hidden")
-	check(hud.HINT_IDS.size() == 8, "Hint id list kept for compatibility")
+	check(hud.HINT_IDS.size() == 9 and hud.HINT_IDS.has("rcs_translation"), "Hint id list adds the Round 42 manual-flight hint")
 
 	# Map toggle replaces HUD and returns.
 	var before: bool = hud.is_orbit_map_open()

@@ -25,7 +25,10 @@ const PHONE_SAFE_RIGHT := 62.0
 const PHONE_SAFE_TOP := 8.0
 const PHONE_SAFE_BOTTOM := 21.0
 const STEER_ACTIONS := ["pitch_up", "pitch_down", "yaw_left", "yaw_right"]
+const TRANSLATE_ACTIONS := ["translate_fore", "translate_aft", "translate_left", "translate_right", "translate_up", "translate_down"]
+const HOLD_ACTIONS := ["roll_left", "roll_right", "translate_fore", "translate_aft"]
 const MANUAL_ACTION_BUTTONS := ["BtnThrottleUp", "BtnThrottleDown"]
+const RCS_NAMES := ["BtnMove", "BtnFine", "BtnFore", "BtnAft", "BtnRollLeft", "BtnRollRight"]
 const MAIN_BUTTON_SIZE := 112.0
 const SMALL_BUTTON_SIZE := 96.0
 const PAD_SIZE := 200.0
@@ -43,6 +46,7 @@ const TOUCH_MUTED := Color(0.596, 0.557, 0.502, 1.0)
 class TouchButton extends Control:
 	const Style = preload("res://scripts/interface_style.gd")
 	var label_text: String = ""
+	var action_name: String = ""
 	var font_size: int = 24
 	var hold_time: float = 0.0
 	var hold_progress: float = 0.0
@@ -116,6 +120,7 @@ class SteerPad extends Control:
 	var active_index: int = -1
 	var stick: Vector2 = Vector2.ZERO
 	var accent: Color = Color("8FC7E8")
+	var label_text: String = "STEER"
 	var font_size: int = 24
 	var min_target: float = 88.0
 
@@ -134,7 +139,7 @@ class SteerPad extends Control:
 		draw_line(Vector2(center.x, center.y - radius * 0.55), Vector2(center.x, center.y + radius * 0.55), Color(Style.SAND.r, Style.SAND.g, Style.SAND.b, 0.20), 1.5)
 		var font: Font = Style.body_font(600)
 		if font != null:
-			draw_string(font, Vector2(0.0, 30.0), "STEER", HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, Style.MUTED)
+			draw_string(font, Vector2(0.0, 30.0), label_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, Style.MUTED)
 		# Thumb knob.
 		var knob_center := center + stick * (radius * 0.50)
 		var knob_r := radius * 0.30
@@ -177,6 +182,7 @@ var _touch_owner: Dictionary = {}
 var _held_actions: Dictionary = {}
 var _manual_dim_state: int = -1
 var _auto_state: int = -1
+var _rcs_state: int = -1
 var _vis_sig: Array = []
 var _buttons: Dictionary = {}
 var _drawer_items: Array = []
@@ -304,6 +310,17 @@ func _build_ui() -> void:
 	_make_button("BtnCamera", "CAMERA", MAIN_BUTTON_SIZE, cyan, 0.0, 24)
 	_make_button("BtnPause", "PAUSE", SMALL_BUTTON_SIZE, amber, 0.0, 26)
 	_make_button("BtnMore", "MORE", SMALL_BUTTON_SIZE, cyan, 0.0, 26)
+	# Round 42 RCS controls. Mode and fine are toggles; the four axis buttons hold.
+	_make_button("BtnMove", "MOVE", MIN_TARGET, cyan, 0.0, 24)
+	_make_button("BtnFine", "FINE", MIN_TARGET, green, 0.0, 24)
+	var fore := _make_button("BtnFore", "FORE", MIN_TARGET, cyan, 0.0, 24)
+	fore.action_name = "translate_fore"
+	var aft := _make_button("BtnAft", "AFT", MIN_TARGET, cyan, 0.0, 24)
+	aft.action_name = "translate_aft"
+	var roll_l := _make_button("BtnRollLeft", "ROLL\nL", MIN_TARGET, cyan, 0.0, 24)
+	roll_l.action_name = "roll_left"
+	var roll_r := _make_button("BtnRollRight", "ROLL\nR", MIN_TARGET, cyan, 0.0, 24)
+	roll_r.action_name = "roll_right"
 
 	# Steering pad.
 	pad = SteerPad.new()
@@ -461,6 +478,21 @@ func _layout() -> void:
 	var pause_rect := Rect2(right - s, top, s, s)
 	_place(_buttons["BtnPause"], pause_rect, "tr")
 	_place(_buttons["BtnMore"], Rect2(right - s, top + s + 8.0, s, s), "tr")
+	# Round 42: RCS buttons sit outside the centre clear zone and all old targets.
+	for node_name in RCS_NAMES:
+		var rb := _buttons.get(node_name) as TouchButton
+		if rb != null:
+			rb.custom_minimum_size = Vector2(MIN_TARGET, MIN_TARGET)
+	var rw := MIN_TARGET
+	var rx1 := safe.end.x - 410.0
+	var rx2 := rx1 + rw + 8.0
+	var ry := top + 84.0
+	_place(_buttons["BtnMove"], Rect2(left + 3.0 * (b + GAP), bottom - rw, rw, rw), "bl")
+	_place(_buttons["BtnFine"], Rect2(rx1, ry, rw, rw), "tl")
+	_place(_buttons["BtnFore"], Rect2(rx2, ry, rw, rw), "tl")
+	_place(_buttons["BtnAft"], Rect2(rx1, ry + rw + 8.0, rw, rw), "tl")
+	_place(_buttons["BtnRollLeft"], Rect2(rx2, ry + rw + 8.0, rw, rw), "tl")
+	_place(_buttons["BtnRollRight"], Rect2(rx1, ry + 2.0 * (rw + 8.0), rw, rw), "tl")
 
 	# More drawer: 3 x 2 items, opened below both top-right buttons (Pause and More).
 	if drawer != null:
@@ -515,6 +547,23 @@ func _layout_phone() -> void:
 	var pause_y := 176.0 * s
 	_place(_buttons["BtnPause"], Rect2(left, pause_y, small, small), "tl")
 	_place(_buttons["BtnMore"], Rect2(left + small + gap, pause_y, small, small), "tl")
+	# Round 42 phone RCS controls. Mode sits in the Pause/More row. Fine, FORE and
+	# AFT use the clear right column. Roll halves use the free strip below the
+	# centre clear zone, left of the steering pad.
+	_place(_buttons["BtnMove"], Rect2(left + 2.0 * (small + gap), pause_y, small, small), "tl")
+	var col_x := size.x - PHONE_SAFE_RIGHT * s - small - 4.0
+	var col_y := 84.0 * s
+	_place(_buttons["BtnFine"], Rect2(col_x, col_y, small, small), "tl")
+	_place(_buttons["BtnFore"], Rect2(col_x, col_y + small + gap, small, small), "tl")
+	_place(_buttons["BtnAft"], Rect2(col_x, col_y + 2.0 * (small + gap), small, small), "tl")
+	var roll_x := left + 3.0 * (small + gap) + 3.0
+	var roll_w := clampf((pad_x - 3.0 - roll_x - 2.0) * 0.5, 44.0, small)
+	var roll_y := bottom - 12.0 * s - small
+	for node_name in ["BtnRollLeft", "BtnRollRight"]:
+		var rb := _buttons[node_name] as TouchButton
+		rb.custom_minimum_size = Vector2(roll_w, small)
+	_place(_buttons["BtnRollLeft"], Rect2(roll_x, roll_y, roll_w, small), "tl")
+	_place(_buttons["BtnRollRight"], Rect2(roll_x + roll_w + 2.0, roll_y, roll_w, small), "tl")
 	if drawer != null:
 		var item_size := Vector2(maxf(MIN_TARGET, 96.0 * s), maxf(MIN_TARGET, 88.0 * s))
 		var dw := item_size.x * 3.0 + gap * 2.0
@@ -556,19 +605,19 @@ func get_main_button_rects() -> Array:
 	return out
 
 ## Global rects of every touch target (main controls, More, and the 6 drawer items).
-func get_all_target_rects() -> Array:
+func get_all_target_rects(include_hidden: bool = false) -> Array:
 	var out: Array = []
-	for node_name in ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]:
+	for node_name in ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMove", "BtnFine", "BtnFore", "BtnAft", "BtnRollLeft", "BtnRollRight", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]:
 		var c := get_control(node_name)
-		if c != null:
+		if c != null and (include_hidden or c.is_visible_in_tree()):
 			out.append(c.get_global_rect())
 	return out
 
-func get_target_controls() -> Array:
+func get_target_controls(include_hidden: bool = false) -> Array:
 	var out: Array = []
-	for node_name in ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]:
+	for node_name in ["BtnThrottleUp", "BtnThrottleDown", "BtnStage", "SteerPad", "BtnAutopilot", "BtnCamera", "BtnPause", "BtnMore", "BtnMove", "BtnFine", "BtnFore", "BtnAft", "BtnRollLeft", "BtnRollRight", "BtnMap", "BtnWarp", "BtnSAS", "BtnLights", "BtnHelp", "BtnMenu"]:
 		var c := get_control(node_name)
-		if c != null:
+		if c != null and (include_hidden or c.is_visible_in_tree()):
 			out.append(c)
 	return out
 
@@ -603,6 +652,7 @@ func _process(delta: float) -> void:
 	_update_holds(delta)
 	_update_manual_dimming()
 	_update_autopilot_state()
+	_update_rcs_state()
 
 func _should_show() -> bool:
 	if not (force_visible or is_touch_device()):
@@ -693,6 +743,39 @@ func _update_autopilot_state() -> void:
 		auto_btn.highlighted = on == 1
 		auto_btn.queue_redraw()
 
+func _update_rcs_state() -> void:
+	var vehicle = _selected_vehicle()
+	var hud = game_manager.get("hud_controller") if is_instance_valid(game_manager) else null
+	var adv := 1 if (hud != null and is_instance_valid(hud) and hud.has_method("is_advanced") and hud.is_advanced()) else 0
+	var trans := 1 if (vehicle != null and _b(vehicle.get("rcs_translation_mode"))) else 0
+	var fine := 1 if (vehicle != null and _b(vehicle.get("rcs_fine_mode"))) else 0
+	var sig := (adv << 2) | (trans << 1) | fine
+	if sig == _rcs_state:
+		return
+	_rcs_state = sig
+	var manual := vehicle != null and not _b(vehicle.is_autopilot)
+	var show_axis := trans == 1
+	for node_name in ["BtnMove", "BtnFine", "BtnFore", "BtnAft", "BtnRollLeft", "BtnRollRight"]:
+		var b := _buttons.get(node_name) as TouchButton
+		if b == null:
+			continue
+		var vis := true
+		if node_name in ["BtnFore", "BtnAft"]:
+			vis = show_axis
+		elif node_name == "BtnFine":
+			vis = adv == 1
+		elif node_name in ["BtnRollLeft", "BtnRollRight"]:
+			vis = adv == 1
+		b.visible = vis
+		b.dimmed = not manual and node_name != "BtnMove"
+		b.highlighted = (node_name == "BtnMove" and trans == 1) or (node_name == "BtnFine" and fine == 1)
+		b.queue_redraw()
+	if pad != null:
+		pad.label_text = "MOVE" if trans == 1 else "STEER"
+		pad.queue_redraw()
+	if adv == 0 and fine == 1 and vehicle != null:
+		vehicle.rcs_fine_mode = false
+
 func is_in_manual_mode() -> bool:
 	return _manual_vehicle() != null
 
@@ -717,7 +800,7 @@ func _find_control_at(global_pos: Vector2) -> Control:
 			var item := _drawer_items[i] as Control
 			if item != null and item.is_visible_in_tree() and item.get_global_rect().has_point(global_pos):
 				return item
-	for node_name in ["BtnPause", "BtnMore", "BtnAutopilot", "BtnCamera", "BtnThrottleDown", "BtnThrottleUp", "BtnStage"]:
+	for node_name in ["BtnPause", "BtnMore", "BtnAutopilot", "BtnCamera", "BtnThrottleDown", "BtnThrottleUp", "BtnStage", "BtnMove", "BtnFine", "BtnFore", "BtnAft", "BtnRollLeft", "BtnRollRight"]:
 		var c := _buttons.get(node_name) as Control
 		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(global_pos):
 			return c
@@ -789,6 +872,8 @@ func _begin_touch(control: Control, index: int, global_pos: Vector2) -> void:
 		b.pressed_now = true
 		b.hold_progress = 0.0
 		b.hold_fired = false
+		if b.action_name != "":
+			_set_action(b.action_name, true)
 		b.queue_redraw()
 
 func _move_touch(index: int, global_pos: Vector2) -> void:
@@ -813,8 +898,10 @@ func _end_touch(index: int) -> void:
 		b.touch_index = -1
 		b.hold_progress = 0.0
 		b.hold_fired = false
+		if b.action_name != "":
+			_set_action(b.action_name, false)
 		b.queue_redraw()
-		if was_pressed and not hold_fired and b.hold_time <= 0.0:
+		if b.action_name == "" and was_pressed and not hold_fired and b.hold_time <= 0.0:
 			_activate_tap(b)
 
 func _release_all_touches() -> void:
@@ -832,6 +919,10 @@ func _release_all_touches() -> void:
 			b.hold_fired = false
 			b.queue_redraw()
 	_release_all_steering()
+	for action in _held_actions.keys():
+		if InputMap.has_action(str(action)):
+			Input.action_release(str(action))
+	_held_actions.clear()
 
 ## Test helpers: press/release a named control with a touch index.
 func simulate_press(node_name: String, index: int = 0) -> bool:
@@ -896,6 +987,10 @@ func _activate_tap(control: Control) -> void:
 			_on_camera_pressed()
 		"BtnPause":
 			_on_pause_pressed()
+		"BtnMove":
+			_on_move_pressed()
+		"BtnFine":
+			_on_fine_pressed()
 		"BtnMore":
 			_on_more_pressed()
 		"BtnMap":
@@ -955,13 +1050,13 @@ func _notify(text: String) -> void:
 		hud.show_notification(text, 2.5)
 
 func _release_held_actions() -> void:
-	for action in STEER_ACTIONS:
-		if InputMap.has_action(action):
-			Input.action_release(action)
+	for action in _held_actions.keys():
+		if InputMap.has_action(str(action)):
+			Input.action_release(str(action))
 	_held_actions.clear()
 
 func _release_all_steering() -> void:
-	for action in STEER_ACTIONS:
+	for action in STEER_ACTIONS + TRANSLATE_ACTIONS + HOLD_ACTIONS:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 	_held_actions.clear()
@@ -982,10 +1077,29 @@ func _set_action(action: String, active: bool) -> void:
 		Input.action_release(action)
 
 func _on_pad_vector_changed(v: Vector2) -> void:
-	_set_action("pitch_up", v.y < -0.28)
-	_set_action("pitch_down", v.y > 0.28)
-	_set_action("yaw_left", v.x < -0.28)
-	_set_action("yaw_right", v.x > 0.28)
+	var vehicle = _selected_vehicle()
+	var translate := vehicle != null and _b(vehicle.get("rcs_translation_mode"))
+	if translate:
+		_set_action("translate_fore", v.y < -0.28)
+		_set_action("translate_aft", v.y > 0.28)
+		_set_action("translate_left", v.x < -0.28)
+		_set_action("translate_right", v.x > 0.28)
+		for action in STEER_ACTIONS:
+			_set_action(action, false)
+	else:
+		_set_action("pitch_up", v.y < -0.28)
+		_set_action("pitch_down", v.y > 0.28)
+		_set_action("yaw_left", v.x < -0.28)
+		_set_action("yaw_right", v.x > 0.28)
+		for action in TRANSLATE_ACTIONS:
+			if not _is_axis_held_by_button(action):
+				_set_action(action, false)
+
+func _is_axis_held_by_button(action: String) -> bool:
+	for c in _touch_owner.values():
+		if c is TouchButton and (c as TouchButton).action_name == action:
+			return true
+	return false
 
 func _apply_steer_actions() -> void:
 	_on_pad_vector_changed(pad.stick if pad != null else Vector2.ZERO)
@@ -1036,10 +1150,37 @@ func _on_autopilot_pressed() -> void:
 	vehicle.cmd_pitch = 0.0
 	vehicle.cmd_yaw = 0.0
 	vehicle.cmd_roll = 0.0
+	vehicle.cmd_translation = Vector3.ZERO
 	vehicle.is_autopilot = not vehicle.is_autopilot
 	_auto_state = -1
 	_manual_dim_state = -1
+	_rcs_state = -1
 	_notify("%s Autopilot: %s" % [vehicle.vehicle_name, "ON" if vehicle.is_autopilot else "MANUAL"])
+
+func _on_move_pressed() -> void:
+	if not _can_act():
+		return
+	var vehicle = _manual_vehicle()
+	if vehicle == null:
+		return
+	vehicle.rcs_translation_mode = not _b(vehicle.rcs_translation_mode)
+	vehicle.cmd_translation = Vector3.ZERO
+	_release_all_steering()
+	_rcs_state = -1
+	_notify("RCS: %s" % ("MOVE" if vehicle.rcs_translation_mode else "ROTATE"))
+
+func _on_fine_pressed() -> void:
+	if not _can_act():
+		return
+	var vehicle = _manual_vehicle()
+	if vehicle == null:
+		return
+	var hud = game_manager.get("hud_controller") if is_instance_valid(game_manager) else null
+	if hud == null or not hud.has_method("is_advanced") or not hud.is_advanced():
+		return
+	vehicle.rcs_fine_mode = not _b(vehicle.rcs_fine_mode)
+	_rcs_state = -1
+	_notify("RCS FINE: %s" % ("ON (20%)" if vehicle.rcs_fine_mode else "OFF"))
 
 func _on_sas_pressed() -> void:
 	if not _can_act():

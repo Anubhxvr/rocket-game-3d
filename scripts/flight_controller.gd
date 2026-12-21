@@ -56,7 +56,11 @@ var geometry_booster_tank_max: float = 850000.0 # kg, booster tank capacity insi
 
 # RCS (Reaction Control System)
 @export var rcs_torque: float = 10000000.0 # Nm, bounded RCS torque budget
+@export var rcs_translation_accel: float = 0.50 # m/s^2, bounded RCS translation budget
+# 0.50 m/s^2 cancels the 0.2 m/s docking capture speed in 0.4 s. Full one-axis
+# demand costs one full RCS fuel share (15 kg/s), like full rotation demand.
 @export var rcs_fuel_rate: float = 15.0 # kg/s at full RCS demand
+@export var rcs_fine_scale: float = 0.20 # fine mode: 20% of manual demand on both paths
 
 # Landing Gear
 @export var leg_extension_speed: float = 1.5 # 1/s
@@ -74,6 +78,10 @@ var gimbal_yaw: float = 0.0 # -1.0 to 1.0
 var cmd_pitch: float = 0.0
 var cmd_yaw: float = 0.0
 var cmd_roll: float = 0.0
+# Manual translation command in the body frame: +X right, +Y nose, +Z dorsal.
+var cmd_translation := Vector3.ZERO
+var rcs_translation_mode: bool = false
+var rcs_fine_mode: bool = false
 
 # Telemetry
 var altitude_asl: float = 0.0
@@ -97,6 +105,13 @@ var rcs_demand := 0.0
 var rcs_activity := 0.0
 # Local-space torque request from steer_towards(); spent by the actuator allocator.
 var requested_torque := Vector3.ZERO
+# Measured outputs of the last allocator step (body frame).
+var rcs_torque_applied := Vector3.ZERO
+var rcs_translation_applied := Vector3.ZERO
+var rcs_rotation_share: float = 0.0
+var rcs_translation_share: float = 0.0
+var rcs_fuel_used_step: float = 0.0
+var rcs_authority_scale: float = 1.0
 var cloud_drag_active: bool = false
 var cloud_drag_density: float = 0.0
 var cloud_drag_deck_id: String = ""
@@ -583,13 +598,21 @@ func cloud_drag_force_at(planet_id: String, position: Vector3, velocity: Vector3
 	var accel := CloudDBScript.CLOUD_DRAG_K * CloudDBScript.CLOUD_DRAG_G_FACTOR * cloud_drag_density
 	return -velocity / speed * (mass * accel)
 
+# Body-frame translation demand in m/s^2. Autopilot never asks for manual translation.
+func _control_translation_request() -> Vector3:
+	if is_autopilot or propellant_mass <= 0.0:
+		return Vector3.ZERO
+	var scale := rcs_fine_scale if rcs_fine_mode else 1.0
+	return cmd_translation.limit_length(1.0) * rcs_translation_accel * scale
+
 # Body-frame torque request: guidance request when autopilot is on, stick command when off.
 func _control_torque_request() -> Vector3:
 	if is_autopilot:
 		return requested_torque
 	if propellant_mass <= 0.0:
 		return Vector3.ZERO
-	var request := Vector3(cmd_pitch, cmd_roll * 0.5, cmd_yaw) * rcs_torque
+	var fine := rcs_fine_scale if rcs_fine_mode else 1.0
+	var request := Vector3(cmd_pitch, cmd_roll * 0.5, cmd_yaw) * rcs_torque * fine
 	if is_manual_attitude_assist and absf(cmd_pitch) < 0.05 and absf(cmd_yaw) < 0.05 and absf(cmd_roll) < 0.05:
 		# Manual SAS: angular-rate damping expressed as a body-frame torque request.
 		var assist_world := (-angular_velocity * (mass * 50.0)).limit_length(rcs_torque)
@@ -602,7 +625,14 @@ func _control_torque_request() -> Vector3:
 # unrestricted torque, so the attitude loop asked for rates no real actuator could give.
 func _apply_actuators(delta: float) -> void:
 	var request := _control_torque_request()
+	var translation_request := _control_translation_request()
 	requested_torque = Vector3.ZERO
+	rcs_torque_applied = Vector3.ZERO
+	rcs_translation_applied = Vector3.ZERO
+	rcs_rotation_share = 0.0
+	rcs_translation_share = 0.0
+	rcs_fuel_used_step = 0.0
+	rcs_authority_scale = 1.0
 
 	# --- Engine thrust and thrust-vector control -------------------------------------
 	# Thrust acts along the gimbaled engine axis at local (0, -lever, 0), so the same
@@ -639,13 +669,34 @@ func _apply_actuators(delta: float) -> void:
 	remaining -= aero_torque
 
 	# --- Reaction control system -----------------------------------------------------
-	var rcs_fraction := remaining.length() / maxf(rcs_torque, 1.0)
-	var rcs_torque_applied := remaining.limit_length(rcs_torque)
-	apply_torque(global_basis * rcs_torque_applied)
-	rcs_demand = rcs_fraction
-	rcs_activity = clampf(rcs_fraction, 0.0, 1.0)
-	if rcs_activity > 0.0:
-		propellant_mass = maxf(0.0, propellant_mass - rcs_activity * rcs_fuel_rate * delta)
+	# Rotation and translation use separate budgets and separate actuators. The force
+	# acts at the centre of mass, so a push adds no torque; a torque adds no force.
+	var rcs_torque_desired := remaining.limit_length(rcs_torque)
+	var rcs_translation_desired := translation_request.limit_length(rcs_translation_accel)
+	var rot_share := rcs_torque_desired.length() / maxf(rcs_torque, 1.0)
+	var trans_share := rcs_translation_desired.length() / maxf(rcs_translation_accel, 0.0001)
+	var total_share := rot_share + trans_share
+	# Fuel gates delivery before it is applied. A last step with little fuel delivers
+	# the matching part of the impulse, not a full step.
+	if total_share > 0.0 and propellant_mass > 0.0 and delta > 0.0:
+		var available_share := propellant_mass / maxf(rcs_fuel_rate * delta, 0.000001)
+		if available_share < total_share:
+			rcs_authority_scale = clampf(available_share / total_share, 0.0, 1.0)
+	elif total_share > 0.0:
+		rcs_authority_scale = 0.0
+	rcs_torque_applied = rcs_torque_desired * rcs_authority_scale
+	rcs_translation_applied = rcs_translation_desired * rcs_authority_scale
+	rcs_rotation_share = rot_share * rcs_authority_scale
+	rcs_translation_share = trans_share * rcs_authority_scale
+	rcs_demand = rcs_rotation_share + rcs_translation_share
+	rcs_activity = clampf(rcs_demand, 0.0, 1.0)
+	if rcs_torque_applied.length_squared() > 0.0:
+		apply_torque(global_basis * rcs_torque_applied)
+	if rcs_translation_applied.length_squared() > 0.0:
+		apply_central_force(global_basis * (rcs_translation_applied * mass))
+	if rcs_demand > 0.0 and propellant_mass > 0.0:
+		rcs_fuel_used_step = minf(propellant_mass, rcs_demand * rcs_fuel_rate * delta)
+		propellant_mass = maxf(0.0, propellant_mass - rcs_fuel_used_step)
 		mass = dry_mass + propellant_mass
 
 func steer_towards(desired_up_world: Vector3, kp: float = 4.0, kd: float = 2.8) -> void:

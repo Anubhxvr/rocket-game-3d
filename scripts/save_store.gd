@@ -49,7 +49,7 @@ const DEFAULT_ROCKET_NAME := "Coastal Standard"
 const FULL_UNLOCK_PRODUCT_ID := "com.aetherspaceprogram.fullunlock"
 const GAME_BUNDLE_ID := "com.aetherspaceprogram.game"
 const KNOWN_PRODUCTS := [FULL_UNLOCK_PRODUCT_ID, GAME_BUNDLE_ID]
-const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing"]
+const HINT_IDS := ["steer", "throttle", "stage", "map", "warp", "lights", "target", "landing", "rcs_translation"]
 
 static var _data: Dictionary = {}
 static var _loaded: bool = false
