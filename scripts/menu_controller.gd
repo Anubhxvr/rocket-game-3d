@@ -8,6 +8,7 @@ static func _b(v) -> bool:
 ## pause/settings, controls and results screens. Keeps every legacy node path.
 
 const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
 const RocketDesignScript = preload("res://scripts/rocket_design.gd")
@@ -77,27 +78,27 @@ const BLOCKED_BLINK_HZ := 2.0
 @onready var btn_pause_to_title: Button = $PauseMenu/Panel/VBox/BtnMissionControlPause
 @onready var lbl_fps: Label = get_node_or_null("PauseMenu/Panel/VBox/LblFPS")
 @onready var settings_panel: Control = $PauseMenu/SettingsPanel
-@onready var btn_quality_low: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnQualityLow
-@onready var btn_quality_balanced: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnQualityBalanced
-@onready var btn_quality_high: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnQualityHigh
-@onready var slider_master: HSlider = $PauseMenu/SettingsPanel/Panel/VBox/RowMaster/SliderMaster
-@onready var slider_music: HSlider = $PauseMenu/SettingsPanel/Panel/VBox/RowMusic/SliderMusic
-@onready var slider_sfx: HSlider = $PauseMenu/SettingsPanel/Panel/VBox/RowSfx/SliderSfx
-@onready var check_mute: CheckBox = $PauseMenu/SettingsPanel/Panel/VBox/CheckMute
-@onready var btn_hud_simple: Button = $PauseMenu/SettingsPanel/Panel/VBox/HudRow/BtnHudSimple
-@onready var btn_hud_pro: Button = $PauseMenu/SettingsPanel/Panel/VBox/HudRow/BtnHudPro
-@onready var lbl_ui_detail_help: Label = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/LblUiDetailHelp")
-@onready var btn_replay_hints: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnReplayHints
-@onready var btn_close_settings: Button = $PauseMenu/SettingsPanel/Panel/VBox/BtnCloseSettings
-@onready var check_haptics: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/HapticsRow/CheckHaptics")
-@onready var btn_haptics_test: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/HapticsRow/BtnHapticsTest")
-@onready var check_reduce_motion: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/CheckReduceMotion")
-@onready var check_shake: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/CheckShake")
-@onready var btn_tab_audio: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/TabRow/BtnTabAudio")
-@onready var btn_tab_video: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/TabRow/BtnTabVideo")
-@onready var btn_tab_controls: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/TabRow/BtnTabControls")
-@onready var btn_tab_accessibility: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/TabRow/BtnTabAccessibility")
-@onready var btn_open_controls_from_settings: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/BtnOpenControlsFromSettings")
+@onready var btn_quality_low: Button = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/BtnQualityLow
+@onready var btn_quality_balanced: Button = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/BtnQualityBalanced
+@onready var btn_quality_high: Button = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/BtnQualityHigh
+@onready var slider_master: HSlider = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowMaster/SliderMaster
+@onready var slider_music: HSlider = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowMusic/SliderMusic
+@onready var slider_sfx: HSlider = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowSfx/SliderSfx
+@onready var check_mute: CheckBox = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/CheckMute
+@onready var btn_hud_simple: Button = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/HudRow/BtnHudSimple
+@onready var btn_hud_pro: Button = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/HudRow/BtnHudPro
+@onready var lbl_ui_detail_help: Label = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/LblUiDetailHelp")
+@onready var btn_replay_hints: Button = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/BtnReplayHints
+@onready var btn_close_settings: Button = $PauseMenu/SettingsPanel/Panel/Scroll/VBox/BtnCloseSettings
+@onready var check_haptics: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/HapticsRow/CheckHaptics")
+@onready var btn_haptics_test: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/HapticsRow/BtnHapticsTest")
+@onready var check_reduce_motion: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/CheckReduceMotion")
+@onready var check_shake: CheckBox = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/CheckShake")
+@onready var btn_tab_audio: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow/BtnTabAudio")
+@onready var btn_tab_video: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow/BtnTabVideo")
+@onready var btn_tab_controls: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow/BtnTabControls")
+@onready var btn_tab_accessibility: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow/BtnTabAccessibility")
+@onready var btn_open_controls_from_settings: Button = get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/BtnOpenControlsFromSettings")
 
 # Controls Panel
 @onready var btn_close_controls: Button = $ControlsPanel/Panel/VBox/BtnClose
@@ -3962,7 +3963,7 @@ func _setup_style_and_panels() -> void:
 	btn_controls_pause.text = "HELP"
 	if btn_open_controls_from_settings != null:
 		btn_open_controls_from_settings.text = "OPEN HELP"
-	var controls_summary := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/LblControlsSummary") as Label
+	var controls_summary := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/LblControlsSummary") as Label
 	if controls_summary != null:
 		controls_summary.text = "Keyboard and touch controls are in Help."
 	# Title blocked label, inserted right above the launch button.
@@ -4005,11 +4006,11 @@ func _setup_style_and_panels() -> void:
 	# Settings panel rows and tabs.
 	for b in [btn_quality_low, btn_quality_balanced, btn_quality_high, btn_hud_simple, btn_hud_pro, btn_replay_hints, btn_haptics_test, btn_open_controls_from_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility]:
 		_style_muted_button(b)
-	InterfaceStyle.style_label($PauseMenu/SettingsPanel/Panel/VBox/Title as Label, "display_m", InterfaceStyle.IVORY)
+	InterfaceStyle.style_label($PauseMenu/SettingsPanel/Panel/Scroll/VBox/Title as Label, "display_m", InterfaceStyle.IVORY)
 	for path in ["LblAudio", "LblGraphics", "LblHud", "LblControlsTab", "LblAccessibility"]:
-		var lbl := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/" + path) as Label
+		var lbl := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/" + path) as Label
 		InterfaceStyle.style_label(lbl, "label_sm", InterfaceStyle.SKY)
-	InterfaceStyle.style_label(get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/LblControlsSummary") as Label, "body", InterfaceStyle.SAND)
+	InterfaceStyle.style_label(get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/LblControlsSummary") as Label, "body", InterfaceStyle.SAND)
 	InterfaceStyle.style_label(lbl_ui_detail_help, "label_sm", InterfaceStyle.SAND)
 	# Controls panel.
 	InterfaceStyle.style_label($ControlsPanel/Panel/VBox/Title as Label, "title", InterfaceStyle.IVORY)
@@ -4030,7 +4031,7 @@ func _setup_style_and_panels() -> void:
 	if stats_row != null:
 		stats_row.add_theme_constant_override("separation", 8)
 	# Camera shake checkbox (kept in settings).
-	var settings_vbox: VBoxContainer = $PauseMenu/SettingsPanel/Panel/VBox
+	var settings_vbox: VBoxContainer = $PauseMenu/SettingsPanel/Panel/Scroll/VBox
 	# Round 29: one dev row under UI detail. It is the only way locks return.
 	if btn_unlock_all_parts == null:
 		var dev_btn := Button.new()
@@ -4070,7 +4071,7 @@ func _apply_settings_tab() -> void:
 	for key in groups.keys():
 		var shown: bool = key == tab
 		for node_name in groups[key]:
-			var n := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox/" + str(node_name)) as Control
+			var n := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/" + str(node_name)) as Control
 			if n != null:
 				n.visible = shown
 	var tab_buttons := {"audio": btn_tab_audio, "video": btn_tab_video, "controls": btn_tab_controls, "accessibility": btn_tab_accessibility}
@@ -4227,15 +4228,17 @@ func _layout_responsive() -> void:
 			_set_ctrl_rect(pause_panel, Rect2(12, 8, vp.x - 24, vp.y - 29))
 		else:
 			_set_ctrl_rect(pause_panel, Rect2((vp.x - 560.0) * 0.5, (vp.y - 600.0) * 0.5, 560, 600))
-	# Settings panel.
+	# Settings panel. Compact and safe-rect fit, tab content scrolls in its own ScrollContainer.
 	var settings_p := get_node_or_null("PauseMenu/SettingsPanel/Panel") as Control
 	if settings_p != null:
+		var sp_safe: Rect2 = SafeArea.for_viewport(vp)
 		if compact:
-			_set_ctrl_rect(settings_p, Rect2(12, 8, vp.x - 24, vp.y - 29))
+			var pm: float = 8.0
+			_set_ctrl_rect(settings_p, Rect2(sp_safe.position.x + pm, sp_safe.position.y + pm, maxf(300.0, sp_safe.size.x - pm * 2.0), maxf(240.0, sp_safe.size.y - pm * 2.0)))
 		else:
-			var sw := minf(680.0, vp.x - 48.0)
-			var sh := minf(680.0, vp.y - 40.0)
-			_set_ctrl_rect(settings_p, Rect2((vp.x - sw) * 0.5, (vp.y - sh) * 0.5, sw, sh))
+			var sw := minf(680.0, maxf(320.0, sp_safe.size.x - 48.0))
+			var sh := minf(680.0, maxf(300.0, sp_safe.size.y - 40.0))
+			_set_ctrl_rect(settings_p, Rect2(sp_safe.position.x + (sp_safe.size.x - sw) * 0.5, sp_safe.position.y + (sp_safe.size.y - sh) * 0.5, sw, sh))
 		var ssb := settings_p.get_theme_stylebox("panel")
 		if ssb is StyleBoxFlat:
 			var sm := 8.0 if compact else 16.0
@@ -4243,21 +4246,52 @@ func _layout_responsive() -> void:
 			(ssb as StyleBoxFlat).content_margin_right = sm
 			(ssb as StyleBoxFlat).content_margin_top = sm
 			(ssb as StyleBoxFlat).content_margin_bottom = sm
-		var settings_vbox := get_node_or_null("PauseMenu/SettingsPanel/Panel/VBox") as VBoxContainer
+		var settings_scroll := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll") as ScrollContainer
+		if settings_scroll != null:
+			settings_scroll.clip_contents = true
+			settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			settings_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		var settings_vbox := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox") as VBoxContainer
 		if settings_vbox != null:
-			settings_vbox.add_theme_constant_override("separation", 2 if compact else 5)
+			settings_vbox.add_theme_constant_override("separation", 8)
+			settings_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var settings_title := settings_vbox.get_node_or_null("Title") as Label if settings_vbox != null else null
 		if settings_title != null:
 			settings_title.add_theme_font_size_override("font_size", 18 if compact else 22)
+			settings_title.custom_minimum_size = Vector2(0, 24 if compact else 30)
 		if lbl_ui_detail_help != null:
 			lbl_ui_detail_help.add_theme_font_size_override("font_size", 11 if compact else 12)
-			lbl_ui_detail_help.autowrap_mode = TextServer.AUTOWRAP_OFF
-		for sb in [btn_quality_low, btn_quality_balanced, btn_quality_high]:
+			lbl_ui_detail_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var tab_row := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow") as HBoxContainer
+		if tab_row != null:
+			tab_row.add_theme_constant_override("separation", 8)
+			tab_row.custom_minimum_size = Vector2(0, 44)
+		for row_name in ["RowMaster", "RowMusic", "RowSfx", "HapticsRow"]:
+			var row := get_node_or_null("PauseMenu/SettingsPanel/Panel/Scroll/VBox/" + row_name) as HBoxContainer
+			if row != null:
+				row.add_theme_constant_override("separation", 8)
+				row.custom_minimum_size = Vector2(0, 44)
+				for ch in row.get_children():
+					if ch is Control:
+						(ch as Control).custom_minimum_size = Vector2((ch as Control).custom_minimum_size.x, 44)
+						if ch is Label:
+							(ch as Label).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		for cb in [check_mute, check_haptics, check_reduce_motion, check_shake]:
+			if cb != null:
+				cb.custom_minimum_size = Vector2(0, 44)
+				cb.add_theme_font_size_override("font_size", 14)
+				cb.set_meta("no_scale", true)
+		for sb in [btn_quality_low, btn_quality_balanced, btn_quality_high, btn_hud_simple, btn_hud_pro, btn_close_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_unlock_all_parts, btn_open_controls_from_settings, btn_replay_hints, btn_haptics_test]:
 			if sb != null:
-				sb.custom_minimum_size = Vector2(0, 34 if compact else 40)
-		for tb in [btn_hud_simple, btn_hud_pro, btn_close_settings, btn_tab_audio, btn_tab_video, btn_tab_controls, btn_tab_accessibility, btn_unlock_all_parts]:
-			if tb != null:
-				tb.custom_minimum_size = Vector2(tb.custom_minimum_size.x, 38 if compact else 44)
+				sb.custom_minimum_size = Vector2(sb.custom_minimum_size.x, 44)
+				sb.add_theme_font_size_override("font_size", 13 if compact else 14)
+				sb.set_meta("no_scale", true)
+		for hdr in ["LblAudio", "LblGraphics", "LblHud", "LblControlsTab", "LblAccessibility"]:
+			var hl := settings_vbox.get_node_or_null(hdr) as Label if settings_vbox != null else null
+			if hl != null:
+				hl.custom_minimum_size = Vector2(0, 14)
+		if settings_p.has_method("apply_layout"):
+			settings_p.call("apply_layout", vp)
 	_layout_top_message_lane()
 	# Controls panel.
 	var controls_p := get_node_or_null("ControlsPanel/Panel") as Control

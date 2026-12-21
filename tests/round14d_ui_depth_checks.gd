@@ -222,7 +222,7 @@ func _section_settings_ui() -> void:
 		var help_r := helper.get_global_rect()
 		check(_rect_in_view(help_r, vp), label + ": helper outside viewport " + str(help_r))
 		check(panel.get_global_rect().encloses(help_r), label + ": helper outside panel " + str(help_r))
-		var row_r: Rect2 = menu.get_node("PauseMenu/SettingsPanel/Panel/VBox/HudRow").get_global_rect()
+		var row_r: Rect2 = menu.get_node("PauseMenu/SettingsPanel/Panel/Scroll/VBox/HudRow").get_global_rect()
 		check(not _overlap(row_r, help_r), label + ": helper overlaps Simple/Advanced row")
 		var close_r: Rect2 = menu.btn_close_settings.get_global_rect()
 		check(_rect_in_view(close_r, vp), label + ": close outside viewport " + str(close_r))

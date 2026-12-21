@@ -292,22 +292,28 @@ offset_bottom = 340.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="VBox" type="VBoxContainer" parent="PauseMenu/SettingsPanel/Panel"]
+[node name="Scroll" type="ScrollContainer" parent="PauseMenu/SettingsPanel/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 5
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
 
-[node name="Title" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="VBox" type="VBoxContainer" parent="PauseMenu/SettingsPanel/Panel/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.956863, 0.933333, 0.894118, 1)
 theme_override_font_sizes/font_size = 22
 text = "SETTINGS"
 horizontal_alignment = 1
 
-[node name="TabRow" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="TabRow" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="BtnTabAudio" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox/TabRow"]
+[node name="BtnTabAudio" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -315,7 +321,7 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 13
 text = "AUDIO"
 
-[node name="BtnTabVideo" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox/TabRow"]
+[node name="BtnTabVideo" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -323,7 +329,7 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 13
 text = "VIDEO"
 
-[node name="BtnTabControls" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox/TabRow"]
+[node name="BtnTabControls" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -331,7 +337,7 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 13
 text = "CONTROLS"
 
-[node name="BtnTabAccessibility" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox/TabRow"]
+[node name="BtnTabAccessibility" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/TabRow"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -339,125 +345,125 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 13
 text = "ACCESSIBILITY"
 
-[node name="LblAudio" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="LblAudio" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.780392, 0.909804, 1)
 theme_override_font_sizes/font_size = 12
 text = "AUDIO"
 
-[node name="RowMaster" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="RowMaster" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Label" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox/RowMaster"]
+[node name="Label" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowMaster"]
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Master"
 
-[node name="SliderMaster" type="HSlider" parent="PauseMenu/SettingsPanel/Panel/VBox/RowMaster"]
+[node name="SliderMaster" type="HSlider" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowMaster"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 100.0
 step = 1.0
 value = 80.0
 
-[node name="RowMusic" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="RowMusic" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Label" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox/RowMusic"]
+[node name="Label" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowMusic"]
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Music"
 
-[node name="SliderMusic" type="HSlider" parent="PauseMenu/SettingsPanel/Panel/VBox/RowMusic"]
+[node name="SliderMusic" type="HSlider" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowMusic"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 100.0
 step = 1.0
 value = 70.0
 
-[node name="RowSfx" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="RowSfx" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Label" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox/RowSfx"]
+[node name="Label" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowSfx"]
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Effects"
 
-[node name="SliderSfx" type="HSlider" parent="PauseMenu/SettingsPanel/Panel/VBox/RowSfx"]
+[node name="SliderSfx" type="HSlider" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/RowSfx"]
 layout_mode = 2
 size_flags_horizontal = 3
 max_value = 100.0
 step = 1.0
 value = 80.0
 
-[node name="CheckMute" type="CheckBox" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="CheckMute" type="CheckBox" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "Mute audio"
 
-[node name="HapticsRow" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="HapticsRow" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="CheckHaptics" type="CheckBox" parent="PauseMenu/SettingsPanel/Panel/VBox/HapticsRow"]
+[node name="CheckHaptics" type="CheckBox" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/HapticsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "Haptics"
 
-[node name="BtnHapticsTest" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox/HapticsRow"]
+[node name="BtnHapticsTest" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/HapticsRow"]
 custom_minimum_size = Vector2(110, 44)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 13
 text = "TEST"
 
-[node name="LblGraphics" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="LblGraphics" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.780392, 0.909804, 1)
 theme_override_font_sizes/font_size = 12
 text = "VIDEO"
 
-[node name="BtnQualityLow" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="BtnQualityLow" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "○  Low"
 
-[node name="BtnQualityBalanced" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="BtnQualityBalanced" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "○  Balanced"
 
-[node name="BtnQualityHigh" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="BtnQualityHigh" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "○  High"
 
-[node name="LblHud" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="LblHud" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.780392, 0.909804, 1)
 theme_override_font_sizes/font_size = 12
 text = "UI DETAIL"
 
-[node name="HudRow" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="HudRow" type="HBoxContainer" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="BtnHudSimple" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox/HudRow"]
+[node name="BtnHudSimple" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/HudRow"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -465,7 +471,7 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "●  Simple"
 
-[node name="BtnHudPro" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox/HudRow"]
+[node name="BtnHudPro" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox/HudRow"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -473,59 +479,59 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "○  Advanced"
 
-[node name="LblUiDetailHelp" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="LblUiDetailHelp" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.72549, 0.658824, 1)
 theme_override_font_sizes/font_size = 12
 text = "Simple uses plain words. Advanced shows exact orbit terms and more numbers."
 autowrap_mode = 2
 
-[node name="LblControlsTab" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="LblControlsTab" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.780392, 0.909804, 1)
 theme_override_font_sizes/font_size = 12
 text = "CONTROLS"
 
-[node name="LblControlsSummary" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="LblControlsSummary" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.768627, 0.72549, 0.658824, 1)
 theme_override_font_sizes/font_size = 13
 text = "Keyboard and touch controls are in Help."
 autowrap_mode = 2
 
-[node name="BtnOpenControlsFromSettings" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="BtnOpenControlsFromSettings" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "OPEN HELP"
 
-[node name="LblAccessibility" type="Label" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="LblAccessibility" type="Label" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.780392, 0.909804, 1)
 theme_override_font_sizes/font_size = 12
 text = "ACCESSIBILITY"
 
-[node name="CheckReduceMotion" type="CheckBox" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="CheckReduceMotion" type="CheckBox" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "Reduce motion"
 
-[node name="CheckShake" type="CheckBox" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="CheckShake" type="CheckBox" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "Camera shake"
 
-[node name="BtnReplayHints" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="BtnReplayHints" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "REPLAY FIRST-FLIGHT HINTS"
 
-[node name="BtnCloseSettings" type="Button" parent="PauseMenu/SettingsPanel/Panel/VBox"]
+[node name="BtnCloseSettings" type="Button" parent="PauseMenu/SettingsPanel/Panel/Scroll/VBox"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0

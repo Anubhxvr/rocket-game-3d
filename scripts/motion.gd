@@ -270,6 +270,9 @@ func fade(to_alpha: float, dur_ms: int = SHORT_MS, delay: float = 0.0) -> Tween:
 	t.tween_property(visual, "modulate:a", to_alpha, _sec(use_ms)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	return t
 
+func _scale_target(v: float) -> Vector2:
+	return Vector2.ONE if (visual != null and visual.has_meta("no_scale")) else Vector2.ONE * v
+
 func hover_in() -> void:
 	if not _ready_visual():
 		return
@@ -285,7 +288,7 @@ func hover_in() -> void:
 		return
 	var col := Color(_rest_modulate.r * (1.0 + HOVER_BRIGHTEN), _rest_modulate.g * (1.0 + HOVER_BRIGHTEN), _rest_modulate.b * (1.0 + HOVER_BRIGHTEN), _rest_modulate.a)
 	t.set_parallel(true)
-	t.tween_property(visual, "scale", Vector2.ONE * HOVER_SCALE, _sec(HOVER_MS)).set_trans(HOVER_TRANS).set_ease(HOVER_EASE)
+	t.tween_property(visual, "scale", _scale_target(HOVER_SCALE), _sec(HOVER_MS)).set_trans(HOVER_TRANS).set_ease(HOVER_EASE)
 	t.tween_property(visual, "modulate", col, _sec(HOVER_MS)).set_trans(HOVER_TRANS).set_ease(HOVER_EASE)
 
 func hover_out() -> void:
@@ -319,7 +322,7 @@ func press_down() -> void:
 		return
 	var col := Color(_rest_modulate.r * (1.0 - PRESS_DARKEN), _rest_modulate.g * (1.0 - PRESS_DARKEN), _rest_modulate.b * (1.0 - PRESS_DARKEN), _rest_modulate.a)
 	t.set_parallel(true)
-	t.tween_property(visual, "scale", Vector2.ONE * PRESS_SCALE, _sec(PRESS_MS)).set_trans(PRESS_TRANS).set_ease(PRESS_EASE)
+	t.tween_property(visual, "scale", _scale_target(PRESS_SCALE), _sec(PRESS_MS)).set_trans(PRESS_TRANS).set_ease(PRESS_EASE)
 	t.tween_property(visual, "modulate", col, _sec(PRESS_MS)).set_trans(PRESS_TRANS).set_ease(PRESS_EASE)
 
 func release() -> void:
@@ -339,7 +342,7 @@ func release() -> void:
 	if t == null:
 		return
 	# Release to 1.03 then 1.0 over 180 ms total, TRANS_BACK on the bounce.
-	t.tween_property(visual, "scale", Vector2.ONE * RELEASE_PEAK_SCALE, 0.07).set_trans(RELEASE_TRANS).set_ease(RELEASE_EASE)
+	t.tween_property(visual, "scale", _scale_target(RELEASE_PEAK_SCALE), 0.07).set_trans(RELEASE_TRANS).set_ease(RELEASE_EASE)
 	t.tween_property(visual, "scale", Vector2.ONE, _sec(RELEASE_MS - 70)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(visual, "modulate", _rest_modulate, _sec(RELEASE_MS - 70)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
@@ -480,7 +483,7 @@ func card_hover_in() -> void:
 		return
 	var col := Color(_rest_modulate.r * (1.0 + HOVER_BRIGHTEN * 0.5), _rest_modulate.g * (1.0 + HOVER_BRIGHTEN * 0.5), _rest_modulate.b * (1.0 + HOVER_BRIGHTEN * 0.5), _rest_modulate.a)
 	t.set_parallel(true)
-	t.tween_property(visual, "scale", Vector2.ONE * HOVER_SCALE, _sec(CARD_HOVER_IN_MS)).set_trans(CARD_HOVER_TRANS).set_ease(CARD_HOVER_EASE)
+	t.tween_property(visual, "scale", _scale_target(HOVER_SCALE), _sec(CARD_HOVER_IN_MS)).set_trans(CARD_HOVER_TRANS).set_ease(CARD_HOVER_EASE)
 	t.tween_property(visual, "modulate", col, _sec(CARD_HOVER_IN_MS)).set_trans(CARD_HOVER_TRANS).set_ease(CARD_HOVER_EASE)
 	t.tween_property(visual, "position:y", _base_y + CARD_HOVER_LIFT_PX, _sec(CARD_HOVER_IN_MS)).set_trans(CARD_HOVER_TRANS).set_ease(CARD_HOVER_EASE)
 

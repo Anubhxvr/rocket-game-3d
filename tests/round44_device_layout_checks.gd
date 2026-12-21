@@ -141,7 +141,7 @@ func _is_clipped_out(c: Control, vp: Rect2) -> bool:
 	var n: Node = c.get_parent()
 	while n != null and n != _main:
 		if n is ScrollContainer and (n as Control).is_visible_in_tree():
-			if not r.intersects((n as Control).get_global_rect().grow(0.5)):
+			if not (n as Control).get_global_rect().grow(0.5).encloses(r):
 				return true
 		n = n.get_parent()
 	return false
@@ -808,6 +808,21 @@ func run() -> void:
 						await _frames(4)
 						if _menu.settings_panel != null and _menu.settings_panel.has_method("apply_layout"):
 							_menu.settings_panel.apply_layout(_size)
+						# Verify the settings content scrolls to its last row when it does not fit.
+						var _sp: Control = _menu.settings_panel
+						var _sc := _sp.get_node_or_null("Panel/Scroll") as ScrollContainer
+						var _sv := _sp.get_node_or_null("Panel/Scroll/VBox") as Control
+						var _close_btn := _sp.get_node_or_null("Panel/Scroll/VBox/BtnCloseSettings") as Control
+						if _sc != null and _sv != null and _close_btn != null:
+							var _needs_scroll: bool = _sv.size.y > _sc.size.y + 1.0
+							if _needs_scroll:
+								_sc.scroll_vertical = 100000
+								await _frames(2)
+								check(_sc.scroll_vertical > 0, "%s settings scroll did not move at %s" % [_profile, str(_size)])
+								var _cr := _close_btn.get_global_rect()
+								check(_inside_safe(_cr, _safe.rect_for(_size)), "%s settings close outside safe after scroll rect=%s" % [_profile, str(_cr)])
+								_sc.scroll_vertical = 0
+								await _frames(2)
 						await _measure_node(_menu.settings_panel)
 			_menu.settings_panel.visible = false
 			if bool(_gm.get("is_paused")):

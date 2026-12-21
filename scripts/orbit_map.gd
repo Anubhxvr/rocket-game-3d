@@ -1,4 +1,5 @@
 extends Control
+const SafeArea = preload("res://scripts/ui_safe_area.gd")
 ## Round 20 full-screen orbital map (layer 20). Replaces the HUD while open.
 ## One custom-drawn plot plus an opaque data rail. No old nudge/APSIS/WARP NODE/
 ## DEORBIT keys. Tags use the 8-slot collision algorithm and a 4/6 cap.
@@ -837,9 +838,16 @@ func _fleet_groups() -> Array:
 	return out
 
 func _fleet_sheet_rect() -> Rect2:
-	if phone:
-		return Rect2(120, 24, 604, 344)
-	return Rect2((vp.x - 620.0) * 0.5, maxf(70.0, (vp.y - 380.0) * 0.5), 620, 380)
+	var sr: Rect2 = SafeArea.for_viewport(vp)
+	if vp.y < 420.0:
+		var m: float = 8.0
+		return Rect2(sr.position.x + m, sr.position.y + m, maxf(320.0, sr.size.x - m * 2.0), maxf(280.0, sr.size.y - m * 2.0))
+	var w: float = minf(620.0, maxf(320.0, sr.size.x - 16.0))
+	var h: float = minf(380.0, maxf(280.0, sr.size.y - 16.0))
+	return Rect2(sr.position.x + (sr.size.x - w) * 0.5, sr.position.y + maxf(8.0, (sr.size.y - h) * 0.5), w, h)
+
+func _fleet_rows_per_page() -> int:
+	return 3 if _fleet_sheet_rect().size.y < 375.0 else 4
 
 func _fleet_total_pages() -> int:
 	var f = _get_fleet()
@@ -849,7 +857,7 @@ func _fleet_total_pages() -> int:
 	for c in f.craft_list():
 		if _fleet_visible(c):
 			shown += 1
-	return maxi(1, int(ceil(float(shown) / 4.0)))
+	return maxi(1, int(ceil(float(shown) / float(_fleet_rows_per_page()))))
 
 func _fleet_shown_records() -> Array:
 	var f = _get_fleet()
@@ -869,25 +877,26 @@ func _fleet_sheet_controls() -> Array:
 	var r := _fleet_sheet_rect()
 	var x0: float = r.position.x + 12.0
 	var y0: float = r.position.y + 8.0
-	out.append({"id": "fleet_close", "rect": Rect2(r.end.x - 52.0, y0, 44, 44)})
+	out.append({"id": "fleet_close", "rect": Rect2(r.end.x - 12.0 - 44.0, y0, 44, 44)})
 	out.append({"id": "fleet_page_prev", "rect": Rect2(x0, y0, 44, 44)})
-	out.append({"id": "fleet_page_next", "rect": Rect2(x0 + 48.0, y0, 44, 44)})
-	var chip_y: float = y0 + 44.0
+	out.append({"id": "fleet_page_next", "rect": Rect2(x0 + 52.0, y0, 44, 44)})
+	var chip_y: float = y0 + 52.0
 	for i in 3:
-		out.append({"id": "fleet_chip_" + ["craft", "debris", "orbits"][i], "rect": Rect2(x0 + float(i) * 86.0, chip_y, 80, 44)})
-	out.append({"id": "fleet_skip", "rect": Rect2(x0 + 262.0, chip_y, 96, 44)})
-	out.append({"id": "fleet_clean_debris", "rect": Rect2(r.end.x - 148.0, chip_y, 136, 44)})
-	var row_y0: float = chip_y + 44.0
+		out.append({"id": "fleet_chip_" + ["craft", "debris", "orbits"][i], "rect": Rect2(x0 + float(i) * 88.0, chip_y, 80, 44)})
+	out.append({"id": "fleet_skip", "rect": Rect2(x0 + 264.0, chip_y, 96, 44)})
+	out.append({"id": "fleet_clean_debris", "rect": Rect2(r.end.x - 12.0 - 136.0, chip_y, 136, 44)})
+	var row_y0: float = chip_y + 52.0
+	var rpp: int = _fleet_rows_per_page()
 	var shown: Array = _fleet_shown_records()
-	var pages: int = maxi(1, int(ceil(float(shown.size()) / 4.0)))
+	var pages: int = maxi(1, int(ceil(float(shown.size()) / float(rpp))))
 	_fleet_page = clampi(_fleet_page, 0, pages - 1)
-	for i in 4:
-		var idx: int = _fleet_page * 4 + i
+	for i in rpp:
+		var idx: int = _fleet_page * rpp + i
 		if idx >= shown.size():
 			break
 		var c: Dictionary = shown[idx]
-		out.append({"id": "fleet_row_" + str(c.get("id", "")), "rect": Rect2(x0, row_y0 + float(i) * 44.0, r.size.x - 24.0, 44.0), "craft_id": str(c.get("id", ""))})
-	var act_y: float = row_y0 + 4.0 * 44.0
+		out.append({"id": "fleet_row_" + str(c.get("id", "")), "rect": Rect2(x0, row_y0 + float(i) * 52.0, r.size.x - 24.0, 44.0), "craft_id": str(c.get("id", ""))})
+	var act_y: float = row_y0 + float(rpp) * 52.0
 	if _fleet_confirm_clean:
 		var half: float = (r.size.x - 32.0) * 0.5
 		out.append({"id": "fleet_clean_cancel", "rect": Rect2(x0, act_y + 18.0, half, 44)})
@@ -896,7 +905,7 @@ func _fleet_sheet_controls() -> Array:
 		out.append({"id": "fleet_rename_cancel", "rect": Rect2(r.end.x - 196.0, act_y, 88, 44)})
 		out.append({"id": "fleet_rename_save", "rect": Rect2(r.end.x - 100.0, act_y, 88, 44)})
 	else:
-		var gap: float = 4.0
+		var gap: float = 8.0
 		var bw: float = (r.size.x - 24.0 - gap * 3.0) / 4.0
 		for i in 4:
 			out.append({"id": "fleet_action_" + ["fly", "target", "rename", "delete"][i], "rect": Rect2(x0 + float(i) * (bw + gap), act_y, bw, 44)})
@@ -1002,38 +1011,39 @@ func _draw_fleet_sheet() -> void:
 	_box(r, T.A_HUD_RAIL, T.A_HUD_BORDER, 14)
 	var x0: float = r.position.x + 12.0
 	var y0: float = r.position.y + 8.0
-	var pages: int = maxi(1, int(ceil(float(_fleet_shown_records().size()) / 4.0)))
+	var rpp: int = _fleet_rows_per_page()
+	var pages: int = maxi(1, int(ceil(float(_fleet_shown_records().size()) / float(rpp))))
 	_txt("FLEET (%d)" % f.count(), x0 + 100.0, y0 + 28.0, 15, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.06)
-	_txt("%d/%d" % [_fleet_page + 1, pages], x0 + 48.0, y0 + 47.0, 10, T.A_HUD_TEXT2, true, true)
+	_txt("%d/%d" % [_fleet_page + 1, pages], x0 + 96.0, y0 + 40.0, 10, T.A_HUD_TEXT2, true, true)
 	# Close X.
-	var cr := Rect2(r.end.x - 52.0, y0, 44, 44)
+	var cr := Rect2(r.end.x - 12.0 - 44.0, y0, 44, 44)
 	var cc := cr.get_center()
 	draw_line(cc + Vector2(-6, -6), cc + Vector2(6, 6), T.A_HUD_TEXT, 2.0, true)
 	draw_line(cc + Vector2(6, -6), cc + Vector2(-6, 6), T.A_HUD_TEXT, 2.0, true)
 	# Chips.
-	var chip_y: float = y0 + 44.0
+	var chip_y: float = y0 + 52.0
 	var chips: Array = [["fleet_chip_craft", "Craft", _fleet_show_craft], ["fleet_chip_debris", "Debris", _fleet_show_debris], ["fleet_chip_orbits", "Orbits", _fleet_show_orbits]]
 	for i in chips.size():
 		var ch: Array = chips[i]
 		var bg: Color = Color(T.A_HUD_ORANGE.r, T.A_HUD_ORANGE.g, T.A_HUD_ORANGE.b, 0.18) if bool(ch[2]) else T.A_HUD_SURFACE
-		_box(Rect2(x0 + float(i) * 86.0, chip_y, 80, 44), bg, T.A_HUD_ORANGE if bool(ch[2]) else T.A_HUD_BORDER, 10, 2 if bool(ch[2]) else 1)
-		_txt(str(ch[1]), x0 + float(i) * 86.0 + 40.0, chip_y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
-	var skip_r := Rect2(x0 + 262.0, chip_y, 96, 44)
+		_box(Rect2(x0 + float(i) * 88.0, chip_y, 80, 44), bg, T.A_HUD_ORANGE if bool(ch[2]) else T.A_HUD_BORDER, 10, 2 if bool(ch[2]) else 1)
+		_txt(str(ch[1]), x0 + float(i) * 88.0 + 40.0, chip_y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var skip_r := Rect2(x0 + 264.0, chip_y, 96, 44)
 	_box(skip_r, T.A_HUD_SURFACE, T.A_HUD_CYAN, 10)
 	_txt("Time Skip", skip_r.position.x + skip_r.size.x * 0.5, skip_r.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
-	var clean_r := Rect2(r.end.x - 148.0, chip_y, 136, 44)
+	var clean_r := Rect2(r.end.x - 12.0 - 136.0, chip_y, 136, 44)
 	_box(clean_r, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
 	_txt("Clean Debris", clean_r.position.x + clean_r.size.x * 0.5, clean_r.position.y + 27.0, 11, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 	# Rows.
-	var row_y0: float = chip_y + 44.0
+	var row_y0: float = chip_y + 52.0
 	var shown: Array = _fleet_shown_records()
-	for i in 4:
-		var idx: int = _fleet_page * 4 + i
+	for i in rpp:
+		var idx: int = _fleet_page * rpp + i
 		if idx >= shown.size():
 			break
 		var c: Dictionary = shown[idx]
 		var cid: String = str(c.get("id", ""))
-		var rr := Rect2(x0, row_y0 + float(i) * 44.0, r.size.x - 24.0, 44.0)
+		var rr := Rect2(x0, row_y0 + float(i) * 52.0, r.size.x - 24.0, 44.0)
 		var sel: bool = cid == _fleet_selected_id
 		_box(rr, T.A_HUD_SURFACE, T.A_HUD_ORANGE if sel else T.A_HUD_BORDER, 10, 2 if sel else 1)
 		var nm: String = str(c.get("name", cid))
@@ -1044,12 +1054,12 @@ func _draw_fleet_sheet() -> void:
 		_txt("%d%%" % int(round(f.fuel_percent(c))), rr.position.x + 292.0, rr.position.y + 27.0, 11, T.A_HUD_TEXT, true, true)
 		_txt(f.status_text(c), rr.position.x + rr.size.x - 10.0, rr.position.y + 27.0, 10, T.A_HUD_TEXT2, true, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	# Action row or confirm.
-	var act_y: float = row_y0 + 4.0 * 44.0
+	var act_y: float = row_y0 + float(rpp) * 52.0
 	if _fleet_confirm_clean:
 		_txt(f.debris_confirm_text(), x0, act_y + 14.0, 11, T.A_HUD_TEXT, false, false, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0)
 		var half: float = (r.size.x - 32.0) * 0.5
-		var c0 := Rect2(x0, act_y + 18.0, half, 44)
-		var c1 := Rect2(x0 + half + 8.0, act_y + 18.0, half, 44)
+		var c0 := Rect2(x0, act_y, half, 44)
+		var c1 := Rect2(x0 + half + 8.0, act_y, half, 44)
 		_box(c0, T.A_HUD_SURFACE, T.A_HUD_BORDER, 10)
 		_txt("Stay", c0.position.x + c0.size.x * 0.5, c0.position.y + 27.0, 12, T.A_HUD_TEXT, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 		_box(c1, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 10, 0)
@@ -1062,7 +1072,7 @@ func _draw_fleet_sheet() -> void:
 		_box(c1r, T.A_HUD_ORANGE, T.A_HUD_ORANGE, 10, 0)
 		_txt("Save", c1r.position.x + c1r.size.x * 0.5, c1r.position.y + 27.0, 11, T.A_HUD_ON_ORANGE, true, false, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		var gap: float = 4.0
+		var gap: float = 8.0
 		var bw: float = (r.size.x - 24.0 - gap * 3.0) / 4.0
 		var labels: Array = ["Fly", "Target", "Rename", "Delete"]
 		for i in 4:
