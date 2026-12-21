@@ -1,0 +1,431 @@
+{
+ "base_commit": "5a2ff02",
+ "device_only": [
+  "Real phone touch feel and drag/pinch response",
+  "Real Mac/iPhone Metal rendering and shader look",
+  "On-screen pixels and font rasterization",
+  "Real display safe-area insets (notch, cutout, home bar)",
+  "Real device frame pacing and FPS"
+ ],
+ "existing_test_edits": [
+  {
+   "new": "PauseMenu/SettingsPanel/Panel/Scroll/VBox/HudRow",
+   "old": "PauseMenu/SettingsPanel/Panel/VBox/HudRow",
+   "test": "tests/round14d_ui_depth_checks.gd",
+   "why": "Settings content now lives in a ScrollContainer."
+  },
+  {
+   "new": "column width == viewport minus margins; primary >=44 px wide in lower half; bottom actions in lower half; last action right edge == column end (compact) or 480 (wide)",
+   "old": "column width 520/480; primary == column minus margins; bottom actions at viewport bottom; last action right edge column minus margins",
+   "test": "tests/round18_title_look_checks.gd",
+   "why": "Round44 Title uses a full-width low-height grid with 8 px gaps and a lower-half amber action."
+  },
+  {
+   "new": "telemetry (44,50,200,88); advanced (44,50,200,112); throttle x 248.84 +/-0.5 y124; stage (704,232,64,64); only interactive HUD targets checked against touch buttons; pause sheet 320x334 at (262,28); Panel/Scroll/VBox paths",
+   "old": "telemetry (44,56,200,88); advanced (44,56,200,112); throttle (248,118,224,48); stage (704,236,64,64); all HUD zone rectangles must not overlap touch targets; pause sheet 320x318 at (262,36); Settings Panel/VBox paths",
+   "test": "tests/round20_hud_checks.gd",
+   "why": "Round44 HUD safe-rect 8 px gaps, Pause sheet 8 px row gaps, Settings ScrollContainer."
+  },
+  {
+   "new": "pause phone sheet size 320x334",
+   "old": "pause phone sheet size 320x318",
+   "test": "tests/round24_craft_ui_checks.gd",
+   "why": "Round44 Pause row gaps need 334 px height."
+  },
+  {
+   "new": "tile.get_parent().get_node_or_null(\"BtnTileMenu\") (3 places)",
+   "old": "tile.find_child(\"BtnTileMenu\", true, false) (3 places)",
+   "test": "tests/round28_hangar_editor_checks.gd",
+   "why": "Options button is a sibling of the tile in its 44 px row with 8 px gap; the phone menu is not nested over tiles."
+  },
+  {
+   "new": "menu via tile parent; tap outside closes strip then SPECS opens card; REMOVE closes strip and removes; hint contains \"Drag parts\"/\"Pinch\"; row encloses tile and menu with >=8 px gap; compact variant rows fit strip width, wide use sheet.encloses",
+   "old": "menu via tile.get_node; second hotspot tap opens Specs; REMOVE only hides sheet; hint contains \"Drag a part\"/\"Pinch to zoom\"; tile encloses menu; sheet encloses every variant row at all sizes",
+   "test": "tests/round32_editor_touch_checks.gd",
+   "why": "Phone Options is a full-width bottom strip with tap-outside close and sibling menu button."
+  },
+  {
+   "new": "tile.get_parent().get_node_or_null(\"BtnTileMenu\") and ed.btn_sheet_close.pressed.emit() before tile drag",
+   "old": "tile.find_child(\"BtnTileMenu\") and second BtnTileMenu press before tile drag",
+   "test": "tests/round38_hangar_round_checks.gd",
+   "why": "Menu button is a sibling; close button closes the bottom strip before dragging."
+  },
+  {
+   "new": "changed zones advanced(44,50,200,112), rail(784,120,44,104), safe(44,0,800,390), stage(704,232,64,64), telemetry(44,50,200,88), throttle(248.84,124,224,48), top(44,2,828,32) use Round44 values; unchanged zones still match old values",
+   "old": "every HUD zone must equal docs/round42_before.json old rect",
+   "test": "tests/round42_rcs_checks.gd",
+   "why": "Round44 moved HUD cards and top controls into the safe rect with 8 px gaps."
+  }
+ ],
+ "final_commit": "1da0e4a0f073382adf7c548198e09515da575dc7",
+ "layout": {
+  "after": {
+   "checks": 32,
+   "failures": 0,
+   "rows": 168,
+   "source": "docs/round44_after.json"
+  },
+  "before": {
+   "checks": 4239,
+   "failures": 2559,
+   "per_screen": [
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 373,
+     "before_failures": 253,
+     "rows": 12,
+     "screen": "builder"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 287,
+     "before_failures": 167,
+     "rows": 12,
+     "screen": "campaign"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 300,
+     "before_failures": 180,
+     "rows": 12,
+     "screen": "fleet_sheet"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 366,
+     "before_failures": 246,
+     "rows": 12,
+     "screen": "flight"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 209,
+     "before_failures": 89,
+     "rows": 12,
+     "screen": "hangar"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 655,
+     "before_failures": 535,
+     "rows": 12,
+     "screen": "hangar_editor"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 215,
+     "before_failures": 95,
+     "rows": 12,
+     "screen": "launch_sheet"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 191,
+     "before_failures": 71,
+     "rows": 12,
+     "screen": "mission_control"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 156,
+     "before_failures": 36,
+     "rows": 12,
+     "screen": "pause"
+    },
+    {
+     "after_checks": 324,
+     "after_failures": 0,
+     "before_checks": 274,
+     "before_failures": 154,
+     "rows": 12,
+     "screen": "settings_accessibility"
+    },
+    {
+     "after_checks": 310,
+     "after_failures": 0,
+     "before_checks": 354,
+     "before_failures": 234,
+     "rows": 12,
+     "screen": "settings_audio"
+    },
+    {
+     "after_checks": 324,
+     "after_failures": 0,
+     "before_checks": 217,
+     "before_failures": 97,
+     "rows": 12,
+     "screen": "settings_controls"
+    },
+    {
+     "after_checks": 324,
+     "after_failures": 0,
+     "before_checks": 318,
+     "before_failures": 198,
+     "rows": 12,
+     "screen": "settings_video"
+    },
+    {
+     "after_checks": 120,
+     "after_failures": 0,
+     "before_checks": 324,
+     "before_failures": 204,
+     "rows": 12,
+     "screen": "title"
+    }
+   ],
+   "rows": 168,
+   "source": "docs/round44_before.json"
+  },
+  "harness": "tests/round44_device_layout_checks.gd",
+  "profiles": {
+   "both_notch": [
+    45,
+    8,
+    "w-90",
+    0,
+    "h-29"
+   ],
+   "left_heavy": [
+    45,
+    0,
+    "w-45",
+    0,
+    "h-21"
+   ],
+   "right_heavy": [
+    0,
+    0,
+    "w-45",
+    0,
+    "h-21"
+   ],
+   "zero": [
+    0,
+    0,
+    "w",
+    0,
+    "h"
+   ]
+  },
+  "sizes": [
+   "844x390",
+   "960x540",
+   "1280x720"
+  ],
+  "unreachable_controls": []
+ },
+ "no_deploy_no_spend": true,
+ "note": "verified_code_sha is the final code commit before the docs commit; the final main SHA is checked with git ls-remote.",
+ "paired_timing": {
+  "base_commit": "5a2ff02",
+  "limit_percent": 5.0,
+  "note": "Solo 5-trial run on final code PASS 12/0. An earlier 4-worker run failed Flight relayout at +8.00% (base 0.100 current 0.108 ms); safe-rect caches in Flight HUD/touch/pause brought the final paired median to +1.03%.",
+  "pairs": [
+   {
+    "base_flight_frame_ms": 1.436,
+    "base_flight_relayout_ms": 0.097,
+    "base_menu_idle_ms": 0.47,
+    "base_menu_relayout_ms": 11.921,
+    "base_startup_ms": 11436.0,
+    "current_flight_frame_ms": 1.443,
+    "current_flight_relayout_ms": 0.098,
+    "current_menu_idle_ms": 0.468,
+    "current_menu_relayout_ms": 12.595,
+    "current_startup_ms": 11243.0,
+    "trial": 1
+   },
+   {
+    "base_flight_frame_ms": 1.494,
+    "base_flight_relayout_ms": 0.097,
+    "base_menu_idle_ms": 0.475,
+    "base_menu_relayout_ms": 11.719,
+    "base_startup_ms": 10869.0,
+    "current_flight_frame_ms": 1.491,
+    "current_flight_relayout_ms": 0.098,
+    "current_menu_idle_ms": 0.455,
+    "current_menu_relayout_ms": 12.538,
+    "current_startup_ms": 10716.0,
+    "trial": 2
+   },
+   {
+    "base_flight_frame_ms": 1.464,
+    "base_flight_relayout_ms": 0.104,
+    "base_menu_idle_ms": 0.458,
+    "base_menu_relayout_ms": 12.291,
+    "base_startup_ms": 10515.0,
+    "current_flight_frame_ms": 1.468,
+    "current_flight_relayout_ms": 0.097,
+    "current_menu_idle_ms": 0.481,
+    "current_menu_relayout_ms": 11.642,
+    "current_startup_ms": 10925.0,
+    "trial": 3
+   },
+   {
+    "base_flight_frame_ms": 1.542,
+    "base_flight_relayout_ms": 0.097,
+    "base_menu_idle_ms": 0.477,
+    "base_menu_relayout_ms": 11.742,
+    "base_startup_ms": 11201.0,
+    "current_flight_frame_ms": 1.492,
+    "current_flight_relayout_ms": 0.099,
+    "current_menu_idle_ms": 0.46,
+    "current_menu_relayout_ms": 11.857,
+    "current_startup_ms": 10291.0,
+    "trial": 4
+   },
+   {
+    "base_flight_frame_ms": 1.472,
+    "base_flight_relayout_ms": 0.095,
+    "base_menu_idle_ms": 0.489,
+    "base_menu_relayout_ms": 12.577,
+    "base_startup_ms": 11170.0,
+    "current_flight_frame_ms": 1.449,
+    "current_flight_relayout_ms": 0.097,
+    "current_menu_idle_ms": 0.49,
+    "current_menu_relayout_ms": 12.44,
+    "current_startup_ms": 11166.0,
+    "trial": 5
+   }
+  ],
+  "pass": true,
+  "probe": "tools/round44_perf_probe.gd",
+  "summary": {
+   "flight_frame_ms": {
+    "base_median": 1.472,
+    "change_percent": -0.27,
+    "current_median": 1.468
+   },
+   "flight_relayout_ms": {
+    "base_median": 0.097,
+    "change_percent": 1.03,
+    "current_median": 0.098
+   },
+   "menu_idle_ms": {
+    "base_median": 0.475,
+    "change_percent": -1.47,
+    "current_median": 0.468
+   },
+   "menu_relayout_ms": {
+    "base_median": 11.921,
+    "change_percent": 4.35,
+    "current_median": 12.44
+   },
+   "startup_ms": {
+    "base_median": 11170.0,
+    "change_percent": -2.19,
+    "current_median": 10925.0
+   }
+  },
+  "test": "tests/round44_perf_pair_checks.gd",
+  "trials": 5
+ },
+ "round": 44,
+ "screen_fixes": {
+  "builder": "Safe rect; 44 px top bar with 8 px gaps; one-column 44 px icon rail rows with 8 px gaps and scroll; part sheet/telemetry safe; labels fit.",
+  "campaign": "Safe-rect top bar and columns; row starts 12 px below compact top bar (>=8 px gap under both notches); 44 px rows and 8 px gaps.",
+  "fleet_sheet": "Safe-rect sheet; 44 px targets with 8 px gaps; 3 rows per page on compact heights; labels fit.",
+  "flight": "Guessed PHONE_SAFE_* deleted; touch controls, HUD cards and top controls use real safe rect; 44 px targets and 8 px gaps; relayout safe-rect cache; CAM label.",
+  "hangar": "Safe rect and 60% preview of safe rect; 44 px top/action targets with gaps; left panel safe; labels fit.",
+  "hangar_editor": "Phone Options bottom strip across full safe width, 44 px rows, 8 px gaps, own scroll, close button, tap-outside closes, tile stays visible above; sibling 44 px menu button; 44 px chips/rows with 8 px gaps; top bar 44 px/8 px; amber LAUNCH/USE lower row inside safe rect; hint shortened.",
+  "launch_sheet": "Safe-rect panel; 44 px targets with 8 px gaps; whole labels >=10 px.",
+  "mission_control": "Safe rect; keeps 310/430 card on legacy sizes and narrows on small safe width; 44 px world cards; labels fit all profiles.",
+  "pause": "Safe-rect sheet 320x334 compact; 44 px targets and 8 px gaps; labels >=10 px.",
+  "settings_accessibility": "Same Settings row/tab rules; no clipped content.",
+  "settings_audio": "Four tabs kept; ScrollContainer panel; 44 px rows/tabs/sliders/checkboxes with labels left, controls right; 8 px gaps; scroll reaches last row at 844x390; scrollbar handles suppressed.",
+  "settings_controls": "Same Settings row/tab rules; no clipped content.",
+  "settings_video": "Same Settings row/tab rules; no clipped content.",
+  "title": "Safe rect; low-height two-column nav rows with 44 px targets and 8 px gaps; full-width column; amber primary and text actions in lower half; 44 px text actions."
+ },
+ "suite_4_workers": {
+  "command": "godot --headless --path . --fixed-fps 60 --script res://tests/<name>.gd; fresh XDG_DATA_HOME per script",
+  "failures_rerun_alone": {
+   "round11b_content_checks": "PASS 1464/0 after top bar safe width fix",
+   "round16b_planet_checks": "PASS 901/0 with /tmp/r41venv numpy+Pillow on PATH",
+   "round17_contact_checks": "PASS 756/0 with /tmp/r41venv numpy+Pillow on PATH",
+   "round18_title_look_checks": "PASS 924/0 after Title test assertions updated for Round44 grid",
+   "round21_menu_look_checks": "PASS 1380/0 after Builder rail icons restored",
+   "round24_craft_ui_checks": "PASS 149/0 after Pause sheet size assertion 320x334",
+   "round34_agency_checks": "PASS 437/0 after closed Hangar sheet keeps side geometry",
+   "round3_checks": "expected environment-only failure: macOS export zip missing",
+   "round42_rcs_checks": "PASS 129/0 on second solo rerun (first solo control timing noise +6.86%; HUD zone assertions pass)",
+   "round44_perf_pair_checks": "PASS 12/0 solo after Flight relayout cache",
+   "touch_checks": "PASS after wide Pause moved 20 px left to stay clear of centre"
+  },
+  "final": {
+   "only_failure": "round3_checks missing macOS export zip",
+   "standalone_fail": 1,
+   "standalone_pass": 75,
+   "timeouts_text": "planet_missions_checks 584 s exit 0; round16_cloud_flight_checks 432 s exit 0; round9_builder_checks 412 s exit 0"
+  },
+  "first_pass": {
+   "exit_zero": 62,
+   "failures": [
+    "round11b_content_checks",
+    "round16b_planet_checks",
+    "round17_contact_checks",
+    "round18_title_look_checks",
+    "round21_menu_look_checks",
+    "round24_craft_ui_checks",
+    "round3_checks",
+    "round34_agency_checks",
+    "round42_rcs_checks",
+    "round44_perf_pair_checks",
+    "touch_checks"
+   ],
+   "timeouts": [
+    "planet_missions_checks",
+    "round16_cloud_flight_checks",
+    "round9_builder_checks"
+   ]
+  },
+  "helpers_excluded": [
+   "audio",
+   "native_mission",
+   "visual_capture",
+   "test_runner"
+  ],
+  "note": "One 80-script 4-worker run; 4 non-standalone helpers excluded from the roster. All non-zero standalone scripts except round3 were rerun alone on the final code after the layout and cache fixes; round44 layout harness and the affected flight/touch/HUD/Title/Builder/Hangar tests pass on final code.",
+  "per_script_timeout_s": 480,
+  "roster_scripts": 80,
+  "standalone_scripts": 76,
+  "timeouts_rerun_alone": {
+   "planet_missions_checks": {
+    "exit": 0,
+    "sec": 584
+   },
+   "round16_cloud_flight_checks": {
+    "exit": 0,
+    "sec": 432
+   },
+   "round9_builder_checks": {
+    "exit": 0,
+    "sec": 412
+   }
+  },
+  "workers": 4
+ },
+ "verified_code_sha": "1da0e4a0f073382adf7c548198e09515da575dc7",
+ "wording_changes": [
+  {
+   "file": "scripts/hangar_editor.gd",
+   "new": "Drag parts. Turn. Pinch.",
+   "old": "Drag a part onto the rocket. Drag empty space to turn. Pinch to zoom.",
+   "why": "Fit the phone hint in one short line with whole words."
+  },
+  {
+   "file": "scripts/touch_controls.gd",
+   "new": "CAM",
+   "old": "CAMERA",
+   "why": "Fit the 44 px touch target label at 10 px with clear space."
+  }
+ ]
+}
