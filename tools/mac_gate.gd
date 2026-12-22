@@ -319,6 +319,7 @@ func _base_result(run_id: String, date_key: String, dry: bool, out_arg: String, 
 			"median_cloud_shell_rebuilds": null,
 			"median_loader_process_waits": null,
 			"median_loader_post_draw_waits": null,
+			"boot_timing": {},
 		},
 		"fill_budget": {
 			"mode": "dry_run" if dry else "not_measured",
@@ -439,6 +440,7 @@ func _child_boot() -> void:
 		"loader_visible_before_world_prepare": null, "loader_visible_before_stack_spawn": null,
 		"launch_trace": [],
 		"title_wall": null, "platform": OS.get_name(), "display_server": DisplayServer.get_name(),
+		"boot_timing": {},
 	}
 	var boot: Node = null
 	var main: Node = null
@@ -449,16 +451,27 @@ func _child_boot() -> void:
 	boot = load("res://scenes/boot.tscn").instantiate()
 	root.add_child(boot)
 	var boot_limit_usec := 70000000
-	while not bool(boot.boot_ok) and not (boot.screen != null and bool(boot.screen.error_active)):
+	# Round 52: title is up before the deferred game scene. Time the title at
+	# title_shown, then wait for boot_ok before using GameManager.
+	while not bool(boot.title_shown) and not bool(boot.boot_ok) and not (boot.screen != null and bool(boot.screen.error_active)):
 		if Time.get_ticks_usec() - started > boot_limit_usec:
 			failed_reason = "boot timeout"
 			break
 		await process_frame
-	if bool(boot.boot_ok):
-		var title_wall := Time.get_unix_time_from_system()
-		var title_mono := Time.get_ticks_usec()
+	var title_wall := Time.get_unix_time_from_system()
+	var title_mono := Time.get_ticks_usec()
+	if bool(boot.title_shown) or bool(boot.boot_ok):
 		result["title_wall"] = title_wall
 		result["process_start_to_title_ms"] = snappedf(maxf(0.0, (title_wall - launch_wall) * 1000.0), 0.01)
+	while not bool(boot.boot_ok) and not (boot.screen != null and bool(boot.screen.error_active)):
+		if Time.get_ticks_usec() - started > boot_limit_usec:
+			failed_reason = "boot timeout after title"
+			break
+		await process_frame
+	result["boot_timing"] = BootTiming.read_saved()
+	if (result.boot_timing as Dictionary).is_empty():
+		result["boot_timing"] = BootTiming.snapshot()
+	if bool(boot.boot_ok):
 		main = boot.main_node
 		if main != null and is_instance_valid(main):
 			menu = main.get_node_or_null("UI/Menu")
@@ -1326,10 +1339,13 @@ func _startup_summary(runs: Array) -> Dictionary:
 	var cloud_vals: Array = []
 	var wait_vals: Array = []
 	var draw_vals: Array = []
+	var first_boot_timing: Dictionary = {}
 	var ok_runs := 0
 	for r in runs:
 		if r is Dictionary and bool(r.get("ok", false)):
 			ok_runs += 1
+			if first_boot_timing.is_empty() and r.get("boot_timing") is Dictionary:
+				first_boot_timing = (r.boot_timing as Dictionary).duplicate(true)
 			if r.get("process_start_to_title_ms") != null:
 				start_vals.append(float(r.process_start_to_title_ms))
 			if r.get("title_to_first_playable_ms") != null:
@@ -1356,6 +1372,7 @@ func _startup_summary(runs: Array) -> Dictionary:
 		"median_cloud_shell_rebuilds": _median_exact(cloud_vals, 3),
 		"median_loader_process_waits": _median_exact(wait_vals, 3),
 		"median_loader_post_draw_waits": _median_exact(draw_vals, 3),
+		"boot_timing": first_boot_timing,
 		"note": "Median is null unless all three cold runs are valid.",
 	}
 

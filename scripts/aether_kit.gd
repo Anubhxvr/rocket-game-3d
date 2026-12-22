@@ -19,6 +19,7 @@ static func asset_texture(path: String) -> Texture2D:
 	if _asset_cache.has(path):
 		return _asset_cache[path] as Texture2D
 	var tex: Texture2D = null
+	BootTiming.note_asset(path, "aether_kit_asset")
 	if ResourceLoader.exists(path):
 		var res: Resource = ResourceLoader.load(path)
 		if res is Texture2D:
@@ -62,6 +63,7 @@ static func icon_texture(icon_name: String, png_px: int = 48) -> Texture2D:
 		return _icon_cache[key] as Texture2D
 	var path := "%s%s_%d.png" % [ICON_DIR, icon_name, png_px]
 	var tex: Texture2D = null
+	BootTiming.note_asset(path, "aether_kit_icon")
 	if ResourceLoader.exists(path):
 		var res: Resource = ResourceLoader.load(path)
 		if res is Texture2D:
@@ -70,6 +72,7 @@ static func icon_texture(icon_name: String, png_px: int = 48) -> Texture2D:
 	return tex
 
 static func grain_texture() -> Texture2D:
+	BootTiming.note_asset(GRAIN_PATH, "aether_kit_grain")
 	var res: Resource = ResourceLoader.load(GRAIN_PATH) if ResourceLoader.exists(GRAIN_PATH) else null
 	return res as Texture2D if res is Texture2D else null
 

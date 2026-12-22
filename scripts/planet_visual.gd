@@ -108,6 +108,7 @@ func _clear_built() -> void:
 func _load_texture(path: String) -> Texture2D:
 	if path == "" or not ResourceLoader.exists(path):
 		return null
+	BootTiming.note_asset(path, "planet_visual")
 	var res = load(path)
 	if res is Texture2D:
 		return res as Texture2D
@@ -140,18 +141,18 @@ func _apply_surface_material(row: Dictionary) -> void:
 	_surface_mat.set_shader_parameter("cap_north_cos", sin(deg_to_rad(float(caps.get("north_start_lat_deg", 0.0)))))
 	_surface_mat.set_shader_parameter("cap_south_cos", sin(deg_to_rad(float(caps.get("south_start_lat_deg", 0.0)))))
 
+	# Round 52: load each optional map once. The old code loaded it for the
+	# has_* flag and again for the texture itself.
 	var detail_path := "" if low else str(row.get("detail", ""))
-	_surface_mat.set_shader_parameter("has_detail", detail_path != "" and _load_texture(detail_path) != null)
-	if detail_path != "":
-		var dtex := _load_texture(detail_path)
-		if dtex != null:
-			_surface_mat.set_shader_parameter("detail_tex", dtex)
+	var dtex := _load_texture(detail_path) if detail_path != "" else null
+	_surface_mat.set_shader_parameter("has_detail", dtex != null)
+	if dtex != null:
+		_surface_mat.set_shader_parameter("detail_tex", dtex)
 	var night_path := "" if low else str(row.get("night", ""))
-	_surface_mat.set_shader_parameter("has_night", night_path != "" and _load_texture(night_path) != null)
-	if night_path != "":
-		var ntex := _load_texture(night_path)
-		if ntex != null:
-			_surface_mat.set_shader_parameter("night_tex", ntex)
+	var ntex := _load_texture(night_path) if night_path != "" else null
+	_surface_mat.set_shader_parameter("has_night", ntex != null)
+	if ntex != null:
+		_surface_mat.set_shader_parameter("night_tex", ntex)
 	var ring_path := "" if low else str(row.get("ring", ""))
 	_surface_mat.set_shader_parameter("ring_inner_r", float(row.get("ring_inner_r", 0.0)))
 	_surface_mat.set_shader_parameter("ring_outer_r", float(row.get("ring_outer_r", 0.0)))

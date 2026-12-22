@@ -18,32 +18,15 @@ const RocketMathScript = preload("res://scripts/rocket_math.gd")
 const ComboTableScript = preload("res://scripts/combo_table.gd")
 const MissionDefsScript = preload("res://scripts/mission_defs.gd")
 const EntitlementsScript = preload("res://scripts/entitlements.gd")
-const RocketBuilderScene = preload("res://scenes/rocket_builder.tscn")
-const SpaceAgencyScene = preload("res://scenes/space_agency.tscn")
-const InterplanetaryUIScript = preload("res://scripts/interplanetary_ui.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
-const TouchControlsScript = preload("res://scripts/touch_controls.gd")
-const StagingManagerScript = preload("res://scripts/staging_manager.gd")
 const HapticsScript = preload("res://scripts/haptics.gd")
 const MotionScript = preload("res://scripts/motion.gd")
 const UIBackdropScript = preload("res://scripts/ui_backdrop.gd")
-const HelpContentScript = preload("res://scripts/help_content.gd")
-const HelpScreenScript = preload("res://scripts/help_screen.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
 const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
-const XpRulesScript = preload("res://scripts/xp_rules.gd")
-const TechTreeUIScript = preload("res://scripts/tech_tree_ui.gd")
-const Round14UIScript = preload("res://scripts/round14_ui.gd")
 const SaveStoreScript = preload("res://scripts/save_store.gd")
-const FlightSnapshotScript = preload("res://scripts/flight_snapshot.gd")
-const Round13UIScript = preload("res://scripts/round13_ui.gd")
 const Round18TitleScript = preload("res://scripts/round18_title.gd")
-const Round22CampaignScript = preload("res://scripts/ui_kit/aether_campaign.gd")
 const LaunchPlanScript = preload("res://scripts/launch_plan.gd")
-const Hangar2DScript = preload("res://scripts/ui_kit/aether_hangar_2d.gd")
-const Round22ResultsScript = preload("res://scripts/ui_kit/aether_results.gd")
-const LoadingScreenScript = preload("res://scripts/loading_screen.gd")
-const LoadingRunnerScript = preload("res://scripts/loading_runner.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -229,6 +212,12 @@ var _hidden_prebuild_stage: int = -1
 var _hidden_prebuild_running: bool = false
 var _hidden_prebuild_done: bool = false
 var _hidden_prebuild_cancelled: int = 0
+var _title_boot_overlay: Control = null
+var _title_boot_label: Label = null
+var _title_boot_fill: ColorRect = null
+var _title_boot_loading: bool = false
+var _title_boot_hangar_ready: bool = false
+var _title_boot_game_ready: bool = false
 
 func _ready() -> void:
 	var n: Node = self
@@ -265,7 +254,7 @@ func boot_screens() -> void:
 		var ts0: int = Time.get_ticks_usec()
 		_ensure_round12_ui()
 		if _r13 == null:
-			_r13 = Round13UIScript.new(self)
+			_r13 = load("res://scripts/round13_ui.gd").new(self)
 		_ensure_round18_title()
 		_mark_boot_substep("boot_title_only_screens", ts0)
 	else:
@@ -364,7 +353,7 @@ func _deferred_hidden_prebuild_step() -> void:
 			_build_mission_control()
 	elif stage == 1:
 		if _r13 == null:
-			_r13 = Round13UIScript.new(self)
+			_r13 = load("res://scripts/round13_ui.gd").new(self)
 		if _mission_control != null:
 			_r13.build_mission_control(_mission_control)
 		if _campaign_view != null:
@@ -397,7 +386,7 @@ func _ensure_hidden_screens_built() -> void:
 	if _mission_control == null:
 		_build_mission_control()
 	if _r13 == null:
-		_r13 = Round13UIScript.new(self)
+		_r13 = load("res://scripts/round13_ui.gd").new(self)
 	if stage < 1:
 		_r13.build_mission_control(_mission_control)
 		if _campaign_view != null:
@@ -495,7 +484,7 @@ func _ensure_help_screen() -> void:
 	if title_lbl != null:
 		title_lbl.text = "HELP"
 	if _help_screen == null or not is_instance_valid(_help_screen):
-		_help_screen = HelpScreenScript.new()
+		_help_screen = load("res://scripts/help_screen.gd").new()
 		_help_screen.name = "HelpScreen"
 		vbox.add_child(_help_screen)
 		var close_idx := (vbox.get_node("BtnClose") as Control).get_index()
@@ -1034,7 +1023,7 @@ func show_controls(visible_state: bool, article_id: String = "") -> void:
 			move_child(panel, get_child_count() - 1)
 		panel.visible = true
 		if _help_screen != null and is_instance_valid(_help_screen):
-			var want := article_id if HelpContentScript.has_article(article_id) else "quick_pick_rocket"
+			var want := article_id if load("res://scripts/help_content.gd").has_article(article_id) else "quick_pick_rocket"
 			_help_screen.open_article(want, true)
 		var help_panel := panel.get_node_or_null("Panel") as Control
 		var help_dim := panel.get_node_or_null("Dim") as CanvasItem
@@ -1061,7 +1050,7 @@ func show_help_article(article_id: String = "") -> bool:
 		return false
 	if ($ControlsPanel as Control).visible:
 		if _help_screen != null and is_instance_valid(_help_screen):
-			var want := article_id if HelpContentScript.has_article(article_id) else "quick_pick_rocket"
+			var want := article_id if load("res://scripts/help_content.gd").has_article(article_id) else "quick_pick_rocket"
 			_help_screen.open_article(want, true)
 		return true
 	show_controls(true, article_id)
@@ -1296,7 +1285,7 @@ func _ensure_round22_results() -> void:
 		_r20_results.visible = false
 		_make_ui_inert(_r20_results)
 	if _r22_results == null or not is_instance_valid(_r22_results):
-		_r22_results = Round22ResultsScript.new(self)
+		_r22_results = load("res://scripts/ui_kit/aether_results.gd").new(self)
 		_r22_results.name = "R22Results"
 		_r22_results.z_index = 120
 		screen.add_child(_r22_results)
@@ -1454,7 +1443,7 @@ func _connect_signals() -> void:
 	if btn_launch:
 		btn_launch.pressed.connect(_on_title_build_pressed)
 	if btn_controls_title:
-		btn_controls_title.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("title")))
+		btn_controls_title.pressed.connect(func() -> void: show_help_article(load("res://scripts/help_content.gd").screen_article("title")))
 	if btn_new:
 		btn_new.pressed.connect(_on_new_pressed)
 	if btn_campaign_title:
@@ -1470,7 +1459,7 @@ func _connect_signals() -> void:
 	if btn_settings:
 		btn_settings.pressed.connect(_on_settings_pressed)
 	if btn_controls_pause:
-		btn_controls_pause.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("hud")))
+		btn_controls_pause.pressed.connect(func() -> void: show_help_article(load("res://scripts/help_content.gd").screen_article("hud")))
 	if btn_pause_to_title:
 		btn_pause_to_title.pressed.connect(_on_save_exit_pressed)
 	if btn_close_controls:
@@ -1544,7 +1533,7 @@ func _connect_game_signals() -> void:
 func _ensure_tech_tree() -> void:
 	if _tech_tree_ui != null and is_instance_valid(_tech_tree_ui):
 		return
-	_tech_tree_ui = TechTreeUIScript.new()
+	_tech_tree_ui = load("res://scripts/tech_tree_ui.gd").new()
 	_tech_tree_ui.name = "TechTreeUI"
 	add_child(_tech_tree_ui)
 	_tech_tree_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1575,7 +1564,7 @@ func _on_tech_tree_help_requested() -> void:
 func _ensure_builder() -> void:
 	if _builder != null and is_instance_valid(_builder):
 		return
-	_builder = RocketBuilderScene.instantiate() as RocketBuilder
+	_builder = (load("res://scenes/rocket_builder.tscn") as PackedScene).instantiate() as RocketBuilder
 	if _builder == null:
 		return
 	_builder.name = "RocketBuilder"
@@ -1647,7 +1636,7 @@ func _on_title_build_pressed() -> void:
 func _ensure_hangar_2d() -> void:
 	if _hangar_2d != null and is_instance_valid(_hangar_2d):
 		return
-	_hangar_2d = Hangar2DScript.new(self)
+	_hangar_2d = load("res://scripts/ui_kit/aether_hangar_2d.gd").new(self)
 	_hangar_2d.name = "Hangar2D"
 	add_child(_hangar_2d)
 	_hangar_2d.closed.connect(_on_hangar_2d_closed)
@@ -1852,7 +1841,7 @@ func _start_launch_staged() -> void:
 	if _launch_screen != null and is_instance_valid(_launch_screen):
 		return
 	LoadingTrace.mark("launch_click")
-	var scr: LoadingScreen = LoadingScreenScript.new()
+	var scr = load("res://scripts/loading_screen.gd").new()
 	add_child(scr)
 	scr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scr.z_index = 1000
@@ -1870,7 +1859,7 @@ func _start_launch_staged() -> void:
 		{"id": "launch_stack", "label": "Assembling rocket", "weight": 2.0, "start": Callable(self, "_launch_job_spawn"), "poll": Callable(self, "_launch_poll_done"), "retryable": true, "paint_once_wait": true},
 		{"id": "launch_activate", "label": "Starting countdown", "weight": 1.0, "start": Callable(self, "_launch_job_activate"), "poll": Callable(self, "_launch_poll_done"), "retryable": true},
 	]
-	var runner: LoadingRunner = LoadingRunnerScript.new()
+	var runner = load("res://scripts/loading_runner.gd").new()
 	add_child(runner)
 	_launch_runner = runner
 	runner.finished.connect(_on_launch_loading_finished.bind(scr, runner))
@@ -1978,7 +1967,7 @@ func _on_restart_pressed() -> void:
 		game_manager.restart_mission()
 
 func _on_controls_pressed() -> void:
-	show_help_article(HelpContentScript.screen_article("hud"))
+	show_help_article(load("res://scripts/help_content.gd").screen_article("hud"))
 
 func _on_close_controls_pressed() -> void:
 	show_controls(false)
@@ -2083,7 +2072,7 @@ func _setup_round14_pause_legacy() -> void:
 func _ensure_round13_ui() -> void:
 	var t0: int = Time.get_ticks_usec()
 	if _r13 == null:
-		_r13 = Round13UIScript.new(self)
+		_r13 = load("res://scripts/round13_ui.gd").new(self)
 	_mark_boot_substep("r13_new", t0)
 	if _mission_control != null:
 		var t1: int = Time.get_ticks_usec()
@@ -2108,7 +2097,7 @@ func _ensure_round22_campaign() -> void:
 	if _campaign_view == null:
 		return
 	if _r22_campaign == null or not is_instance_valid(_r22_campaign):
-		_r22_campaign = Round22CampaignScript.new(self)
+		_r22_campaign = load("res://scripts/ui_kit/aether_campaign.gd").new(self)
 	if _r22_campaign.get_parent() == null:
 		_r22_campaign.build()
 	_r13.apply_tier(int(QualityTier.current_tier))
@@ -2116,6 +2105,95 @@ func _ensure_round22_campaign() -> void:
 
 ## R1: new Title replaces the Round 13 panel/card Title only. R2/R3 screens keep
 ## their current R13/R14 look until their own rounds.
+## Round 52: visible progress line under the title while the rest loads.
+## Hidden on every tier once the game is ready, so the final title look is unchanged.
+func _ensure_title_boot_overlay() -> void:
+	if _title_boot_overlay != null and is_instance_valid(_title_boot_overlay):
+		return
+	var host := get_node_or_null("TitleScreen") as Control
+	if host == null:
+		return
+	_title_boot_overlay = Panel.new()
+	_title_boot_overlay.name = "TitleBootProgress"
+	_title_boot_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.09, 0.92)
+	sb.border_color = Color(1.0, 1.0, 1.0, 0.14)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	_title_boot_overlay.add_theme_stylebox_override("panel", sb)
+	_title_boot_overlay.anchor_left = 0.5
+	_title_boot_overlay.anchor_right = 0.5
+	_title_boot_overlay.anchor_top = 1.0
+	_title_boot_overlay.anchor_bottom = 1.0
+	_title_boot_overlay.offset_left = -180.0
+	_title_boot_overlay.offset_right = 180.0
+	_title_boot_overlay.offset_top = -62.0
+	_title_boot_overlay.offset_bottom = -14.0
+	host.add_child(_title_boot_overlay)
+	_title_boot_label = _make_label("Preparing flight systems", 12, TEXT_MAIN)
+	_title_boot_label.name = "TitleBootLabel"
+	_title_boot_label.position = Vector2(12.0, 4.0)
+	_title_boot_label.size = Vector2(336.0, 20.0)
+	_title_boot_overlay.add_child(_title_boot_label)
+	var track := ColorRect.new()
+	track.name = "TitleBootTrack"
+	track.color = Color(0.18, 0.24, 0.31, 1.0)
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.position = Vector2(12.0, 28.0)
+	track.size = Vector2(336.0, 4.0)
+	_title_boot_overlay.add_child(track)
+	_title_boot_fill = ColorRect.new()
+	_title_boot_fill.name = "TitleBootFill"
+	_title_boot_fill.color = ACCENT_CYAN
+	_title_boot_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_boot_fill.position = Vector2(0.0, 0.0)
+	_title_boot_fill.size = Vector2(0.0, 4.0)
+	track.add_child(_title_boot_fill)
+
+func _apply_title_boot_buttons() -> void:
+	if not _title_boot_loading:
+		if btn_launch != null:
+			btn_launch.disabled = false
+		if btn_resume != null:
+			btn_resume.disabled = false
+		for b in [btn_campaign_title, btn_mission_control_title, btn_rocket_builder_title]:
+			if b != null:
+				b.disabled = false
+		if _r18_title != null and _r18_title.root != null:
+			var free_done := _r18_title.root.find_child("BtnFreeFlightTitle", true, false) as Button
+			if free_done != null:
+				free_done.disabled = false
+		return
+	if btn_launch != null:
+		btn_launch.disabled = not _title_boot_hangar_ready
+	if btn_resume != null:
+		btn_resume.disabled = not _title_boot_game_ready
+	for b in [btn_campaign_title, btn_mission_control_title, btn_rocket_builder_title]:
+		if b != null:
+			b.disabled = not _title_boot_game_ready
+	if _r18_title != null and _r18_title.root != null:
+		var free_btn := _r18_title.root.find_child("BtnFreeFlightTitle", true, false) as Button
+		if free_btn != null:
+			free_btn.disabled = not _title_boot_hangar_ready
+
+func set_title_boot_progress(label: String, fraction: float, hangar_ready: bool, game_ready: bool) -> void:
+	_title_boot_loading = not game_ready
+	_title_boot_hangar_ready = hangar_ready
+	_title_boot_game_ready = game_ready
+	_ensure_title_boot_overlay()
+	if _title_boot_overlay == null:
+		return
+	_title_boot_overlay.visible = not game_ready
+	if _title_boot_label != null:
+		_title_boot_label.text = "%s  %d%%" % [label, int(round(clampf(fraction, 0.0, 1.0) * 100.0))]
+	if _title_boot_fill != null:
+		_title_boot_fill.size = Vector2(336.0 * clampf(fraction, 0.0, 1.0), 4.0)
+	_apply_title_boot_buttons()
+	if game_ready and _r18_title != null and _r18_title.has_method("refresh"):
+		_r18_title.refresh()
+	_refresh_launch_button_visual()
+
 func _ensure_round18_title() -> void:
 	if _r18_title == null:
 		_r18_title = Round18TitleScript.new(self)
@@ -2238,7 +2316,7 @@ func _resume_card_text() -> String:
 		return ""
 	var snap: Dictionary = slot.get("snapshot", {}) if slot.get("snapshot", {}) is Dictionary else {}
 	if not snap.is_empty():
-		var txt := str(FlightSnapshotScript.header_text(snap))
+		var txt := str(load("res://scripts/flight_snapshot.gd").header_text(snap))
 		if txt.strip_edges() != "":
 			return txt
 	return str(SaveStoreScript.resume_header_text())
@@ -2367,7 +2445,7 @@ func _ensure_agency() -> void:
 	_ensure_hangar_editor()
 	if _hangar_editor == null:
 		return
-	_agency = SpaceAgencyScene.instantiate() as Control
+	_agency = (load("res://scenes/space_agency.tscn") as PackedScene).instantiate() as Control
 	if _agency == null:
 		return
 	_agency.name = "SpaceAgency"
@@ -2431,7 +2509,7 @@ func open_legacy_builder(return_screen: String = "title") -> void:
 func _ensure_interplanetary() -> void:
 	if _interplanetary_ui != null and is_instance_valid(_interplanetary_ui):
 		return
-	_interplanetary_ui = InterplanetaryUIScript.new()
+	_interplanetary_ui = load("res://scripts/interplanetary_ui.gd").new()
 	_interplanetary_ui.name = "InterplanetaryUI"
 	add_child(_interplanetary_ui)
 	_interplanetary_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2576,7 +2654,7 @@ func _build_mission_control() -> void:
 	header.add_child(_lbl_mc_progress)
 	var btn_help_mc := _make_button("BtnMissionControlHelp", "?", 44.0, 44.0)
 	_style_muted_button(btn_help_mc)
-	btn_help_mc.pressed.connect(func() -> void: show_help_article(HelpContentScript.screen_article("mission_control")))
+	btn_help_mc.pressed.connect(func() -> void: show_help_article(load("res://scripts/help_content.gd").screen_article("mission_control")))
 	header.add_child(btn_help_mc)
 	var btn_back := _make_button("BtnMissionControlBack", "BACK", 120.0, 44.0)
 	_style_muted_button(btn_back)
@@ -3485,7 +3563,8 @@ func _refresh_title() -> void:
 			var dv1 := float(ev_title.get("dv1_ideal", 0.0))
 			var dv2 := float(ev_title.get("dv2_ideal", 0.0))
 			lbl_title_rocket.text = "ROCKET: %s  ·  TWR %.2f at %s  ·  S1 %.0f / S2 %.0f m/s" % [str(design.design_name), twr, planet_name, dv1, dv2]
-			if twr < StagingManagerScript.LAUNCH_TWR_MIN:
+			const StagingGuard = preload("res://scripts/staging_manager.gd")
+			if twr < StagingGuard.LAUNCH_TWR_MIN:
 				lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.ALERT)
 			elif twr < rec:
 				lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.CAUTION)
@@ -3495,7 +3574,7 @@ func _refresh_title() -> void:
 		lbl_title_progress.text = "XP %d  ·  %s  ·  %d/%d missions stamped" % [ProfileScript.get_total_xp(), ProfileScript.get_rank(), ProfileScript.get_completed_count(), MissionCatalogScript.get_ids().size()]
 	if btn_launch != null:
 		# Keep the button clickable so a blocked rocket shows the reason + beat.
-		btn_launch.disabled = false
+		btn_launch.disabled = _title_boot_loading and not _title_boot_hangar_ready
 		btn_launch.text = "CONTINUE"
 		_refresh_launch_button_visual()
 	_refresh_title_cards()
@@ -3883,7 +3962,8 @@ func _update_rocket_compat(planet_id: String) -> void:
 	var twr: float = float(ev.get("twr_launch", 0.0))
 	var cap: int = int(ev.get("world_cap", 0))
 	var text := "Rocket: %s\n" % str(design.design_name)
-	var severe := twr < StagingManagerScript.LAUNCH_TWR_MIN
+	const StagingGuard = preload("res://scripts/staging_manager.gd")
+	var severe := twr < StagingGuard.LAUNCH_TWR_MIN
 	if severe:
 		text += "TWR %.2f — this rocket cannot lift off here. Build a stronger rocket." % twr
 	elif twr < rec:

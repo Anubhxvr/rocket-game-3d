@@ -584,7 +584,7 @@ static func missing_fields(result: Dictionary) -> Array:
 				if not (r as Dictionary).has(k):
 					miss.append("perf.%s.%s" % [str(r.get("tier", "?")), k])
 	if result.has("startup") and result.startup is Dictionary:
-		for k in ["runs", "median_process_start_to_title_ms", "median_title_to_first_playable_ms", "launch_path", "median_launch_request_to_mission_ready_ms", "median_launch_stack_spawns", "median_cloud_shell_rebuilds", "median_loader_process_waits", "median_loader_post_draw_waits", "method"]:
+		for k in ["runs", "median_process_start_to_title_ms", "median_title_to_first_playable_ms", "launch_path", "median_launch_request_to_mission_ready_ms", "median_launch_stack_spawns", "median_cloud_shell_rebuilds", "median_loader_process_waits", "median_loader_post_draw_waits", "boot_timing", "method"]:
 			if not result.startup.has(k):
 				miss.append("startup." + k)
 		if result.startup.has("runs") and (result.startup.runs as Array).size() != 3:

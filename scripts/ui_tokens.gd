@@ -464,6 +464,7 @@ static func _load_aether_font(path: String) -> FontFile:
 	if _font_cache.has(key):
 		return _font_cache[key] as FontFile
 	var font: FontFile = null
+	BootTiming.note_asset(path, "ui_tokens_font")
 	if ResourceLoader.exists(path):
 		var res: Resource = ResourceLoader.load(path)
 		if res is FontFile:

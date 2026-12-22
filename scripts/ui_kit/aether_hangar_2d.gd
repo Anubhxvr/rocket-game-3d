@@ -521,6 +521,8 @@ func _build() -> void:
 	_build_flight_sheet()
 	_build_advanced_drawer()
 	visible = false
+	BootTiming.record("hangar_built", -1.0, {"path": "hangar_2d"})
+	BootTiming.record("hangar_interactive", -1.0, {"path": "hangar_2d", "prebuilt": true, "visible": false})
 
 func _build_target_sheet() -> void:
 	target_sheet = _panel("TargetSheet", 0.98)

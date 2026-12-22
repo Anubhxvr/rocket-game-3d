@@ -1,0 +1,357 @@
+{
+	"boot_timing": {
+		"clock": "Time.get_ticks_usec relative to engine tick zero",
+		"decoded_assets_before_title": [
+			{
+				"first_at_ms": 536.046,
+				"path": "res://assets/fonts/SpaceGrotesk.ttf",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.051,
+				"path": "res://assets/fonts/Inter.ttf",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.057,
+				"path": "res://assets/fonts/JetBrainsMono.ttf",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.075,
+				"path": "res://assets/ui/earth_backdrop.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.081,
+				"path": "res://assets/ui/earth_backdrop_phone.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.085,
+				"path": "res://assets/ui/earth_backdrop_high.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.088,
+				"path": "res://assets/ui/planets.png",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.091,
+				"path": "res://assets/ui/planet_portraits.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.095,
+				"path": "res://assets/clouds/earth_clouds_a.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.098,
+				"path": "res://assets/clouds/earth_clouds_b.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.102,
+				"path": "res://assets/clouds/mars_clouds_a.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.105,
+				"path": "res://assets/clouds/venus_clouds_a.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.108,
+				"path": "res://assets/clouds/jupiter_clouds_a.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.112,
+				"path": "res://assets/clouds/saturn_clouds_a.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.115,
+				"path": "res://assets/clouds/uranus_clouds_a.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.118,
+				"path": "res://assets/clouds/neptune_clouds_a.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.121,
+				"path": "res://assets/clouds/sky_noise.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.124,
+				"path": "res://assets/clouds/puff_atlas.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.128,
+				"path": "res://assets/clouds/puff_atlas_half.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.131,
+				"path": "res://assets/atmosphere.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.134,
+				"path": "res://assets/ground.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.137,
+				"path": "res://assets/cloud_shell.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.14,
+				"path": "res://assets/cloud_deck.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.143,
+				"path": "res://assets/cloud_deck_low.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.146,
+				"path": "res://assets/title_atmosphere.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.149,
+				"path": "res://assets/title_sun_halo.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.152,
+				"path": "res://shaders/planet_surface.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.156,
+				"path": "res://shaders/planet_ring.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.159,
+				"path": "res://assets/planets/earth_albedo.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.162,
+				"path": "res://assets/planets/earth_detail.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.165,
+				"path": "res://assets/planets/earth_night.webp",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.168,
+				"path": "res://assets/vehicle_surface.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.171,
+				"path": "res://assets/exhaust.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.174,
+				"path": "res://assets/plasma.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.176,
+				"path": "res://assets/ocean.gdshader",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.18,
+				"path": "res://scenes/engine_rig.tscn",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.184,
+				"path": "res://scenes/rocket_stack.tscn",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.187,
+				"path": "res://scenes/booster.tscn",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 536.19,
+				"path": "res://scenes/ship.tscn",
+				"source": "BOOT_RESOURCES"
+			},
+			{
+				"first_at_ms": 873.177,
+				"path": "res://scenes/main.tscn",
+				"source": "main_scene"
+			},
+			{
+				"first_at_ms": 3080.492,
+				"path": "res://assets/fonts/IBMPlexSans-SemiBold.ttf",
+				"source": "ui_tokens_font"
+			},
+			{
+				"first_at_ms": 3279.229,
+				"path": "res://assets/ui/aether_grain.png",
+				"source": "aether_kit_grain"
+			},
+			{
+				"first_at_ms": 3281.465,
+				"path": "res://assets/ui/icons/aether/wrench_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 3282.342,
+				"path": "res://assets/ui/icons/aether/branch_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 3283.208,
+				"path": "res://assets/ui/icons/aether/rocket_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 3284.057,
+				"path": "res://assets/ui/icons/aether/help_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 3284.417,
+				"path": "res://assets/fonts/IBMPlexSans-Regular.ttf",
+				"source": "ui_tokens_font"
+			},
+			{
+				"first_at_ms": 3345.83,
+				"path": "res://assets/fonts/SpaceGrotesk-SemiBold.ttf",
+				"source": "ui_tokens_font"
+			}
+		],
+		"decoded_assets_before_title_count": 48,
+		"decoded_assets_rule": "unique res:// asset/scene paths passed to a load call before title_screen_shown",
+		"engine_ticks_start_usec": 468670,
+		"phases": [
+			{
+				"at_ms": 0.0,
+				"detail": {
+					"source": "engine tick zero"
+				},
+				"duration_ms": 0.0,
+				"id": "engine_start",
+				"wall_unix": 1797895342.538
+			},
+			{
+				"at_ms": 468.682,
+				"detail": {
+					"autoloads": [
+						"Audio",
+						"UISafeArea"
+					]
+				},
+				"duration_ms": 468.682,
+				"id": "autoloads_ready"
+			},
+			{
+				"at_ms": 535.781,
+				"detail": {
+					"files": 39,
+					"part": "asset_import_checks"
+				},
+				"duration_ms": 6.962,
+				"id": "project_settings_and_asset_import_checks"
+			},
+			{
+				"at_ms": 3339.944,
+				"detail": {
+					"scope": "menu boot settings, shell, screens, title shell"
+				},
+				"duration_ms": 153.281,
+				"id": "fonts_and_themes"
+			},
+			{
+				"at_ms": 3075.147,
+				"detail": {
+					"children": 8,
+					"scene": "res://scenes/main.tscn"
+				},
+				"duration_ms": 2201.971,
+				"id": "main_scene_instantiation"
+			},
+			{
+				"at_ms": 3408.22,
+				"detail": {
+					"frames_waited": 2,
+					"headless": true
+				},
+				"duration_ms": 0.0,
+				"id": "first_frame_drawn"
+			},
+			{
+				"at_ms": 3409.022,
+				"detail": {
+					"headless": true
+				},
+				"duration_ms": 0.0,
+				"id": "title_screen_shown"
+			},
+			{
+				"at_ms": 3422.546,
+				"detail": {
+					"path": "hangar_2d"
+				},
+				"duration_ms": 0.0,
+				"id": "hangar_built"
+			},
+			{
+				"at_ms": 3468.739,
+				"detail": {
+					"path": "hangar_2d",
+					"visible": true
+				},
+				"duration_ms": 0.0,
+				"id": "hangar_interactive"
+			}
+		],
+		"round": 52,
+		"schema_version": 1,
+		"total_to_title_ms": 3409.022
+	},
+	"click_to_playable_hangar_ms": 53.406,
+	"decoded_assets_after_title_count": 48,
+	"decoded_assets_before_title_count": 48,
+	"hangar_opened": true,
+	"headless": true,
+	"ok": true,
+	"process_start_to_playable_hangar_ms": 3468.739,
+	"process_start_to_title_ms": 3409.022,
+	"title_click_at_ms": 3415.333,
+	"title_click_to_hangar_frame_ms": 92.632,
+	"title_phases_present": [
+		"engine_start",
+		"autoloads_ready",
+		"project_settings_and_asset_import_checks",
+		"fonts_and_themes",
+		"main_scene_instantiation",
+		"first_frame_drawn",
+		"title_screen_shown"
+	],
+	"title_probe_wall_ms": 2946.448,
+	"title_to_playable_hangar_ms": 59.717,
+	"title_total_to_title_ms": 3409.022
+}

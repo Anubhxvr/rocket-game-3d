@@ -228,6 +228,7 @@ func _load_texture(path: String) -> Texture2D:
 	if _tex_cache.has(path):
 		return _tex_cache[path] as Texture2D
 	var tex: Texture2D = null
+	BootTiming.note_asset(path, "ui_backdrop")
 	if ResourceLoader.exists(path):
 		var res: Resource = ResourceLoader.load(path)
 		if res is Texture2D:
