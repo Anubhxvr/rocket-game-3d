@@ -12,11 +12,15 @@ const QTS = preload("res://scripts/quality_tier.gd")
 const ProgressionScript = preload("res://scripts/progression.gd")
 const FillProbeScript = preload("res://scripts/fill_budget_probe.gd")
 const FillSwitchScript = preload("res://scripts/fill_switches.gd")
+## Round 53: preload these so the coordinator parses without a project class cache.
+const BootTimingScript = preload("res://scripts/boot_timing.gd")
+const LoadingTraceScript = preload("res://scripts/loading_trace.gd")
 
 var args: Dictionary = {}
 var _is_child := false
 var _child_role := ""
 var _run_started_ms := 0
+var _cache_fix: Dictionary = {}
 
 func _initialize() -> void:
 	_run_started_ms = Time.get_ticks_msec()
@@ -95,6 +99,15 @@ func _start() -> void:
 	shots_arg = _abs_path(shots_arg)
 	if not shots_arg.ends_with("/"):
 		shots_arg += "/"
+	_cache_fix = await _ensure_script_class_cache(ProjectSettings.globalize_path("res://"))
+	if not bool(_cache_fix.get("ok", false)):
+		var cache_reason := "script class cache refresh failed: " + str(_cache_fix.get("reason", "unknown"))
+		printerr("MAC_GATE_CACHE_FAILED " + cache_reason)
+		var small_cache := Core.build_failure_result(run_id, _iso_now(), "script_class_cache", cache_reason)
+		small_cache["script_cache"] = _cache_fix
+		_write_json(_abs_path(out_arg), small_cache)
+		quit(2)
+		return
 	if dry:
 		await _run_dry_run(out_arg, shots_arg, run_id, date_key)
 		return
@@ -107,6 +120,84 @@ func _start() -> void:
 		quit(2)
 		return
 	await _run_coordinator(out_arg, shots_arg, run_id, date_key)
+
+# ------------------------------------------------------------------ script class cache
+
+## Round 53: detect a missing or stale script class cache before any script or
+## scene is used, then refresh it with a headless import. The import writes only
+## the ignored .godot cache; no tracked file is changed.
+func _copy_missing_sidecars(src_root: String, dst_root: String) -> int:
+	var copied := 0
+	var stack: Array = [""]
+	while not stack.is_empty():
+		var rel: String = str(stack.pop_back())
+		var sd := DirAccess.open(src_root.path_join(rel) if rel != "" else src_root)
+		if sd == null:
+			continue
+		sd.list_dir_begin()
+		var nm := sd.get_next()
+		while nm != "":
+			if nm != "." and nm != ".." and nm != ".godot" and nm != ".git":
+				var child_rel := nm if rel == "" else rel.path_join(nm)
+				var sp := src_root.path_join(child_rel)
+				if sd.current_is_dir():
+					stack.append(child_rel)
+				elif nm.ends_with(".import") or nm.ends_with(".uid"):
+					var dp := dst_root.path_join(child_rel)
+					if not FileAccess.file_exists(dp):
+						DirAccess.make_dir_recursive_absolute(dp.get_base_dir())
+						if DirAccess.copy_absolute(sp, dp) == OK:
+							copied += 1
+			nm = sd.get_next()
+		sd.list_dir_end()
+	return copied
+
+## Round 53: detect a missing or stale script class cache before any script or
+## scene is used, then refresh it in a temporary project copy with a headless
+## import. Only the ignored .godot cache and missing .import/.uid sidecars come
+## back; every tracked project file stays untouched.
+func _ensure_script_class_cache(project_root: String) -> Dictionary:
+	var before: Dictionary = Core.script_class_cache_status(project_root)
+	if bool(before.get("ok", false)):
+		return {"ok": true, "stale": false, "refreshed": false, "before": before, "after": before, "command": [], "reason": ""}
+	print("MAC_GATE script class cache stale: %s; refreshing with headless import in a temporary copy." % str(before.get("reason", "")))
+	var tmp_root := OS.get_temp_dir().path_join("aether_mac_gate_cache_%d" % Time.get_ticks_msec())
+	_cleanup_dir(tmp_root)
+	DirAccess.make_dir_recursive_absolute(tmp_root)
+	var excludes := [".git", ".godot", "build", "docs", "tests", "addons"]
+	var cp := _copy_tree(project_root, tmp_root, excludes)
+	if not bool(cp.ok):
+		_cleanup_dir(tmp_root)
+		var err_reason := "cache refresh copy failed: " + str(cp.error)
+		return {"ok": false, "stale": true, "refreshed": false, "before": before, "after": before, "command": [], "reason": err_reason, "error": err_reason}
+	var argv: Array = ["--headless", "--path", tmp_root, "--import"]
+	var imp := await _run_raw_process(argv, Core.stage_limit_for("sandbox_import"))
+	var tmp_status: Dictionary = Core.script_class_cache_status(tmp_root)
+	var ok: bool = bool(imp.ok) and bool(tmp_status.get("ok", false))
+	var sidecars := 0
+	if ok:
+		var cache_src := tmp_root.path_join(".godot")
+		var cache_dst := project_root.path_join(".godot")
+		_cleanup_dir(cache_dst)
+		var cc := _copy_tree(cache_src, cache_dst, [])
+		if not bool(cc.ok):
+			ok = false
+			imp["error"] = "cache copy back failed: " + str(cc.error)
+		else:
+			sidecars = _copy_missing_sidecars(tmp_root, project_root)
+	_cleanup_dir(tmp_root)
+	var after: Dictionary = Core.script_class_cache_status(project_root)
+	ok = ok and bool(after.get("ok", false))
+	var reason := ""
+	if not bool(imp.ok):
+		reason = str(imp.error)
+	elif not bool(tmp_status.get("ok", false)):
+		reason = str(tmp_status.get("reason", "cache still stale after import"))
+	elif not ok:
+		reason = "cache could not be copied back into the project"
+	if ok:
+		print("MAC_GATE script class cache refreshed with headless import (sidecars copied: %d)." % sidecars)
+	return {"ok": ok, "stale": true, "refreshed": ok, "before": before, "after": after, "command": argv, "exit_code": int(imp.get("exit_code", -1)), "elapsed_sec": float(imp.get("elapsed_sec", 0.0)), "sidecars": sidecars, "reason": reason, "error": reason}
 
 # ------------------------------------------------------------------ dry run
 
@@ -142,6 +233,7 @@ func _run_dry_run(out_arg: String, shots_abs: String, run_id: String, date_key: 
 		"mac_gate_core": _sha256_file(ProjectSettings.globalize_path("res://tools/mac_gate_core.gd")),
 		"mac_gate": _sha256_file(ProjectSettings.globalize_path("res://tools/mac_gate.gd")),
 	}
+	result["script_cache"] = _cache_fix
 	result["dry_run_checks"] = {
 		"arguments_valid": true,
 		"tier_count": Core.TIERS.size(),
@@ -395,7 +487,7 @@ func _wait_seconds(sec: float) -> void:
 func _trace_span_ms(start_event: String, end_event: String) -> float:
 	var start_ms := -1.0
 	var end_ms := -1.0
-	for e in LoadingTrace.events:
+	for e in LoadingTraceScript.events:
 		var row: Dictionary = e
 		var en := str(row.get("event", ""))
 		if en == start_event:
@@ -407,7 +499,7 @@ func _trace_span_ms(start_event: String, end_event: String) -> float:
 	return snappedf(maxf(0.0, end_ms - start_ms), 0.01)
 
 func _trace_event_data(event_name: String) -> Dictionary:
-	for e in LoadingTrace.events:
+	for e in LoadingTraceScript.events:
 		var row: Dictionary = e
 		if str(row.get("event", "")) == event_name:
 			var d = row.get("data", {})
@@ -417,7 +509,7 @@ func _trace_event_data(event_name: String) -> Dictionary:
 func _trace_since(event_name: String) -> Array:
 	var out: Array = []
 	var seen := false
-	for e in LoadingTrace.events:
+	for e in LoadingTraceScript.events:
 		var row: Dictionary = e
 		if not seen and str(row.get("event", "")) == event_name:
 			seen = true
@@ -468,9 +560,9 @@ func _child_boot() -> void:
 			failed_reason = "boot timeout after title"
 			break
 		await process_frame
-	result["boot_timing"] = BootTiming.read_saved()
+	result["boot_timing"] = BootTimingScript.read_saved()
 	if (result.boot_timing as Dictionary).is_empty():
-		result["boot_timing"] = BootTiming.snapshot()
+		result["boot_timing"] = BootTimingScript.snapshot()
 	if bool(boot.boot_ok):
 		main = boot.main_node
 		if main != null and is_instance_valid(main):
@@ -492,7 +584,7 @@ func _child_boot() -> void:
 				var view: Dictionary = ProgressionScript.step_view(step_no)
 				result["campaign_step"] = step_no
 				result["campaign_mission"] = str(view.get("mission_id", ""))
-				LoadingTrace.mark("campaign_fly_request")
+				LoadingTraceScript.mark("campaign_fly_request")
 				r22.btn_primary.pressed.emit()
 				await _frames(2)
 				# Round 39: FLY opens the Launch Sheet for this world; its amber button loads.
@@ -800,18 +892,38 @@ func _image_stats(img: Image) -> Dictionary:
 
 # ---- performance child
 
+func _perf_write_failure(out_abs: String, res: Dictionary, fail_reason: String, rows: Array) -> void:
+	var done: Dictionary = Core.finalize_perf_child(res, fail_reason, rows)
+	_write_json(out_abs, done)
+	print("MAC_GATE_CHILD perf %s %s ok=false rows=%d %s" % [str(res.get("tier", "")), str(res.get("moment", "")), (done.rows as Array).size(), fail_reason])
+
 func _child_perf() -> void:
 	var out_abs := _abs_path(str(args.out))
 	var tier_def: Dictionary = Core.tier_by_id(str(args.tier))
 	var moment_def: Dictionary = Core.moment_by_id(str(args.moment))
 	var res := {
-		"tier": str(tier_def.id), "moment": str(moment_def.id), "applicable": true, "error": "", "rows": [],
+		"tier": str(tier_def.get("id", args.tier)), "moment": str(moment_def.get("id", args.moment)),
+		"applicable": true, "ok": false, "error": "", "rows": [],
 		"settings": {}, "user_data_dir": OS.get_user_data_dir(),
 		"renderer": QTS.renderer_label(), "display_server": DisplayServer.get_name(),
 	}
 	var main: Node = null
-	var failed := true
-	var fail_reason := "perf child did not finish"
+	var rows: Array = []
+	# Round 53: fast precheck before the expensive scene load. A real reason is
+	# written at once instead of loading the world first.
+	var pre: Dictionary = Core.perf_precheck(tier_def, moment_def, QTS.detect_gpu_path())
+	if not bool(pre.get("ok", false)):
+		res.applicable = bool(pre.get("applicable", true))
+		if not bool(res.applicable):
+			rows.append(_null_row(tier_def, moment_def, str(pre.error), false))
+			var done: Dictionary = Core.finalize_perf_child(res, str(pre.error), rows)
+			_write_json(out_abs, done)
+			print("MAC_GATE_CHILD perf %s %s not applicable on this GPU" % [str(tier_def.id), str(moment_def.id)])
+			quit(0)
+			return
+		_perf_write_failure(out_abs, res, str(pre.error), rows)
+		quit(1)
+		return
 	_setup_sandbox_profile()
 	QTS.probe_mode = true
 	Core.set_stock_high_hook(bool(tier_def.force_full))
@@ -822,74 +934,81 @@ func _child_perf() -> void:
 	Engine.max_fps = 0
 	OS.low_processor_usage_mode = false
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	main = load("res://scenes/main.tscn").instantiate()
+	var packed = load("res://scenes/main.tscn") if ResourceLoader.exists("res://scenes/main.tscn") else null
+	if packed == null or not (packed is PackedScene):
+		_perf_write_failure(out_abs, res, "main scene did not load: res://scenes/main.tscn", rows)
+		_reset_hook_cleanup(true, "main scene did not load")
+		quit(1)
+		return
+	main = (packed as PackedScene).instantiate()
+	if main == null:
+		_perf_write_failure(out_abs, res, "main scene did not instantiate", rows)
+		_reset_hook_cleanup(true, "main scene did not instantiate")
+		quit(1)
+		return
 	root.add_child(main)
 	await _frames(4)
-	var menu = main.get_node("UI/Menu")
-	var gm = main.get_node("GameManager")
-	if bool(tier_def.requires_intel) and QTS.detect_gpu_path() != "intel":
-		res.applicable = false
-		res.error = "not_applicable_not_intel_mac"
-		res.rows.append(_null_row(tier_def, moment_def, res.error, false))
-		_reset_hook_cleanup(false, "")
-		_write_json(out_abs, res)
-		print("MAC_GATE_CHILD perf %s %s not applicable on this GPU" % [str(tier_def.id), str(moment_def.id)])
-		main.queue_free()
-		await _frames(2)
-		quit(0)
-		return
-	menu._set_tier(int(tier_def.tier))
-	QTS.probe_mode = true
-	await _frames(2)
-	if str(tier_def.id) == "high" and bool(QTS.slow_intel_mode):
-		fail_reason = "stock High still used the Intel path"
-	elif str(tier_def.id) == "high_intel" and not bool(QTS.slow_intel_mode):
-		fail_reason = "Intel High did not use the Intel path"
+	var menu = main.get_node_or_null("UI/Menu")
+	var gm = main.get_node_or_null("GameManager")
+	# Round 53: clear the placeholder explicitly before the success path.
+	var fail_reason := ""
+	if menu == null or gm == null:
+		fail_reason = "main scene missing UI/Menu or GameManager"
 	else:
-		var Design = load("res://scripts/rocket_design.gd")
-		var stack = null
-		if str(moment_def.get("scene", "flight")) == "menu":
-			# Round 51 menu row: title screen and pause menu, same sample method.
-			menu.show_title(true)
-			if menu.has_method("_refresh_resume_cards"):
-				menu._refresh_resume_cards()
-			if menu.has_method("_layout_responsive"):
-				menu._layout_responsive()
-			if bool(moment_def.get("pause", false)):
-				menu.show_pause(true)
-			await _frames(8)
+		menu._set_tier(int(tier_def.tier))
+		QTS.probe_mode = true
+		await _frames(2)
+		if str(tier_def.id) == "high" and bool(QTS.slow_intel_mode):
+			fail_reason = "stock High still used the Intel path"
+		elif str(tier_def.id) == "high_intel" and not bool(QTS.slow_intel_mode):
+			fail_reason = "Intel High did not use the Intel path"
 		else:
-			gm.select_mission(str(moment_def.get("mission", "earth_coastal_01")))
-			for preset in Design.presets():
-				if str(preset.design_name) == str(moment_def.get("rocket", "Coastal Standard")):
-					gm.set_rocket_design(preset)
-					break
-			await _frames(2)
-			gm.start_mission_pre_audio()
-			gm.start_mission_prepare_world()
-			gm.start_mission_spawn_stack()
-			gm.start_mission_activate()
-			await _frames(8)
-			stack = gm.get("current_stack")
-			if stack == null or not is_instance_valid(stack):
-				fail_reason = "no current stack"
+			var Design = load("res://scripts/rocket_design.gd")
+			var stack = null
+			if str(moment_def.get("scene", "flight")) == "menu":
+				# Round 51 menu row: title screen and pause menu, same sample method.
+				menu.show_title(true)
+				if menu.has_method("_refresh_resume_cards"):
+					menu._refresh_resume_cards()
+				if menu.has_method("_layout_responsive"):
+					menu._layout_responsive()
+				if bool(moment_def.get("pause", false)):
+					menu.show_pause(true)
+				await _frames(8)
 			else:
-				stack.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
-				stack.freeze = true
-		if fail_reason == "":
-			var row := await _measure_row(tier_def, moment_def, main, gm, stack)
-			res.rows.append(row)
-			res.settings = row.get("active_settings", {})
-			failed = false
-	res.error = fail_reason
-	_reset_hook_cleanup(failed, fail_reason)
-	_write_json(out_abs, res)
-	print("MAC_GATE_CHILD perf %s %s ok=%s rows=%d %s" % [str(tier_def.id), str(moment_def.id), str(failed == false), (res.rows as Array).size(), fail_reason])
+				gm.select_mission(str(moment_def.get("mission", "earth_coastal_01")))
+				for preset in Design.presets():
+					if str(preset.design_name) == str(moment_def.get("rocket", "Coastal Standard")):
+						gm.set_rocket_design(preset)
+						break
+				await _frames(2)
+				gm.start_mission_pre_audio()
+				gm.start_mission_prepare_world()
+				gm.start_mission_spawn_stack()
+				gm.start_mission_activate()
+				await _frames(8)
+				stack = gm.get("current_stack")
+				if stack == null or not is_instance_valid(stack):
+					fail_reason = "no current stack after mission start"
+				else:
+					stack.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+					stack.freeze = true
+			if fail_reason == "":
+				var row := await _measure_row(tier_def, moment_def, main, gm, stack)
+				rows.append(row)
+				if row.get("active_settings") is Dictionary:
+					res.settings = row.get("active_settings", {})
+				if not bool(row.get("valid", false)):
+					fail_reason = str(row.get("error", "measured row was invalid"))
+	var done_row: Dictionary = Core.finalize_perf_child(res, fail_reason, rows)
+	_reset_hook_cleanup(fail_reason != "", fail_reason)
+	_write_json(out_abs, done_row)
+	print("MAC_GATE_CHILD perf %s %s ok=%s rows=%d %s" % [str(tier_def.id), str(moment_def.id), str(fail_reason == ""), (done_row.rows as Array).size(), fail_reason])
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	if main != null and is_instance_valid(main):
 		main.queue_free()
 	await _frames(2)
-	quit(0 if failed == false else 1)
+	quit(0 if fail_reason == "" else 1)
 
 func _hold_stack(gm, stack, alt: float, throttle: float) -> void:
 	if stack == null or not is_instance_valid(stack):
@@ -1076,6 +1195,7 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 		"mac_gate": _sha256_file(ProjectSettings.globalize_path("res://tools/mac_gate.gd")),
 	}
 	result["evidence_scope"]["note"] = "Captured on a Mac with a real renderer. Metal paths are not proven in the cloud and stay unproven until this report exists."
+	result["script_cache"] = _cache_fix
 	result["stage_runs"] = []
 	var errors: Array = []
 	var total_stages: int = Core.total_stage_count()
@@ -1148,42 +1268,9 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 			result.screenshots = _failed_shots_result(result.screenshots, str(sr.error))
 		if not bool(sr.ok):
 			errors.append("screenshots: " + str(sr.error))
-	# Twelve perf children: one tier and one moment per stage, each under 420 s.
-	var perf_lookup := {}
-	var live_tier_settings := {}
+	# Round 53: fill runs before the 24 perf children so the whole-run guard
+	# cannot skip it on a slow Mac.
 	var stage_no := 7
-	for t in Core.TIERS:
-		for m in Core.MOMENTS:
-			var key := str(t.id) + "/" + str(m.id)
-			var perf_stage := "perf_%s_%s" % [str(t.id), str(m.id)]
-			if _whole_guard_hit():
-				print("MAC_GATE stage %d/%d frame capture %s / %s (limit %d s) skipped: whole command time guard" % [stage_no, total_stages, str(t.label), str(m.id), Core.stage_limit_for(perf_stage)])
-				perf_lookup[key] = _null_row(t, m, "skipped_whole_guard")
-				result.stage_runs.append(Core.stage_record(perf_stage, false, "skipped_whole_guard", guard_hit_reason, 0.0, false, [], {"tier": str(t.id), "moment": str(m.id)}))
-				stage_no += 1
-				continue
-			_clear_sandbox_user(sandbox_id)
-			var pres_path := tmp_results.path_join("perf_%s_%s.json" % [str(t.id), str(m.id)])
-			print("MAC_GATE stage %d/%d frame capture %s / %s (limit %d s)" % [stage_no, total_stages, str(t.label), str(m.id), Core.stage_limit_for(perf_stage)])
-			var prun := await _run_child_stage(perf_stage, "perf-child", pres_path, {"tier": str(t.id), "moment": str(m.id)}, Core.stage_limit_for(perf_stage), sandbox_root, sandbox_id)
-			# Reset the tools-only hook in the coordinator too, even if the child failed or was killed.
-			Core.reset_stock_high_hook_after_stage(not bool(prun.ok), str(prun.error))
-			result.stage_runs.append(Core.stage_record(perf_stage, bool(prun.ok), str(prun.get("status", "ok" if bool(prun.ok) else "failed")), str(prun.error), float(prun.elapsed_sec), bool(prun.overrun), prun.argv, {"tier": str(t.id), "moment": str(m.id)}))
-			var pd: Dictionary = prun.data if prun.data is Dictionary else {}
-			if pd.is_empty():
-				perf_lookup[key] = _null_row(t, m, str(prun.error), true)
-			else:
-				var applicable: bool = bool(pd.get("applicable", true))
-				var rows: Array = pd.get("rows", [])
-				if not rows.is_empty() and rows[0] is Dictionary:
-					perf_lookup[key] = rows[0]
-					if rows[0].get("active_settings") is Dictionary and not (rows[0].active_settings as Dictionary).is_empty():
-						live_tier_settings[str(t.id)] = rows[0].active_settings
-				else:
-					perf_lookup[key] = _null_row(t, m, str(prun.error), applicable)
-			if not bool(prun.ok) and not (pd.has("applicable") and not bool(pd.applicable)):
-				errors.append("perf %s/%s: %s" % [str(t.id), str(m.id), str(prun.error)])
-			stage_no += 1
 	# Round 45 fill-budget stage, stage 19 of 19. Only this stage uses FILL_LIMIT_SEC.
 	var fb: Dictionary = result.fill_budget
 	if _whole_guard_hit():
@@ -1220,6 +1307,42 @@ func _run_coordinator(out_arg: String, shots_abs: String, run_id: String, date_k
 				if (fb.failed_rows as Array).is_empty():
 					fb.failed_rows = ["fill stage: " + str(frun.error)]
 				errors.append("fill_budget: " + (str(frun.error) if str(frun.error) != "" else str((fb.failed_rows as Array)[0])))
+	stage_no += 1
+	# Round 53: 24 perf children run after the fill stage, each under its own limit.
+	var perf_lookup := {}
+	var live_tier_settings := {}
+	for t in Core.TIERS:
+		for m in Core.MOMENTS:
+			var key := str(t.id) + "/" + str(m.id)
+			var perf_stage := "perf_%s_%s" % [str(t.id), str(m.id)]
+			if _whole_guard_hit():
+				print("MAC_GATE stage %d/%d frame capture %s / %s (limit %d s) skipped: whole command time guard" % [stage_no, total_stages, str(t.label), str(m.id), Core.stage_limit_for(perf_stage)])
+				perf_lookup[key] = _null_row(t, m, "skipped_whole_guard")
+				result.stage_runs.append(Core.stage_record(perf_stage, false, "skipped_whole_guard", guard_hit_reason, 0.0, false, [], {"tier": str(t.id), "moment": str(m.id)}))
+				stage_no += 1
+				continue
+			_clear_sandbox_user(sandbox_id)
+			var pres_path := tmp_results.path_join("perf_%s_%s.json" % [str(t.id), str(m.id)])
+			print("MAC_GATE stage %d/%d frame capture %s / %s (limit %d s)" % [stage_no, total_stages, str(t.label), str(m.id), Core.stage_limit_for(perf_stage)])
+			var prun := await _run_child_stage(perf_stage, "perf-child", pres_path, {"tier": str(t.id), "moment": str(m.id)}, Core.stage_limit_for(perf_stage), sandbox_root, sandbox_id)
+			# Reset the tools-only hook in the coordinator too, even if the child failed or was killed.
+			Core.reset_stock_high_hook_after_stage(not bool(prun.ok), str(prun.error))
+			result.stage_runs.append(Core.stage_record(perf_stage, bool(prun.ok), str(prun.get("status", "ok" if bool(prun.ok) else "failed")), str(prun.error), float(prun.elapsed_sec), bool(prun.overrun), prun.argv, {"tier": str(t.id), "moment": str(m.id)}))
+			var pd: Dictionary = prun.data if prun.data is Dictionary else {}
+			if pd.is_empty():
+				perf_lookup[key] = _null_row(t, m, str(prun.error), true)
+			else:
+				var applicable: bool = bool(pd.get("applicable", true))
+				var rows: Array = pd.get("rows", [])
+				if not rows.is_empty() and rows[0] is Dictionary:
+					perf_lookup[key] = rows[0]
+					if rows[0].get("active_settings") is Dictionary and not (rows[0].active_settings as Dictionary).is_empty():
+						live_tier_settings[str(t.id)] = rows[0].active_settings
+				else:
+					perf_lookup[key] = _null_row(t, m, str(prun.error), applicable)
+			if not bool(prun.ok) and not (pd.has("applicable") and not bool(pd.applicable)):
+				errors.append("perf %s/%s: %s" % [str(t.id), str(m.id), str(prun.error)])
+			stage_no += 1
 	for fr_row in fb.failed_rows:
 		print("MAC_GATE_FILL_FAILED row=" + str(fr_row))
 	print("MAC_GATE_FILL_BLOCK_BEGIN")

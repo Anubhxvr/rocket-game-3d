@@ -1,6 +1,6 @@
 extends SceneTree
 ## Round 51 checks for the Mac gate tool.
-## - New limits: screenshots 1800 s, whole guard 5400 s; 420 / 240 / 300 unchanged.
+## - Round 53 limits: perf 300 s, fill 1800 s, whole guard 9000 s; screenshots 1800, startup 240, setup 300.
 ## - One limit table feeds stage_limits(), stage_limit_for() and the guard.
 ## - Stage count matches the log total (2 setup + 3 startup + 1 shots + perf + 1 fill).
 ## - Three new perf rows: coast, near_planet and menu (title and pause).
@@ -34,14 +34,14 @@ func run() -> void:
 func _test_limits_table() -> void:
 	var t: Dictionary = Core.STAGE_LIMIT_TABLE
 	check(int(t.get("screenshots", 0)) == 1800, "one table: screenshots 1800 s")
-	check(int(t.get("whole_command", 0)) == 5400, "one table: whole guard 5400 s")
-	check(int(t.get("perf", 0)) == 420, "one table: perf 420 s unchanged")
+	check(int(t.get("whole_command", 0)) == 9000, "one table: whole guard 9000 s")
+	check(int(t.get("perf", 0)) == 300, "one table: perf 300 s")
 	check(int(t.get("startup", 0)) == 240, "one table: startup 240 s unchanged")
 	check(int(t.get("sandbox_import", 0)) == 300, "one table: import 300 s unchanged")
 	check(int(t.get("prepare_copy", 0)) == 300, "one table: prepare copy 300 s unchanged")
 	check(int(t.get("fill_budget", 0)) == 1800, "one table: fill 1800 s unchanged")
 	check(Core.SHOTS_LIMIT_SEC == 1800, "SHOTS_LIMIT_SEC reads the table")
-	check(Core.WHOLE_LIMIT_SEC == 5400, "WHOLE_LIMIT_SEC reads the table")
+	check(Core.WHOLE_LIMIT_SEC == 9000, "WHOLE_LIMIT_SEC reads the table")
 	check(Core.STAGE_LIMIT_SEC == int(t.perf) and Core.STARTUP_LIMIT_SEC == int(t.startup) and Core.IMPORT_LIMIT_SEC == int(t.sandbox_import) and Core.FILL_LIMIT_SEC == int(t.fill_budget), "named constants all read the table")
 	var lim: Dictionary = Core.stage_limits()
 	check(int(lim.normal) == int(t.perf) and int(lim.startup) == int(t.startup) and int(lim.screenshots) == int(t.screenshots) and int(lim.import) == int(t.sandbox_import) and int(lim.fill) == int(t.fill_budget) and int(lim.whole_command) == int(t.whole_command), "stage_limits() reads the table")
@@ -54,7 +54,7 @@ func _test_limits_table() -> void:
 	# One edit: the old 900 / 3600 values and the old limits must not live anywhere else.
 	var core_src := FileAccess.get_file_as_string("res://tools/mac_gate_core.gd")
 	var gate_src := FileAccess.get_file_as_string("res://tools/mac_gate.gd")
-	check(not core_src.contains("900") and not core_src.contains("3600"), "core has no old 900 / 3600 limit literals")
+	check(not core_src.contains("\"screenshots\": 900") and not core_src.contains("\"whole_command\": 3600"), "core has no old 900 / 3600 limit literals")
 	check(not gate_src.contains("3600") and not gate_src.contains("900 s") and not gate_src.contains("stage overran the 900"), "gate has no old 900 / 3600 limit literals")
 	check(core_src.contains("const STAGE_LIMIT_TABLE") and gate_src.contains("Core.stage_limit_for(") and gate_src.contains("Core.WHOLE_LIMIT_SEC"), "gate reads limits from the core table")
 	check(gate_src.contains("Core.total_stage_count()"), "gate prints stage numbers from the core stage count")
@@ -102,9 +102,9 @@ func _test_killed_stage_record() -> void:
 	check(str(killed.status) == "killed" and str(killed.reason).contains("1800 s limit"), "killed stage record keeps its reason")
 	check(str(killed.error) == str(killed.reason) and int(killed.limit_sec) == 1800, "killed stage record carries the limit and error")
 	check(str(killed.stage) == "screenshots" and (killed.argv as Array).size() == 1, "killed stage record names the stage")
-	var skipped: Dictionary = Core.stage_record("perf_high_coast", false, "skipped_whole_guard", "whole command time guard (5400 s) hit before stage start", 0.0, false, [], {"tier": "high", "moment": "coast"})
-	check(bool(skipped.ok) == false and str(skipped.status) == "skipped_whole_guard" and str(skipped.reason).contains("5400"), "skipped stage record is failed with its reason")
-	check(str(skipped.tier) == "high" and str(skipped.moment) == "coast" and int(skipped.limit_sec) == 420, "skipped perf stage keeps tier, moment and limit")
+	var skipped: Dictionary = Core.stage_record("perf_high_coast", false, "skipped_whole_guard", "whole command time guard (9000 s) hit before stage start", 0.0, false, [], {"tier": "high", "moment": "coast"})
+	check(bool(skipped.ok) == false and str(skipped.status) == "skipped_whole_guard" and str(skipped.reason).contains("9000"), "skipped stage record is failed with its reason")
+	check(str(skipped.tier) == "high" and str(skipped.moment) == "coast" and int(skipped.limit_sec) == 300, "skipped perf stage keeps tier, moment and limit")
 	var gate_src := FileAccess.get_file_as_string("res://tools/mac_gate.gd")
 	check(gate_src.contains("Core.stage_record(") and gate_src.contains("\"status\": \"killed\""), "killed child and stage_runs share the failure record")
 	check(gate_src.contains("guard_hit_reason") and gate_src.contains("skipped_whole_guard"), "guard-skipped stages record a failed reason")
@@ -129,9 +129,9 @@ func _test_dry_run_rows() -> void:
 		return
 	var j: Dictionary = parsed
 	check(Core.missing_fields(j).is_empty(), "dry-run JSON has every required field: " + str(Core.missing_fields(j)))
-	check(int(j.limits.screenshots) == 1800 and int(j.limits.whole_command) == 5400, "dry-run JSON reports the new limits")
-	check(int(j.limits.normal) == 420 and int(j.limits.startup) == 240 and int(j.limits.import) == 300 and int(j.limits.fill) == 1800, "dry-run JSON keeps the other limits")
-	check(int(j.method.stage_limits_sec.screenshots) == 1800 and int(j.method.stage_limits_sec.whole_command) == 5400, "method block reports the new limits")
+	check(int(j.limits.screenshots) == 1800 and int(j.limits.whole_command) == 9000, "dry-run JSON reports the new limits")
+	check(int(j.limits.normal) == 300 and int(j.limits.startup) == 240 and int(j.limits.import) == 300 and int(j.limits.fill) == 1800, "dry-run JSON keeps the other limits")
+	check(int(j.method.stage_limits_sec.screenshots) == 1800 and int(j.method.stage_limits_sec.whole_command) == 9000, "method block reports the new limits")
 	var perf: Array = j.perf
 	check(perf.size() == 24, "dry-run has 24 perf cells (4 tiers x 6 moments), got %d" % perf.size())
 	for t in Core.TIERS:

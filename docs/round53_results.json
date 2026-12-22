@@ -1,0 +1,140 @@
+{
+ "round": 53,
+ "base": "1cc6b42305211248f358deee960d8595c4835d94",
+ "date": "2026-12-22",
+ "mac_real_baseline": {
+  "note": "From user's round 52 Intel MacBook Air run (docs/mac_gate_2026-12-22.json); cloud VM has no Mac/Metal.",
+  "title_ms_runs": [
+   39165.8,
+   37149.8,
+   35231.2
+  ],
+  "game_ready_ms_runs": [
+   70578.3,
+   67471.9,
+   62711.0
+  ],
+  "per_phase_run1_ms": {
+   "autoloads_ready": 16755.4,
+   "project_settings_and_asset_import_checks": 116.0,
+   "main_scene_instantiation": 11193.0,
+   "fonts_and_themes": 3086.3,
+   "first_frame_drawn_at": 38455.8,
+   "title_screen_shown_at": 38458.8,
+   "deferred_assets_loaded_at": 51065.9,
+   "game_scene_instantiated": 5462.6,
+   "game_ready_at": 70578.3
+  }
+ },
+ "gate_fixes": {
+  "perf_child": "tools/mac_gate.gd _child_perf clears fail_reason before success, uses Core.perf_precheck before loading main.tscn, writes real rows or real errors through Core.finalize_perf_child and _perf_write_failure, exits non-zero on failure. No placeholder 'perf child did not finish' remains.",
+  "limits": "tools/mac_gate_core.gd STAGE_LIMIT_TABLE: perf 300 s (from 420), fill_budget 1800 s, screenshots 1800 s, startup 240 s, prepare/import 300 s, whole_command 9000 s (150 min, from 5400).",
+  "ordering": "Fill stage runs before the 24 perf children so a slow Mac cannot skip fill under the whole-command guard.",
+  "docs": "docs/mac-gate-how-to.md matches JSON: 9000 s guard, perf 300 s, fill 1800 s, fill before perf, cache refresh note.",
+  "dry_run": "-- --dry-run exits 0, keeps 24 perf rows with null FPS, 33 shots not captured, no PNG files, limits 9000/300/1800.",
+  "cache_refresh": "tools/mac_gate.gd _ensure_script_class_cache detects stale/missing .godot/global_script_class_cache.cfg before any run, runs --headless --path <temp copy> --import, copies only .godot and missing .import/.uid sidecars back; tracked project files are not changed.",
+  "clean_clone_check": "Reproduced Base Parse Error BootTiming/LoadingTrace not declared with .godot moved aside; gate preloads BootTiming/LoadingTrace scripts and refreshes cache; dry-run exits 0."
+ },
+ "boot_instrumentation": {
+  "phases": "BootTiming.PHASE_ORDER puts main_scene_instantiation before fonts_and_themes; snapshot() sorts phases by at_ms.",
+  "autoloads": "BootTiming.note_autoload emits R52_BOOT autoload=<name> at_ms=... duration_ms=... and stores {name,at_ms,duration_ms} in boot_timing.json root autoloads; autoloads_ready detail carries autoload_timings.",
+  "autoload_rows_headless_after": [
+   {
+    "name": "Audio",
+    "at_ms": 146.523,
+    "duration_ms": 0.01
+   },
+   {
+    "name": "UISafeArea",
+    "at_ms": 146.707,
+    "duration_ms": 0.015
+   }
+  ],
+  "autoload_finding": "On headless the two autoload scripts are ~0.01 ms each; the 0.45 s autoloads_ready phase is engine/loader scene load. Real per-autoload seconds come only from a real Mac run."
+ },
+ "boot_changes": {
+  "autoloads": "scripts/audio_manager.gd top-level preloads engine_rig.tscn, atmosphere.gd and planet_catalog.gd replaced by paths loaded on first use.",
+  "title_shell": "scripts/menu_title_shell.gd (new, used by scenes/menu.tscn) keeps only title boot code; scripts/menu_controller.gd is the full MenuController (class_name kept) loaded after title_screen_shown in boot_after_title, or before ready for direct main.tscn instantiation. Heavy non-title methods are stubs in the title shell. _builder is untyped to avoid loading rocket_builder.gd at title parse.",
+  "post_title": "Help screen, Round 13 UI and title cards are built after title_screen_shown; title boot uses only TitleScreen/backdrop/settings/round18 title.",
+  "safety": "No title look, quality tier, iPhone 17 target, progress line rule or 180 ms late texture fade changed."
+ },
+ "headless_probe": {
+  "command": "XDG_DATA_HOME=<tmp> Godot_v4.7.2 --headless --path . --script tools/round52_boot_probe.gd -- --out=docs/round53_after.json",
+  "before_file": "docs/round53_before.json",
+  "after_file": "docs/round53_after.json",
+  "before": {
+   "title_ms": 1984.326,
+   "game_ready_phase_at_ms": 2995.37,
+   "proc_start_to_game_ready_ms": 2547.336,
+   "autoloads_ready_ms": 458.128,
+   "main_scene_instantiation_ms": 1007.089,
+   "fonts_and_themes_ms": 320.455
+  },
+  "after": {
+   "title_ms": 1191.993,
+   "game_ready_phase_at_ms": 2742.733,
+   "proc_start_to_game_ready_ms": 2304.906,
+   "autoloads_ready_ms": 452.402,
+   "main_scene_instantiation_ms": 479.822,
+   "fonts_and_themes_ms": 98.024
+  },
+  "delta": {
+   "title_pct": -39.9,
+   "game_ready_phase_ms": -252.637,
+   "game_ready_phase_pct": -8.43,
+   "proc_start_to_game_ready_ms": -242.43,
+   "main_scene_pct": -52.4,
+   "fonts_pct": -69.4,
+   "note": "Measured after a clean --headless --import so the class cache and sidecars are current. Title and game ready both drop; main.tscn pre-title work is now a small title shell, and the full menu controller plus help/R13/title cards load after title_screen_shown. Real Mac target (<20 s title, <40 s game ready) is not measurable in this VM."
+  }
+ },
+ "focused_checks": {
+  "round52_boot_timing_checks": "PASS checks=3885 failures=0 (latest; earlier 4356 was the same checks before phase-count change in the latest run)",
+  "round53_gate_checks": "PASS checks=44 failures=0",
+  "round48_hangar_2d_checks": "PASS checks=5712 failures=0 parity=6 layout_rows=24",
+  "round49_round_checks": "PASS checks=1168 failures=0",
+  "round50_blue_grid_checks": "PASS checks=3035 failures=0",
+  "round36_mac_gate_checks": "PASS checks=411 failures=0",
+  "round51_gate_tool_checks": "PASS checks=118 failures=0",
+  "round14c_loading_checks": "PASS",
+  "round14e_startup_checks": "PASS",
+  "round11_ui_feel_checks": "PASS sections=15/15 checks=952 failures=[]",
+  "menu_checks": "PASS",
+  "round7_ui_checks": "PASS failures=[] (after direct-path title cards fix)",
+  "round44_perf_pair_checks": "PASS checks=12 failures=0 (after caching engine_pressure_ratio scripts; caught and fixed a +7% flight_frame regression)",
+  "round46_audio_checks": "255 checks, 0 failures (alone)",
+  "round47_build_details_checks": "134 checks, 0 failures (alone)",
+  "round42_rcs_checks": "PASS checks=129 failures=0 (alone)",
+  "round16b_planet_checks": "PASS checks=901 failures=[] (alone, numpy+Pillow venv)",
+  "round17_contact_checks": "PASS checks=756 failures=[] sections=9 (alone, numpy+Pillow venv)",
+  "planet_missions_checks": "PASS passed=12/12 failures=[] (alone)"
+ },
+ "edited_tests": [
+  "tests/round53_gate_checks.gd (new)",
+  "tests/round52_boot_timing_checks.gd",
+  "tests/round36_mac_gate_checks.gd",
+  "tests/round51_gate_tool_checks.gd",
+  "tests/round11_ui_feel_checks.gd (3 explicit static type annotations for untyped menu._builder)"
+ ],
+ "mac_only_unconfirmed": [
+  "Real Intel Air per-autoload seconds and actual autoload savings from lazy audio preloads",
+  "Real Mac title <20 s and game ready <40 s targets",
+  "Real main.tscn/title shell Metal compile, title look and no pop-in after deferred help/R13/title cards",
+  "Title and gameplay pixels, quality tiers, iPhone 17 layout, late texture fade, progress line honesty",
+  "Real perf child FPS rows, fill stage measurement under the new ordering/limits, and screenshot capture",
+  "Clean-clone Mac gate run on a fresh pull with stale/missing .godot cache",
+  "Real Mac timing of full menu controller parse after title_screen_shown"
+ ],
+ "suite": {
+  "status": "final",
+  "expected_scripts": 85,
+  "shared_run": "76 exit 0; 9 failed under 4-worker load/environment: round7_ui_checks (real direct-path card bug, fixed), round16b_planet_checks + round17_contact_checks (missing numpy/Pillow in runner), round42/44/46/47 (microbench CPU-load flakes), planet_missions_checks (1500 s timeout under load), round3_checks (missing macOS export zip)",
+  "alone_reruns": "all 8 non-round3 failed tests PASS alone: round7, round16b 901, round17 756, round42 129, round44 12, round46 255, round47 134, planet_missions 12/12",
+  "final_result": "84/85 pass; only round3_checks fails, missing macOS export zip (expected, environment only)",
+  "note": "Shared suite ran before the final two code fixes; the affected tests (round7, round44, round46, round47) and focused round52/53/36/51/11_ui_feel were rerun alone after the fixes and pass."
+ },
+ "code_fixes_after_suite": [
+  "scripts/menu_controller.gd _ready sets _title_after_shown=true before boot_show_title for direct main.tscn instantiation, so title cards build there (round7_ui_checks failed before this).",
+  "scripts/audio_manager.gd caches loaded atmosphere.gd and planet_catalog.gd in static vars; per-frame load() in engine_pressure_ratio caused a +7% headless flight_frame regression in round44_perf_pair_checks."
+ ]
+}

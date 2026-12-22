@@ -6,9 +6,9 @@ Run this one line from the repository root on the Intel MacBook Air:
 /Applications/Godot.app/Contents/MacOS/Godot --path . --script tools/mac_gate.gd
 ```
 
-The older 18 stages take about **10 to 14 minutes**. Round 45 adds a 19th stage, the fill-budget probe: 22 rows at 600 measured frames each (plus 60 warm-up frames per row). That stage has its own 1,800-second limit, and the whole command keeps its 60-minute guard. The first run can be slower while it copies the import cache. Do not click the game window or the terminal while it runs. Keep the Mac plugged in and awake. No input is needed.
+The older 18 stages take about **10 to 14 minutes**. Round 45 adds a 19th stage, the fill-budget probe: 22 rows at 600 measured frames each (plus 60 warm-up frames per row). That stage has its own 1,800-second limit. The fill stage runs before the 24 performance children, so the whole command keeps its 150-minute guard (9,000 seconds) and still gives fill real time. The first run can be slower while it copies the import cache. Do not click the game window or the terminal while it runs. Keep the Mac plugged in and awake. No input is needed.
 
-It works on a clean pull of `main`. It does not need a `build/` folder, the macOS export zip, any test-only asset, or any file that is not in git. It needs only Godot 4.7.2 and macOS. There is no network use and no cost.
+It works on a clean pull of `main`. It detects a missing or stale `.godot/global_script_class_cache.cfg` before the run and refreshes it with a headless import. The import writes only the ignored `.godot` cache; no tracked file changes. It does not need a `build/` folder, the macOS export zip, any test-only asset, or any file that is not in git. It needs only Godot 4.7.2 and macOS. There is no network use and no cost.
 
 ## What you get
 
@@ -48,7 +48,7 @@ The run uses a clearly named temporary copy of the runtime project with its own 
 
 The temporary copy reuses the project import cache in `.godot/imported` when it can. It copies only that cache, not the `.godot` editor state. If the cache is missing or not usable, it runs a full import.
 
-Every performance stage (one tier and one moment) stops at 420 seconds. The screenshots stage stops at 900 seconds. Every startup run stops at 240 seconds. The import and copy setup stages stop at 300 seconds. Only the Round 45 fill-budget stage uses a raised limit: 1,800 seconds, because 22 rows at 600 frames can take longer than 420 seconds on the Intel Mac. The other limits are unchanged. A stage that overruns is killed, recorded, and the run fails with a small JSON report. A whole-run guard stops new stages to finish inside 60 minutes (3,600 seconds). Each stage in the JSON records the exact command it ran and how many seconds it took.
+Every performance stage (one tier and one moment) stops at 300 seconds. The screenshots stage stops at 1,800 seconds. Every startup run stops at 240 seconds. The import and copy setup stages stop at 300 seconds. The Round 45 fill-budget stage stops at 1,800 seconds, because 22 rows at 600 frames can take longer than 300 seconds on the Intel Mac. The fill stage runs before the 24 performance children. A stage that overruns is killed, recorded, and the run fails with a small JSON report. A whole-run guard stops new stages to finish inside 150 minutes (9,000 seconds). Each stage in the JSON records the exact command it ran and how many seconds it took.
 
 On a real renderer, a fill row fails when it has no frame time or no draw calls. The stage fails when any row fails, and every failing row is named at the top of the fill stage output before the summary block. Headless probe rows print tree counts and `no_renderer`; they never print a fake FPS and are not used for Mac evidence.
 

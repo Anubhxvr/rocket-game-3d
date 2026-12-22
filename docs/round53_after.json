@@ -1,0 +1,284 @@
+{
+	"boot_timing": {
+		"autoloads": [
+			{
+				"at_ms": 146.523,
+				"duration_ms": 0.01,
+				"name": "Audio"
+			},
+			{
+				"at_ms": 146.707,
+				"duration_ms": 0.015,
+				"name": "UISafeArea"
+			}
+		],
+		"clock": "Time.get_ticks_usec relative to engine tick zero",
+		"decoded_assets_before_title": [
+			{
+				"first_at_ms": 511.272,
+				"path": "res://assets/fonts/SpaceGrotesk.ttf",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.277,
+				"path": "res://assets/fonts/Inter.ttf",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.283,
+				"path": "res://assets/fonts/JetBrainsMono.ttf",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.297,
+				"path": "res://assets/clouds/earth_clouds_a.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.302,
+				"path": "res://assets/clouds/earth_clouds_b.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.306,
+				"path": "res://assets/planets/earth_albedo.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.311,
+				"path": "res://assets/planets/earth_detail.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.316,
+				"path": "res://assets/planets/earth_night.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.32,
+				"path": "res://assets/title_atmosphere.gdshader",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.324,
+				"path": "res://assets/title_sun_halo.gdshader",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.329,
+				"path": "res://shaders/planet_surface.gdshader",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 511.333,
+				"path": "res://assets/cloud_shell.gdshader",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 551.795,
+				"path": "res://scenes/title_shell.tscn",
+				"source": "main_scene"
+			},
+			{
+				"first_at_ms": 1048.057,
+				"path": "res://assets/ui/earth_backdrop.webp",
+				"source": "ui_backdrop"
+			},
+			{
+				"first_at_ms": 1059.654,
+				"path": "res://assets/ui/earth_backdrop_high.webp",
+				"source": "ui_backdrop"
+			},
+			{
+				"first_at_ms": 1126.832,
+				"path": "res://assets/ui/aether_grain.png",
+				"source": "aether_kit_grain"
+			},
+			{
+				"first_at_ms": 1127.394,
+				"path": "res://assets/fonts/IBMPlexSans-SemiBold.ttf",
+				"source": "ui_tokens_font"
+			},
+			{
+				"first_at_ms": 1129.982,
+				"path": "res://assets/ui/icons/aether/wrench_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 1130.644,
+				"path": "res://assets/ui/icons/aether/branch_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 1131.354,
+				"path": "res://assets/ui/icons/aether/rocket_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 1132.042,
+				"path": "res://assets/ui/icons/aether/help_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 1132.345,
+				"path": "res://assets/fonts/IBMPlexSans-Regular.ttf",
+				"source": "ui_tokens_font"
+			},
+			{
+				"first_at_ms": 1151.393,
+				"path": "res://assets/fonts/SpaceGrotesk-SemiBold.ttf",
+				"source": "ui_tokens_font"
+			}
+		],
+		"decoded_assets_before_title_count": 23,
+		"decoded_assets_rule": "unique res:// asset/scene paths passed to a load call before title_screen_shown",
+		"engine_ticks_start_usec": 452384,
+		"phases": [
+			{
+				"at_ms": 0.0,
+				"detail": {
+					"source": "engine tick zero"
+				},
+				"duration_ms": 0.0,
+				"id": "engine_start",
+				"wall_unix": 1797977939.778
+			},
+			{
+				"at_ms": 452.402,
+				"detail": {
+					"autoload_timings": [
+						{
+							"at_ms": 146.523,
+							"duration_ms": 0.01,
+							"name": "Audio"
+						},
+						{
+							"at_ms": 146.707,
+							"duration_ms": 0.015,
+							"name": "UISafeArea"
+						}
+					],
+					"autoloads": [
+						"Audio",
+						"UISafeArea"
+					]
+				},
+				"duration_ms": 452.402,
+				"id": "autoloads_ready"
+			},
+			{
+				"at_ms": 510.991,
+				"detail": {
+					"files": 39,
+					"part": "asset_import_checks"
+				},
+				"duration_ms": 6.988,
+				"id": "project_settings_and_asset_import_checks"
+			},
+			{
+				"at_ms": 1031.623,
+				"detail": {
+					"children": 1,
+					"scene": "res://scenes/title_shell.tscn",
+					"title_shell": true
+				},
+				"duration_ms": 479.822,
+				"id": "main_scene_instantiation"
+			},
+			{
+				"at_ms": 1145.848,
+				"detail": {
+					"scope": "menu boot settings, shell, screens, title shell"
+				},
+				"duration_ms": 98.024,
+				"id": "fonts_and_themes"
+			},
+			{
+				"at_ms": 1191.391,
+				"detail": {
+					"frames_waited": 2,
+					"headless": true
+				},
+				"duration_ms": 0.0,
+				"id": "first_frame_drawn"
+			},
+			{
+				"at_ms": 1191.993,
+				"detail": {
+					"headless": true
+				},
+				"duration_ms": 0.0,
+				"id": "title_screen_shown"
+			},
+			{
+				"at_ms": 1873.437,
+				"detail": {
+					"path": "hangar_2d"
+				},
+				"duration_ms": 0.0,
+				"id": "hangar_built"
+			},
+			{
+				"at_ms": 1873.858,
+				"detail": {
+					"path": "hangar_2d",
+					"prebuilt": true,
+					"visible": false
+				},
+				"duration_ms": 0.0,
+				"id": "hangar_interactive"
+			},
+			{
+				"at_ms": 2582.934,
+				"detail": {
+					"files": 27
+				},
+				"duration_ms": 0.0,
+				"id": "deferred_assets_loaded"
+			},
+			{
+				"at_ms": 2637.486,
+				"detail": {
+					"scene": "res://scenes/main.tscn"
+				},
+				"duration_ms": 50.786,
+				"id": "game_scene_instantiated"
+			},
+			{
+				"at_ms": 2742.733,
+				"detail": {
+					"title_to_game_ready_ms": 1550.58
+				},
+				"duration_ms": 0.0,
+				"id": "game_ready"
+			}
+		],
+		"round": 52,
+		"schema_version": 1,
+		"total_to_title_ms": 1191.993
+	},
+	"click_to_playable_hangar_ms": 61.038,
+	"decoded_assets_after_title_count": 23,
+	"decoded_assets_before_title_count": 23,
+	"hangar_launch_disabled_until_game_ready": true,
+	"hangar_opened": true,
+	"headless": true,
+	"ok": true,
+	"process_start_to_game_ready_ms": 2304.906,
+	"process_start_to_playable_hangar_ms": 1943.171,
+	"title_click_at_ms": 1882.13,
+	"title_click_to_hangar_frame_ms": 61.037,
+	"title_phases_present": [
+		"engine_start",
+		"autoloads_ready",
+		"project_settings_and_asset_import_checks",
+		"main_scene_instantiation",
+		"fonts_and_themes",
+		"first_frame_drawn",
+		"title_screen_shown"
+	],
+	"title_probe_wall_ms": 1317.301,
+	"title_shown": true,
+	"title_to_playable_hangar_ms": 751.179,
+	"title_total_to_title_ms": 1191.993
+}

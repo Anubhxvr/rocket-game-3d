@@ -43,13 +43,13 @@ func _test_static_contracts() -> void:
 	check(BootTimingScript.PHASE_ORDER.has("title_screen_shown"), "phase list has title_screen_shown")
 	check(BootTimingScript.PHASE_ORDER.has("game_ready"), "phase list has game_ready")
 	var boot_src := FileAccess.get_file_as_string("res://scripts/boot_controller.gd")
-	for token in ["R52_BOOT", "BootTiming", "TITLE_RESOURCES", "game_scene_path", "set_title_boot_progress", "schedule_deferred_hidden_prebuild"]:
+	for token in ["R52_BOOT", "BootTiming", "TITLE_RESOURCES", "game_scene_path", "set_title_boot_progress", "schedule_deferred_hidden_prebuild", "boot_after_title"]:
 		check(boot_src.contains(token), "boot controller contains " + token)
 	check(BootTimingScript.read_saved("res://__missing_boot_timing.json").is_empty(), "missing timing JSON reads empty")
 	var gate_src := FileAccess.get_file_as_string("res://tools/mac_gate.gd")
 	var core_src := FileAccess.get_file_as_string("res://tools/mac_gate_core.gd")
 	check(gate_src.contains("\"boot_timing\""), "gate child/result carries boot_timing")
-	check(gate_src.contains("BootTiming.read_saved()") or gate_src.contains("BootTiming.snapshot()"), "gate reads boot timing JSON")
+	check((gate_src.contains("BootTiming.read_saved()") or gate_src.contains("BootTiming.snapshot()")) or (gate_src.contains("BootTimingScript.read_saved()") or gate_src.contains("BootTimingScript.snapshot()")), "gate reads boot timing JSON")
 	check(gate_src.contains("title_shown") and gate_src.contains("process_start_to_title_ms"), "gate times title at title_shown")
 	check(core_src.contains("\"boot_timing\""), "gate core requires startup.boot_timing")
 	check(gate_src.count("_null_row(") > 0 and gate_src.contains("Core.TIERS") and gate_src.contains("Core.MOMENTS"), "gate perf rows still come from Core tiers x moments")
@@ -167,6 +167,15 @@ func _test_boot() -> void:
 	for id in ["engine_start", "autoloads_ready", "project_settings_and_asset_import_checks", "fonts_and_themes", "main_scene_instantiation", "first_frame_drawn", "title_screen_shown", "hangar_built", "hangar_interactive", "deferred_assets_loaded", "game_scene_instantiated", "game_ready"]:
 		check(_phase_at(snap, id) >= 0.0, "timing phase present: " + id)
 	check(_phase_at(snap, "main_scene_instantiation") < _phase_at(snap, "fonts_and_themes"), "shaders/fonts load after title shell")
+	var phase_rows: Array = snap.get("phases", [])
+	var sorted_ok := true
+	for i in range(1, phase_rows.size()):
+		if float((phase_rows[i] as Dictionary).get("at_ms", 0.0)) < float((phase_rows[i - 1] as Dictionary).get("at_ms", 0.0)):
+			sorted_ok = false
+	check(sorted_ok, "phases are stamped in true time order")
+	var main_idx: int = BootTimingScript.PHASE_ORDER.find("main_scene_instantiation")
+	var fonts_idx: int = BootTimingScript.PHASE_ORDER.find("fonts_and_themes")
+	check(main_idx >= 0 and fonts_idx >= 0 and main_idx < fonts_idx, "phase list puts main scene before fonts and themes")
 	check(_phase_at(snap, "fonts_and_themes") < _phase_at(snap, "first_frame_drawn"), "fonts/themes end before first drawn frame")
 	check(_phase_at(snap, "first_frame_drawn") <= _phase_at(snap, "title_screen_shown"), "first frame is drawn at or before title shown")
 	check(_phase_at(snap, "title_screen_shown") < _phase_at(snap, "hangar_built"), "hangar prebuild runs after title")
@@ -178,6 +187,12 @@ func _test_boot() -> void:
 	var saved: Dictionary = BootTimingScript.read_saved()
 	check(not saved.is_empty(), "user://boot_timing.json is written")
 	check(saved.get("phases") is Array and (saved.phases as Array).size() >= 12, "boot_timing.json has all phases")
+	var saved_phases: Array = saved.get("phases", [])
+	var saved_order_ok := true
+	for i in range(1, saved_phases.size()):
+		if float((saved_phases[i] as Dictionary).get("at_ms", 0.0)) < float((saved_phases[i - 1] as Dictionary).get("at_ms", 0.0)):
+			saved_order_ok = false
+	check(saved_order_ok, "boot_timing.json phase order is true time order")
 	check(int(saved.get("decoded_assets_before_title_count", 0)) == int(snap.get("decoded_assets_before_title_count", -1)), "saved JSON asset count matches snapshot")
 	var unique := {}
 	for row in snap.get("decoded_assets_before_title", []):
@@ -185,6 +200,18 @@ func _test_boot() -> void:
 	check(unique.size() == int(snap.get("decoded_assets_before_title_count", -1)), "decoded assets before title are unique paths")
 	var boot_log := FileAccess.get_file_as_string("res://scripts/boot_timing.gd")
 	check(boot_log.contains("R52_BOOT phase=%s"), "one R52_BOOT log line per recorded phase")
+	# Round 53: per-autoload timing lines and JSON rows.
+	var autoload_rows: Array = snap.get("autoloads", [])
+	var autoload_names: Array = []
+	for r in autoload_rows:
+		autoload_names.append(str((r as Dictionary).get("name", "")))
+		check((r as Dictionary).has("duration_ms") and float((r as Dictionary).get("duration_ms", -1.0)) >= 0.0, "autoload timing has duration: " + str((r as Dictionary).get("name", "")))
+	check(autoload_names.has("Audio") and autoload_names.has("UISafeArea"), "autoload rows cover Audio and UISafeArea: " + str(autoload_names))
+	check(saved.get("autoloads") is Array and (saved.autoloads as Array).size() == autoload_rows.size(), "boot_timing.json stores the autoload rows")
+	check(boot_log.contains("R52_BOOT autoload=%s"), "one R52_BOOT autoload line per autoload")
+	check(FileAccess.get_file_as_string("res://scripts/boot_controller.gd").contains("autoload_timings"), "autoloads_ready detail carries per-autoload timings")
+	check(FileAccess.get_file_as_string("res://scripts/audio_manager.gd").contains("BootTiming.note_autoload(\"Audio\""), "Audio autoload records its time")
+	check(FileAccess.get_file_as_string("res://scripts/ui_safe_area.gd").contains("BootTiming.note_autoload(\"UISafeArea\""), "UISafeArea autoload records its time")
 	check(boot_log.contains("user://boot_timing.json"), "boot timing writes boot_timing.json")
 	boot.queue_free()
 	await _frames(2)

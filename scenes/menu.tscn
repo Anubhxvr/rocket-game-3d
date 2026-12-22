@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3]
 
-[ext_resource type="Script" path="res://scripts/menu_controller.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/menu_title_shell.gd" id="1_menu"]
 [ext_resource type="Script" path="res://scripts/title_scene.gd" id="2_title_scene"]
 
 [node name="Menu" type="Control"]

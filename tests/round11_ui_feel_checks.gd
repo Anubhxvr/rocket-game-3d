@@ -593,7 +593,7 @@ func run() -> void:
 	check(b != null and b.visible, "Builder did not open")
 	check(b.find_child("Backdrop", true, false) != null, "Builder must use the shared baked backdrop")
 	check(b.get_part_info_card().find_children("*", "SubViewport", true, false).is_empty(), "Part info card must not use a SubViewport")
-	var palette_node := b.find_child("PalettePanel", true, false)
+	var palette_node: Node = b.find_child("PalettePanel", true, false)
 	check(palette_node != null and palette_node.find_children("*", "SubViewport", true, false).is_empty(), "Palette/thumbnails must not use live SubViewports")
 	var b_help_btn := _find_button(b, "BtnBuilderHelp")
 	check(b_help_btn != null and b_help_btn.text == "Help", "Builder header needs the R21 Help button")
@@ -637,7 +637,7 @@ func run() -> void:
 	var first_engine := str(PartCatalogScript.get_part_ids("booster_engine")[0])
 	for cat in PartCatalogScript.get_categories():
 		var cat_s := str(cat)
-		var pid_s := b._first_free_part(cat_s)
+		var pid_s: String = b._first_free_part(cat_s)
 		var okp: bool = b.preview_part(cat_s, pid_s, GhostServiceScript.slot_for_category(cat_s), true)
 		check(okp, "preview_part failed for category " + cat_s)
 		check(b.get_part_card_stat_count() >= 2 and b.get_part_card_stat_count() <= 4, "Category %s card stat count out of range: %d" % [cat_s, b.get_part_card_stat_count()])
@@ -666,7 +666,7 @@ func run() -> void:
 	check(valid_rim.is_equal_approx(GhostServiceScript.SOLAR) or valid_rim.is_equal_approx(GhostServiceScript.PHOSPHOR), "Valid ghost rim must be solar or phosphor")
 	# Invalid target: nose part into booster tank slot -> alert rim + Place disabled.
 	var nose_id := str(PartCatalogScript.get_part_ids("nose")[0])
-	var before_nose := b.get_current_design().get_slot_id("nose")
+	var before_nose: String = b.get_current_design().get_slot_id("nose")
 	b.preview_part("nose", nose_id, "booster_tank", true)
 	await frames(1)
 	check(not b._ghost_valid, "Wrong-slot preview must be invalid")

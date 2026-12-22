@@ -16,11 +16,13 @@ var revision: int = 0
 static var _service: Node = null
 
 func _ready() -> void:
+	var t_ready: int = Time.get_ticks_usec()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var vp := get_viewport()
 	if vp != null and not vp.size_changed.is_connected(_on_viewport_resized):
 		vp.size_changed.connect(_on_viewport_resized)
 	refresh()
+	BootTiming.note_autoload("UISafeArea", t_ready, Time.get_ticks_usec())
 
 func _on_viewport_resized() -> void:
 	refresh()

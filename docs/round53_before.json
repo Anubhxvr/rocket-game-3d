@@ -1,0 +1,260 @@
+{
+	"boot_timing": {
+		"clock": "Time.get_ticks_usec relative to engine tick zero",
+		"decoded_assets_before_title": [
+			{
+				"first_at_ms": 516.599,
+				"path": "res://assets/fonts/SpaceGrotesk.ttf",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.606,
+				"path": "res://assets/fonts/Inter.ttf",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.609,
+				"path": "res://assets/fonts/JetBrainsMono.ttf",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.619,
+				"path": "res://assets/clouds/earth_clouds_a.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.622,
+				"path": "res://assets/clouds/earth_clouds_b.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.626,
+				"path": "res://assets/planets/earth_albedo.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.629,
+				"path": "res://assets/planets/earth_detail.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.632,
+				"path": "res://assets/planets/earth_night.webp",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.636,
+				"path": "res://assets/title_atmosphere.gdshader",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.639,
+				"path": "res://assets/title_sun_halo.gdshader",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.642,
+				"path": "res://shaders/planet_surface.gdshader",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 516.645,
+				"path": "res://assets/cloud_shell.gdshader",
+				"source": "TITLE_RESOURCES"
+			},
+			{
+				"first_at_ms": 564.213,
+				"path": "res://scenes/title_shell.tscn",
+				"source": "main_scene"
+			},
+			{
+				"first_at_ms": 1587.231,
+				"path": "res://assets/ui/earth_backdrop.webp",
+				"source": "ui_backdrop"
+			},
+			{
+				"first_at_ms": 1598.136,
+				"path": "res://assets/ui/earth_backdrop_high.webp",
+				"source": "ui_backdrop"
+			},
+			{
+				"first_at_ms": 1860.423,
+				"path": "res://assets/ui/aether_grain.png",
+				"source": "aether_kit_grain"
+			},
+			{
+				"first_at_ms": 1861.006,
+				"path": "res://assets/fonts/IBMPlexSans-SemiBold.ttf",
+				"source": "ui_tokens_font"
+			},
+			{
+				"first_at_ms": 1863.583,
+				"path": "res://assets/ui/icons/aether/wrench_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 1864.292,
+				"path": "res://assets/ui/icons/aether/branch_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 1864.968,
+				"path": "res://assets/ui/icons/aether/rocket_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 1865.628,
+				"path": "res://assets/ui/icons/aether/help_48.png",
+				"source": "aether_kit_icon"
+			},
+			{
+				"first_at_ms": 1865.922,
+				"path": "res://assets/fonts/IBMPlexSans-Regular.ttf",
+				"source": "ui_tokens_font"
+			},
+			{
+				"first_at_ms": 1913.291,
+				"path": "res://assets/fonts/SpaceGrotesk-SemiBold.ttf",
+				"source": "ui_tokens_font"
+			}
+		],
+		"decoded_assets_before_title_count": 23,
+		"decoded_assets_rule": "unique res:// asset/scene paths passed to a load call before title_screen_shown",
+		"engine_ticks_start_usec": 458118,
+		"phases": [
+			{
+				"at_ms": 0.0,
+				"detail": {
+					"source": "engine tick zero"
+				},
+				"duration_ms": 0.0,
+				"id": "engine_start",
+				"wall_unix": 1797967141.067
+			},
+			{
+				"at_ms": 458.128,
+				"detail": {
+					"autoloads": [
+						"Audio",
+						"UISafeArea"
+					]
+				},
+				"duration_ms": 458.128,
+				"id": "autoloads_ready"
+			},
+			{
+				"at_ms": 516.372,
+				"detail": {
+					"files": 39,
+					"part": "asset_import_checks"
+				},
+				"duration_ms": 6.461,
+				"id": "project_settings_and_asset_import_checks"
+			},
+			{
+				"at_ms": 1907.497,
+				"detail": {
+					"scope": "menu boot settings, shell, screens, title shell"
+				},
+				"duration_ms": 320.455,
+				"id": "fonts_and_themes"
+			},
+			{
+				"at_ms": 1571.304,
+				"detail": {
+					"children": 1,
+					"scene": "res://scenes/title_shell.tscn",
+					"title_shell": true
+				},
+				"duration_ms": 1007.089,
+				"id": "main_scene_instantiation"
+			},
+			{
+				"at_ms": 1983.803,
+				"detail": {
+					"frames_waited": 2,
+					"headless": true
+				},
+				"duration_ms": 0.0,
+				"id": "first_frame_drawn"
+			},
+			{
+				"at_ms": 1984.326,
+				"detail": {
+					"headless": true
+				},
+				"duration_ms": 0.0,
+				"id": "title_screen_shown"
+			},
+			{
+				"at_ms": 2100.856,
+				"detail": {
+					"path": "hangar_2d"
+				},
+				"duration_ms": 0.0,
+				"id": "hangar_built"
+			},
+			{
+				"at_ms": 2124.335,
+				"detail": {
+					"path": "hangar_2d",
+					"prebuilt": true,
+					"visible": false
+				},
+				"duration_ms": 0.0,
+				"id": "hangar_interactive"
+			},
+			{
+				"at_ms": 2880.002,
+				"detail": {
+					"files": 27
+				},
+				"duration_ms": 0.0,
+				"id": "deferred_assets_loaded"
+			},
+			{
+				"at_ms": 2919.657,
+				"detail": {
+					"scene": "res://scenes/main.tscn"
+				},
+				"duration_ms": 35.317,
+				"id": "game_scene_instantiated"
+			},
+			{
+				"at_ms": 2995.37,
+				"detail": {
+					"title_to_game_ready_ms": 1010.949
+				},
+				"duration_ms": 0.0,
+				"id": "game_ready"
+			}
+		],
+		"round": 52,
+		"schema_version": 1,
+		"total_to_title_ms": 1984.326
+	},
+	"click_to_playable_hangar_ms": 62.525,
+	"decoded_assets_after_title_count": 23,
+	"decoded_assets_before_title_count": 23,
+	"hangar_launch_disabled_until_game_ready": true,
+	"hangar_opened": true,
+	"headless": true,
+	"ok": true,
+	"process_start_to_game_ready_ms": 2547.336,
+	"process_start_to_playable_hangar_ms": 2324.338,
+	"title_click_at_ms": 2261.809,
+	"title_click_to_hangar_frame_ms": 62.524,
+	"title_phases_present": [
+		"engine_start",
+		"autoloads_ready",
+		"project_settings_and_asset_import_checks",
+		"fonts_and_themes",
+		"main_scene_instantiation",
+		"first_frame_drawn",
+		"title_screen_shown"
+	],
+	"title_probe_wall_ms": 1532.573,
+	"title_shown": true,
+	"title_to_playable_hangar_ms": 340.012,
+	"title_total_to_title_ms": 1984.326
+}

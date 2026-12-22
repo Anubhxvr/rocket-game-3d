@@ -9,9 +9,10 @@ extends Node
 
 static var instance: AudioManager = null
 
-const EngineRigScene = preload("res://scenes/engine_rig.tscn")
-const AtmosphereScript = preload("res://scripts/atmosphere.gd")
-const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
+## Round 53: engine rig and atmosphere scripts compile only when audio needs them.
+const ENGINE_RIG_SCENE_PATH := "res://scenes/engine_rig.tscn"
+const ATMOSPHERE_SCRIPT_PATH := "res://scripts/atmosphere.gd"
+const PLANET_CATALOG_SCRIPT_PATH := "res://scripts/planet_catalog.gd"
 
 # Bus graph, start trims and pause / duck offsets.
 const BUS_NAMES: Array[String] = ["Master", "Music", "SFX", "Engine", "UI", "Voice"]
@@ -171,12 +172,14 @@ func _init() -> void:
 	instance = self
 
 func _ready() -> void:
+	var t_ready: int = Time.get_ticks_usec()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_headless = DisplayServer.get_name() == "headless" or OS.has_feature("headless")
 	_setup_web_flags()
 	_connect_web_hooks()
 	if not bool(ProjectSettings.get_setting("boot/defer_audio_init", false)):
 		ensure_loaded()
+	BootTiming.note_autoload("Audio", t_ready, Time.get_ticks_usec())
 
 func _finish_init() -> void:
 	if _boot_loaded:
@@ -382,7 +385,10 @@ func _log_music_failure(path: String, scene: String) -> void:
 	push_warning("AETHER_AUDIO music load failed (stays silent): " + path)
 
 func _setup_engine_rig() -> void:
-	var rig := EngineRigScene.instantiate()
+	var rig_scene = load(ENGINE_RIG_SCENE_PATH)
+	if rig_scene == null:
+		return
+	var rig = rig_scene.instantiate()
 	rig.name = "EngineRig"
 	add_child(rig)
 	_engine_rig = rig
@@ -880,12 +886,23 @@ func get_voice_queue() -> String:
 
 ## Reads the existing physics pressure for the active planet row: returns
 ## pressure(altitude) / surface_pressure in 0..1. Airless worlds return 0.
+static var _atmosphere_script = null
+static var _planet_catalog_script = null
+
 func engine_pressure_ratio(altitude_m: float) -> float:
-	var planet: Dictionary = PlanetCatalogScript.get_planet(AtmosphereScript.active_planet_id)
+	if _atmosphere_script == null:
+		_atmosphere_script = load(ATMOSPHERE_SCRIPT_PATH)
+	if _planet_catalog_script == null:
+		_planet_catalog_script = load(PLANET_CATALOG_SCRIPT_PATH)
+	var atmo_script = _atmosphere_script
+	var planet_catalog = _planet_catalog_script
+	if atmo_script == null or planet_catalog == null:
+		return 1.0
+	var planet: Dictionary = planet_catalog.get_planet(atmo_script.active_planet_id)
 	var surface := float(planet.get("surface_pressure", 0.0))
 	if surface <= 0.0:
 		return 0.0
-	return clampf(AtmosphereScript.get_pressure(altitude_m) / surface, 0.0, 1.0)
+	return clampf(atmo_script.get_pressure(altitude_m) / surface, 0.0, 1.0)
 
 ## Called by GameManager with the viewed vehicle every physics frame.
 func update_engine(vehicle, is_active: bool, paused: bool = false) -> void:

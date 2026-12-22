@@ -114,7 +114,7 @@ var _launch_site_ok: bool = false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	BootTiming.reset()
-	BootTiming.record("autoloads_ready", -1.0, {"autoloads": ["Audio", "UISafeArea"]})
+	BootTiming.record("autoloads_ready", -1.0, {"autoloads": ["Audio", "UISafeArea"], "autoload_timings": BootTiming.autoload_rows()})
 	LoadingTrace.reset()
 	LoadingTrace.mark("boot_start")
 	screen = LoadingScreenScript.new()
@@ -426,6 +426,8 @@ func _start_post_title() -> void:
 		if not TITLE_RESOURCES.has(path):
 			_deferred_paths.append(path)
 	_deferred_started = []
+	if _menu != null and is_instance_valid(_menu) and _menu.has_method("boot_after_title"):
+		_menu.boot_after_title()
 	if _menu != null and is_instance_valid(_menu) and _menu.has_method("set_title_boot_progress"):
 		_menu.set_title_boot_progress("Preparing hangar", 0.02, false, false)
 	await _post_title_build_hangar()

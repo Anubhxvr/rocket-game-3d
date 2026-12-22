@@ -4,29 +4,26 @@ extends Control
 static func _b(v) -> bool:
 	return true if v else false
 
+## Round 53: compile heavy non-title scripts only on first use.
+static var _lazy_scripts: Dictionary = {}
+static func _lazy_script(path: String) -> Script:
+	var s = _lazy_scripts.get(path)
+	if s == null:
+		s = load(path)
+		_lazy_scripts[path] = s
+	return s
+
 ## Title, Mission Control (planet map + missions), Rocket Builder entry,
 ## pause/settings, controls and results screens. Keeps every legacy node path.
 
-const PlanetCatalogScript = preload("res://scripts/planet_catalog.gd")
 const SafeArea = preload("res://scripts/ui_safe_area.gd")
 var _settings_styles_ready: bool = false
 var _settings_styles_compact: bool = false
 const MissionCatalogScript = preload("res://scripts/mission_catalog.gd")
 const ProfileScript = preload("res://scripts/profile.gd")
-const RocketDesignScript = preload("res://scripts/rocket_design.gd")
-const RocketMathScript = preload("res://scripts/rocket_math.gd")
-const ComboTableScript = preload("res://scripts/combo_table.gd")
-const MissionDefsScript = preload("res://scripts/mission_defs.gd")
-const EntitlementsScript = preload("res://scripts/entitlements.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
-const HapticsScript = preload("res://scripts/haptics.gd")
 const MotionScript = preload("res://scripts/motion.gd")
 const UIBackdropScript = preload("res://scripts/ui_backdrop.gd")
-const ProgressionScript = preload("res://scripts/progression.gd")
-const CampaignLadderScript = preload("res://scripts/campaign_ladder.gd")
-const SaveStoreScript = preload("res://scripts/save_store.gd")
-const Round18TitleScript = preload("res://scripts/round18_title.gd")
-const LaunchPlanScript = preload("res://scripts/launch_plan.gd")
 
 const ACCENT_CYAN := Color(0.45, 0.88, 1.0)
 const ACCENT_GOLD := Color(1.0, 0.85, 0.36)
@@ -137,7 +134,7 @@ var _planet_facts_open: bool = false
 var _lbl_rocket_compat: Label = null
 
 # Builder overlay state
-var _builder: RocketBuilder = null
+var _builder = null
 var _hangar_editor: Control = null
 var _agency: Control = null
 var _hangar_2d: Control = null
@@ -218,8 +215,11 @@ var _title_boot_fill: ColorRect = null
 var _title_boot_loading: bool = false
 var _title_boot_hangar_ready: bool = false
 var _title_boot_game_ready: bool = false
+var _title_after_shown: bool = false
 
 func _ready() -> void:
+	if not is_instance_valid(game_manager):
+		game_manager = get_node_or_null("../../GameManager")
 	var n: Node = self
 	while n != null:
 		if n.has_meta("staged_boot"):
@@ -228,6 +228,8 @@ func _ready() -> void:
 	boot_settings()
 	boot_shell()
 	boot_screens()
+	# Direct scene instantiation builds title cards on first show.
+	_title_after_shown = true
 	boot_show_title()
 
 # Round 14c staged boot steps. The normal path calls the same methods in order.
@@ -239,7 +241,8 @@ func boot_settings() -> void:
 func boot_shell() -> void:
 	_ensure_backdrop()
 	_setup_style_and_panels()
-	_ensure_help_screen()
+	if not _is_staged_boot():
+		_ensure_help_screen()
 	_connect_signals()
 
 func _mark_boot_substep(event_name: String, start_usec: int) -> void:
@@ -253,8 +256,7 @@ func boot_screens() -> void:
 	if staged:
 		var ts0: int = Time.get_ticks_usec()
 		_ensure_round12_ui()
-		if _r13 == null:
-			_r13 = load("res://scripts/round13_ui.gd").new(self)
+		# Round 53: Round 13 UI and Help compile after title_screen_shown.
 		_ensure_round18_title()
 		_mark_boot_substep("boot_title_only_screens", ts0)
 	else:
@@ -408,6 +410,16 @@ func _ensure_results_screen_built() -> void:
 		return
 	if _r13.res.is_empty():
 		_r13.build_results()
+
+## Round 53: build the non-title menu pieces after the title is on screen.
+func boot_after_title() -> void:
+	if not _is_staged_boot():
+		return
+	_title_after_shown = true
+	_ensure_help_screen()
+	if _r13 == null:
+		_r13 = load("res://scripts/round13_ui.gd").new(self)
+	_refresh_title_cards()
 
 func boot_show_title() -> void:
 	# Round 29: always route through show_title so every flight HUD layer hides
@@ -660,8 +672,8 @@ func _on_top_message_builder_pressed() -> void:
 
 func _on_dev_unlock_pressed() -> void:
 	_play_ui("ui.toggle")
-	var next_on: bool = not EntitlementsScript.is_dev_full_unlocked()
-	EntitlementsScript.set_dev_full_game_unlocked(next_on)
+	var next_on: bool = not _lazy_script("res://scripts/entitlements.gd").is_dev_full_unlocked()
+	_lazy_script("res://scripts/entitlements.gd").set_dev_full_game_unlocked(next_on)
 	_refresh_settings_ui()
 	clear_launch_blocked()
 	if _builder != null and is_instance_valid(_builder) and _builder.has_method("refresh_stats"):
@@ -885,8 +897,8 @@ func _refresh_settings_ui() -> void:
 		btn_replay_hints.text = "REPLAY FIRST-FLIGHT HINTS"
 		btn_replay_hints.set_meta("hints_reset", false)
 	if btn_unlock_all_parts != null:
-		btn_unlock_all_parts.text = "Unlock all parts: %s (dev)" % ("On" if EntitlementsScript.is_dev_full_unlocked() else "Off")
-		btn_unlock_all_parts.set_meta("active", EntitlementsScript.is_dev_full_unlocked())
+		btn_unlock_all_parts.text = "Unlock all parts: %s (dev)" % ("On" if _lazy_script("res://scripts/entitlements.gd").is_dev_full_unlocked() else "Off")
+		btn_unlock_all_parts.set_meta("active", _lazy_script("res://scripts/entitlements.gd").is_dev_full_unlocked())
 	if check_haptics != null:
 		check_haptics.set_pressed_no_signal(SettingsStore.haptics_enabled())
 	if check_reduce_motion != null:
@@ -925,12 +937,12 @@ func _on_shake_toggled(toggled_on: bool) -> void:
 func _on_haptics_toggled(toggled_on: bool) -> void:
 	SettingsStore.set_haptics(toggled_on)
 	if toggled_on:
-		HapticsScript.tap()
+		_lazy_script("res://scripts/haptics.gd").tap()
 	_play_ui("ui.toggle")
 
 func _on_haptics_test_pressed() -> void:
 	_play_ui("ui.tap")
-	var ok := HapticsScript.pulse(35)
+	var ok: bool = _lazy_script("res://scripts/haptics.gd").pulse(35)
 	if btn_haptics_test != null:
 		btn_haptics_test.text = "SENT" if ok else "NO MOTOR"
 		btn_haptics_test.set_meta("haptics_test_ok", ok)
@@ -1360,9 +1372,9 @@ func _result_number(ctx_key: String, detail_key: String, body_index: int, fallba
 func _compute_next_step(full_success: bool) -> Dictionary:
 	if full_success:
 		var mid := str(_result_context.get("mission_id", ""))
-		var cur_step := CampaignLadderScript.step_number_for_mission(mid)
+		var cur_step: int = _lazy_script("res://scripts/campaign_ladder.gd").step_number_for_mission(mid)
 		if cur_step > 0:
-			var next_step := CampaignLadderScript.get_step(cur_step + 1)
+			var next_step: Dictionary = _lazy_script("res://scripts/campaign_ladder.gd").get_step(cur_step + 1)
 			if next_step.is_empty():
 				return {
 					"id": "ladder_back_campaign",
@@ -1371,8 +1383,8 @@ func _compute_next_step(full_success: bool) -> Dictionary:
 					"focus_mission_id": mid,
 				}
 			var next_mid := str(next_step.get("mission_id", ""))
-			var next_state := ProgressionScript.step_state(next_mid)
-			if next_state == ProgressionScript.STEP_LOCKED or next_state == ProgressionScript.STEP_FULL_GAME_LOCKED:
+			var next_state: String = str(_lazy_script("res://scripts/progression.gd").step_state(next_mid))
+			if next_state == _lazy_script("res://scripts/progression.gd").STEP_LOCKED or next_state == _lazy_script("res://scripts/progression.gd").STEP_FULL_GAME_LOCKED:
 				return {
 					"id": "ladder_back_campaign",
 					"text": "Step %d complete. Return to Campaign for the next step." % cur_step,
@@ -1564,7 +1576,7 @@ func _on_tech_tree_help_requested() -> void:
 func _ensure_builder() -> void:
 	if _builder != null and is_instance_valid(_builder):
 		return
-	_builder = (load("res://scenes/rocket_builder.tscn") as PackedScene).instantiate() as RocketBuilder
+	_builder = (load("res://scenes/rocket_builder.tscn") as PackedScene).instantiate()
 	if _builder == null:
 		return
 	_builder.name = "RocketBuilder"
@@ -1645,8 +1657,8 @@ func _ensure_hangar_2d() -> void:
 func _saved_design_for_hangar():
 	# Only a design the player saved in this save profile loads. A fresh profile
 	# must start on the empty pad even when older legacy files exist on disk.
-	var selected_name := str(SaveStoreScript.get_selected_rocket_name()).strip_edges()
-	var data: Dictionary = SaveStoreScript.load_data()
+	var selected_name := str(_lazy_script("res://scripts/save_store.gd").get_selected_rocket_name()).strip_edges()
+	var data: Dictionary = _lazy_script("res://scripts/save_store.gd").load_data()
 	var raw_designs = data.get("designs", {})
 	if not (raw_designs is Dictionary) or not (raw_designs as Dictionary).has(selected_name):
 		return null
@@ -1656,7 +1668,7 @@ func _saved_design_for_hangar():
 	var row: Dictionary = raw
 	if str(row.get("design_name", "")).strip_edges() != selected_name:
 		return null
-	var d = RocketDesignScript.from_dict(row)
+	var d = _lazy_script("res://scripts/rocket_design.gd").from_dict(row)
 	if d.is_complete():
 		return d
 	return null
@@ -1692,7 +1704,7 @@ func _open_hangar_2d(target_id: String = "") -> void:
 		move_child(_hangar_2d, get_child_count() - 1)
 	var tid := target_id
 	if tid == "" and is_instance_valid(game_manager) and game_manager.has_method("get_selected_mission_id"):
-		tid = str(LaunchPlanScript.world_for_mission(str(game_manager.get_selected_mission_id())))
+		tid = str(_lazy_script("res://scripts/launch_plan.gd").world_for_mission(str(game_manager.get_selected_mission_id())))
 	if tid == "":
 		tid = "earth"
 	var seed_design = _saved_design_for_hangar()
@@ -1714,7 +1726,7 @@ func launch_hangar_design(snapshot: Dictionary, mission_id: String) -> String:
 		return "The launch system is not ready."
 	if not MissionCatalogScript.get_ids().has(mission_id):
 		return "Pick a target before launching."
-	var design = RocketDesignScript.from_dict(snapshot)
+	var design = _lazy_script("res://scripts/rocket_design.gd").from_dict(snapshot)
 	_last_hangar_launch_design = design.to_dict()
 	# The loader spawns the one flight stack; skip the preview respawn here.
 	game_manager.set_rocket_design(design, false)
@@ -1729,7 +1741,7 @@ func launch_hangar_design(snapshot: Dictionary, mission_id: String) -> String:
 	var gate := _current_launch_gate()
 	if not gate.is_empty():
 		return str(gate.get("reason", "This launch is blocked."))
-	SaveStoreScript.save_design(design)
+	_lazy_script("res://scripts/save_store.gd").save_design(design)
 	_last_hangar_launch_design = game_manager.get_rocket_design().to_dict()
 	_play_ui("ui.tap")
 	# Capture the hangar in the launch context before the loader hides it.
@@ -1782,7 +1794,7 @@ func _on_launch_sheet_launch() -> void:
 		return
 	var mission: Dictionary = MissionCatalogScript.get_mission(mid)
 	var design := _current_design_safe()
-	var ev: Dictionary = LaunchPlanScript.evaluate(design, mid, str(mission.get("planet_id", "earth")))
+	var ev: Dictionary = _lazy_script("res://scripts/launch_plan.gd").evaluate(design, mid, str(mission.get("planet_id", "earth")))
 	if not bool(ev.get("reachable", false)):
 		_sheet_block(str(ev.get("reason", "Your rocket cannot reach this world.")), str(ev.get("fix_hint", "Change the rocket in the Hangar.")))
 		return
@@ -1800,11 +1812,11 @@ func _on_launch_sheet_launch() -> void:
 	if not gate.is_empty():
 		var kind := str(gate.get("kind", ""))
 		var why := str(gate.get("reason", "This launch is blocked."))
-		var fix := LaunchPlanScript.fix_hint(int(ev.get("code", 0)))
+		var fix: String = _lazy_script("res://scripts/launch_plan.gd").fix_hint(int(ev.get("code", 0)))
 		if kind == "fleet":
 			fix = "Land a craft or free a bay in Mission Control."
 		elif kind == "mission":
-			fix = LaunchPlanScript.fix_hint(int(ev.get("code", 0)))
+			fix = _lazy_script("res://scripts/launch_plan.gd").fix_hint(int(ev.get("code", 0)))
 		elif kind == "unavailable":
 			why = "The launch system is not ready."
 			fix = "Try again in a moment."
@@ -1997,7 +2009,7 @@ func _on_discard_flight_pressed() -> void:
 	if is_instance_valid(game_manager) and game_manager.has_method("discard_flight"):
 		game_manager.discard_flight()
 	else:
-		SaveStoreScript.clear_flight_slot()
+		_lazy_script("res://scripts/save_store.gd").clear_flight_slot()
 		if is_instance_valid(game_manager) and game_manager.has_method("return_to_menu"):
 			game_manager.return_to_menu()
 		else:
@@ -2196,7 +2208,7 @@ func set_title_boot_progress(label: String, fraction: float, hangar_ready: bool,
 
 func _ensure_round18_title() -> void:
 	if _r18_title == null:
-		_r18_title = Round18TitleScript.new(self)
+		_r18_title = _lazy_script("res://scripts/round18_title.gd").new(self)
 	if _r18_title.root == null:
 		_r18_title.build()
 
@@ -2311,7 +2323,7 @@ func _update_pause_safety_buttons() -> void:
 		btn_pause_to_title.text = "Save and exit"
 
 func _resume_card_text() -> String:
-	var slot: Dictionary = SaveStoreScript.get_flight_slot()
+	var slot: Dictionary = _lazy_script("res://scripts/save_store.gd").get_flight_slot()
 	if slot.is_empty():
 		return ""
 	var snap: Dictionary = slot.get("snapshot", {}) if slot.get("snapshot", {}) is Dictionary else {}
@@ -2319,7 +2331,7 @@ func _resume_card_text() -> String:
 		var txt := str(load("res://scripts/flight_snapshot.gd").header_text(snap))
 		if txt.strip_edges() != "":
 			return txt
-	return str(SaveStoreScript.resume_header_text())
+	return str(_lazy_script("res://scripts/save_store.gd").resume_header_text())
 
 func _refresh_resume_cards() -> void:
 	if not is_node_ready():
@@ -2454,15 +2466,15 @@ func _ensure_agency() -> void:
 
 func _agency_step_for_context(return_screen: String = "") -> int:
 	if _campaign_open and _campaign_focus_mission_id != "":
-		var st_c: Dictionary = CampaignLadderScript.get_step_by_mission(_campaign_focus_mission_id)
+		var st_c: Dictionary = _lazy_script("res://scripts/campaign_ladder.gd").get_step_by_mission(_campaign_focus_mission_id)
 		if not st_c.is_empty():
 			return int(st_c.get("step", 0))
 	if is_instance_valid(game_manager) and game_manager.has_method("get_selected_mission_id"):
-		var st_s: Dictionary = CampaignLadderScript.get_step_by_mission(str(game_manager.get_selected_mission_id()))
+		var st_s: Dictionary = _lazy_script("res://scripts/campaign_ladder.gd").get_step_by_mission(str(game_manager.get_selected_mission_id()))
 		if not st_s.is_empty():
 			return int(st_s.get("step", 0))
-	var summary: Dictionary = ProgressionScript.campaign_summary()
-	var st_n: Dictionary = CampaignLadderScript.get_step_by_mission(str(summary.get("next_mission_id", "")))
+	var summary: Dictionary = _lazy_script("res://scripts/progression.gd").campaign_summary()
+	var st_n: Dictionary = _lazy_script("res://scripts/campaign_ladder.gd").get_step_by_mission(str(summary.get("next_mission_id", "")))
 	if not st_n.is_empty():
 		return int(st_n.get("step", 0))
 	return 0
@@ -2483,7 +2495,7 @@ func _open_editor(return_screen: String) -> void:
 func _on_agency_launch_handoff(step_num: int) -> void:
 	# Launch goes through the same gates and preflight as today. Interplanetary
 	# campaign steps keep their existing plan-preview path, never a fake flight.
-	var st: Dictionary = CampaignLadderScript.get_step(step_num)
+	var st: Dictionary = _lazy_script("res://scripts/campaign_ladder.gd").get_step(step_num)
 	if not st.is_empty() and bool(st.get("interplanetary", false)):
 		_on_campaign_card_pressed(step_num)
 		return
@@ -2691,8 +2703,8 @@ func _build_mission_control() -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	map_vbox.add_child(grid)
-	for planet_id in PlanetCatalogScript.get_ids():
-		var planet := PlanetCatalogScript.get_planet(str(planet_id))
+	for planet_id in _lazy_script("res://scripts/planet_catalog.gd").get_ids():
+		var planet: Dictionary = _lazy_script("res://scripts/planet_catalog.gd").get_planet(str(planet_id))
 		var btn := Button.new()
 		btn.name = "PlanetButton_%s" % str(planet_id)
 		btn.focus_mode = Control.FOCUS_NONE
@@ -3079,7 +3091,7 @@ func _restore_menu_after_launch(close_loader: bool = true, clear_context: bool =
 		_launch_context = {}
 
 func _on_planet_pressed(planet_id: String) -> void:
-	if not PlanetCatalogScript.has_planet(planet_id):
+	if not _lazy_script("res://scripts/planet_catalog.gd").has_planet(planet_id):
 		return
 	_play_ui("ui.tap")
 	_mc_planet_id = planet_id
@@ -3237,7 +3249,7 @@ func _refresh_campaign_view() -> void:
 		_campaign_list.remove_child(child)
 		child.queue_free()
 	_campaign_cards.clear()
-	var summary := ProgressionScript.campaign_summary()
+	var summary: Dictionary = _lazy_script("res://scripts/progression.gd").campaign_summary()
 	_lbl_campaign_summary.text = "Steps %d / %d done  ·  XP %d total  ·  %d spent  ·  %d available" % [
 		int(summary.get("completed", 0)), int(summary.get("total", 0)),
 		int(summary.get("xp_total", 0)), int(summary.get("xp_spent", 0)), int(summary.get("xp_available", 0)),
@@ -3246,7 +3258,7 @@ func _refresh_campaign_view() -> void:
 	var compact := get_viewport_rect().size.x <= 900.0 or get_viewport_rect().size.y <= 480.0
 	var wrap_cols := 74 if compact else 112
 	var group_idx := 0
-	for raw_group in ProgressionScript.campaign_groups():
+	for raw_group in _lazy_script("res://scripts/progression.gd").campaign_groups():
 		var group: Dictionary = raw_group
 		var steps: Array = group.get("steps", [])
 		var first_step := int((steps[0] as Dictionary).get("step", 0)) if not steps.is_empty() else 0
@@ -3270,7 +3282,7 @@ func _refresh_campaign_view() -> void:
 		head.add_child(world_lbl)
 		var done_count := 0
 		for raw_step in steps:
-			if str((raw_step as Dictionary).get("state", "")) == ProgressionScript.STEP_DONE:
+			if str((raw_step as Dictionary).get("state", "")) == _lazy_script("res://scripts/progression.gd").STEP_DONE:
 				done_count += 1
 		var prog_lbl := Label.new()
 		prog_lbl.name = "CampaignWorldProgress_%d" % group_idx
@@ -3294,7 +3306,7 @@ func _refresh_campaign_view() -> void:
 
 
 func _build_campaign_card(view: Dictionary, compact: bool, wrap_cols: int) -> Button:
-	var state := str(view.get("state", ProgressionScript.STEP_LOCKED))
+	var state := str(view.get("state", _lazy_script("res://scripts/progression.gd").STEP_LOCKED))
 	var playable := bool(view.get("playable", false))
 	var step_num := int(view.get("step", 0))
 	var btn := Button.new()
@@ -3307,14 +3319,14 @@ func _build_campaign_card(view: Dictionary, compact: bool, wrap_cols: int) -> Bu
 	btn.add_theme_font_override("font", InterfaceStyle.body_font(500))
 	btn.add_theme_font_size_override("font_size", 11 if compact else 13)
 	var state_line := str(view.get("state_label", "Locked"))
-	if state == ProgressionScript.STEP_LOCKED:
+	if state == _lazy_script("res://scripts/progression.gd").STEP_LOCKED:
 		var why := str(view.get("lock_reason", "")).strip_edges()
 		state_line = "Locked" if why == "" else "Locked · " + why
 	var lines: Array[String] = []
 	lines.append("Step %d  ·  %s  ·  %s" % [step_num, str(view.get("world", "")), str(view.get("title", ""))])
 	lines.append(state_line)
 	lines.append(_wrap_text(str(view.get("learn", "")), wrap_cols))
-	if state == ProgressionScript.STEP_DONE:
+	if state == _lazy_script("res://scripts/progression.gd").STEP_DONE:
 		var best := str(view.get("best_result", "")).strip_edges()
 		if best != "":
 			best = best.trim_prefix("Best:").strip_edges()
@@ -3332,7 +3344,7 @@ func _build_campaign_card(view: Dictionary, compact: bool, wrap_cols: int) -> Bu
 	btn.set_meta("learn", str(view.get("learn", "")))
 	btn.set_meta("best_result", str(view.get("best_result", "")))
 	btn.set_meta("playable", playable)
-	btn.set_meta("locked", state == ProgressionScript.STEP_LOCKED or state == ProgressionScript.STEP_FULL_GAME_LOCKED)
+	btn.set_meta("locked", state == _lazy_script("res://scripts/progression.gd").STEP_LOCKED or state == _lazy_script("res://scripts/progression.gd").STEP_FULL_GAME_LOCKED)
 	btn.set_meta("trial", bool(view.get("trial", false)))
 	btn.set_meta("interplanetary", bool(view.get("interplanetary", false)))
 	btn.tooltip_text = str(view.get("brief", ""))
@@ -3340,21 +3352,21 @@ func _build_campaign_card(view: Dictionary, compact: bool, wrap_cols: int) -> Bu
 	var bg := InterfaceStyle.PANEL
 	var bw := 1
 	var fg := InterfaceStyle.SAND
-	match state:
-		ProgressionScript.STEP_DONE:
-			border = Color(InterfaceStyle.PHOSPHOR.r, InterfaceStyle.PHOSPHOR.g, InterfaceStyle.PHOSPHOR.b, 0.65)
-			fg = InterfaceStyle.SAND
-		ProgressionScript.STEP_NEXT:
-			bg = InterfaceStyle.RAISED
-			border = InterfaceStyle.SOLAR
-			bw = 2
-			fg = InterfaceStyle.IVORY
-		ProgressionScript.STEP_OPEN:
-			fg = InterfaceStyle.SAND
-		ProgressionScript.STEP_LOCKED, ProgressionScript.STEP_FULL_GAME_LOCKED:
-			bg = Color(0.10, 0.09, 0.082, 0.92)
-			border = InterfaceStyle.HAIRLINE
-			fg = InterfaceStyle.MUTED
+	var prog_step: Script = _lazy_script("res://scripts/progression.gd")
+	if state == prog_step.STEP_DONE:
+		border = Color(InterfaceStyle.PHOSPHOR.r, InterfaceStyle.PHOSPHOR.g, InterfaceStyle.PHOSPHOR.b, 0.65)
+		fg = InterfaceStyle.SAND
+	elif state == prog_step.STEP_NEXT:
+		bg = InterfaceStyle.RAISED
+		border = InterfaceStyle.SOLAR
+		bw = 2
+		fg = InterfaceStyle.IVORY
+	elif state == prog_step.STEP_OPEN:
+		fg = InterfaceStyle.SAND
+	elif state == prog_step.STEP_LOCKED or state == prog_step.STEP_FULL_GAME_LOCKED:
+		bg = Color(0.10, 0.09, 0.082, 0.92)
+		border = InterfaceStyle.HAIRLINE
+		fg = InterfaceStyle.MUTED
 	var sb := InterfaceStyle.panel_box(bg, border, 10, 6.0, bw)
 	sb.shadow_size = 0
 	sb.content_margin_left = 10.0
@@ -3402,10 +3414,10 @@ func _open_campaign(focus_mission_id: String = "") -> void:
 			_r13.toggle_step_index()
 	_campaign_focus_mission_id = str(focus_mission_id).strip_edges()
 	if _campaign_focus_mission_id == "":
-		var summary := ProgressionScript.campaign_summary()
+		var summary: Dictionary = _lazy_script("res://scripts/progression.gd").campaign_summary()
 		_campaign_focus_mission_id = str(summary.get("next_mission_id", ""))
 		if _campaign_focus_mission_id == "":
-			_campaign_focus_mission_id = CampaignLadderScript.mission_id_for_step(CampaignLadderScript.total_steps())
+			_campaign_focus_mission_id = _lazy_script("res://scripts/campaign_ladder.gd").mission_id_for_step(_lazy_script("res://scripts/campaign_ladder.gd").total_steps())
 	_refresh_campaign_view()
 	_ensure_round22_campaign()
 	if _r22_campaign != null and is_instance_valid(_r22_campaign):
@@ -3456,7 +3468,7 @@ func _scroll_campaign_to_focus() -> void:
 
 
 func _on_campaign_card_pressed(step_num: int) -> void:
-	var view := ProgressionScript.step_view(step_num)
+	var view: Dictionary = _lazy_script("res://scripts/progression.gd").step_view(step_num)
 	if view.is_empty() or not bool(view.get("playable", false)):
 		if not view.is_empty():
 			show_launch_blocked("Campaign step %d is locked: %s" % [step_num, str(view.get("lock_reason", "finish earlier steps first"))])
@@ -3500,8 +3512,8 @@ func _leave_results_to_menu() -> void:
 
 
 func _navigate_to_ladder_mission(mission_id: String) -> void:
-	var mid := CampaignLadderScript.canonical_mission_id(mission_id)
-	var step := CampaignLadderScript.get_step_by_mission(mid)
+	var mid: String = _lazy_script("res://scripts/campaign_ladder.gd").canonical_mission_id(mission_id)
+	var step: Dictionary = _lazy_script("res://scripts/campaign_ladder.gd").get_step_by_mission(mid)
 	if step.is_empty():
 		_open_campaign_from_results("")
 		return
@@ -3555,10 +3567,10 @@ func _refresh_title() -> void:
 			lbl_title_rocket.text = "ROCKET: %s  ·  incomplete stack — finish in the Builder" % str(design.design_name)
 			lbl_title_rocket.add_theme_color_override("font_color", InterfaceStyle.ALERT)
 		else:
-			var wi_title: int = RocketMathScript.world_index(str(planet.get("id", "earth")))
+			var wi_title: int = _lazy_script("res://scripts/rocket_math.gd").world_index(str(planet.get("id", "earth")))
 			if wi_title < 0:
 				wi_title = 2
-			var ev_title: Dictionary = RocketMathScript.evaluate(design, wi_title, RocketMathScript.PAYLOAD_DEFAULT)
+			var ev_title: Dictionary = _lazy_script("res://scripts/rocket_math.gd").evaluate(design, wi_title, _lazy_script("res://scripts/rocket_math.gd").PAYLOAD_DEFAULT)
 			var twr := float(ev_title.get("twr_launch", 0.0))
 			var dv1 := float(ev_title.get("dv1_ideal", 0.0))
 			var dv2 := float(ev_title.get("dv2_ideal", 0.0))
@@ -3577,7 +3589,8 @@ func _refresh_title() -> void:
 		btn_launch.disabled = _title_boot_loading and not _title_boot_hangar_ready
 		btn_launch.text = "CONTINUE"
 		_refresh_launch_button_visual()
-	_refresh_title_cards()
+		if _title_after_shown or _r18_title == null:
+			_refresh_title_cards()
 	if _r13 != null:
 		_r13.refresh_title()
 	if _r18_title != null:
@@ -3605,36 +3618,36 @@ func _mission_lock_info(mission: Dictionary) -> Dictionary:
 	var id := str(mission.get("id", ""))
 	# Round 8 entitlement gate first: trial worlds Earth/Moon and trial mission
 	# ids only; locked rocket parts lock launch calmly as well.
-	var ent_reason: String = EntitlementsScript.mission_lock_reason(id)
+	var ent_reason: String = _lazy_script("res://scripts/entitlements.gd").mission_lock_reason(id)
 	if ent_reason != "":
 		return {"locked": true, "reason": "LOCKED · " + ent_reason.to_lower().trim_suffix("."), "detail": ent_reason}
 	var design_now := _current_design_safe()
 	if not design_now.is_complete():
 		var missing_labels: Array[String] = []
 		for cat in design_now.missing_slots():
-			missing_labels.append(str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+			missing_labels.append(str(_lazy_script("res://scripts/rocket_design.gd").SLOT_LABELS.get(cat, cat)))
 		for cat in design_now.unknown_slots():
-			missing_labels.append("%s (unknown part)" % str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+			missing_labels.append("%s (unknown part)" % str(_lazy_script("res://scripts/rocket_design.gd").SLOT_LABELS.get(cat, cat)))
 		return {
 			"locked": true,
 			"reason": "LOCKED · incomplete stack",
 			"detail": "Stack is incomplete: missing %s. Finish it in the Builder." % ", ".join(PackedStringArray(missing_labels)),
 		}
-	if not EntitlementsScript.is_design_unlocked(design_now):
-		var locked_parts: Array = EntitlementsScript.locked_parts_in_design(design_now)
+	if not _lazy_script("res://scripts/entitlements.gd").is_design_unlocked(design_now):
+		var locked_parts: Array = _lazy_script("res://scripts/entitlements.gd").locked_parts_in_design(design_now)
 		return {
 			"locked": true,
 			"reason": "LOCKED · locked parts",
 			"detail": "Rocket has locked parts: %s. Change the rocket in the Builder." % ", ".join(PackedStringArray(locked_parts)),
 		}
-	var mdef: Dictionary = MissionDefsScript.get_def(id)
+	var mdef: Dictionary = _lazy_script("res://scripts/mission_defs.gd").get_def(id)
 	if mdef.is_empty():
 		return {"locked": false, "reason": "READY", "detail": ""}
 	var design := design_now
-	var code: int = MissionDefsScript.evaluate_design(design, mdef)
+	var code: int = _lazy_script("res://scripts/mission_defs.gd").evaluate_design(design, mdef)
 	if code == 0:
 		return {"locked": false, "reason": "READY", "detail": ""}
-	var detail: String = MissionDefsScript.reason_text(code, mdef, design)
+	var detail: String = _lazy_script("res://scripts/mission_defs.gd").reason_text(code, mdef, design)
 	var short := "LOCKED · check rocket"
 	match code:
 		2:
@@ -3720,7 +3733,7 @@ func _refresh_mission_control() -> void:
 	if _lbl_mc_progress != null:
 		_lbl_mc_progress.text = "XP %d  ·  %s  ·  %d/%d stamped" % [ProfileScript.get_total_xp(), ProfileScript.get_rank(), ProfileScript.get_completed_count(), MissionCatalogScript.get_ids().size()]
 	var mission := MissionCatalogScript.get_mission(_mc_selected_mission_id)
-	var planet_name := str(PlanetCatalogScript.get_planet(str(mission.get("planet_id", _mc_planet_id))).get("name", ""))
+	var planet_name := str(_lazy_script("res://scripts/planet_catalog.gd").get_planet(str(mission.get("planet_id", _mc_planet_id))).get("name", ""))
 	if _lbl_active_summary != null:
 		_lbl_active_summary.text = "ACTIVE: %s  ·  %s" % [str(mission.get("name", _mc_selected_mission_id)), planet_name]
 	var lock := _mission_lock_info(mission)
@@ -3743,12 +3756,12 @@ func _refresh_mission_control() -> void:
 		_r21_mc.refresh()
 
 func _update_planet_buttons() -> void:
-	for planet_id in PlanetCatalogScript.get_ids():
+	for planet_id in _lazy_script("res://scripts/planet_catalog.gd").get_ids():
 		var pid := str(planet_id)
 		var btn: Button = _planet_buttons.get(pid)
 		if btn == null:
 			continue
-		var planet := PlanetCatalogScript.get_planet(pid)
+		var planet: Dictionary = _lazy_script("res://scripts/planet_catalog.gd").get_planet(pid)
 		var completed := _planet_completed(pid)
 		var selected := pid == _mc_planet_id
 		var status_txt := "STAMPED" if completed else str(planet.get("difficulty", ""))
@@ -3791,7 +3804,7 @@ func _planet_short_atmo(planet: Dictionary) -> String:
 	return "Air"
 
 func _update_planet_detail(planet_id: String) -> void:
-	var planet := PlanetCatalogScript.get_planet(planet_id)
+	var planet: Dictionary = _lazy_script("res://scripts/planet_catalog.gd").get_planet(planet_id)
 	var pname := str(planet.get("name", planet_id))
 	if _lbl_planet_name != null:
 		_lbl_planet_name.text = pname
@@ -3920,12 +3933,12 @@ func _build_mission_button(mission: Dictionary, planet: Dictionary, selected: bo
 func _selected_rocket_line(mission: Dictionary) -> String:
 	var design := _current_design_safe()
 	var planet_id := str(mission.get("planet_id", "earth"))
-	var wi: int = RocketMathScript.world_index(planet_id)
+	var wi: int = _lazy_script("res://scripts/rocket_math.gd").world_index(planet_id)
 	if wi < 0:
 		wi = 2
 	if not design.is_complete():
 		return "Selected: %s · incomplete stack" % str(design.design_name)
-	var ev: Dictionary = RocketMathScript.evaluate(design, wi, RocketMathScript.PAYLOAD_DEFAULT)
+	var ev: Dictionary = _lazy_script("res://scripts/rocket_math.gd").evaluate(design, wi, _lazy_script("res://scripts/rocket_math.gd").PAYLOAD_DEFAULT)
 	if not bool(ev.get("valid", false)):
 		return "Selected: %s · unknown part" % str(design.design_name)
 	return "Selected: %s · S1 Δv %.0f · S2 %.0f m/s · orbit %.0f/%.0f m/s" % [
@@ -3939,26 +3952,26 @@ func _selected_rocket_line(mission: Dictionary) -> String:
 func _update_rocket_compat(planet_id: String) -> void:
 	if _lbl_rocket_compat == null:
 		return
-	ComboTableScript.ensure_loaded()
-	var planet := PlanetCatalogScript.get_planet(planet_id)
+	_lazy_script("res://scripts/combo_table.gd").ensure_loaded()
+	var planet: Dictionary = _lazy_script("res://scripts/planet_catalog.gd").get_planet(planet_id)
 	var design := _current_design_safe()
 	var planet_name := str(planet.get("name", "this world"))
 	var rec := float(planet.get("recommended_twr", 1.2))
-	var wi: int = RocketMathScript.world_index(planet_id)
+	var wi: int = _lazy_script("res://scripts/rocket_math.gd").world_index(planet_id)
 	if wi < 0:
 		wi = 2
 	if not design.is_complete():
 		var missing_labels: Array[String] = []
 		for cat in design.missing_slots():
-			missing_labels.append(str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+			missing_labels.append(str(_lazy_script("res://scripts/rocket_design.gd").SLOT_LABELS.get(cat, cat)))
 		for cat in design.unknown_slots():
-			missing_labels.append("%s (unknown part)" % str(RocketDesignScript.SLOT_LABELS.get(cat, cat)))
+			missing_labels.append("%s (unknown part)" % str(_lazy_script("res://scripts/rocket_design.gd").SLOT_LABELS.get(cat, cat)))
 		_lbl_rocket_compat.text = "Rocket: %s\nStack incomplete — missing %s." % [str(design.design_name), ", ".join(PackedStringArray(missing_labels))]
 		_lbl_rocket_compat.add_theme_color_override("font_color", InterfaceStyle.ALERT)
 		return
-	var ids: Array = RocketMathScript.combo_ids_from_design(design)
-	var c: Dictionary = RocketMathScript.combo_from_ids(ids)
-	var ev: Dictionary = RocketMathScript.evaluate(design, wi, RocketMathScript.PAYLOAD_DEFAULT)
+	var ids: Array = _lazy_script("res://scripts/rocket_math.gd").combo_ids_from_design(design)
+	var c: Dictionary = _lazy_script("res://scripts/rocket_math.gd").combo_from_ids(ids)
+	var ev: Dictionary = _lazy_script("res://scripts/rocket_math.gd").evaluate(design, wi, _lazy_script("res://scripts/rocket_math.gd").PAYLOAD_DEFAULT)
 	var twr: float = float(ev.get("twr_launch", 0.0))
 	var cap: int = int(ev.get("world_cap", 0))
 	var text := "Rocket: %s\n" % str(design.design_name)
@@ -3976,13 +3989,13 @@ func _update_rocket_compat(planet_id: String) -> void:
 		var orbit_ok: bool = float(ev.get("orbit_available", 0.0)) + 0.0001 >= float(ev.get("orbit_required", 0.0))
 		text += "\nTo orbit: %.0f / %.0f m/s — %s" % [float(ev.get("orbit_available", 0.0)), float(ev.get("orbit_required", 0.0)), ("available" if orbit_ok else "required")]
 	var has_other_warning := false
-	var mdef: Dictionary = MissionDefsScript.get_def(_mc_selected_mission_id)
+	var mdef: Dictionary = _lazy_script("res://scripts/mission_defs.gd").get_def(_mc_selected_mission_id)
 	if not mdef.is_empty() and str(mdef.get("planet_id", "")) == planet_id:
-		var code: int = RocketMathScript.evaluate_mission_combo(c, mdef)
-		text += "\n• " + MissionDefsScript.reason_text(code, mdef, design, c)
+		var code: int = _lazy_script("res://scripts/rocket_math.gd").evaluate_mission_combo(c, mdef)
+		text += "\n• " + _lazy_script("res://scripts/mission_defs.gd").reason_text(code, mdef, design, c)
 		has_other_warning = code != 0
 	else:
-		var cap_text: String = MissionDefsScript.world_cap_text(cap, wi, c, "")
+		var cap_text: String = _lazy_script("res://scripts/mission_defs.gd").world_cap_text(cap, wi, c, "")
 		text += "\n• " + cap_text
 		has_other_warning = cap < 5
 	_lbl_rocket_compat.text = text
@@ -4007,13 +4020,13 @@ func _current_design_safe() -> RocketDesign:
 		var d = game_manager.get_rocket_design()
 		if d != null and d is RocketDesign:
 			return d as RocketDesign
-	return RocketDesignScript.default_design()
+	return _lazy_script("res://scripts/rocket_design.gd").default_design()
 
 func _planet_from_mission(mission: Dictionary) -> Dictionary:
 	var planet = mission.get("planet", null)
 	if planet is Dictionary and not (planet as Dictionary).is_empty():
 		return planet as Dictionary
-	return PlanetCatalogScript.get_planet(str(mission.get("planet_id", "earth")))
+	return _lazy_script("res://scripts/planet_catalog.gd").get_planet(str(mission.get("planet_id", "earth")))
 
 func _planet_name_from_mission(mission: Dictionary) -> String:
 	return str(_planet_from_mission(mission).get("name", "Earth"))

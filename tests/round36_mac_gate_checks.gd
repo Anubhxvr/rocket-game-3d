@@ -74,14 +74,14 @@ func _test_matrix() -> void:
 		for m in CoreScript.MOMENTS:
 			applied += 1
 		check(applied == 6, "six moments per tier")
-	check(CoreScript.STAGE_LIMIT_SEC == 420, "perf child hard limit 420 s")
+	check(CoreScript.STAGE_LIMIT_SEC == 300, "perf child hard limit 300 s (round 53)")
 	check(CoreScript.STARTUP_LIMIT_SEC == 240, "startup hard limit 240 s")
 	check(CoreScript.SHOTS_LIMIT_SEC == 1800, "screenshots child hard limit 1800 s (round 51)")
 	check(CoreScript.IMPORT_LIMIT_SEC == 300, "import setup limit 300 s")
-	check(CoreScript.WHOLE_LIMIT_SEC == 5400, "whole command guard 5400 s (round 51)")
+	check(CoreScript.WHOLE_LIMIT_SEC == 9000, "whole command guard 9000 s (round 53)")
 	check(CoreScript.FILL_LIMIT_SEC == 1800, "round 45 fill stage raises only its own limit to 1800 s")
 	check(CoreScript.stage_limit_for("fill_budget") == 1800, "fill_budget stage uses the 1800 s limit")
-	check(CoreScript.stage_limit_for("perf_high") == 420 and CoreScript.stage_limit_for("boot_1") == 240 and CoreScript.stage_limit_for("screenshots") == 1800, "stage limits: perf 420, boot 240, screenshots 1800")
+	check(CoreScript.stage_limit_for("perf_high") == 300 and CoreScript.stage_limit_for("boot_1") == 240 and CoreScript.stage_limit_for("screenshots") == 1800, "stage limits: perf 300, boot 240, screenshots 1800")
 	var fill_rows: Array = CoreScript.fill_expected_rows()
 	check(fill_rows.size() == 22, "fill gate plan has 22 rows: 10 pad, 10 ascent, 2 near_planet")
 	var fill_has_near_full := false
@@ -97,10 +97,10 @@ func _test_matrix() -> void:
 	check(str(CoreScript.moment_by_id("vacuum").id) == "vacuum" and CoreScript.moment_by_id("bad").is_empty(), "moment lookup validates child args")
 	check(CoreScript.WARMUP_SEC == 3.0 and CoreScript.SAMPLE_SEC == 20.0, "warm-up 3 s and sample 20 s")
 	check(CoreScript.BENCH_SIZE == [844, 390], "benchmark window 844x390")
-	check(CoreScript.stage_limit_for("boot_1") == 240 and CoreScript.stage_limit_for("perf_low") == 420 and CoreScript.stage_limit_for("screenshots") == 1800, "stage limits: boot 240 s, perf 420 s, screenshots 1800 s")
+	check(CoreScript.stage_limit_for("boot_1") == 240 and CoreScript.stage_limit_for("perf_low") == 300 and CoreScript.stage_limit_for("screenshots") == 1800, "stage limits: boot 240 s, perf 300 s, screenshots 1800 s")
 	check(CoreScript.stage_limit_for("sandbox_import") == 300 and CoreScript.stage_limit_for("prepare_copy") == 300, "import and copy setup stages use 300 s")
 	var lim: Dictionary = CoreScript.stage_limits()
-	check(int(lim.normal) == 420 and int(lim.startup) == 240 and int(lim.screenshots) == 1800 and int(lim.import) == 300 and int(lim.whole_command) == 5400 and int(lim.get("fill", 0)) == 1800, "recorded limit table has every limit")
+	check(int(lim.normal) == 300 and int(lim.startup) == 240 and int(lim.screenshots) == 1800 and int(lim.import) == 300 and int(lim.whole_command) == 9000 and int(lim.get("fill", 0)) == 1800, "recorded limit table has every limit")
 	check(CoreScript.is_blank_or_uniform(0.0, 12) and CoreScript.is_blank_or_uniform(0.5, 2), "blank or uniform image stats fail")
 	check(not CoreScript.is_blank_or_uniform(0.1, 40), "real image stats pass")
 
@@ -286,7 +286,7 @@ func _test_import_cache_rules() -> void:
 	var f: Dictionary = CoreScript.build_failure_result("run_1", "2026-12-20T00:00:00Z", "sandbox_import", "stage overran the 300 s limit and was killed")
 	check(bool(f.has("ok")) and bool(f.ok) == false, "failure report has ok false")
 	check(str(f.failed_stage) == "sandbox_import" and str(f.reason).contains("300 s"), "failure report names stage and reason")
-	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 5400 and int(f.limits.normal) == 420 and int(f.limits.startup) == 240 and int(f.limits.screenshots) == 1800 and int(f.limits.get("fill", 0)) == 1800, "failure report carries all limits")
+	check(int(f.limits.import) == 300 and int(f.limits.whole_command) == 9000 and int(f.limits.normal) == 300 and int(f.limits.startup) == 240 and int(f.limits.screenshots) == 1800 and int(f.limits.get("fill", 0)) == 1800, "failure report carries all limits")
 	var root2 := "/tmp/round36_child_argv_%d" % pid
 	_rm_tree(root2)
 	DirAccess.make_dir_recursive_absolute(root2)
@@ -345,7 +345,7 @@ func _test_failure_process() -> void:
 		var j: Dictionary = parsed
 		check(j.get("ok", true) == false, "failed-run JSON has ok false")
 		check(str(j.get("failed_stage", "")) == "dry_run" and str(j.get("reason", "")) != "", "failed-run JSON has failed stage and reason")
-		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 5400 and int(j.get("limits", {}).get("screenshots", 0)) == 1800 and int(j.get("limits", {}).get("normal", 0)) == 420 and int(j.get("limits", {}).get("startup", 0)) == 240 and int(j.get("limits", {}).get("fill", 0)) == 1800, "failed-run JSON carries the limits")
+		check(int(j.get("limits", {}).get("import", 0)) == 300 and int(j.get("limits", {}).get("whole_command", 0)) == 9000 and int(j.get("limits", {}).get("screenshots", 0)) == 1800 and int(j.get("limits", {}).get("normal", 0)) == 300 and int(j.get("limits", {}).get("startup", 0)) == 240 and int(j.get("limits", {}).get("fill", 0)) == 1800, "failed-run JSON carries the limits")
 		check((j.get("errors", []) as Array).size() == 1, "failed-run JSON carries the error")
 	check(not DirAccess.dir_exists_absolute(bad_shots), "failed run creates no screenshot folder")
 	DirAccess.remove_absolute(out_path)
@@ -515,7 +515,7 @@ func _test_dry_run_process() -> void:
 	check(str(j.fill_budget.get("mode", "")) == "dry_run" and (j.fill_budget.get("rows", []) as Array).is_empty(), "dry-run fill budget has no measured rows")
 	check((j.fill_budget.get("raw_lines", []) as Array).is_empty() and (j.fill_budget.get("summary_block", []) as Array).is_empty() and (j.fill_budget.get("failed_rows", []) as Array).is_empty(), "dry-run fill budget has no raw lines, summary block or failed rows")
 	check((j.fill_budget.get("planned_rows", []) as Array).size() == 22 and int(j.fill_budget.get("limit_sec", 0)) == 1800, "dry-run fill budget carries planned rows and limit")
-	check(int(j.limits.get("fill", 0)) == 1800 and int(j.limits.get("normal", 0)) == 420 and int(j.limits.get("startup", 0)) == 240 and int(j.limits.get("screenshots", 0)) == 1800 and int(j.limits.get("import", 0)) == 300 and int(j.limits.get("whole_command", 0)) == 5400, "dry-run limits match the round 51 table")
+	check(int(j.limits.get("fill", 0)) == 1800 and int(j.limits.get("normal", 0)) == 300 and int(j.limits.get("startup", 0)) == 240 and int(j.limits.get("screenshots", 0)) == 1800 and int(j.limits.get("import", 0)) == 300 and int(j.limits.get("whole_command", 0)) == 9000, "dry-run limits match the round 51 table")
 	var sc: Array = j.dry_run_checks.scenes
 	check(sc.size() == 3, "dry-run loads three scenes")
 	for s in sc:

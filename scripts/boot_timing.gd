@@ -8,8 +8,8 @@ const PHASE_ORDER: Array[String] = [
 	"engine_start",
 	"autoloads_ready",
 	"project_settings_and_asset_import_checks",
-	"fonts_and_themes",
 	"main_scene_instantiation",
+	"fonts_and_themes",
 	"first_frame_drawn",
 	"title_screen_shown",
 	"hangar_built",
@@ -24,6 +24,10 @@ static var _rows: Dictionary = {}
 static var _assets: Dictionary = {}
 static var _open_spans: Dictionary = {}
 static var _span_totals: Dictionary = {}
+## Round 53: per-autoload name/at/duration. Kept across reset() because
+## reset() runs later in BootController._ready.
+static var _autoloads: Array = []
+static var _autoload_seen: Dictionary = {}
 static var _title_reached: bool = false
 static var _total_to_title_ms: float = -1.0
 static var _last_save_path: String = ""
@@ -66,6 +70,22 @@ static func record(phase: String, duration_ms: float = -1.0, detail: Dictionary 
 		_total_to_title_ms = snappedf(maxf(0.0, at_ms - start_ms), 0.001)
 	print("R52_BOOT phase=%s at_ms=%.3f duration_ms=%.3f" % [phase, at_ms, float(_rows[phase]["duration_ms"])])
 	save()
+
+
+## Round 53: first _ready of each project autoload records its name and duration.
+static func note_autoload(autoload_name: String, start_usec: int, end_usec: int) -> void:
+	if autoload_name == "" or _autoload_seen.has(autoload_name):
+		return
+	_autoload_seen[autoload_name] = true
+	var at_ms := snappedf(float(start_usec) / 1000.0, 0.001)
+	var dur_ms := snappedf(maxf(0.0, float(end_usec - start_usec) / 1000.0), 0.001)
+	_autoloads.append({"name": autoload_name, "at_ms": at_ms, "duration_ms": dur_ms})
+	print("R52_BOOT autoload=%s at_ms=%.3f duration_ms=%.3f" % [autoload_name, at_ms, dur_ms])
+	save()
+
+
+static func autoload_rows() -> Array:
+	return _autoloads.duplicate(true)
 
 
 static func begin_span(phase: String) -> void:
@@ -112,6 +132,8 @@ static func snapshot() -> Dictionary:
 		if _rows.has(id):
 			var row: Dictionary = (_rows[id] as Dictionary).duplicate(true)
 			phases.append(row)
+	# Round 53: true time order, even if a phase is stamped later than expected.
+	phases.sort_custom(func(a, b): return float(a.at_ms) < float(b.at_ms))
 	var asset_rows: Array = []
 	for path in _assets.keys():
 		asset_rows.append((_assets[path] as Dictionary).duplicate(true))
@@ -123,6 +145,7 @@ static func snapshot() -> Dictionary:
 		"engine_ticks_start_usec": _base_ticks_usec,
 		"total_to_title_ms": _total_to_title_ms,
 		"phases": phases,
+		"autoloads": _autoloads.duplicate(true),
 		"decoded_assets_before_title_count": asset_rows.size(),
 		"decoded_assets_before_title": asset_rows,
 		"decoded_assets_rule": "unique res:// asset/scene paths passed to a load call before title_screen_shown",

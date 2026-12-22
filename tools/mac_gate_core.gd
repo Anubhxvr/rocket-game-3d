@@ -28,9 +28,11 @@ const STAGE_LIMIT_TABLE := {
 	"sandbox_import": 300,
 	"startup": 240,
 	"screenshots": 1800,
-	"perf": 420,
+	## Round 53: one perf child loads the project and measures one 23 s row.
+	"perf": 300,
 	"fill_budget": 1800,
-	"whole_command": 5400,
+	## Round 53: fill runs before the 24 perf children and the guard covers both.
+	"whole_command": 9000,
 }
 const STAGE_LIMIT_SEC := STAGE_LIMIT_TABLE["perf"]
 const STARTUP_LIMIT_SEC := STAGE_LIMIT_TABLE["startup"]
@@ -251,6 +253,82 @@ static func screenshot_entries(folder: String) -> Array:
 				"status": "planned",
 			})
 	return out
+
+## Round 53: finalize a perf child result. An empty reason is a success; any
+## real reason is kept verbatim instead of the old placeholder.
+static func finalize_perf_child(res: Dictionary, fail_reason: String, rows: Array) -> Dictionary:
+	var out: Dictionary = res.duplicate(true)
+	out["rows"] = rows.duplicate(true)
+	out["error"] = fail_reason
+	out["ok"] = fail_reason == ""
+	return out
+
+## Round 53: early perf precondition check before loading the world.
+static func perf_precheck(tier_def: Dictionary, moment_def: Dictionary, gpu_path: String) -> Dictionary:
+	if tier_def.is_empty() or moment_def.is_empty():
+		return {"ok": false, "applicable": true, "error": "invalid tier or moment for perf child"}
+	if bool(tier_def.get("requires_intel", false)) and gpu_path != "intel":
+		return {"ok": false, "applicable": false, "error": "not_applicable_not_intel_mac"}
+	return {"ok": true, "applicable": true, "error": ""}
+
+## Round 53: script class cache health. A missing cache or a cache that lacks a
+## class_name declared under scripts/ is stale, and so is a cache older than the
+## newest script file.
+static func script_class_cache_path(project_root: String) -> String:
+	return project_root.path_join(".godot").path_join("global_script_class_cache.cfg")
+
+static func _collect_gd_files(dir_abs: String, out: Array) -> void:
+	var da := DirAccess.open(dir_abs)
+	if da == null:
+		return
+	da.list_dir_begin()
+	var n := da.get_next()
+	while n != "":
+		if n != "." and n != "..":
+			var p := dir_abs.path_join(n)
+			if da.current_is_dir():
+				_collect_gd_files(p, out)
+			elif n.ends_with(".gd"):
+				out.append(p)
+		n = da.get_next()
+	da.list_dir_end()
+
+static func project_class_names(project_root: String) -> Array:
+	var files: Array = []
+	_collect_gd_files(project_root.path_join("scripts"), files)
+	var names: Array = []
+	for f in files:
+		var txt := FileAccess.get_file_as_string(str(f))
+		for line in txt.split("\n"):
+			var l := str(line).strip_edges()
+			if l.begins_with("class_name "):
+				var cname := l.substr(11).strip_edges().split(" ")[0]
+				if cname != "" and not names.has(cname):
+					names.append(cname)
+	return names
+
+static func script_class_cache_status(project_root: String) -> Dictionary:
+	var cache_path := script_class_cache_path(project_root)
+	var classes := project_class_names(project_root)
+	if not FileAccess.file_exists(cache_path):
+		return {"ok": false, "stale": true, "exists": false, "cache_path": cache_path, "missing_classes": classes.duplicate(), "reason": "script class cache missing"}
+	var txt := FileAccess.get_file_as_string(cache_path)
+	var missing: Array = []
+	for c in classes:
+		if not txt.contains("\"class\": &\"" + str(c) + "\"") and not txt.contains("\"class\": \"" + str(c) + "\""):
+			missing.append(c)
+	var cache_mtime := FileAccess.get_modified_time(cache_path)
+	var files: Array = []
+	_collect_gd_files(project_root.path_join("scripts"), files)
+	var newer: Array = []
+	for f in files:
+		if FileAccess.get_modified_time(str(f)) > cache_mtime:
+			newer.append(str(f).substr(project_root.length()).trim_prefix("/"))
+	if not missing.is_empty():
+		return {"ok": false, "stale": true, "exists": true, "cache_path": cache_path, "missing_classes": missing, "newer_scripts": newer, "reason": "script class cache lacks: " + ", ".join(PackedStringArray(missing.slice(0, 5)))}
+	if not newer.is_empty():
+		return {"ok": false, "stale": true, "exists": true, "cache_path": cache_path, "missing_classes": [], "newer_scripts": newer, "reason": "script class cache is older than " + str((newer as Array)[0])}
+	return {"ok": true, "stale": false, "exists": true, "cache_path": cache_path, "missing_classes": [], "newer_scripts": [], "reason": ""}
 
 static func parse_args(args: PackedStringArray, project_root: String = "") -> Dictionary:
 	var out := {
